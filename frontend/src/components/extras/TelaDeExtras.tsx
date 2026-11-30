@@ -72,9 +72,9 @@ export function TelaDeExtras() {
       )}
 
       <section className="wl-panel" aria-label="Extras da locação">
-        <div className="wl-panel__head">
+        <div className="wl-panel__head flex-wrap gap-3">
           <h2 className="wl-panel__title">Extras da locação</h2>
-          <div className="max-w-full [&_.wl-seg]:max-w-full [&_.wl-seg_button]:whitespace-nowrap [&_.wl-seg_button]:px-3 md:[&_.wl-seg_button]:px-[18px]">
+          <div className="w-full md:w-auto max-w-full [&_.wl-seg]:max-w-full [&_.wl-seg_button]:whitespace-nowrap [&_.wl-seg_button]:px-3 md:[&_.wl-seg_button]:px-[18px]">
             <SegmentedControl rotulo="Situação" opcoes={SITUACOES} valor={situacao} aoMudar={setSituacao} />
           </div>
         </div>
