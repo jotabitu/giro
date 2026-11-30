@@ -7,7 +7,6 @@ vistoriador vê sem valores, e não abre preços nem extras (D-25, USR-09). Escr
 
 from typing import Any
 
-from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
@@ -27,13 +26,10 @@ from comum.permissoes import com_padrao, exige_perfil
 from integracoes.leitura_documentos import LeituraOcupada
 
 from .. import catalogo, leitura, selectors, services
-from ..models import Categoria, Extra, PrecoCategoria, Veiculo
+from ..models import Extra, Veiculo
 from .serializers import (
     BaixarSerializer,
     BloquearVeiculoSerializer,
-    CategoriaEdicaoSerializer,
-    CategoriaEntradaSerializer,
-    CategoriaSerializer,
     ColocarAVendaSerializer,
     CorrigirIdentificacaoSerializer,
     CorrigirKmSerializer,
@@ -51,19 +47,12 @@ from .serializers import (
     LeituraCrlvNoEditarSerializer,
     LeituraCrlvSerializer,
     LigarPlanoSerializer,
-    ListaDeCategoriasSerializer,
     ListaDeDocumentosSerializer,
     ListaDeExtrasSerializer,
     ListaDeModelosSerializer,
-    ListaDeMudancasDePrecoSerializer,
-    ListaDePrecosSerializer,
     ListaDeVeiculosSerializer,
     ModeloSerializer,
-    NovoPrecoSerializer,
     PedidoAprovacaoCriadoSerializer,
-    PrecoCriadoSerializer,
-    PrecoEntradaSerializer,
-    PrecoHistoricoSerializer,
     PrecosDoVeiculoSerializer,
     PrecosEntradaSerializer,
     VeiculoComCrlvEntradaSerializer,
@@ -688,158 +677,6 @@ class HistoricoDeDocumentosView(APIView):
     )
     def get(self, request: Request, pk: int) -> Response:
         return _documentos(_veiculo(request, pk), historico=True)
-
-
-# --- Categorias e preços ---
-
-
-def _categoria(categoria: Categoria, codigo: int = status.HTTP_200_OK) -> Response:
-    categoria = Categoria.objects.select_related("filial").get(pk=categoria.pk)
-    return Response(
-        CategoriaSerializer(selectors.representacao_categoria(categoria)).data, status=codigo
-    )
-
-
-class CategoriasView(APIView):
-    suporte_somente_leitura = True  # o suporte em "só ver" lê (PLT-07)
-
-    def get_permissions(self) -> Any:
-        if self.request.method == "POST":
-            return [permissao() for permissao in SO_ADMINISTRADOR]
-        return super().get_permissions()
-
-    @extend_schema(
-        responses=ListaDeCategoriasSerializer,
-        operation_id="categorias_list",
-        parameters=[
-            OpenApiParameter("filial", int),
-            OpenApiParameter("tipo_veiculo", enum=["moto", "carro"]),
-            OpenApiParameter("ativo", enum=["true", "false"]),
-        ],
-        summary="Categorias e preços vigentes (LOC-01)",
-    )
-    def get(self, request: Request) -> Response:
-        filial = request.query_params.get("filial", "")
-        qs = selectors.categorias(
-            int(filial) if filial.isdigit() else None,
-            request.query_params.get("tipo_veiculo"),
-            request.query_params.get("ativo"),
-        ).select_related("filial")
-        dados = [selectors.representacao_categoria(c) for c in qs]
-        return Response({"resultados": _para(request, CategoriaSerializer(dados, many=True).data)})
-
-    @extend_schema(
-        request=CategoriaEntradaSerializer,
-        responses={201: CategoriaSerializer},
-        summary="Nova categoria (LOC-01)",
-    )
-    def post(self, request: Request) -> Response:
-        dados = _entrada(CategoriaEntradaSerializer, request)
-        preco = dados.pop("preco")
-        return _categoria(services.criar_categoria(dados, preco), status.HTTP_201_CREATED)
-
-
-class CategoriaView(APIView):
-    permission_classes = SO_ADMINISTRADOR
-
-    @extend_schema(
-        request=CategoriaEdicaoSerializer, responses=CategoriaSerializer, summary="Editar categoria"
-    )
-    def patch(self, request: Request, pk: int) -> Response:
-        entrada = CategoriaEdicaoSerializer(data=request.data, partial=True)
-        entrada.is_valid(raise_exception=True)
-        categoria = get_object_or_404(Categoria, pk=pk)
-        return _categoria(services.editar_categoria(categoria, dict(entrada.validated_data)))
-
-
-class DesativarCategoriaView(APIView):
-    permission_classes = SO_ADMINISTRADOR
-
-    @extend_schema(request=None, responses=CategoriaSerializer, summary="Desativar categoria")
-    def post(self, request: Request, pk: int) -> Response:
-        return _categoria(services.desativar_categoria(get_object_or_404(Categoria, pk=pk)))
-
-
-class ReativarCategoriaView(APIView):
-    permission_classes = SO_ADMINISTRADOR
-
-    @extend_schema(request=None, responses=CategoriaSerializer, summary="Reativar categoria")
-    def post(self, request: Request, pk: int) -> Response:
-        return _categoria(services.reativar_categoria(get_object_or_404(Categoria, pk=pk)))
-
-
-def _preco_criado(preco: PrecoCategoria) -> dict[str, Any]:
-    linha = next(
-        item
-        for item in selectors.historico_de_precos(preco.categoria)
-        if item["vigente_desde"] == preco.vigente_desde
-    )
-    return {
-        **linha,
-        "locacoes_em_andamento_mantidas": services.locacoes_em_andamento(preco.categoria),
-    }
-
-
-class PrecosView(APIView):
-    suporte_somente_leitura = True  # o suporte em "só ver" lê (PLT-07)
-
-    def get_permissions(self) -> Any:
-        permissoes = SO_ADMINISTRADOR if self.request.method == "POST" else VEEM_VALORES
-        return [permissao() for permissao in permissoes]
-
-    @extend_schema(
-        responses=ListaDePrecosSerializer,
-        operation_id="categorias_precos_list",
-        summary="Histórico de preços da categoria (LOC-15)",
-    )
-    def get(self, request: Request, pk: int) -> Response:
-        categoria = get_object_or_404(Categoria, pk=pk)
-        dados = selectors.historico_de_precos(categoria)
-        return Response({"resultados": PrecoHistoricoSerializer(dados, many=True).data})
-
-    @extend_schema(
-        request=NovoPrecoSerializer,
-        responses={201: PrecoCriadoSerializer},
-        summary="Novo preço (LOC-15)",
-    )
-    def post(self, request: Request, pk: int) -> Response:
-        categoria = get_object_or_404(Categoria, pk=pk)
-        dados = _entrada(NovoPrecoSerializer, request)
-        vigente_desde = dados.pop("vigente_desde", None)
-        preco = services.criar_preco(categoria, dados, vigente_desde)
-        return Response(
-            PrecoCriadoSerializer(_preco_criado(preco)).data, status=status.HTTP_201_CREATED
-        )
-
-
-class PrecoAgendadoView(APIView):
-    permission_classes = SO_ADMINISTRADOR
-
-    @extend_schema(
-        request=PrecoEntradaSerializer,
-        responses=PrecoCriadoSerializer,
-        summary="Trocar preço agendado (LOC-15)",
-    )
-    def put(self, request: Request, pk: int, vigente_desde: str) -> Response:
-        preco = PrecoCategoria.objects.filter(categoria_id=pk, vigente_desde=vigente_desde).first()
-        if preco is None:
-            raise Http404
-        preco = services.trocar_preco_futuro(preco, _entrada(PrecoEntradaSerializer, request))
-        return Response(PrecoCriadoSerializer(_preco_criado(preco)).data)
-
-
-class HistoricoDePrecosView(APIView):
-    suporte_somente_leitura = True  # o suporte em "só ver" lê (PLT-07)
-
-    permission_classes = SO_ADMINISTRADOR
-
-    @extend_schema(
-        responses=ListaDeMudancasDePrecoSerializer, summary="Mudanças de preço da empresa"
-    )
-    def get(self, request: Request) -> Response:
-        return Response(
-            ListaDeMudancasDePrecoSerializer({"resultados": selectors.mudancas_de_preco()}).data
-        )
 
 
 # --- Extras (LOC-02) ---

@@ -34,12 +34,12 @@ Contrato da API: `docs/api/veiculos.md` (escrito pelo arquiteto antes da impleme
   - `cadastrar` (`VEI-01`, `PLT-03`), `editar` e `corrigir_identificacao`;
   - `receber_na_troca` (`VEI-07`) e `transferir` (`VEI-04`);
   - `atualizar_km`, `corrigir_km` e `pedir_correcao_km`, que abre o pedido `APR-06` pela porta `comum.aprovacoes` (ADR 0019);
-  - categorias, preços (`criar_preco`, `trocar_preco_futuro`) e extras.
+  - extras. Os serviços e as rotas de categoria e de preço da categoria saíram na T-522 (ADR 0043); `Categoria` e `PrecoCategoria` ficam guardados para as locações de antes.
 - `selectors.py`:
   - `preco_vigente(categoria, data)`;
   - a representação, com `acoes` e `situacao`, e a lista com as contagens das abas;
   - `ocupacao` do veículo e `ocupacao_da_frota` da filial (`VEI-06`);
-  - as categorias e o histórico de preços.
+  - `extras_ativos()` (cartão "Extras" de Configurações, T-522).
 - `api/`: as rotas de `docs/api/veiculos.md`, menos documentos e exportação.
 
 ## Implementado (T-079)
@@ -63,7 +63,6 @@ Contrato da API: `docs/api/veiculos.md` (escrito pelo arquiteto antes da impleme
 - Vistoria e OS gravam o km por `services.atualizar_km(veiculo, km, origem=...)`. Km menor responde 422 `VEI-01`.
 - Para o preço numa data, use `selectors.preco_vigente(categoria, data)`. A locação copia o preço na assinatura (`LOC-15`).
 - Blocos da representação (ADR 0015), no alvo `"veiculos.Veiculo"`: `locacao_atual`, `manutencao` e `indicadores_financeiros`. O `documentos_resumo` vem do próprio app (T-079). Cada bloco pode ter `alerta: {codigo?, rotulo, tom}`, e o de maior gravidade vira a `situacao`. O `indicadores_financeiros` só sai na ficha para administrador, gerente e financeiro (`VEEM_CUSTO`); para os demais a chave fica ausente (`USR-09`, T-156).
-- `locacoes` registra o contador `("veiculos.Categoria", "locacoes_em_andamento")`, que a resposta de preço novo mostra em `locacoes_em_andamento_mantidas`.
 
 ## Fornecido a outros apps
 

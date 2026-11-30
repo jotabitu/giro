@@ -4,7 +4,6 @@
 - `clientes.Cliente`: blocos `locacao_atual` e `ultima_locacao`, filtro `com_locacao` e o
   contador `locacao_aberta` (CLI-09).
 - `filiais.Filial`: `locacoes_ativas` no bloco `indicadores` e o contador `locacoes` (FIL-06).
-- `veiculos.Categoria`: contador `locacoes_em_andamento` (LOC-15, aviso do preço novo).
 - `financeiro.ContaReceber`: bloco `locacao` (`veiculo_placa` e `forma_prevista`) da conta cuja
   origem é uma locação (contrato de financeiro, "Representação").
 - `financeiro.Reembolso`: bloco `locacao` (`id` e `veiculo`, "placa · marca modelo") pelo código
@@ -43,7 +42,6 @@ VEICULO = "veiculos.Veiculo"
 FICHA = "veiculos.Veiculo:ficha"
 CLIENTE = "clientes.Cliente"
 FILIAL = "filiais.Filial"
-CATEGORIA = "veiculos.Categoria"
 CONTA = "financeiro.ContaReceber"
 REEMBOLSO = "financeiro.Reembolso"
 ORIGEM = "locacao"
@@ -255,10 +253,6 @@ def montar_filial(filial: Any) -> dict[str, Any]:
 def locacoes_da_filial(filial_id: int) -> int:
     """Operação que impede desativar a filial (FIL-06)."""
     return Locacao.objects.filter(filial_id=filial_id, status__in=ABERTAS).count()
-
-
-def locacoes_da_categoria(categoria_id: int) -> int:
-    return Locacao.objects.filter(veiculo__categoria_id=categoria_id, status__in=ABERTAS).count()
 
 
 def _sem_anotacao(queryset: QuerySet[Any]) -> QuerySet[Any]:
@@ -493,6 +487,3 @@ def registrar() -> None:
     leituras.registrar_contador(CLIENTE, "locacao_aberta", locacao_aberta, recurso=MODULO)
     leituras.registrar_anotacao(FILIAL, "indicadores", anotar_filial, montar_filial, recurso=MODULO)
     leituras.registrar_contador(FILIAL, "locacoes", locacoes_da_filial, recurso=MODULO)
-    leituras.registrar_contador(
-        CATEGORIA, "locacoes_em_andamento", locacoes_da_categoria, recurso=MODULO
-    )

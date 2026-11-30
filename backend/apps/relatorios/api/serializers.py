@@ -402,7 +402,7 @@ class CartaoDeConfiguracoesSerializer(serializers.Serializer[Any]):
             "ramo",
             "filiais",
             "usuarios",
-            "precos",
+            "extras",
             "modelos_contrato",
             "integracoes",
             "notificacoes",

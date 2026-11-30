@@ -142,13 +142,13 @@ _PREFIXO_DO_POSTGRES = "pg-"
 RESERVADO = "Este endereço é reservado. Escolha outro."
 _SUBDOMINIO = re.compile(r"^[a-z0-9-]{3,30}$")
 
-# Passos do assistente de implantação, na ordem do contrato (Plat-Empresa-Detalhe).
+# Passos do assistente de implantação, na ordem do contrato (Plat-Empresa-Detalhe). O passo
+# `precos` saiu na T-522 (ADR 0043): o "precos" já guardado nos passos feitos é ignorado.
 PASSOS_IMPLANTACAO: list[tuple[str, str]] = [
     ("conta", "Conta e acesso"),
     ("marca", "Empresa e marca"),
     ("filial", "Primeira filial"),
     ("ramo", "O que a empresa faz"),
-    ("precos", "Tabela de preços"),
     ("contrato", "Contrato"),
     ("recebimentos", "Recebimentos"),
     ("importar", "Importar dados"),
@@ -160,7 +160,6 @@ FUNIL: list[tuple[str, str]] = [
     ("conta", "conta"),
     ("marca", "marca"),
     ("filial", "filial"),
-    ("precos", "precos"),
     ("dados", "importar"),
     ("primeira_locacao", "primeira_locacao"),
 ]
@@ -556,8 +555,9 @@ def registrar_contador(item: str, contar: Callable[[], int]) -> None:
     _contadores[item] = contar
 
 
-# IMP-07: passo que pode passar a valer sem ação nenhuma (o preço agendado chega na data). Cada app
-# registra a conferência no `ready()`; a leitura do andamento confere os passos ainda abertos.
+# IMP-07: passo que pode passar a valer sem ação nenhuma (era o preço agendado do passo Preços,
+# que saiu na T-522; hoje nenhum app registra). Cada app registra a conferência no `ready()`; a
+# leitura do andamento confere os passos ainda abertos.
 _conferencias_de_passo: dict[str, Callable[[], bool]] = {}
 
 
@@ -569,7 +569,7 @@ def registrar_conferencia_de_passo(passo: str, conferir: Callable[[], bool]) -> 
 
 def conferir_passos_na_leitura(empresa: Empresa | None = None) -> list[str]:
     """`GET /api/implantacao/` e `GET /api/configuracoes/`: marca o passo aberto cuja conferência
-    já vale no schema da empresa (IMP-07, `precos` agendado). Sem tarefa agendada para isso."""
+    já vale no schema da empresa (IMP-07). Sem tarefa agendada para isso."""
     if not _conferencias_de_passo:
         return []
     empresa = _empresa(empresa)

@@ -24,17 +24,19 @@ class CorrecaoSerializer(serializers.Serializer[Any]):
         required=False,
         help_text="Só os campos corrigidos, com os nomes das colunas da planilha.",
     )
-    categoria_id = serializers.IntegerField(
+    tipo_veiculo = serializers.ChoiceField(
+        choices=TipoVeiculo.choices,
         required=False,
         allow_null=True,
+        error_messages={"invalid_choice": "Escolha moto ou carro."},
         help_text=(
-            "Veículos (IMP-08): a categoria só desta linha, exceção do modelo; `null` volta a "
+            "Veículos (IMP-08): o veículo só desta linha, exceção do modelo; `null` volta a "
             "seguir o modelo. Ausente, não muda."
         ),
     )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        if not attrs.get("dados") and "categoria_id" not in attrs:
+        if not attrs.get("dados") and "tipo_veiculo" not in attrs:
             raise serializers.ValidationError({"dados": ["Informe o que corrigir."]})
         return attrs
 
@@ -42,10 +44,12 @@ class CorrecaoSerializer(serializers.Serializer[Any]):
 class ModeloEscolhidoSerializer(serializers.Serializer[Any]):
     marca = serializers.CharField(trim_whitespace=True)
     modelo = serializers.CharField(trim_whitespace=True)
-    categoria_id = serializers.IntegerField()
+    tipo_veiculo = serializers.ChoiceField(
+        choices=TipoVeiculo.choices, error_messages={"invalid_choice": "Escolha moto ou carro."}
+    )
 
 
-class EscolhaDeCategoriasSerializer(serializers.Serializer[Any]):
+class EscolhaDeTiposSerializer(serializers.Serializer[Any]):
     modelos = ModeloEscolhidoSerializer(many=True, allow_empty=False)
 
 
@@ -76,27 +80,12 @@ class AvisoSerializer(serializers.Serializer[Any]):
     mensagem = serializers.CharField()
 
 
-class OpcaoDeCategoriaSerializer(serializers.Serializer[Any]):
-    id = serializers.IntegerField()
-    nome = serializers.CharField()
-    tipo_veiculo = serializers.ChoiceField(choices=TipoVeiculo.choices)
-
-
 class ModeloDaImportacaoSerializer(serializers.Serializer[Any]):
     marca = serializers.CharField()
     modelo = serializers.CharField()
     veiculos = serializers.IntegerField()
-    categoria_id = serializers.IntegerField(allow_null=True)
-
-
-class CategoriasDaImportacaoSerializer(serializers.Serializer[Any]):
-    pergunta = serializers.BooleanField(
-        help_text="Mais de uma categoria oferecida: a tela mostra a escolha por modelo."
-    )
-    opcoes = OpcaoDeCategoriaSerializer(many=True)
-    modelos = ModeloDaImportacaoSerializer(many=True)
-    falta_escolher = serializers.BooleanField(
-        help_text='Alguma linha a gravar sem categoria: "Importar" fica travado.'
+    tipo_veiculo = serializers.ChoiceField(
+        choices=TipoVeiculo.choices, help_text="O escolhido; sem escolha, `moto` (IMP-08)."
     )
 
 
@@ -110,8 +99,10 @@ class ImportacaoSerializer(serializers.Serializer[Any]):
     plano = PlanoDaImportacaoSerializer(
         allow_null=True, help_text="Só em veículos (IMP-03); clientes não têm limite."
     )
-    categorias = CategoriasDaImportacaoSerializer(
-        allow_null=True, help_text="Só em veículos (IMP-08)."
+    tipos = ModeloDaImportacaoSerializer(
+        many=True,
+        allow_null=True,
+        help_text='Só em veículos: "Veículo de cada modelo" (IMP-08).',
     )
     aviso = AvisoSerializer(allow_null=True)
     enviada_por = serializers.CharField()
@@ -149,10 +140,10 @@ class LinhaSerializer(serializers.Serializer[Any]):
     )
     erros = ErroDaLinhaSerializer(many=True)
     objeto = ObjetoDaLinhaSerializer(allow_null=True)
-    categoria_id = serializers.IntegerField(
-        allow_null=True, required=False, help_text="Só em veículos (IMP-08)."
+    tipo_veiculo = serializers.ChoiceField(
+        choices=TipoVeiculo.choices, required=False, help_text="Só em veículos (IMP-08)."
     )
-    categoria_propria = serializers.BooleanField(
+    tipo_proprio = serializers.BooleanField(
         required=False, help_text="A linha é exceção do modelo (IMP-08). Só em veículos."
     )
 

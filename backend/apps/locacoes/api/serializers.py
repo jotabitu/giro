@@ -16,7 +16,6 @@ from ..models import (
     FormaPagamento,
     ParcelamentoMensal,
     Periodicidade,
-    PlanoCompra,
     PlanoEspecial,
     TipoLocacao,
 )
@@ -113,17 +112,6 @@ class EncerrarPorAtrasoSerializer(serializers.Serializer[Any]):
     data = serializers.DateField(  # type: ignore[assignment]
         required=False, allow_null=True, help_text="padrão hoje; não antes de hoje"
     )
-
-
-class PlanoCompraEntradaSerializer(serializers.Serializer[Any]):
-    """LOC-16 (padrão A): nome, categoria, periodicidade, parcelas (2 a 260) e valor."""
-
-    nome = serializers.CharField(max_length=60)
-    categoria_id = serializers.IntegerField()
-    periodicidade = serializers.ChoiceField(choices=PlanoCompra.PeriodicidadeCompra.choices)
-    parcelas = serializers.IntegerField()
-    valor_parcela_centavos = serializers.IntegerField()
-    condicoes = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class ConfirmarLocacaoSerializer(serializers.Serializer[Any]):
@@ -677,46 +665,6 @@ class ItemHistoricoLocacaoSerializer(serializers.Serializer[Any]):
 
 class HistoricoLocacaoSerializer(serializers.Serializer[Any]):
     resultados = ItemHistoricoLocacaoSerializer(many=True)
-
-
-class PlanoEspecialSerializer(serializers.Serializer[Any]):
-    id = serializers.IntegerField()
-    nome = serializers.CharField()
-    periodicidade = serializers.CharField()
-    regra = serializers.CharField()
-    preco_centavos = serializers.IntegerField(allow_null=True)
-    desconto_pct = _pct(allow_null=True)
-    a_partir_do_periodo = serializers.IntegerField(allow_null=True)
-    categorias = IdNomeLocacaoSerializer(many=True)
-    condicoes = serializers.CharField(allow_blank=True)
-    locacoes_ativas = serializers.IntegerField()
-    ativo = serializers.BooleanField()
-
-
-class PlanoCompraSerializer(serializers.Serializer[Any]):
-    id = serializers.IntegerField()
-    nome = serializers.CharField()
-    categoria = IdNomeLocacaoSerializer()
-    periodicidade = serializers.CharField()
-    parcelas = serializers.IntegerField()
-    valor_parcela_centavos = serializers.IntegerField()
-    condicoes = serializers.CharField(allow_blank=True)
-    caucao_centavos = serializers.IntegerField(help_text="a caução vigente da categoria")
-    ultima_parcela_centavos = serializers.IntegerField(help_text="max(0, parcela − caução)")
-    locacoes_ativas = serializers.IntegerField()
-    ativo = serializers.BooleanField()
-
-
-class ListaDePlanosCompraSerializer(serializers.Serializer[Any]):
-    resultados = PlanoCompraSerializer(many=True)
-    proximo = serializers.CharField(allow_null=True)
-    anterior = serializers.CharField(allow_null=True)
-
-
-class ListaDePlanosEspeciaisSerializer(serializers.Serializer[Any]):
-    resultados = PlanoEspecialSerializer(many=True)
-    proximo = serializers.CharField(allow_null=True)
-    anterior = serializers.CharField(allow_null=True)
 
 
 # --- Renovação e cancelamento (LOC-08, LOC-12, LOC-13, APR-02) ---

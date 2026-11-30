@@ -155,12 +155,11 @@ class Empresa(TenantMixin, MaquinaDeEstados, ModeloBase):  # type: ignore[django
         ANUAL = "anual", "Anual"
 
     class EtapaImplantacao(models.TextChoices):
-        """Funil da IMP-05."""
+        """Funil da IMP-05 (sem Preços desde a T-522, migração 0017)."""
 
         CONTA = "conta", "Conta"
         MARCA = "marca", "Marca"
         FILIAL = "filial", "Filial"
-        PRECOS = "precos", "Preços"
         DADOS = "dados", "Dados"
         PRIMEIRA_LOCACAO = "primeira_locacao", "1ª locação"
         CONCLUIDA = "concluida", "Concluída"

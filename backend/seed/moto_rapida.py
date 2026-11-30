@@ -322,7 +322,7 @@ def carregar_negocio(
             criado.append("fotos do QXA-4B21")
 
 
-PASSOS_FEITOS_NO_DEV = ("marca", "ramo", "precos", "contrato", "recebimentos", "importar", "equipe")
+PASSOS_FEITOS_NO_DEV = ("marca", "ramo", "contrato", "recebimentos", "importar", "equipe")
 
 
 def _configuracao() -> None:
