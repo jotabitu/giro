@@ -1,5 +1,5 @@
 // Textos da importação por planilha. Contagens, estado, erros e avisos vêm da API (docs/api/importacao.md); a tela não conta linha.
-import type { CategoriasDaImportacao, Importacao, ModeloDaImportacao, TipoDeImportacao } from "@/lib/api";
+import type { Importacao, ModeloDaImportacao, TipoDeImportacao, TipoVeiculo } from "@/lib/api";
 
 export const TIPOS_DE_IMPORTACAO: { tipo: TipoDeImportacao; titulo: string; apoio: string; modelo: string }[] = [
   { tipo: "veiculos", titulo: "Veículos", apoio: "Placa, chassi, marca, modelo, ano, cor e km", modelo: "Baixar planilha modelo de veículos" },
@@ -27,5 +27,10 @@ export const rotuloDoCampo = (campo: string): string => campo.replace(/_/g, " ")
 /** "Honda CG 160 Fan" (IMP-08). */
 export const nomeDoModelo = (m: Pick<ModeloDaImportacao, "marca" | "modelo">): string => [m.marca, m.modelo].filter(Boolean).join(" ");
 
-/** Quantos modelos já têm categoria, para "3 de 7 modelos com categoria". A trava do "Importar" é a `falta_escolher` da API. */
-export const modelosComCategoria = (c: Pick<CategoriasDaImportacao, "modelos">): number => c.modelos.filter((m) => m.categoria_id !== null).length;
+/** IMP-08 (T-522): o "Veículo" de cada modelo e de cada linha, Moto ou Carro. */
+export const OPCOES_DE_VEICULO: { valor: TipoVeiculo; rotulo: string }[] = [
+  { valor: "moto", rotulo: "Moto" },
+  { valor: "carro", rotulo: "Carro" },
+];
+
+export const rotuloDoVeiculo = (t: TipoVeiculo): string => OPCOES_DE_VEICULO.find((o) => o.valor === t)?.rotulo ?? t;
