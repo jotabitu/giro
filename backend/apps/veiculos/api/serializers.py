@@ -335,30 +335,6 @@ class CorrigirKmSerializer(serializers.Serializer[Any]):
     motivo = serializers.CharField()
 
 
-class PrecoEntradaSerializer(serializers.Serializer[Any]):
-    diaria_centavos = serializers.IntegerField(min_value=0)
-    semanal_centavos = serializers.IntegerField(min_value=0)
-    mensal_centavos = serializers.IntegerField(min_value=0)
-    caucao_centavos = serializers.IntegerField(min_value=0)
-
-
-class NovoPrecoSerializer(PrecoEntradaSerializer):
-    vigente_desde = serializers.DateField(required=False)
-
-
-class CategoriaEntradaSerializer(serializers.Serializer[Any]):
-    nome = serializers.CharField(max_length=60)
-    tipo_veiculo = serializers.ChoiceField(choices=TipoVeiculo.choices)
-    filial_id = serializers.IntegerField(required=False, allow_null=True)
-    preco = PrecoEntradaSerializer()
-
-
-class CategoriaEdicaoSerializer(serializers.Serializer[Any]):
-    nome = serializers.CharField(max_length=60, required=False)
-    tipo_veiculo = serializers.ChoiceField(choices=TipoVeiculo.choices, required=False)
-    filial_id = serializers.IntegerField(required=False, allow_null=True)
-
-
 class ExtraEntradaSerializer(serializers.Serializer[Any]):
     nome = serializers.CharField(max_length=60)
     valor_centavos = serializers.IntegerField(min_value=0)
@@ -371,17 +347,6 @@ class ExtraEntradaSerializer(serializers.Serializer[Any]):
 class IdNomeSerializer(serializers.Serializer[Any]):
     id = serializers.IntegerField()
     nome = serializers.CharField()
-
-
-class PrecoSerializer(serializers.Serializer[Any]):
-    diaria_centavos = serializers.IntegerField()
-    semanal_centavos = serializers.IntegerField()
-    mensal_centavos = serializers.IntegerField()
-    caucao_centavos = serializers.IntegerField()
-
-
-class PrecoComDataSerializer(PrecoSerializer):
-    vigente_desde = serializers.DateField()
 
 
 class SituacaoDoVeiculoSerializer(serializers.Serializer[Any]):
@@ -678,50 +643,6 @@ class ListaDeVeiculosSerializer(serializers.Serializer[Any]):
     resultados = VeiculoSerializer(many=True)
     proximo = serializers.CharField(allow_null=True)
     anterior = serializers.CharField(allow_null=True)
-
-
-class CategoriaSerializer(serializers.Serializer[Any]):
-    id = serializers.IntegerField()
-    nome = serializers.CharField()
-    tipo_veiculo = serializers.ChoiceField(choices=TipoVeiculo.choices)
-    filial = IdNomeSerializer(allow_null=True)
-    ativo = serializers.BooleanField()
-    modelos_resumo = serializers.CharField()
-    veiculos = serializers.IntegerField()
-    # Ausentes para o vistoriador (D-25, USR-09).
-    preco_vigente = PrecoComDataSerializer(allow_null=True, required=False)
-    proximo_preco = PrecoComDataSerializer(allow_null=True, required=False)
-
-
-class ListaDeCategoriasSerializer(serializers.Serializer[Any]):
-    resultados = CategoriaSerializer(many=True)
-
-
-class PrecoHistoricoSerializer(PrecoComDataSerializer):
-    alterado_por = serializers.CharField(allow_null=True)
-    alterado_em = serializers.DateTimeField()
-
-
-class ListaDePrecosSerializer(serializers.Serializer[Any]):
-    resultados = PrecoHistoricoSerializer(many=True)
-
-
-class PrecoCriadoSerializer(PrecoHistoricoSerializer):
-    locacoes_em_andamento_mantidas = serializers.IntegerField()
-
-
-class MudancaDePrecoSerializer(serializers.Serializer[Any]):
-    categoria = IdNomeSerializer()
-    vigente_desde = serializers.DateField()
-    campo = serializers.CharField()
-    antes_centavos = serializers.IntegerField(allow_null=True)
-    depois_centavos = serializers.IntegerField()
-    alterado_por = serializers.CharField(allow_null=True)
-    alterado_em = serializers.DateTimeField()
-
-
-class ListaDeMudancasDePrecoSerializer(serializers.Serializer[Any]):
-    resultados = MudancaDePrecoSerializer(many=True)
 
 
 class ExtraSerializer(serializers.Serializer[Any]):

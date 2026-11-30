@@ -2793,13 +2793,6 @@ def editar_plano_compra(plano: PlanoCompra, dados: dict[str, Any]) -> PlanoCompr
     return _gravar_plano_compra(plano, dados, "plano_compra.editar")
 
 
-def desativar_plano_compra(plano: PlanoCompra) -> PlanoCompra:
-    """Sai das locações novas; as que já usam o plano continuam."""
-    if not plano.ativo:
-        return plano
-    return _gravar_plano_compra(plano, {"ativo": False}, "plano_compra.desativar")
-
-
 # --- Planos especiais (tela Precos; só administrador) ---
 
 
@@ -2861,10 +2854,3 @@ def editar_plano(plano: PlanoEspecial, dados: dict[str, Any]) -> PlanoEspecial:
     if "nome" in dados:
         _nome_do_plano_em_uso(dados["nome"], exceto=plano.pk)
     return _gravar_plano(plano, completos, "plano_especial.editar")
-
-
-def desativar_plano(plano: PlanoEspecial) -> PlanoEspecial:
-    """Sai das locações novas; as que já usam o plano continuam."""
-    if not plano.ativo:
-        return plano
-    return _gravar_plano(plano, {"ativo": False}, "plano_especial.desativar")

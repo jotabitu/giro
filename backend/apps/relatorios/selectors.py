@@ -53,11 +53,10 @@ SEGMENTOS_DA_FROTA = (
 )
 # Passos obrigatórios da implantação (tabela "Implantação" das regras): a "Configuração
 # inicial" do `Pos-Dashboard`. Marca, recebimentos e importação são opcionais.
-PASSOS_DA_CONFIGURACAO = ("conta", "filial", "ramo", "precos", "contrato")
+PASSOS_DA_CONFIGURACAO = ("conta", "filial", "ramo", "contrato")  # sem "precos" (T-522)
 ROTULOS_DA_CONFIGURACAO = (
     ("marca", "Marca"),
     ("filial", "filial"),
-    ("precos", "preços"),
     ("contrato", "contrato"),
 )
 FORMA_DO_REEMBOLSO = {"pix": "por Pix", "dinheiro": "em dinheiro", "estorno_cartao": "no cartão"}
@@ -1017,14 +1016,7 @@ def configuracoes(usuario: Any, suporte: bool) -> dict[str, Any]:
             if "usuarios" in visiveis
             else None
         ),
-        precos=(
-            (
-                veiculos_selectors.categorias_ativas(),
-                locacoes_selectors.planos_especiais_ativos() if "locacoes" in modulos else None,
-            )
-            if "precos" in visiveis
-            else None
-        ),
+        extras=veiculos_selectors.extras_ativos() if "extras" in visiveis else None,
         modelos=(
             contratos_selectors.resumo_dos_modelos() if "modelos_contrato" in visiveis else None
         ),

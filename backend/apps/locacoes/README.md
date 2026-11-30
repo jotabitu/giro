@@ -28,7 +28,7 @@ Desde a T-495, a locação não lê mais o preço da categoria (`preco_vigente`)
 - **O que a confirmação congela** (`Locacao`, migração `0010`): `plano_veiculo`, `caucao_parcelas`, `franquia_km`, `km_excedente_centavos`, `desconto_sem_aprovacao_pct` (`LOC-03`), `multa_minima_centavos` (`LOC-12`, `services.multa_minima`), `prazo_devolucao_caucao_dias`; na compra, `plano_compra_veiculo` e `compra_entrada_centavos`, `compra_adicional_centavos`, `compra_valor_venda_centavos`, `compra_juros_mes_pct`. `diaria_centavos` passa a ser o dia de atraso do veículo (`LOC-10`). Nulos nas locações de antes, que seguem como eram.
 - **Calendário** (`calculo.py`): o mensal em "2 quinzenais" (`duas_quinzenais`, a cada 15 dias de cada mês) além das 4 semanais (`PARTES_DO_MES`); na compra, a quinzenal a cada 14 dias e a diária com uma parcela por dia. A caução parcelada (`parcelas_da_caucao`, `LOC-04`) vira uma conta por vencimento, e a entrada da compra, uma conta `entrada`; as duas entram no 1º pagamento (`financeiro.selectors.q_primeiro_pagamento`).
 - **Renovação e troca:** `plano_da_renovacao` (o mesmo plano, com o preço de hoje) e `preco_da_troca` (o plano do mesmo tipo do veículo novo). O plano especial de preço fixo ou de desconto continua só nas locações de antes que o têm.
-- **Cadastro antigo:** `POST` e `PATCH` de `planos-especiais` e `planos-compra` respondem 410; os serviços `criar_plano*` ficam para as locações de antes e os testes. A migração `0009` copia o plano de compra da categoria para cada veículo dela, desligado.
+- **Rotas antigas:** `planos-especiais` e `planos-compra` saíram na T-522 (ADR 0043; 404); os serviços `criar_plano*` e `editar_plano*` ficam para montar dado antigo nos testes, e `desativar_plano*` saíram. A migração `0009` copia o plano de compra da categoria para cada veículo dela, desligado.
 
 ## Implementado (T-015)
 
@@ -43,13 +43,12 @@ Desde a T-495, a locação não lê mais o preço da categoria (`preco_vigente`)
   - `confirmar`, numa transação só. Ele congela os preços, cria as contas a receber (parcelas e caução) e a comissão `pendente`, e reserva o veículo quando o início é futuro. Desconto acima do limite de um vendedor abre o `APR-01`. A corrida pelo mesmo veículo para na restrição do banco e responde 409 `LOC-03`;
   - `aplicar_decisao_desconto`, a volta do `APR-01`;
   - `verificar_ativacao`, `registrar_vistoria_saida`, `registrar_contrato_assinado` e `registrar_pagamento`. Com as três condições, a locação fica `ativa`, o veículo `alugado` e a comissão `confirmada`;
-  - os planos especiais: `criar_plano`, `editar_plano` e `desativar_plano`.
+  - os planos especiais: `criar_plano` e `editar_plano` (dado antigo; sem rota desde a T-522).
 - `selectors.py`: `simular`, a lista (abas, filtros, contagens e indicadores), `linha` (sinais, situação, pagamento e ação), `detalhe`, `sem_valores` (para o vistoriador) e `historico`.
 - `leituras.py` registra o que os outros apps leem (ADR 0015):
   - em `veiculos.Veiculo`: `locacao_atual`;
   - em `clientes.Cliente`: `locacao_atual`, `ultima_locacao`, o filtro `com_locacao` e o contador `locacao_aberta`;
   - em `filiais.Filial`: `indicadores.locacoes_ativas` e o contador `locacoes`;
-  - em `veiculos.Categoria`: o contador `locacoes_em_andamento`.
 - `eventos.py`: os assinantes de `financeiro.parcela_paga`, `contratos.contrato_assinado` (o aditivo não conta) e `aprovacoes.pedido_decidido` (`APR-01`).
 - `tasks.py`: `locacoes_cancelar_rascunhos_sem_uso`, de hora em hora.
 - `contrato.py` (T-090): os valores dos marcadores da locação, `gerar`, `reenviar` e `gerar_aditivo` (para a renovação da T-091), e o registro da prévia com dados reais. As rotas `POST /api/locacoes/{id}/contrato/`, `GET .../contrato/pdf/` e `POST .../contrato/reenviar/`.

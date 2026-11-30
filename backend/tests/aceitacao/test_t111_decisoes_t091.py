@@ -19,7 +19,7 @@ from apps.aprovacoes.models import PedidoAprovacao
 from apps.financeiro.models import ContaReceber
 from apps.locacoes import leituras as locacoes_leituras
 from apps.locacoes import services
-from apps.locacoes.models import Locacao
+from apps.locacoes.models import Locacao, PlanoEspecial
 from apps.veiculos.models import Extra, Veiculo
 
 from . import carteira
@@ -216,10 +216,8 @@ def test_loc_08_ca_015_27_plano_entregador(cenario, relogio, desativado, nova):
     # VEI-12: a Nova locação não aceita mais o plano especial; a de antes continua com ele.
     street = com_plano_especial(_street_de_23_set(cenario, relogio).pk, entregador["id"])
     if desativado:
-        resposta = cenario.moto.api("Mariana").post(
-            f"/api/planos-especiais/{entregador['id']}/desativar/"
-        )
-        assert resposta.status_code == 200, resposta.json()
+        # T-522: a rota de desativar saiu; o plano desativado antes continua guardado.
+        PlanoEspecial.objects.filter(pk=entregador["id"]).update(ativo=False)
     _renovar(cenario, street, periodos=2)
     assert [p.valor_centavos for p in _parcelas(street.pk)][-2:] == [nova, nova]
 

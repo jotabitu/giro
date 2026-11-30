@@ -36,8 +36,6 @@ from .models import (
     FormaPagamento,
     Locacao,
     Periodicidade,
-    PlanoCompra,
-    PlanoEspecial,
     StatusDesconto,
     StatusLocacao,
     StatusTroca,
@@ -1353,76 +1351,6 @@ def simular_renovacao(locacao: Locacao, dados: dict[str, Any]) -> dict[str, Any]
             for p in conta.parcelas
         ],
         "total_centavos": sum(p.valor_centavos for p in conta.parcelas),
-    }
-
-
-# --- Planos especiais ---
-
-
-def planos_especiais(ativo: str | None = None) -> QuerySet[PlanoEspecial]:
-    qs = PlanoEspecial.objects.prefetch_related("categorias")
-    if ativo == "false":
-        return qs.filter(ativo=False)
-    if ativo == "todos":
-        return qs
-    return qs.filter(ativo=True)
-
-
-def planos_especiais_ativos() -> int:
-    """Cartão Tabelas de preço de Configurações (LOC-01)."""
-    return int(PlanoEspecial.ativos.count())
-
-
-def representacao_plano(plano: PlanoEspecial) -> dict[str, Any]:
-    return {
-        "id": plano.pk,
-        "nome": plano.nome,
-        "periodicidade": plano.periodicidade,
-        "regra": plano.regra,
-        "preco_centavos": plano.preco_centavos,
-        "desconto_pct": plano.desconto_pct,
-        "a_partir_do_periodo": plano.a_partir_do_periodo,
-        "categorias": [{"id": c.pk, "nome": c.nome} for c in plano.categorias.all()],
-        "condicoes": plano.condicoes,
-        "locacoes_ativas": Locacao.objects.filter(plano_especial=plano, status__in=ABERTAS).count(),
-        "ativo": plano.ativo,
-    }
-
-
-# --- Planos de compra (LOC-16) ---
-
-
-def planos_compra(ativo: str | None = None, categoria: str | None = None) -> QuerySet[PlanoCompra]:
-    """Todos; `?ativo=true` para a Nova locação, `?ativo=false` os desativados."""
-    qs = PlanoCompra.objects.select_related("categoria")
-    if ativo == "true":
-        qs = qs.filter(ativo=True)
-    elif ativo == "false":
-        qs = qs.filter(ativo=False)
-    if categoria and str(categoria).isdigit():
-        qs = qs.filter(categoria_id=int(categoria))
-    return qs
-
-
-def representacao_plano_compra(plano: PlanoCompra) -> dict[str, Any]:
-    """`caucao_centavos` é a caução vigente da categoria e `ultima_parcela_centavos` sai dela;
-    os dois são de hoje e podem mudar até a confirmação."""
-    preco = veiculos_selectors.preco_vigente(plano.categoria_id, relogio.hoje())
-    caucao = preco.caucao_centavos if preco is not None else 0
-    return {
-        "id": plano.pk,
-        "nome": plano.nome,
-        "categoria": {"id": plano.categoria_id, "nome": plano.categoria.nome},
-        "periodicidade": plano.periodicidade,
-        "parcelas": plano.parcelas,
-        "valor_parcela_centavos": plano.valor_parcela_centavos,
-        "condicoes": plano.condicoes,
-        "caucao_centavos": caucao,
-        "ultima_parcela_centavos": calculo.ultima_parcela_da_compra(
-            plano.valor_parcela_centavos, caucao
-        ),
-        "locacoes_ativas": Locacao.objects.filter(plano_compra=plano, status__in=ABERTAS).count(),
-        "ativo": plano.ativo,
     }
 
 

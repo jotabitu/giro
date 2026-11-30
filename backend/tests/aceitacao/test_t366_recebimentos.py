@@ -407,58 +407,23 @@ def test_imp_07_recebimentos_so_com_a_subconta_aprovada(moto_rapida):  # noqa: F
     assert passo["feito"] is True
 
 
-def test_imp_07_precos_marca_com_preco_vigente(moto_rapida):  # noqa: F811
+def test_imp_07_sem_passo_precos(moto_rapida, relogio):  # noqa: F811
+    """T-522 (ADR 0043): o passo Preços saiu do assistente e da IMP-07. Preço de categoria
+    antiga, vigente ou agendado, não marca nada na leitura do andamento nem em Configurações."""
     moto = moto_rapida.moto
     _passos(moto, "conta")
-    api = moto.api("Mariana")
-    so_caucao = {**PRECO, "diaria_centavos": 0, "semanal_centavos": 0, "mensal_centavos": 0}
-    zerada = {"nome": "Sem preço", "tipo_veiculo": "moto", "preco": so_caucao}
-    assert api.post("/api/categorias/", zerada, format="json").status_code == 201
-    assert "precos" not in _feitos(moto)  # só a caução não é preço de plano
-
-    nova = {"nome": "Trilha 250", "tipo_veiculo": "moto", "preco": PRECO}
-    assert api.post("/api/categorias/", nova, format="json").status_code == 201
-    assert _feitos(moto)["precos"] == "2026-10-07"
-
-
-def _so_preco_agendado() -> None:
-    """As categorias do seed saem; fica uma só, com preço a partir de 01 nov."""
-    Categoria.objects.update(ativo=False)
     trilha = Categoria.objects.create(nome="Trilha 250", tipo_veiculo="moto")
+    PrecoCategoria.objects.create(categoria=trilha, vigente_desde=date(2026, 10, 1), **PRECO)
     PrecoCategoria.objects.create(categoria=trilha, vigente_desde=date(2026, 11, 1), **PRECO)
-
-
-def test_imp_07_precos_agendado_marca_na_data(moto_rapida, relogio):  # noqa: F811
-    moto = moto_rapida.moto
-    _passos(moto, "conta")
-    _so_preco_agendado()
+    relogio.em("2026-11-01 08:00")
+    moto._tokens.clear()
     api = moto.api("Mariana")
-    assert api.get(IMPLANTACAO).status_code == 200
+    passos = api.get(IMPLANTACAO).json()["passos"]
+    assert "precos" not in [p["passo"] for p in passos]
     assert api.get("/api/configuracoes/").status_code == 200
-    assert "precos" not in _feitos(moto)
-
-    relogio.em("2026-11-01 08:00")
-    moto._tokens.clear()
-    passos = moto.api("Mariana").get(IMPLANTACAO).json()["passos"]
-    assert next(p for p in passos if p["passo"] == "precos")["feito_em"] == "2026-11-01"
-
-
-def test_imp_07_precos_agendado_marca_pela_configuracoes(moto_rapida, relogio):  # noqa: F811
-    moto = moto_rapida.moto
-    _passos(moto, "conta")
-    _so_preco_agendado()
-    relogio.em("2026-11-01 08:00")
-    moto._tokens.clear()
-    assert moto.api("Mariana").get("/api/configuracoes/").status_code == 200
-    assert _feitos(moto)["precos"] == "2026-11-01"
-
-
-def test_imp_07_precos_de_categoria_inativa_nao_marca(moto_rapida):  # noqa: F811
-    moto = moto_rapida.moto
-    _passos(moto, "conta")
-    Categoria.objects.update(ativo=False)
-    assert moto.api("Mariana").get(IMPLANTACAO).status_code == 200
-    assert "precos" not in _feitos(moto)
+    assert set(_feitos(moto)) == {"conta"}
+    with pytest.raises(ValueError):
+        plataforma.registrar_passo_implantacao("precos")
 
 
 def test_imp_07_equipe_marca_no_primeiro_convite(moto_rapida):  # noqa: F811
@@ -506,11 +471,16 @@ def test_imp_07_filial_marca_na_matriz(moto_rapida):  # noqa: F811
 
 
 def test_imp_07_desfazer_nao_desmarca(moto_rapida):  # noqa: F811
+    """Passo feito continua feito: o convite cancelado não desmarca a equipe."""
+    from apps.contas import services as contas
+
     moto = moto_rapida.moto
     _passos(moto, "conta")
-    api = moto.api("Mariana")
-    nova = {"nome": "Trilha 250", "tipo_veiculo": "moto", "preco": PRECO}
-    assert api.post("/api/categorias/", nova, format="json").status_code == 201
-    Categoria.objects.update(ativo=False)  # inativar depois não desmarca
-    assert api.get(IMPLANTACAO).status_code == 200
-    assert "precos" in _feitos(moto)
+    centro = moto_rapida.frota.centro
+    corpo = {"email": "novo@motorapida.com.br", "perfil": "vendedor", "filiais": [centro.pk]}
+    resposta = moto.api("Mariana").post("/api/usuarios/convites/", corpo, format="json")
+    assert resposta.status_code == 201, resposta.json()
+    convidado = Usuario.objects.get(email="novo@motorapida.com.br")
+    contas.cancelar_convite(convidado, moto.pessoas["Mariana"])
+    assert moto.api("Mariana").get(IMPLANTACAO).status_code == 200
+    assert "equipe" in _feitos(moto)

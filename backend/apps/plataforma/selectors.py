@@ -760,7 +760,7 @@ def planos_da_assinatura(empresa: Empresa | None = None) -> dict[str, Any]:
 
 def implantacao(empresa: Empresa) -> dict[str, Any]:
     """Os passos da empresa: sem `recebimento_parceiro` (Essencial), sem `recebimentos`, e
-    `concluidos` e `total` contam 9 (PLT-12, ADR 0024, item 5). O passo já marcado fica guardado
+    `concluidos` e `total` contam 8 (PLT-12, ADR 0024, item 5). O passo já marcado fica guardado
     e volta a contar ao subir de plano."""
     passos = _uso(empresa).passos_implantacao
     recebe = empresa_tem_recebimentos(empresa)
@@ -1156,13 +1156,12 @@ def primeiro_plano_com(recurso: str) -> Plano | None:
 
 # --- Andamento do assistente (`GET /api/implantacao/`, T-201, T-202) ---
 
-# Os 10 passos da implantação menos `conta` (feito na compra) e `primeira_locacao` (feita fora do
+# Os 9 passos da implantação menos `conta` (feito na compra) e `primeira_locacao` (feita fora do
 # assistente), com os rótulos da tela.
 PASSOS_DO_ASSISTENTE: list[tuple[str, str]] = [
     ("marca", "Empresa e marca"),
     ("filial", "Primeira filial"),
     ("ramo", "O que a empresa faz"),
-    ("precos", "Tabela de preços"),
     ("contrato", "Modelo de contrato"),
     ("recebimentos", "Recebimentos"),
     ("importar", "Importar dados"),

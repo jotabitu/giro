@@ -2,13 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileSpreadsheet, Info, TriangleAlert } from "lucide-react";
-import Link from "next/link";
 import { useRef, useState } from "react";
 import { Button, Icone, LinhaDeLista, ListaDeLinhas, SelectField, StatusBadge, TextField } from "@/design-system";
-import { importacao, type Importacao, type LinhaDaImportacao, type TipoDeImportacao } from "@/lib/api";
+import { importacao, type Importacao, type LinhaDaImportacao, type TipoDeImportacao, type TipoVeiculo } from "@/lib/api";
 import { ErroApi } from "@/lib/api";
-import { emAndamento, modelosComCategoria, nomeDoModelo, plural, resumoDoArquivo, rotuloDoCampo, TAMANHO_MAXIMO_DA_PLANILHA, TIPOS_DE_IMPORTACAO } from "@/lib/importacao";
-import { rotaDoPasso } from "@/lib/implantacao";
+import { emAndamento, nomeDoModelo, OPCOES_DE_VEICULO, plural, resumoDoArquivo, rotuloDoCampo, rotuloDoVeiculo, TAMANHO_MAXIMO_DA_PLANILHA, TIPOS_DE_IMPORTACAO } from "@/lib/importacao";
 import { mensagemDoErro } from "@/lib/erros";
 
 const LIMITE_DA_LISTA = 10;
@@ -35,16 +33,15 @@ function Falha({ erro }: { erro: unknown }) {
   );
 }
 
-/** "Categoria desta linha" (IMP-08): segue o modelo ou é exceção. As categorias e a do modelo vêm da API. */
-function CategoriaDaLinha({ imp, linha, valor, aoMudar }: { imp: Importacao; linha: LinhaDaImportacao; valor: string; aoMudar: (v: string) => void }) {
-  const opcoes = imp.categorias?.opcoes ?? [];
-  const doModelo = linha.categoria_propria ? null : opcoes.find((c) => c.id === linha.categoria_id);
+/** "Veículo desta linha" (IMP-08): segue o modelo ou é exceção. O Veículo que a linha vai ter vem da API (`tipo_veiculo`). */
+function VeiculoDaLinha({ linha, valor, aoMudar }: { linha: LinhaDaImportacao; valor: string; aoMudar: (v: string) => void }) {
+  const doModelo = linha.tipo_proprio || !linha.tipo_veiculo ? null : rotuloDoVeiculo(linha.tipo_veiculo);
   return (
     <SelectField
       cheio
-      rotulo="Tipo de plano desta linha"
-      vazio={doModelo ? `Segue o modelo: ${doModelo.nome}` : "Segue o modelo"}
-      opcoes={opcoes.map((c) => ({ valor: String(c.id), rotulo: c.nome }))}
+      rotulo="Veículo desta linha"
+      vazio={doModelo ? `Segue o modelo: ${doModelo}` : "Segue o modelo"}
+      opcoes={OPCOES_DE_VEICULO}
       value={valor}
       onChange={(e) => aoMudar(e.target.value)}
       dica="Escolha outro só se este veículo for uma exceção do modelo dele."
@@ -52,20 +49,20 @@ function CategoriaDaLinha({ imp, linha, valor, aoMudar }: { imp: Importacao; lin
   );
 }
 
-/** A linha com erro: a mensagem da API e, no modo "Corrigir aqui", o campo para ajustar o valor, a categoria da linha em veículos (IMP-08) ou ignorar a linha. */
+/** A linha com erro: a mensagem da API e, no modo "Corrigir aqui", o campo para ajustar o valor, o Veículo da linha em veículos (IMP-08) ou ignorar a linha. */
 function LinhaComErro({ imp, linha, corrigindo }: { imp: Importacao; linha: LinhaDaImportacao; corrigindo: boolean }) {
   const cliente = useQueryClient();
   const erro = linha.erros[0];
   const [valor, setValor] = useState(erro ? (linha.dados[erro.campo] ?? "") : "");
-  const categoriaInicial = linha.categoria_propria && linha.categoria_id ? String(linha.categoria_id) : "";
-  const [categoria, setCategoria] = useState(categoriaInicial);
-  const comCategoria = imp.categorias?.pergunta === true;
-  const mudouCategoria = comCategoria && categoria !== categoriaInicial;
+  const veiculoInicial = linha.tipo_proprio && linha.tipo_veiculo ? linha.tipo_veiculo : "";
+  const [veiculo, setVeiculo] = useState<string>(veiculoInicial);
+  const comVeiculo = imp.tipo === "veiculos";
+  const mudouVeiculo = comVeiculo && veiculo !== veiculoInicial;
   const depois = () => Promise.all([cliente.invalidateQueries({ queryKey: ["importacao"] })]);
   const salvar = useMutation({
     mutationFn: () => {
       const dados = erro && valor.trim() !== "" ? { [erro.campo]: valor.trim() } : {};
-      return importacao.corrigir(imp.id, linha.numero, dados, mudouCategoria ? { categoria_id: categoria ? Number(categoria) : null } : undefined);
+      return importacao.corrigir(imp.id, linha.numero, dados, mudouVeiculo ? { tipo_veiculo: veiculo ? (veiculo as TipoVeiculo) : null } : undefined);
     },
     onSuccess: depois,
   });
@@ -84,9 +81,9 @@ function LinhaComErro({ imp, linha, corrigindo }: { imp: Importacao; linha: Linh
       {corrigindo && erro && (
         <div className="flex flex-col gap-2 rounded-md bg-surface p-3">
           <TextField cheio rotulo={`Corrigir ${rotuloDoCampo(erro.campo)}`} value={valor} onChange={(e) => setValor(e.target.value)} />
-          {comCategoria && <CategoriaDaLinha imp={imp} linha={linha} valor={categoria} aoMudar={setCategoria} />}
+          {comVeiculo && <VeiculoDaLinha linha={linha} valor={veiculo} aoMudar={setVeiculo} />}
           <div className="flex flex-wrap gap-2">
-            <Button compacto variante="solido" disabled={ocupado || (valor.trim() === "" && !mudouCategoria)} onClick={() => salvar.mutate()}>
+            <Button compacto variante="solido" disabled={ocupado || (valor.trim() === "" && !mudouVeiculo)} onClick={() => salvar.mutate()}>
               {salvar.isPending ? "Salvando…" : "Salvar a correção"}
             </Button>
             <Button compacto variante="quieto" disabled={ocupado} onClick={() => ignorar.mutate()}>
@@ -118,29 +115,26 @@ function ListaDeErros({ imp, corrigindo }: { imp: Importacao; corrigindo: boolea
   );
 }
 
-/** "Categoria de cada modelo" (IMP-08): um modelo por linha, com a categoria escolhida na lista da API. A escolha vai para a API na hora. */
-function CategoriaDeCadaModelo({ imp }: { imp: Importacao }) {
+/** "Veículo de cada modelo" (IMP-08): um modelo por linha, com Moto ou Carro. Cada modelo começa em Moto, como a API devolve; a escolha vai para a API na hora. */
+function VeiculoDeCadaModelo({ imp }: { imp: Importacao }) {
   const cliente = useQueryClient();
-  const categorias = imp.categorias!;
+  const modelos = imp.tipos ?? [];
   const escolher = useMutation({
-    mutationFn: (m: { marca: string; modelo: string; categoria_id: number }) => importacao.escolherCategorias(imp.id, [m]),
+    mutationFn: (m: { marca: string; modelo: string; tipo_veiculo: TipoVeiculo }) => importacao.escolherTipos(imp.id, [m]),
     onSuccess: () => cliente.invalidateQueries({ queryKey: ["importacao"] }),
   });
-  const opcoes = categorias.opcoes.map((c) => ({ valor: String(c.id), rotulo: c.nome }));
-  const total = categorias.modelos.length;
-  const prontos = categorias.modelos.reduce((soma, m) => soma + m.veiculos, 0);
-  const comCategoria = modelosComCategoria(categorias);
+  const prontos = modelos.reduce((soma, m) => soma + m.veiculos, 0);
   return (
-    <section aria-label="Tipo de plano de cada modelo" className="rounded-[18px] bg-surface px-3 pt-3 pb-1">
+    <section aria-label="Veículo de cada modelo" className="rounded-[18px] bg-surface px-3 pt-3 pb-1">
       <div className="flex flex-wrap items-baseline gap-2">
-        <span className="font-semibold">Tipo de plano de cada modelo</span>
+        <span className="font-semibold">Veículo de cada modelo</span>
         <span className="text-caption text-ink-muted">
-          {plural(total, "modelo", "modelos")} · {plural(prontos, "veículo pronto", "veículos prontos")}
+          {plural(modelos.length, "modelo", "modelos")} · {plural(prontos, "veículo pronto", "veículos prontos")}
         </span>
       </div>
-      <p className="m-0 mt-1 text-caption text-ink-muted">Todos os veículos do mesmo modelo entram no tipo de plano que você escolher.</p>
+      <p className="m-0 mt-1 text-caption text-ink-muted">Todos os veículos do mesmo modelo entram como o veículo que você escolher.</p>
       <ListaDeLinhas rotulo="Modelos da planilha">
-        {categorias.modelos.map((m) => {
+        {modelos.map((m) => {
           const nome = nomeDoModelo(m);
           return (
             <LinhaDeLista
@@ -155,13 +149,12 @@ function CategoriaDeCadaModelo({ imp }: { imp: Importacao }) {
               acao={
                 <div className="w-full md:w-[200px] md:[&_.wl-field]:!w-[200px] md:[&_.wl-input]:!h-10 md:[&_.wl-input]:!text-[14px]">
                 <SelectField
-                  rotulo={`Tipo de plano de ${nome}`}
+                  rotulo={`Veículo de ${nome}`}
                   rotuloOculto
-                  vazio="Escolha o tipo de plano"
-                  opcoes={opcoes}
-                  value={m.categoria_id ? String(m.categoria_id) : ""}
+                  opcoes={OPCOES_DE_VEICULO}
+                  value={m.tipo_veiculo}
                   disabled={escolher.isPending}
-                  onChange={(e) => e.target.value && escolher.mutate({ marca: m.marca, modelo: m.modelo, categoria_id: Number(e.target.value) })}
+                  onChange={(e) => e.target.value && escolher.mutate({ marca: m.marca, modelo: m.modelo, tipo_veiculo: e.target.value as TipoVeiculo })}
                 />
                 </div>
               }
@@ -169,15 +162,12 @@ function CategoriaDeCadaModelo({ imp }: { imp: Importacao }) {
           );
         })}
       </ListaDeLinhas>
-      <div className="py-2">
-        <StatusBadge tom={comCategoria === total ? "sucesso" : "alerta"}>{`${comCategoria} de ${plural(total, "modelo", "modelos")} com tipo de plano`}</StatusBadge>
-      </div>
       {escolher.isError && <Falha erro={escolher.error} />}
     </section>
   );
 }
 
-/** Antes do envio de veículos (IMP-08): a filial da planilha, ou o aviso de que faltam os preços. Tudo vem de GET /api/importacoes/preparo/. */
+/** Antes do envio de veículos (IMP-08): a filial da planilha, ou o aviso de que falta a filial. Tudo vem de GET /api/importacoes/preparo/. */
 function PreparoDeVeiculos({ filialId, aoEscolher, erroDaFilial }: { filialId: string; aoEscolher: (id: string) => void; erroDaFilial?: string }) {
   const preparo = useQuery({ queryKey: ["importacao", "preparo"], queryFn: () => importacao.preparo() });
   const p = preparo.data;
@@ -189,11 +179,6 @@ function PreparoDeVeiculos({ filialId, aoEscolher, erroDaFilial }: { filialId: s
           <Icone de={TriangleAlert} />
           <span>{p.motivo}</span>
         </p>
-        <div>
-          <Link href={rotaDoPasso("precos")} className="wl-btn wl-btn--solid wl-btn--sm">
-            Ir para a tabela de preços
-          </Link>
-        </div>
         <p className="m-0 text-caption text-ink-muted">A importação de clientes continua disponível.</p>
       </>
     );
@@ -222,7 +207,7 @@ function Nota({ children }: { children: string }) {
   );
 }
 
-/** Uma caixa do assistente (Veículos ou Clientes): enviar, conferir, escolher a categoria de cada modelo, corrigir as linhas com erro e importar as prontas (IMP-02, IMP-03, IMP-08). */
+/** Uma caixa do assistente (Veículos ou Clientes): enviar, conferir, escolher o Veículo de cada modelo, corrigir as linhas com erro e importar as prontas (IMP-02, IMP-03, IMP-08). */
 export function CaixaDeImportacao({ tipo, atual }: { tipo: TipoDeImportacao; atual: Importacao | null }) {
   const cliente = useQueryClient();
   const meta = TIPOS_DE_IMPORTACAO.find((t) => t.tipo === tipo)!;
@@ -232,7 +217,7 @@ export function CaixaDeImportacao({ tipo, atual }: { tipo: TipoDeImportacao; atu
   const [recusa, setRecusa] = useState<string | null>(null);
   const [filialId, setFilialId] = useState("");
   const preparo = useQuery({ queryKey: ["importacao", "preparo"], queryFn: () => importacao.preparo(), enabled: tipo === "veiculos" });
-  const semPrecos = tipo === "veiculos" && preparo.data?.pode_importar === false;
+  const semFilial = tipo === "veiculos" && preparo.data?.pode_importar === false;
 
   const atualizar = () => Promise.all([cliente.invalidateQueries({ queryKey: ["importacao"] }), cliente.invalidateQueries({ queryKey: ["implantacao"] })]);
   const enviar = useMutation({
@@ -263,8 +248,7 @@ export function CaixaDeImportacao({ tipo, atual }: { tipo: TipoDeImportacao; atu
   const conferindo = atual ? emAndamento(atual) : false;
   const aberta = atual && (atual.status === "validada" || atual.status === "concluida");
   const mostrandoLinhas = aberta && c && c.com_erro > 0;
-  const cat = atual?.categorias;
-  const mostrandoModelos = aberta && cat?.pergunta && cat.modelos.length > 0;
+  const mostrandoModelos = aberta && (atual?.tipos?.length ?? 0) > 0;
   const enviando = !atual || atual.status === "falhou";
 
   return (
@@ -307,19 +291,14 @@ export function CaixaDeImportacao({ tipo, atual }: { tipo: TipoDeImportacao; atu
             </p>
           )}
           {mostrandoLinhas && <ListaDeErros imp={atual} corrigindo={corrigindo} />}
-          {mostrandoModelos && <CategoriaDeCadaModelo imp={atual} />}
-          {cat?.falta_escolher && c.prontas > 0 && (
-            <p role="alert" className="m-0 text-caption text-critical-ink">
-              Escolha o tipo de plano de cada modelo.
-            </p>
-          )}
+          {mostrandoModelos && <VeiculoDeCadaModelo imp={atual} />}
           <div className="flex flex-wrap gap-2">
             {c.com_erro > 0 && (
               <Button compacto onClick={() => setCorrigindo((x) => !x)}>
                 {corrigindo ? "Fechar correção" : "Corrigir aqui"}
               </Button>
             )}
-            <Button compacto variante="solido" disabled={c.prontas === 0 || importar.isPending || cat?.falta_escolher === true} onClick={() => importar.mutate()}>
+            <Button compacto variante="solido" disabled={c.prontas === 0 || importar.isPending} onClick={() => importar.mutate()}>
               {importar.isPending ? "Importando…" : `Importar os ${c.prontas}`}
             </Button>
             {atual.status === "validada" && (
@@ -346,7 +325,7 @@ export function CaixaDeImportacao({ tipo, atual }: { tipo: TipoDeImportacao; atu
         </>
       )}
 
-      {enviando && !semPrecos && (
+      {enviando && !semFilial && (
         <div
           className={`flex h-[140px] flex-col items-center justify-center gap-2 rounded-[20px] border-[1.5px] border-dashed text-center text-caption text-ink-muted md:bg-surface ${arrastando ? "border-ink" : "border-line"}`}
           onDragOver={(e) => {

@@ -7,7 +7,7 @@ detalhe responde 404. O vistoriador não usa a lista (403) e vê o detalhe sem v
 from typing import Any
 
 from django.http import Http404
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
@@ -24,14 +24,14 @@ from apps.contratos.api.serializers import (
 from apps.filiais.models import Filial
 from apps.filiais.selectors import filtrar_por_filial
 from apps.plataforma.models import Recurso
-from comum.erros import ErroDeValidacao, Expirado
+from comum.erros import ErroDeValidacao
 from comum.limites import LIMITES_DO_LINK_CONTRATO
-from comum.paginacao import PaginacaoPorCursor, envelope_sem_paginas
+from comum.paginacao import PaginacaoPorCursor
 from comum.permissoes import com_padrao, exige_perfil, filiais_permitidas, filial_pedida
 from comum.rede import ip_do_cliente
 
 from .. import contrato, selectors, services
-from ..models import Locacao, PlanoCompra, PlanoEspecial
+from ..models import Locacao
 from .serializers import (
     CancelamentoPedidoSerializer,
     CancelarLocacaoSerializer,
@@ -39,15 +39,9 @@ from .serializers import (
     EncerrarPorAtrasoSerializer,
     HistoricoLocacaoSerializer,
     ListaDeLocacoesSerializer,
-    ListaDePlanosCompraSerializer,
-    ListaDePlanosEspeciaisSerializer,
     LocacaoDetalheSerializer,
     LocacaoEntradaSerializer,
     LocacaoSerializer,
-    PlanoCompraEntradaSerializer,
-    PlanoCompraSerializer,
-    PlanoEspecialEntradaSerializer,
-    PlanoEspecialSerializer,
     RegistrarRetiradaEntradaSerializer,
     RenovarLocacaoSerializer,
     SimulacaoCancelamentoSerializer,
@@ -404,134 +398,3 @@ class PdfDoContratoView(ViewDeLocacao):
         if url is None:
             raise Http404
         return Response({"url": url.url, "url_expira_em": url.expira_em})
-
-
-# --- Planos especiais e de compra: só leitura (ADR 0041, item 2) ---
-
-# 410 no cadastro novo: as locações antigas continuam apontando para os planos, que o `GET` lê.
-PLANO_DE_COMPRA_SAIU = (
-    "VEI-16",
-    "O plano de compra agora é de cada veículo. Use Planos e preços do veículo.",
-)
-PLANO_ESPECIAL_SAIU = (
-    "VEI-12",
-    "Os planos agora são de cada veículo, como o Entregador. Use Planos e preços do veículo.",
-)
-RESPOSTA_410 = OpenApiResponse(description="Os planos agora são de cada veículo (ADR 0041)")
-
-
-class PlanosEspeciaisView(ViewDeLocacao):
-    def get_permissions(self) -> Any:
-        # USR-09 (T-155, M-01 da T-024): os preços dos planos são de quem lê locações; o
-        # vistoriador recebe 403.
-        permissoes = ADMINISTRADOR if self.request.method == "POST" else LEEM_A_LISTA
-        return [permissao() for permissao in permissoes]
-
-    @extend_schema(
-        responses=ListaDePlanosEspeciaisSerializer,
-        parameters=[OpenApiParameter("ativo", enum=["true", "false", "todos"])],
-        summary="Planos especiais (LOC-01)",
-    )
-    def get(self, request: Request) -> Response:
-        planos = selectors.planos_especiais(request.query_params.get("ativo"))
-        dados = [selectors.representacao_plano(p) for p in planos]
-        return envelope_sem_paginas(PlanoEspecialSerializer(dados, many=True).data)
-
-    @extend_schema(
-        request=PlanoEspecialEntradaSerializer,
-        responses={410: RESPOSTA_410},
-        summary="Criar plano especial: 410, o plano é de cada veículo (VEI-12, ADR 0041)",
-    )
-    def post(self, request: Request) -> Response:
-        raise Expirado(*PLANO_ESPECIAL_SAIU)
-
-
-def _plano(pk: int) -> PlanoEspecial:
-    plano = PlanoEspecial.objects.filter(pk=pk).first()
-    if plano is None:
-        raise Http404
-    return plano
-
-
-class PlanoEspecialView(ViewDeLocacao):
-    permission_classes = ADMINISTRADOR
-
-    @extend_schema(
-        request=PlanoEspecialEntradaSerializer,
-        responses={410: RESPOSTA_410},
-        summary="Editar plano especial: 410, o plano é de cada veículo (VEI-12, ADR 0041)",
-    )
-    def patch(self, request: Request, pk: int) -> Response:
-        _plano(pk)
-        raise Expirado(*PLANO_ESPECIAL_SAIU)
-
-
-class DesativarPlanoEspecialView(ViewDeLocacao):
-    permission_classes = ADMINISTRADOR
-
-    @extend_schema(request=None, responses=PlanoEspecialSerializer, summary="Desativar plano")
-    def post(self, request: Request, pk: int) -> Response:
-        plano = services.desativar_plano(_plano(pk))
-        return Response(PlanoEspecialSerializer(selectors.representacao_plano(plano)).data)
-
-
-# --- Planos de compra (LOC-16, T-420) ---
-
-
-class PlanosCompraView(ViewDeLocacao):
-    def get_permissions(self) -> Any:
-        # Quem cria locação lê (a Nova locação); só o administrador cadastra.
-        permissoes = ADMINISTRADOR if self.request.method == "POST" else CRIAM
-        return [permissao() for permissao in permissoes]
-
-    @extend_schema(
-        responses=ListaDePlanosCompraSerializer,
-        parameters=[
-            OpenApiParameter("ativo", enum=["true", "false"]),
-            OpenApiParameter("categoria", int),
-        ],
-        summary="Planos de compra (LOC-16)",
-    )
-    def get(self, request: Request) -> Response:
-        planos = selectors.planos_compra(
-            request.query_params.get("ativo"), request.query_params.get("categoria")
-        )
-        dados = [selectors.representacao_plano_compra(p) for p in planos]
-        return envelope_sem_paginas(PlanoCompraSerializer(dados, many=True).data)
-
-    @extend_schema(
-        request=PlanoCompraEntradaSerializer,
-        responses={410: RESPOSTA_410},
-        summary="Criar plano de compra: 410, o plano é de cada veículo (VEI-16, ADR 0041)",
-    )
-    def post(self, request: Request) -> Response:
-        raise Expirado(*PLANO_DE_COMPRA_SAIU)
-
-
-def _plano_compra(pk: int) -> PlanoCompra:
-    plano = PlanoCompra.objects.select_related("categoria").filter(pk=pk).first()
-    if plano is None:
-        raise Http404
-    return plano
-
-
-class PlanoCompraView(ViewDeLocacao):
-    permission_classes = ADMINISTRADOR
-
-    @extend_schema(
-        request=PlanoCompraEntradaSerializer,
-        responses={410: RESPOSTA_410},
-        summary="Editar plano de compra: 410, o plano é de cada veículo (VEI-16, ADR 0041)",
-    )
-    def patch(self, request: Request, pk: int) -> Response:
-        _plano_compra(pk)
-        raise Expirado(*PLANO_DE_COMPRA_SAIU)
-
-
-class DesativarPlanoCompraView(ViewDeLocacao):
-    permission_classes = ADMINISTRADOR
-
-    @extend_schema(request=None, responses=PlanoCompraSerializer, summary="Desativar plano")
-    def post(self, request: Request, pk: int) -> Response:
-        plano = services.desativar_plano_compra(_plano_compra(pk))
-        return Response(PlanoCompraSerializer(selectors.representacao_plano_compra(plano)).data)

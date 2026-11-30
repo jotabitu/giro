@@ -1,6 +1,6 @@
 # Locações
 
-**Dono:** arquiteto · **Versão:** 07 out 2026 (T-038), troca de veículo em 10 out 2026 (T-122), `acoes.gerar_contrato` em 15 out 2026 (T-263), reserva na confirmação, nada vence antes da retirada e cancelamento automático em 03 nov 2026 (T-410), copiar link para assinar em 03 nov 2026 (T-411, `copiar-link.md`), locação com intenção de compra em 03 nov 2026 (T-420, ADR 0037), "Para retirar", seção Pagamentos com a caução e evento "Retirada" em 10 nov 2026 (T-451, T-452) · **App:** `locacoes` (schema da empresa) · **Regras:** LOC-01 a LOC-17, FIN-18, VEN-11, CLI-02, CLI-03, CLI-05, IMP-04, APR-01, APR-02, FIL-03, FIL-05, FIN-03, FIN-09, AUT-17 · **ADRs:** 0005, 0011, 0015, 0035, 0037 · **Telas:** Locacoes, Locacao, Locacao-Detalhe · **Critérios:** `docs/qa/criterios/T-410.md` (CA-410-01 a 23), `docs/qa/criterios/T-420.md` (CA-420-01 a 17)
+**Dono:** arquiteto · **Versão:** 30 nov 2026 (T-522 B2: sem as rotas de planos especiais e de compra, ADR 0043); 07 out 2026 (T-038), troca de veículo em 10 out 2026 (T-122), `acoes.gerar_contrato` em 15 out 2026 (T-263), reserva na confirmação, nada vence antes da retirada e cancelamento automático em 03 nov 2026 (T-410), copiar link para assinar em 03 nov 2026 (T-411, `copiar-link.md`), locação com intenção de compra em 03 nov 2026 (T-420, ADR 0037), "Para retirar", seção Pagamentos com a caução e evento "Retirada" em 10 nov 2026 (T-451, T-452) · **App:** `locacoes` (schema da empresa) · **Regras:** LOC-01 a LOC-17, FIN-18, VEN-11, CLI-02, CLI-03, CLI-05, IMP-04, APR-01, APR-02, FIL-03, FIL-05, FIN-03, FIN-09, AUT-17 · **ADRs:** 0005, 0011, 0015, 0035, 0037 · **Telas:** Locacoes, Locacao, Locacao-Detalhe · **Critérios:** `docs/qa/criterios/T-410.md` (CA-410-01 a 23), `docs/qa/criterios/T-420.md` (CA-420-01 a 17)
 
 Convenções gerais em `docs/api/README.md`. Modelo: itens 12 e 13 (`PlanoEspecial`, `Locacao`, `TrechoLocacao`, `ExtraLocacao`) em `docs/decisoes/modelo-de-dados.md`. Vistoria, devolução e acerto estão em `vistorias.md`; modelo de contrato, PDF e assinatura, em `contratos.md`; receber parcela no caixa ou por Pix, em `financeiro.md` (T-017).
 
@@ -13,8 +13,6 @@ Convenções gerais em `docs/api/README.md`. Modelo: itens 12 e 13 (`PlanoEspeci
 | Desconto até o limite (5%, `LOC-03`) | sim | sim | sim | — | — |
 | Desconto acima do limite | sim | sim (direto) e aprova os pedidos | pede (`APR-01`) | — | — |
 | Cancelar | sim | sim (direto) | pede (`APR-02`) | — | — |
-| Planos especiais | sim | — | — | — | — |
-| Planos de compra (`LOC-16`) | sim | — | — | — | — |
 | Encerrar por atraso a locação com intenção de compra (`LOC-16`) | sim | sim | — | — | — |
 
 - Permissão extra `aprovar_desconto` dá ao vendedor o direito de aprovar pedidos de outros (`USR-03`); quem pediu não aprova o próprio, e a permissão extra não abre a exceção, que é só do administrador (`APR-09`, T-249, `aprovacoes.md`).
@@ -494,28 +492,12 @@ chave: "aut17-aviso-{locacao_id}"
 
 ---
 
-## Planos especiais e de compra: só leitura (ADR 0041, item 2, T-495)
+## Planos especiais e de compra: guardados, sem rota (ADR 0041, item 2; ADR 0043, T-522)
 
-O plano especial e o plano de compra da categoria deixaram de receber cadastro: os planos agora são de cada veículo (`VEI-12`, `VEI-16`, `docs/api/veiculos.md`, "Preços"). O `GET` continua, porque as locações antigas apontam para eles; `POST .../desativar/` também.
-- `POST /api/planos-especiais/` e `PATCH /api/planos-especiais/{id}/`: 410 `{ "codigo": "VEI-12", "mensagem": "Os planos agora são de cada veículo, como o Entregador. Use Planos e preços do veículo." }`.
-- `POST /api/planos-compra/` e `PATCH /api/planos-compra/{id}/`: 410 `{ "codigo": "VEI-16", "mensagem": "O plano de compra agora é de cada veículo. Use Planos e preços do veículo." }`.
-
-### Planos especiais (tela Precos, as locações de antes)
-
-`GET /api/planos-especiais/` (todos) → `{ "resultados": [ { "id", "nome": "Entregador", "periodicidade": "semanal", "regra": "preco_fixo", "preco_centavos": 27900, "desconto_pct": null, "a_partir_do_periodo": null, "categorias": [], "condicoes": "Semanal com km livre e troca de óleo inclusa", "locacoes_ativas": 18, "ativo": true } ] }`.
-`POST .../desativar/` · administrador. Quem já assinou mantém (`LOC-15`). Na renovação e na troca das locações de antes, o plano especial de preço fixo ativo continua valendo e o de desconto continua contando os períodos (`LOC-08`).
-
-### Planos de compra (tela Precos, `LOC-16`, T-420, as locações de antes)
-
-`GET /api/planos-compra/` (administrador, gerente e vendedor; o vistoriador e o financeiro recebem 403; sem filtro, todos; `?ativo=true` para a Nova locação, `?ativo=false` os desativados, `?categoria=<id>`) →
-```json
-{ "resultados": [ { "id": 3, "nome": "Compra Street 24 meses", "categoria": { "id": 2, "nome": "Street 150–160" },
-  "periodicidade": "mensal", "parcelas": 24, "valor_parcela_centavos": 119000, "condicoes": "",
-  "caucao_centavos": 30000, "ultima_parcela_centavos": 89000, "locacoes_ativas": 0, "ativo": true } ] }
-```
-- `caucao_centavos` é a caução vigente da categoria; `ultima_parcela_centavos` = `max(0, valor_parcela_centavos − caucao_centavos)`, para a tela mostrar sem conta. Os dois são de hoje e podem mudar até a confirmação.
-- `POST /api/planos-compra/{id}/desativar/` · administrador. Auditoria `plano_compra.desativar`. A migração `locacoes` 0009 copiou o plano ativo mais recente de cada categoria para o plano de compra de cada veículo dela, desligado, no modo `digitar` (ADR 0041, item 3, passo 4).
-- Valem com o padrão A do ponto em aberto 1 da `LOC-16` (ADR 0037, item 2).
+O plano especial e o plano de compra da categoria deixaram de receber cadastro na ADR 0041 (os planos são de cada veículo, `VEI-12`, `VEI-16`, `docs/api/veiculos.md`, "Preços"), e na T-522 saíram também as rotas de leitura e de desativar: `GET`, `POST` e `PATCH` de `/api/planos-especiais/` e `/api/planos-compra/`, o detalhe, `POST .../desativar/` e o filtro `?categoria=`. Respondem 404, sem 410: o frontend sobe junto e não há cliente de fora (ADR 0043, item 4).
+- Os dados ficam guardados (`locacoes.PlanoEspecial`, com o M2M `categorias`, e `locacoes.PlanoCompra`): nada de negócio se apaga, e as locações de antes da ADR 0041 apontam para eles.
+- Nas locações de antes, nada muda: a renovação continua com o preço fixo e o desconto do plano especial (`LOC-08`), a troca confere o plano especial de preço fixo restrito a categorias pelo `categoria_id` do veículo novo (o veículo cadastrado depois da ADR 0043 tem categoria nula, não entra no plano restrito e usa o plano dele, `LOC-09`), e o acerto da compra antiga lê o `PlanoCompra` dela (`LOC-16`).
+- Os serviços `criar_plano`, `editar_plano`, `criar_plano_compra` e `editar_plano_compra` ficam só para montar dado antigo nos testes; `desativar_plano` e `desativar_plano_compra` saíram com as rotas. Os textos da auditoria dos eventos `plano_especial.*` e `plano_compra.*` continuam, para os eventos antigos.
 
 ---
 

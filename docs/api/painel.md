@@ -142,7 +142,7 @@ A resposta tem sempre `variante` (a mesma de `eu.navegacao.inicio.variante`), `s
 {
   "teste": { "fim": "2026-10-21", "dias_restantes": 14, "texto": "Seu teste grátis termina em 14 dias (21 out)." },
   "primeiros_passos": { "concluidos": 2, "total": 3, "pct": "66.67",
-    "itens": [ { "chave": "configuracao_inicial", "rotulo": "Configuração inicial", "detalhe": "Marca, filial, preços, contrato e 83 veículos importados", "concluido": true },
+    "itens": [ { "chave": "configuracao_inicial", "rotulo": "Configuração inicial", "detalhe": "Marca, filial, contrato e 83 veículos importados", "concluido": true },
                { "chave": "convidar_equipe", "rotulo": "Convidar a equipe", "detalhe": "3 convites enviados", "concluido": true },
                { "chave": "primeira_locacao", "rotulo": "Fazer uma locação de teste", "detalhe": "Contrato, vistoria e assinatura com um cliente seu ou de teste", "concluido": false, "acao": { "rotulo": "Começar", "destino": "nova_locacao" } } ] },
   "convites": [ { "nome": "Rodrigo Pinheiro", "contato": "rodrigo@motorapida.com.br", "perfil": "gerente", "status": "aceito" } ],

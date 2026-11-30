@@ -4,6 +4,9 @@ Histórico e contexto do projeto, consultado sob demanda. Regras fixas ficam no 
 
 ## Decisões de Design
 
+### [2026-11-30] Veículo de cada modelo começa em Moto pela API (T-522 B2, ADR 0043)
+Na importação, o `tipos` de `GET /api/importacoes/{id}/` já vem com `tipo_veiculo: "moto"` no modelo sem escolha, e "Importar" não trava por isso (IMP-08: "começa em Moto"). A tela mostra o que a API devolve; ela não preenche Moto por conta própria. Migração em `plataforma` (schema público) usa `queryset.update()`, nunca `save()`: o `save()` do `TenantMixin` recusa atualizar a empresa fora do próprio schema. Tipos das rotas que saíram ficam em `frontend/src/lib/api/tipos-legado-precos.ts` até a F2 tirar as telas.
+
 ### [2026-11-28] Tipo no veículo e campo antigo fora da auditoria (T-522 B1, ADR 0043)
 Moto ou carro é `Veiculo.tipo_veiculo` (sem default); nada lê `veiculo.categoria` fora das locações antigas. Campo de negócio que vira dado antigo sai do retrato da auditoria declarando `FORA_DO_RETRATO = ("campo",)` no model (`comum.auditoria.retrato`). Nos testes, a frota (`tests/aceitacao/frota.py`) não tem categoria: use o grupo da tabela (`criar_veiculo(n, "Urbana 110–125", filial)`, `com_planos_do_grupo`, `frota.grupos`).
 

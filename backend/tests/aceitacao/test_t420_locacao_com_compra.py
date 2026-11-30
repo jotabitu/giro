@@ -36,7 +36,6 @@ from comum.erros import Conflito
 from .test_t015_locacoes import LISTA, SIMULAR, Cenario, _assinar, _vistoriar
 from .test_t015_locacoes import cenario as cenario
 
-PLANOS = "/api/planos-compra/"
 FUSO = ZoneInfo("America/Sao_Paulo")
 INICIO = "2026-11-10T13:00:00Z"  # 10 nov 2026, 10:00 em Fortaleza
 STREET = "Street 150–160"

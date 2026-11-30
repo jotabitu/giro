@@ -18,7 +18,7 @@ TITULOS = {
     "ramo": "O que a empresa faz",
     "filiais": "Filiais",
     "usuarios": "Usuários e perfis",
-    "precos": "Tabelas de preço",
+    "extras": "Extras",  # LOC-02, T-522 · 2: era "Tabelas de preço"
     "modelos_contrato": "Modelos de contrato",
     "assinatura": "Assinatura",
     "auditoria": "Auditoria",
@@ -28,7 +28,7 @@ TITULOS = {
 # Cartão → app que precisa estar em `GIRO_MODULOS_ATIVOS` (USR-05). Os que também são item do
 # menu usam o app do item (`contas.navegacao.ITENS`), passado por quem chama.
 MODULO_PROPRIO = {
-    "precos": "veiculos",
+    "extras": "veiculos",
     "modelos_contrato": "contratos",
     "exportar": "auditoria",
     "suporte": "plataforma",
@@ -50,7 +50,6 @@ NOMES_DOS_PASSOS = {
     "marca": "empresa e marca",
     "filial": "primeira filial",
     "ramo": "o que a empresa faz",
-    "precos": "tabela de preços",
     "contrato": "contrato",
     "recebimentos": "recebimentos",
     "importar": "importar dados",
@@ -94,14 +93,11 @@ def resumo_usuarios(usado: int, limite: int | None, convites: int) -> str:
     return texto
 
 
-def resumo_precos(categorias: int, planos_especiais: int | None) -> str:
-    """`planos_especiais` é `None` com `locacoes` fora de `GIRO_MODULOS_ATIVOS`."""
-    if categorias == 0:
-        return "Nenhuma categoria cadastrada"
-    texto = _plural(categorias, "categoria", "categorias")
-    if planos_especiais:
-        texto += f" · {_plural(planos_especiais, 'plano especial', 'planos especiais')}"
-    return texto
+def resumo_extras(ativos: int) -> str:
+    """LOC-02: os extras ativos da empresa (cartão "Extras", T-522 · 2)."""
+    if ativos == 0:
+        return "Nenhum extra cadastrado"
+    return _plural(ativos, "extra", "extras")
 
 
 def resumo_modelos(modelos: int, rascunhos: int, tem_publicado_de_locacao: bool) -> str:
@@ -175,7 +171,7 @@ class Fontes:
     ramo: str | None = None  # o resumo já montado por `empresas`
     filiais: dict[str, Any] | None = None
     usuarios: tuple[int, int | None, int] | None = None  # usado, limite, convites
-    precos: tuple[int, int | None] | None = None  # categorias, planos especiais
+    extras: int | None = None  # extras ativos
     modelos: dict[str, Any] | None = None
     assinatura: dict[str, Any] | None = None
     suporte: dict[str, Any] | None = None  # bloqueado, ativos
@@ -190,8 +186,8 @@ def cartoes(visiveis: list[str], fontes: Fontes) -> list[dict[str, str]]:
         resumos["filiais"] = resumo_filiais(**fontes.filiais)
     if fontes.usuarios is not None:
         resumos["usuarios"] = resumo_usuarios(*fontes.usuarios)
-    if fontes.precos is not None:
-        resumos["precos"] = resumo_precos(*fontes.precos)
+    if fontes.extras is not None:
+        resumos["extras"] = resumo_extras(fontes.extras)
     if fontes.modelos is not None:
         resumos["modelos_contrato"] = resumo_modelos(**fontes.modelos)
     if fontes.assinatura is not None:

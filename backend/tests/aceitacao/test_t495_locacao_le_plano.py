@@ -467,10 +467,10 @@ def test_loc_16_compra_desligada_vei_15(cenario: Cenario, pop: Veiculo) -> None:
     assert (resposta.status_code, resposta.json()["codigo"]) == (409, "VEI-15")
 
 
-# --- Cadastro antigo: 410 (ADR 0041, item 2) ---
+# --- Rotas antigas: fora desde a T-522 (ADR 0043); os planos ficam guardados ---
 
 
-def test_vei_16_cadastro_antigo_de_plano_de_compra_responde_410(cenario: Cenario) -> None:
+def test_vei_16_rotas_antigas_de_plano_de_compra_sairam(cenario: Cenario) -> None:
     antigo = services.criar_plano_compra(
         {
             "nome": "Compra Street 24 meses",
@@ -483,24 +483,19 @@ def test_vei_16_cadastro_antigo_de_plano_de_compra_responde_410(cenario: Cenario
     api = cenario.moto.api("Mariana")
     corpo = {"nome": "Outro", "periodicidade": "mensal", "parcelas": 24}
     for resposta in (
+        api.get("/api/planos-compra/"),
         api.post("/api/planos-compra/", corpo, format="json"),
         api.patch(f"/api/planos-compra/{antigo.pk}/", {"parcelas": 12}, format="json"),
     ):
-        assert resposta.status_code == 410, resposta.json()
-        assert resposta.json()["codigo"] == "VEI-16"
-        assert resposta.json()["mensagem"] == (
-            "O plano de compra agora é de cada veículo. Use Planos e preços do veículo."
-        )
-    assert api.get("/api/planos-compra/").status_code == 200
+        assert resposta.status_code == 404
     assert PlanoCompra.objects.get(pk=antigo.pk).parcelas == 24
 
 
-def test_vei_12_cadastro_antigo_de_plano_especial_responde_410(cenario: Cenario) -> None:
+def test_vei_12_rotas_antigas_de_plano_especial_sairam(cenario: Cenario) -> None:
     api = cenario.moto.api("Mariana")
     corpo = {"nome": "Entregador", "periodicidade": "semanal", "regra": "preco_fixo"}
-    resposta = api.post("/api/planos-especiais/", corpo, format="json")
-    assert (resposta.status_code, resposta.json()["codigo"]) == (410, "VEI-12")
-    assert api.get("/api/planos-especiais/").status_code == 200
+    assert api.post("/api/planos-especiais/", corpo, format="json").status_code == 404
+    assert api.get("/api/planos-especiais/").status_code == 404
 
 
 # --- Migração do plano de compra (ADR 0041, item 3, passo 4) ---

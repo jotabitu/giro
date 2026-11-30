@@ -1,6 +1,6 @@
 """T-517, parte B: ressalvas baixas da Segurança no Excluir (#679).
 
-- B1: a lista de categorias não conta o veículo excluído (VEI-22).
+- B1: a lista de categorias não contava o veículo excluído (VEI-22); a lista saiu na T-522.
 - B2: criar locação, venda e conta trava a linha do cliente contra o excluir (CLI-13).
 - B3: a remoção dos arquivos vai para a tarefa com nova tentativa, fora da resposta (AUD-06).
 - B4: o excluir e a anonimização limpam a linha da importação do cliente (CLI-13, AUD-06).
@@ -64,30 +64,6 @@ def _avulsa(cenario: Cenario, cliente_id: int) -> Any:
         vencimento=date(2026, 10, 20),
         valor_centavos=19500,
     )
-
-
-# --- B1 ---
-
-
-def test_vei_22_categorias_nao_contam_o_excluido(cenario: Cenario) -> None:
-    """A lista conta os veículos pelo join, que não passa pelo manager. A categoria é dado
-    antigo (ADR 0043), gravada aqui à mão; a rota sai na T-522 B2."""
-    from apps.veiculos.models import Categoria, Veiculo
-
-    antiga = Categoria.objects.create(nome="Street antiga", tipo_veiculo="moto")
-    Veiculo.objects.filter(pk=cenario.sak.pk).update(categoria=antiga)
-
-    def contagem() -> int:
-        corpo = cenario.moto.api("Mariana").get("/api/categorias/").json()
-        lista = corpo["resultados"] if isinstance(corpo, dict) else corpo
-        return int(next(c["veiculos"] for c in lista if c["id"] == antiga.pk))
-
-    antes = contagem()
-    resposta = cenario.moto.api("Mariana").post(
-        f"/api/veiculos/{cenario.sak.pk}/excluir/", {}, format="json"
-    )
-    assert resposta.status_code == 200, resposta.json()
-    assert contagem() == antes - 1
 
 
 # --- B2 ---

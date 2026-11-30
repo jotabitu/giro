@@ -17,13 +17,12 @@ from typing import Any
 
 from django.db import IntegrityError, transaction
 from django.db.models import Max, Q
-from django.db.models.functions import Lower
 
 from apps.empresas import selectors as empresas_selectors
 from apps.filiais import selectors as filiais_selectors
 from apps.filiais.models import Filial
 from apps.notificacoes.services import avisar
-from apps.plataforma.services import atualizar_uso, exigir_limite, registrar_passo_implantacao
+from apps.plataforma.services import atualizar_uso, exigir_limite
 from comum import aprovacoes, arquivos, comprovante_leitura, estados, leituras, relogio
 from comum.auditoria import (
     ATOR_SISTEMA,
@@ -58,7 +57,6 @@ from .models import (
     SO_PELA_VOLTA_SEM_PRECO,
     TRANSICOES_VEICULO,
     AlvoPreco,
-    Categoria,
     CustosVeiculo,
     DocumentoVeiculo,
     Especie,
@@ -74,7 +72,6 @@ from .models import (
     PeriodoPlano,
     PlanoCompraVeiculo,
     PlanoVeiculo,
-    PrecoCategoria,
     RegrasVeiculo,
     StatusVeiculo,
     TipoDocumento,
@@ -86,7 +83,6 @@ from .models import (
 
 S = StatusVeiculo
 logger = logging.getLogger(__name__)
-ALVO_CATEGORIA = "veiculos.Categoria"
 # Placa antiga (ABC1234) ou Mercosul (ABC1D23), sem hífen.
 PLACA = re.compile(r"^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$")
 CHASSI = re.compile(r"^[A-Z0-9]{17}$")
@@ -1343,214 +1339,6 @@ def aplicar_vencimento_de_documentos(hoje: date) -> dict[str, int]:
                 chave=f"aut06-vencido-{documento.pk}",
             )
     return contagem
-
-
-# --- Categorias e preços (LOC-01, LOC-15) ---
-
-
-def _nome_em_uso(nome: str, filial_id: int | None, exceto: int | None = None) -> None:
-    existentes = Categoria.objects.annotate(minusculo=Lower("nome")).filter(minusculo=nome.lower())
-    if filial_id is None:
-        existentes = existentes.filter(filial__isnull=True)
-    else:
-        existentes = existentes.filter(filial_id=filial_id)
-    if exceto is not None:
-        existentes = existentes.exclude(pk=exceto)
-    if existentes.exists():
-        raise Conflito("categoria_nome_em_uso", "Já existe uma categoria com esse nome")
-
-
-def tem_veiculos(categoria: Categoria) -> bool:
-    return bool(categoria.veiculos.exclude(status__in=FORA_DA_FROTA).exists())
-
-
-def categoria_com_veiculos(acao: str) -> ErroDeRegra:
-    return ErroDeRegra(
-        "categoria_com_veiculos",
-        f"Esta categoria ainda tem veículos. Mude os veículos de categoria antes de {acao}.",
-    )
-
-
-def _validar_categoria(dados: dict[str, Any]) -> dict[str, Any]:
-    erros: dict[str, list[str]] = {}
-    limpos: dict[str, Any] = {}
-    if "nome" in dados:
-        limpos["nome"] = str(dados["nome"] or "").strip()
-        if not limpos["nome"]:
-            erros["nome"] = ["Informe o nome da categoria."]
-    if "tipo_veiculo" in dados:
-        limpos["tipo_veiculo"] = dados["tipo_veiculo"]
-        if dados["tipo_veiculo"] not in TipoVeiculo.values:
-            erros["tipo_veiculo"] = ["Escolha moto ou carro."]
-    if "filial_id" in dados:
-        limpos["filial_id"] = dados["filial_id"]
-        if (
-            dados["filial_id"] is not None
-            and not Filial.ativos.filter(pk=dados["filial_id"]).exists()
-        ):
-            erros["filial_id"] = ["Escolha uma filial ativa."]
-    if erros:
-        raise ErroDeValidacao(erros)
-    return limpos
-
-
-CAMPOS_DO_PRECO = ("diaria_centavos", "semanal_centavos", "mensal_centavos", "caucao_centavos")
-CAMPOS_DO_PLANO = ("diaria_centavos", "semanal_centavos", "mensal_centavos")  # sem a caução
-
-
-def criar_categoria(dados: dict[str, Any], preco: dict[str, Any]) -> Categoria:
-    limpos = _validar_categoria(dados)
-    faltando = [c for c in ("nome", "tipo_veiculo") if c not in limpos]
-    if faltando:
-        raise ErroDeValidacao({campo: ["Campo obrigatório."] for campo in faltando})
-    with transaction.atomic():
-        _nome_em_uso(limpos["nome"], limpos.get("filial_id"))
-        categoria = Categoria.objects.create(**limpos)
-        registrar_evento(
-            "categoria.criar",
-            CategoriaAuditoria.CONFIGURACOES,
-            objeto=categoria,
-            depois=retrato(categoria),
-            regra="LOC-01",
-        )
-        _gravar_preco(categoria, relogio.hoje(), preco)
-    return categoria
-
-
-def editar_categoria(categoria: Categoria, dados: dict[str, Any]) -> Categoria:
-    """`tipo_veiculo` define a CNH exigida (CLI-02) e não muda com veículos na categoria; a
-    filial também não, para o veículo não ficar com categoria de outra filial."""
-    limpos = _validar_categoria(dados)
-    with transaction.atomic():
-        mudou_tipo = limpos.get("tipo_veiculo", categoria.tipo_veiculo) != categoria.tipo_veiculo
-        mudou_filial = "filial_id" in limpos and limpos["filial_id"] != categoria.filial_id
-        if (mudou_tipo or mudou_filial) and tem_veiculos(categoria):
-            raise categoria_com_veiculos("mudar o tipo ou a filial")
-        _nome_em_uso(
-            limpos.get("nome", categoria.nome),
-            limpos.get("filial_id", categoria.filial_id),
-            exceto=categoria.pk,
-        )
-        with auditar(categoria, "categoria.editar", CategoriaAuditoria.CONFIGURACOES):
-            for campo, valor in limpos.items():
-                setattr(categoria, campo, valor)
-            categoria.save()
-    return categoria
-
-
-def desativar_categoria(categoria: Categoria) -> Categoria:
-    """Some da escolha em cadastros novos. 422 `categoria_com_veiculos` com veículos ativos."""
-    with transaction.atomic():
-        if not categoria.ativo:
-            return categoria
-        if tem_veiculos(categoria):
-            raise categoria_com_veiculos("desativar")
-        with auditar(categoria, "categoria.desativar", CategoriaAuditoria.CONFIGURACOES):
-            categoria.ativo = False
-            categoria.save(update_fields=["ativo", "atualizado_em"])
-    return categoria
-
-
-def reativar_categoria(categoria: Categoria) -> Categoria:
-    with transaction.atomic():
-        if categoria.ativo:
-            return categoria
-        _nome_em_uso(categoria.nome, categoria.filial_id, exceto=categoria.pk)
-        with auditar(categoria, "categoria.reativar", CategoriaAuditoria.CONFIGURACOES):
-            categoria.ativo = True
-            categoria.save(update_fields=["ativo", "atualizado_em"])
-    return categoria
-
-
-def _validar_preco(preco: dict[str, Any]) -> dict[str, int]:
-    erros = {
-        campo: ["Informe o valor."]
-        for campo in CAMPOS_DO_PRECO
-        if not isinstance(preco.get(campo), int) or preco[campo] < 0
-    }
-    if erros:
-        raise ErroDeValidacao(erros)
-    return {campo: int(preco[campo]) for campo in CAMPOS_DO_PRECO}
-
-
-def _gravar_preco(categoria: Categoria, vigente_desde: date, preco: dict[str, Any]) -> Any:
-    valores = _validar_preco(preco)
-    # T-201: `antes` é o preço que valia na véspera, só nos valores que mudam (sem ele, categoria
-    # nova); o texto pronto sai do formatador de `veiculos` (`textos.py`).
-    anterior = (
-        categoria.precos.filter(vigente_desde__lt=vigente_desde).order_by("-vigente_desde").first()
-    )
-    antes = (
-        {c: getattr(anterior, c) for c in CAMPOS_DO_PRECO if getattr(anterior, c) != valores[c]}
-        if anterior is not None
-        else {}
-    )
-    novo = PrecoCategoria.objects.create(
-        categoria=categoria, vigente_desde=vigente_desde, alterado_por_id=_quem(), **valores
-    )
-    registrar_evento(
-        "categoria.definir_preco",
-        CategoriaAuditoria.CONFIGURACOES,
-        objeto=categoria,
-        antes=antes,
-        depois={"vigente_desde": vigente_desde.isoformat(), **valores},
-        regra="LOC-15",
-    )
-    # IMP-07: o preço que já vale hoje marca o passo `precos`; o agendado, na leitura da data.
-    if (
-        categoria.ativo
-        and vigente_desde <= relogio.hoje()
-        and any(valores[c] > 0 for c in CAMPOS_DO_PLANO)
-    ):
-        registrar_passo_implantacao("precos")
-    return novo
-
-
-def locacoes_em_andamento(categoria: Categoria) -> int:
-    """Fornecido pelo app `locacoes` (ADR 0015); 0 enquanto ele não existe."""
-    return leituras.contar(ALVO_CATEGORIA, categoria.pk, ["locacoes_em_andamento"])[
-        "locacoes_em_andamento"
-    ]
-
-
-def criar_preco(
-    categoria: Categoria, preco: dict[str, Any], vigente_desde: date | None = None
-) -> PrecoCategoria:
-    """Preço novo a partir de hoje ou de uma data futura (LOC-15): o passado não se reescreve,
-    e o contrato já assinado mantém o preço da assinatura."""
-    data = vigente_desde or relogio.hoje()
-    with transaction.atomic():
-        Categoria.objects.select_for_update().get(pk=categoria.pk)
-        if categoria.precos.filter(vigente_desde=data).exists():
-            raise Conflito("preco_ja_definido", "Já existe preço a partir desta data")
-        if data < relogio.hoje():
-            raise ErroDeValidacao(
-                {"vigente_desde": ["O preço vale a partir de hoje ou de uma data futura."]}
-            )
-        return _gravar_preco(categoria, data, preco)  # type: ignore[no-any-return]
-
-
-def trocar_preco_futuro(preco: PrecoCategoria, valores: dict[str, Any]) -> PrecoCategoria:
-    """PUT de um preço agendado, até a data chegar."""
-    limpos = _validar_preco(valores)
-    with transaction.atomic():
-        preco = PrecoCategoria.objects.select_for_update().get(pk=preco.pk)
-        if preco.vigente_desde <= relogio.hoje():
-            raise Conflito(
-                "preco_ja_vigente",
-                "Este preço já está valendo. Crie um preço novo a partir de hoje.",
-            )
-        with auditar(
-            preco.categoria,
-            "categoria.trocar_preco_agendado",
-            CategoriaAuditoria.CONFIGURACOES,
-            regra="LOC-15",
-        ):
-            for campo, valor in limpos.items():
-                setattr(preco, campo, valor)
-            preco.alterado_por_id = _quem()
-            preco.save()
-    return preco
 
 
 # --- Extras (LOC-02) ---

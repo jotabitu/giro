@@ -7,7 +7,7 @@ export const CARTOES_DO_SEED: Configuracoes["cartoes"] = [
   { chave: "ramo", titulo: "O que a empresa faz", resumo: "Locação e venda · motos" },
   { chave: "filiais", titulo: "Filiais", resumo: "1 filial · Centro, Fortaleza" },
   { chave: "usuarios", titulo: "Usuários e perfis", resumo: "5 de 10 usuários" },
-  { chave: "precos", titulo: "Tabelas de preço", resumo: "4 categorias" },
+  { chave: "extras", titulo: "Extras", resumo: "Nenhum extra cadastrado" },
   { chave: "modelos_contrato", titulo: "Modelos de contrato", resumo: "1 modelo" },
   { chave: "assinatura", titulo: "Assinatura", resumo: "Profissional · teste até 21 out" },
   { chave: "auditoria", titulo: "Auditoria", resumo: "Quem fez o quê no sistema" },
@@ -15,9 +15,9 @@ export const CARTOES_DO_SEED: Configuracoes["cartoes"] = [
 ];
 
 export const IMPLANTANDO: NonNullable<Configuracoes["implantacao"]> = {
-  concluidos: 6,
-  total: 10,
-  titulo: "Implantação concluída em 6 de 10 passos",
+  concluidos: 5,
+  total: 9,
+  titulo: "Implantação concluída em 5 de 9 passos",
   faltam: "Faltam contrato, recebimentos, importar dados e a 1ª locação.",
   acao: null,
 };

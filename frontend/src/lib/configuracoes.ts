@@ -7,7 +7,8 @@ export const CARTOES: Record<ChaveDoCartao, { href: string; icone: LucideIcon }>
   ramo: { href: "/admin/ramo", icone: LayoutGrid },
   filiais: { href: "/admin/filiais", icone: Building2 },
   usuarios: { href: "/admin/usuarios", icone: UserCog },
-  precos: { href: "/admin/precos", icone: Tag },
+  // T-522 · 2: o cartão "Extras" abre a tela de extras; a rota nova é da F2 (até lá, a tela antiga).
+  extras: { href: "/admin/precos", icone: Tag },
   modelos_contrato: { href: "/admin/contratos", icone: FileText },
   integracoes: { href: "/admin/integracoes", icone: Plug },
   notificacoes: { href: "/admin/notificacoes", icone: Bell },

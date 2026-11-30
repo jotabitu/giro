@@ -43,7 +43,7 @@ from .models import (
     StatusLinha,
     TipoImportacao,
 )
-from .selectors import SEM_CATEGORIA, faltam_categorias, valores
+from .selectors import valores
 
 S = StatusImportacao
 L = StatusLinha
@@ -107,11 +107,6 @@ def _apagar_arquivo(importacao: Importacao) -> None:
 # --- Envio ---
 
 
-def sem_categoria() -> ErroDeRegra:
-    """IMP-08: sem categoria ativa para a filial, a importação de veículos não começa."""
-    return ErroDeRegra("sem_categoria", SEM_CATEGORIA)
-
-
 def _filial_padrao(tipo: str, filial_id: int | None) -> Filial | None:
     """IMP-08: uma filial por planilha. Com uma filial ativa só, ela, sem pergunta; com mais de
     uma, a escolhida no envio. Clientes não têm filial."""
@@ -128,8 +123,6 @@ def _filial_padrao(tipo: str, filial_id: int | None) -> Filial | None:
         if len(ativas) > 1:
             raise ErroDeValidacao({"filial_id": ["Escolha a filial dos veículos."]})
         escolhida = ativas[0]
-    if not linhas.categorias_da_filial(escolhida.pk):
-        raise sem_categoria()
     return escolhida
 
 
@@ -282,41 +275,39 @@ def _repetida_no_banco(linha: LinhaImportacao) -> linhas.Repetida:
     return repetida
 
 
-# --- Categoria de cada modelo (IMP-08) ---
+# --- Veículo de cada modelo (IMP-08) ---
 
 
 def _segue_o_modelo(dados: dict[str, Any]) -> bool:
-    return dados.get(linhas.CATEGORIA_PROPRIA) != "1"
+    return dados.get(linhas.TIPO_PROPRIO) != "1"
 
 
 def _chave(dados: dict[str, Any]) -> str:
     return linhas.chave_do_modelo(str(dados.get("marca", "")), str(dados.get("modelo", "")))
 
 
-def categoria_do_modelo(importacao: Importacao, chave: str, exceto: int) -> str:
-    """A categoria escolhida para o modelo: a das linhas dele que seguem o modelo, inclusive as
-    já importadas. Vazia quando o modelo ainda não tem categoria."""
+def tipo_do_modelo(importacao: Importacao, chave: str, exceto: int) -> str:
+    """O veículo escolhido para o modelo: o das linhas dele que seguem o modelo, inclusive as
+    já importadas. Vazio quando o modelo ainda não tem escolha (a linha fica em Moto)."""
     for item in importacao.itens.exclude(status=L.IGNORADA).exclude(pk=exceto).order_by("numero"):
         if _segue_o_modelo(item.dados) and _chave(item.dados) == chave:
-            escolhida = str(item.dados.get(linhas.CATEGORIA, ""))
-            if escolhida:
-                return escolhida
+            escolhido = str(item.dados.get(linhas.TIPO, ""))
+            if linhas.tipo_valido(escolhido):
+                return escolhido
     return ""
 
 
-def _oferecida(importacao: Importacao, categoria_id: Any) -> str:
-    oferecidas = {str(c.pk) for c in linhas.categorias_da_filial(importacao.filial_padrao_id)}
-    if str(categoria_id) not in oferecidas:
-        raise ErroDeValidacao({"categoria_id": ["Escolha uma categoria da lista."]})
-    return str(categoria_id)
+def _tipo_valido(tipo: Any) -> str:
+    if not linhas.tipo_valido(tipo):
+        raise ErroDeValidacao({"tipo_veiculo": ["Escolha moto ou carro."]})
+    return str(tipo)
 
 
-def escolher_categorias(importacao: Importacao, modelos: list[dict[str, Any]]) -> Importacao:
-    """POST .../categorias/: a categoria de cada modelo vale para as linhas dele que seguem o
-    modelo (as exceções de "Corrigir aqui" ficam como estão). Só as categorias que a filial da
-    importação oferece (FIL-04)."""
+def escolher_tipos(importacao: Importacao, modelos: list[dict[str, Any]]) -> Importacao:
+    """POST .../tipos/: o veículo (moto ou carro) de cada modelo vale para as linhas dele que
+    seguem o modelo (as exceções de "Corrigir aqui" ficam como estão)."""
     if importacao.tipo != TipoImportacao.VEICULOS:
-        raise ErroDeRegra("so_veiculos", "Só a importação de veículos tem categoria.")
+        raise ErroDeRegra("so_veiculos", "Só a importação de veículos escolhe o veículo.")
     with transaction.atomic():
         travada = _travar(importacao)
         if travada.status not in ABERTAS:
@@ -326,39 +317,39 @@ def escolher_categorias(importacao: Importacao, modelos: list[dict[str, Any]]) -
                 {"status": travada.status},
             )
         escolhas = {
-            linhas.chave_do_modelo(m["marca"], m["modelo"]): _oferecida(travada, m["categoria_id"])
+            linhas.chave_do_modelo(m["marca"], m["modelo"]): _tipo_valido(m["tipo_veiculo"])
             for m in modelos
         }
         mudadas = []
         for item in travada.itens.filter(status__in=(*A_GRAVAR, L.COM_ERRO)):
-            categoria = escolhas.get(_chave(item.dados))
-            if categoria and _segue_o_modelo(item.dados):
-                item.dados = {**item.dados, linhas.CATEGORIA: categoria}
+            tipo = escolhas.get(_chave(item.dados))
+            if tipo and _segue_o_modelo(item.dados):
+                item.dados = {**item.dados, linhas.TIPO: tipo}
                 mudadas.append(item)
         LinhaImportacao.objects.bulk_update(mudadas, ["dados"], batch_size=500)
     importacao.refresh_from_db()
     return importacao
 
 
-def _categoria_na_correcao(
+def _tipo_na_correcao(
     importacao: Importacao,
     linha: LinhaImportacao,
     atuais: dict[str, str],
-    categoria_id: int | None,
-    mudar_categoria: bool,
+    tipo_veiculo: str | None,
+    mudar_tipo: bool,
 ) -> dict[str, str]:
-    """A exceção da linha (`categoria_id`) ou a categoria do modelo dela, que pode ter mudado
+    """A exceção da linha (`tipo_veiculo`) ou o veículo do modelo dela, que pode ter mudado
     com a correção da marca ou do modelo."""
     campos = {c: t for c, t in atuais.items() if c not in linhas.INTERNAS}
-    propria = categoria_id is not None if mudar_categoria else not _segue_o_modelo(linha.dados)
-    if propria:
-        escolhida = categoria_id if mudar_categoria else linha.dados.get(linhas.CATEGORIA)
-        campos[linhas.CATEGORIA] = _oferecida(importacao, escolhida)
-        campos[linhas.CATEGORIA_PROPRIA] = "1"
+    proprio = tipo_veiculo is not None if mudar_tipo else not _segue_o_modelo(linha.dados)
+    if proprio:
+        escolhido = tipo_veiculo if mudar_tipo else linha.dados.get(linhas.TIPO)
+        campos[linhas.TIPO] = _tipo_valido(escolhido)
+        campos[linhas.TIPO_PROPRIO] = "1"
         return campos
-    do_modelo = categoria_do_modelo(importacao, _chave(campos), exceto=linha.pk)
+    do_modelo = tipo_do_modelo(importacao, _chave(campos), exceto=linha.pk)
     if do_modelo:
-        campos[linhas.CATEGORIA] = do_modelo
+        campos[linhas.TIPO] = do_modelo
     return campos
 
 
@@ -366,14 +357,14 @@ def corrigir(
     importacao: Importacao,
     numero: int,
     dados: dict[str, Any],
-    categoria_id: int | None = None,
+    tipo_veiculo: str | None = None,
     *,
-    mudar_categoria: bool = False,
+    mudar_tipo: bool = False,
 ) -> LinhaImportacao:
     """ "Corrigir aqui": junta os campos corrigidos e revalida a linha na hora. Em veículos,
-    com `mudar_categoria`, `categoria_id` põe a linha numa categoria só dela (exceção do
-    modelo) e `None` a faz voltar a seguir o modelo. A linha que segue o modelo fica com a
-    categoria que o modelo tem; o modelo novo, só na correção, espera a escolha (IMP-08)."""
+    com `mudar_tipo`, `tipo_veiculo` dá à linha um veículo só dela (exceção do modelo) e
+    `None` a faz voltar a seguir o modelo. A linha que segue o modelo fica com o veículo que o
+    modelo tem; o modelo novo, só na correção, começa em Moto (IMP-08)."""
     conhecidas = {coluna.nome for coluna in planilha.COLUNAS[importacao.tipo]}
     with transaction.atomic():
         travada = _travar(importacao)
@@ -390,7 +381,7 @@ def corrigir(
             atuais[coluna] = texto
         atuais = {coluna: texto for coluna, texto in atuais.items() if texto}
         if travada.tipo == TipoImportacao.VEICULOS:
-            atuais = _categoria_na_correcao(travada, linha, atuais, categoria_id, mudar_categoria)
+            atuais = _tipo_na_correcao(travada, linha, atuais, tipo_veiculo, mudar_tipo)
         contexto = linhas.Contexto.carregar(travada.filial_padrao_id)
         resultado = linhas.validar(
             travada.tipo, atuais, contexto, _repetida_no_banco(linha), longas=longas
@@ -434,8 +425,6 @@ def importar(importacao: Importacao) -> Importacao:
         travada = _travar(importacao)
         if travada.status in ABERTAS and not travada.itens.filter(status__in=A_GRAVAR).exists():
             raise nada_para_importar()
-        if travada.status in ABERTAS and faltam_categorias(travada):
-            raise ErroDeRegra("categoria_do_modelo", "Escolha a categoria de cada modelo.")
         estados.transicionar(travada, S.IMPORTANDO, acao="importacao.importar", regra="IMP-03")
         _agendar("importacao_importar", travada)
     importacao.refresh_from_db()
@@ -485,12 +474,6 @@ def gravar(importacao_id: int) -> None:
                 linha.status, linha.erros = L.ACIMA_DO_LIMITE, []
             elif convertida.erros:
                 linha.status, linha.erros = L.COM_ERRO, convertida.erros
-            elif tipo == TipoImportacao.VEICULOS and "categoria_id" not in convertida.dados:
-                # A categoria escolhida foi desativada no meio do caminho (IMP-08).
-                linha.status = L.COM_ERRO
-                linha.erros = [
-                    linhas.erro("categoria", "A categoria escolhida está inativa. Escolha outra")
-                ]
             else:
                 try:
                     with transaction.atomic():
