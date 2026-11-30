@@ -1,6 +1,6 @@
 # Plataforma
 
-**Dono:** arquiteto · **Versão:** 15 out 2026 (T-236, empresa apagada e compra de quem já foi cliente; T-201, andamento do assistente; T-193; T-183; T-055; T-030) · **App:** `plataforma` (+ `contas` no schema `public`, ADR 0008) · **Regras:** PLT-01, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-14, PLT-16, AUD-08, IMP-01, IMP-05 · **Telas:** Plat-Login, Plat-Empresas, Plat-Empresa-Detalhe, Plat-Planos, Plat-Equipe, Admin-Assinatura, a moldura do assistente (`Onboarding-*`)
+**Dono:** arquiteto · **Versão:** 30 nov 2026 (T-522 B2: sem o passo e a etapa Preços, ADR 0043; T-236, empresa apagada e compra de quem já foi cliente; T-201, andamento do assistente; T-193; T-183; T-055; T-030) · **App:** `plataforma` (+ `contas` no schema `public`, ADR 0008) · **Regras:** PLT-01, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-14, PLT-16, AUD-08, IMP-01, IMP-05 · **Telas:** Plat-Login, Plat-Empresas, Plat-Empresa-Detalhe, Plat-Planos, Plat-Equipe, Admin-Assinatura, a moldura do assistente (`Onboarding-*`)
 
 Convenções gerais em `docs/api/README.md`. Modelo em `docs/decisoes/modelo-de-dados.md` (itens 1 a 5 e apoio do public).
 
@@ -183,7 +183,7 @@ Funções: todas.
     "usuarios": { "usado": 5,  "limite": 10,  "aviso": false }
   },
   "implantacao": {
-    "etapa_funil": "precos", "concluidos": 6, "total": 10,
+    "etapa_funil": "dados", "concluidos": 5, "total": 9,
     "passos": [ { "passo": "conta", "rotulo": "Conta e acesso", "concluido_em": "2026-10-07" },
                 { "passo": "contrato", "rotulo": "Contrato", "concluido_em": null, "observacao": null },
                 { "passo": "equipe", "rotulo": "Equipe", "concluido_em": "2026-10-07", "observacao": "4 convites" } ]
@@ -197,12 +197,13 @@ Funções: todas.
 ```
 - `contagens` (conferido na T-055 com a T-010): `em_teste` e `ativa` contam o **status** da empresa; `com_problema` e `saindo` contam a **aba da situação** da tabela acima. Por isso uma empresa em teste com implantação parada conta em `em_teste` e em `com_problema`. `pagantes` = todas menos as `em_teste` (148 = 125 + 23). O filtro `?situacao=` segue a mesma regra de cada chave.
 - `fatura_atrasada` sai com os dias da fatura atrasada mais antiga ("Fatura 12 dias atrasada") quando as faturas existirem (T-184); antes, "Fatura atrasada", sem os dias.
-- `implantacao_parada` conta os 3 dias desde que a empresa chegou à etapa atual do funil (`IMP-05`); o rótulo "Parada no passo N" usa o primeiro dos 10 passos ainda aberto.
+- `implantacao_parada` conta os 3 dias desde que a empresa chegou à etapa atual do funil (`IMP-05`); o rótulo "Parada no passo N" usa o primeiro dos 9 passos ainda aberto.
 - `teste.fim` e o vencimento da 1ª fatura seguem `PLT-01`: teste de 07 a 21 out, 1ª fatura vence em 22 out (dia seguinte ao fim). `dias_restantes` = `teste.fim` − hoje (em 07 out: 14).
 - **Empresa apagada** (T-236): `razao_social`, `nome_exibicao`, `responsavel` e `implantacao` vêm `null`; `uso` `null`; `cnpj`, plano, ciclo, preço, datas, `cidade` e `uf` continuam; `faturas_recentes` continua (as faturas ficam, com o tomador). `acoes` com tudo `false`.
 - `ja_foi_cliente` (`PLT-16`): `null`, ou `{ "empresa_id": 12, "apagada_em": "2027-01-20" }` quando a empresa nasceu da compra de um CNPJ já apagado (`Empresa.empresa_anterior`, a apagada mais recente com o mesmo CNPJ). A tela diz "Já foi cliente" com a data.
 - `acoes` já combina a função de quem pede com o estado da empresa; o frontend mostra só o que vier `true`.
-- Passos da implantação, nesta ordem: `conta`, `marca`, `filial`, `ramo`, `precos`, `contrato`, `recebimentos`, `importar`, `equipe`, `primeira_locacao`. `etapa_funil` é a etapa do funil de `IMP-05` (`conta`, `marca`, `filial`, `precos`, `dados`, `primeira_locacao`, `concluida`): a primeira etapa do funil cujo passo ainda não foi concluído, com `dados` = passo `importar`. Os passos `ramo`, `contrato`, `recebimentos` e `equipe` contam em `concluidos`, mas não movem o funil.
+- Passos da implantação, nesta ordem: `conta`, `marca`, `filial`, `ramo`, `contrato`, `recebimentos`, `importar`, `equipe`, `primeira_locacao` (9). `etapa_funil` é a etapa do funil de `IMP-05` (`conta`, `marca`, `filial`, `dados`, `primeira_locacao`, `concluida`): a primeira etapa do funil cujo passo ainda não foi concluído, com `dados` = passo `importar`. Os passos `ramo`, `contrato`, `recebimentos` e `equipe` contam em `concluidos`, mas não movem o funil.
+- **O passo e a etapa Preços saíram** (T-522, ADR 0043, `IMP-05`): o preço é de cada veículo. A migração `plataforma 0017_funil_sem_precos` passa a empresa que estava parada em `precos` para a etapa que o cálculo dá sem ele, com `etapa_implantacao_desde` na hora da migração (ela não cai em "precisam de ajuda" por um passo que não fez). O `"precos"` já marcado em `UsoEmpresa.passos_implantacao` fica guardado e não conta em `concluidos`, `total`, `passos` nem no funil; `registrar_passo_implantacao("precos")` levanta `ValueError`.
 - `faturas_recentes`: as 5 faturas mais novas da empresa (`FaturaAssinatura`, T-184), da mais nova para a mais antiga; vazio até a T-184.
 - Na fase 1, `acoes` vem com tudo `false` (as ações são da fase 2) e `chamados_abertos` vem 0 (suporte é da fase 2). O exemplo acima mostra a fase 2.
 
@@ -325,50 +326,50 @@ Caso do seed: Moto Rápida → 86 de 150, 1 de 3, 5 de 10, nenhum `aviso` (`PLT-
 ### GET /api/implantacao/ · andamento do assistente (T-201)
 Perfis: administrador e token de suporte (só leitura); os demais, 403 `{ "codigo": "permissao" }`. As rotas `/implantacao/*` do frontend são só do administrador. Lido do `public` (`UsoEmpresa.passos_implantacao`) por `plataforma.selectors.andamento_do_assistente(empresa)`, como o `GET /api/assinatura/`. Decisão da T-190 (proposta 9, T-172): a moldura do assistente marca os passos feitos pelo que a API manda, e não por conta própria.
 
-200 (empresa no Profissional com 6 dos 10 passos da implantação, o exemplo da faixa de `Configurações`):
+200 (empresa no Profissional com 5 dos 9 passos da implantação, o exemplo da faixa de `Configurações`):
 ```json
 {
   "concluida": false,
-  "total": 8,
-  "feitos": 5,
+  "total": 7,
+  "feitos": 4,
   "proximo": "contrato",
   "passos": [
     { "passo": "marca",        "numero": 1, "rotulo": "Empresa e marca",     "feito": true,  "feito_em": "2026-10-07" },
     { "passo": "filial",       "numero": 2, "rotulo": "Primeira filial",     "feito": true,  "feito_em": "2026-10-07" },
     { "passo": "ramo",         "numero": 3, "rotulo": "O que a empresa faz", "feito": true,  "feito_em": "2026-10-07" },
-    { "passo": "precos",       "numero": 4, "rotulo": "Tabela de preços",    "feito": true,  "feito_em": "2026-10-07" },
-    { "passo": "contrato",     "numero": 5, "rotulo": "Modelo de contrato",  "feito": false, "feito_em": null },
-    { "passo": "recebimentos", "numero": 6, "rotulo": "Recebimentos",        "feito": false, "feito_em": null },
-    { "passo": "importar",     "numero": 7, "rotulo": "Importar dados",      "feito": false, "feito_em": null },
-    { "passo": "equipe",       "numero": 8, "rotulo": "Convidar equipe",     "feito": true,  "feito_em": "2026-10-07" }
+    { "passo": "contrato",     "numero": 4, "rotulo": "Modelo de contrato",  "feito": false, "feito_em": null },
+    { "passo": "recebimentos", "numero": 5, "rotulo": "Recebimentos",        "feito": false, "feito_em": null },
+    { "passo": "importar",     "numero": 6, "rotulo": "Importar dados",      "feito": false, "feito_em": null },
+    { "passo": "equipe",       "numero": 7, "rotulo": "Convidar equipe",     "feito": true,  "feito_em": "2026-10-07" }
   ]
 }
 ```
-- **Os passos do assistente** são os 10 passos da implantação (acima, "Passos da implantação") menos `conta` (feito na compra, antes do assistente) e `primeira_locacao` (feita fora dele, na nova locação): 8 passos, nesta ordem, com os rótulos da tela (diferentes dos rótulos do painel da plataforma em `contrato` e `equipe`). No Essencial (sem `recebimento_parceiro`, `PLT-12`), `recebimentos` sai: 7 passos, e `importar` é o 6 ("Passo 6 de 7"). Passo `recebimentos` guardado continua guardado e volta ao subir de plano.
+- **Os passos do assistente** são os 9 passos da implantação (acima, "Passos da implantação") menos `conta` (feito na compra, antes do assistente) e `primeira_locacao` (feita fora dele, na nova locação): 7 passos, nesta ordem, com os rótulos da tela (diferentes dos rótulos do painel da plataforma em `contrato` e `equipe`). No Essencial (sem `recebimento_parceiro`, `PLT-12`), `recebimentos` sai: 6 passos, e `importar` é o 5 ("Passo 5 de 6"). O passo `precos` ("Tabela de preços", `Onboarding-Precos`) saiu na T-522. Passo `recebimentos` guardado continua guardado e volta ao subir de plano.
 - `numero` e `total` são o "Passo N de M" da tela; a tela acha o próprio passo pela chave e não conta nada. `feito_em` é a data, em `America/Sao_Paulo`, em que o passo foi marcado.
 - `feito` vem de `registrar_passo_implantacao` (cada contrato diz qual ação marca o seu passo: `empresas.md` a marca, `filiais.md` a filial, `importacao.md` o importar, e assim por diante). Pular ("Pular por agora", "Cadastrar um por um depois") e "Salvar e sair" **não** marcam passo: o passo continua `feito: false` e o assistente só navega. Não há rota de pular. Isso fecha o ponto que `empresas.md` deixava para "o contrato do assistente".
 - `proximo`: o primeiro passo do assistente ainda não feito, na ordem; `null` quando todos estão feitos.
 - `concluida` = `IMP-01` (passo `primeira_locacao` marcado). Com `true`, a tela inicial deixa de ser a de implantação (`contas.md`, `inicio.variante`); o assistente continua abrindo para quem quiser terminar um passo.
-- Contagens diferentes de propósito: aqui conta o assistente (5 de 8); a faixa de `Configurações` e o painel da plataforma contam os 10 passos da implantação (6 de 10). A tela não mostra os dois lado a lado (T-200).
+- Contagens diferentes de propósito: aqui conta o assistente (4 de 7); a faixa de `Configurações` e o painel da plataforma contam os 9 passos da implantação (5 de 9). A tela não mostra os dois lado a lado (T-200).
 - O botão "Continuar implantação" da `Configurações` (`configuracoes.md`, `acao`) leva ao `proximo` daqui desde a casca do assistente (T-335): `acao.passo` é o `proximo`, inclusive para passo ainda sem tela (T-340).
-- Teste (T-202): `test_imp_05_andamento_do_assistente` (o exemplo acima dá 5 de 8 com `proximo: "contrato"`; no Essencial, 7 passos sem `recebimentos`; pular não marca; vendedor 403; token de suporte 200).
+- Teste (T-202): `test_imp_05_andamento_do_assistente` (o exemplo acima dá 4 de 7 com `proximo: "contrato"`; no Essencial, 6 passos sem `recebimentos`; pular não marca; vendedor 403; token de suporte 200).
 
 ### Quando cada passo conta como feito (`IMP-07`, T-358)
 
-`registrar_passo_implantacao` é idempotente, e o passo feito continua feito: desfazer depois não desmarca. Por exemplo, inativar a categoria ou cancelar o convite (`IMP-07`). Vale tanto no assistente quanto na tela de Configurações que faz a mesma coisa.
+`registrar_passo_implantacao` é idempotente, e o passo feito continua feito: desfazer depois não desmarca. Por exemplo, cancelar o convite (`IMP-07`). Vale tanto no assistente quanto na tela de Configurações que faz a mesma coisa.
 
 | Passo | O que marca | Onde marca | Situação no código |
 | --- | --- | --- | --- |
 | `marca` | "Continuar" do passo, que grava a marca | `PATCH /api/marca/` (`empresas.md`) | já existe |
 | `filial` | a criação da filial matriz | `POST /api/filiais/` (`filiais.md`). A primeira filial nasce sempre matriz | marca só quando a filial nasce matriz (T-366) |
 | `ramo` | gravar o ramo | `PUT /api/ramo/` (`empresas.md`) | já existe |
-| `precos` | a primeira categoria ativa com preço vigente (diária, semanal ou mensal maior que zero), da empresa ou de uma filial (`LOC-01`, `FIL-04`) | `POST /api/categorias/` com `preco`, `POST /api/categorias/{id}/precos/` e `PUT .../precos/{vigente_desde}/` (`veiculos.md`): marca quando o preço gravado já vale hoje (`vigente_desde` ≤ hoje) | feito na T-366. Se a categoria só tem preço agendado para o futuro, o passo fica aberto até a data. Na data, a primeira leitura de `GET /api/implantacao/` ou de `GET /api/configuracoes/` confere (`veiculos.selectors.tem_preco_vigente()`) e marca. Não há tarefa agendada para isso |
 | `contrato` | o primeiro modelo de contrato de locação publicado (`IMP-04`) | `POST /api/contratos/modelos/{id}/publicar/` (`contratos.md`) | já existe |
 | `recebimentos` | a subconta **aprovada** pelo parceiro (`FIN-04`), só com `recebimento_parceiro` (`PLT-12`) | transição `pendente → aprovada` da `ContaPagamento` (abaixo, "Recebimentos da empresa") | feito na T-366: marca na transição para `aprovada`, em `atualizar_recebimentos`; `conectar_recebimentos` não marca mais |
 | `importar` | concluir uma importação | `importacao.md` | já existe. "Cadastrar um por um depois" é pular |
 | `equipe` | o primeiro convite enviado, mesmo sem aceite (`USR-01`) | `POST /api/usuarios/convites/` (`contas.md`) | feito na T-366. O convite do administrador da compra (`criar_empresa`) não conta: ele é o passo `conta` |
 
-Testes: `test_imp_07_precos_marca_com_preco_vigente`, `test_imp_07_precos_agendado_marca_na_data`, `test_imp_07_equipe_marca_no_primeiro_convite`, `test_imp_07_recebimentos_so_com_a_subconta_aprovada`, `test_imp_07_filial_marca_na_matriz` e `test_imp_07_desfazer_nao_desmarca`.
+O passo `precos` e a conferência dele na leitura (o preço agendado que chegava à data) saíram na T-522 (ADR 0043): nenhum app registra conferência de passo hoje.
+
+Testes: `test_imp_07_sem_passo_precos`, `test_imp_07_equipe_marca_no_primeiro_convite`, `test_imp_07_recebimentos_so_com_a_subconta_aprovada`, `test_imp_07_filial_marca_na_matriz` e `test_imp_07_desfazer_nao_desmarca`.
 
 ### Rotas de cada passo do assistente (T-358)
 
@@ -380,7 +381,6 @@ O assistente (`/implantacao/[passo]`) não tem rotas próprias além do `GET /ap
 | Passo (tela) | Lê | Grava | Observação |
 | --- | --- | --- | --- |
 | Primeira filial (`Onboarding-Filial`) | `GET /api/filiais/` (se já há matriz, o passo já está feito e mostra a matriz) | `POST /api/filiais/` com `matriz: true` (campos da Nova filial, `filiais.md`) | O aviso do endereço da nota (`PLT-15`) já está em `filiais.md`. Limite do plano: 422 `PLT-03` |
-| Tabela de preços (`Onboarding-Precos`) | `GET /api/categorias/` | `POST /api/categorias/` com o primeiro `preco`; para mudar o preço, `POST /api/categorias/{id}/precos/` | São as mesmas rotas da tela `Precos` (`/admin/precos`). O passo mostra só categorias e preço; extras e planos especiais ficam na tela `Precos` |
 | Modelo de contrato (`Onboarding-Contrato`) | `GET /api/contratos/modelos-prontos/` e `GET /api/contratos/modelos/` | `POST /api/contratos/modelos/` `{ nome, a_partir_de }`, depois `POST /api/contratos/modelos/{id}/publicar/` | A prévia usa `POST .../previa/`. Editar o texto é na tela `Modelos de contrato` |
 | Recebimentos (`Onboarding-Recebimentos`) | `GET /api/recebimentos/` | `POST /api/recebimentos/` | Abaixo. Não aparece no Essencial |
 | Convidar equipe (`Onboarding-Equipe`) | `GET /api/usuarios/?situacao=convites` e `GET /api/filiais/` | `POST /api/usuarios/convites/`, um por pessoa | Limite do plano: 422 `PLT-03`; e-mail em uso: 409 |
@@ -467,7 +467,7 @@ O conjunto da empresa é `recursos_da_empresa()`: os `recursos` do plano atual, 
 
 | Recurso | Rotas |
 | --- | --- |
-| `locacoes_vistoria` | `/api/locacoes/...`, `/api/planos-especiais/...`, `/api/vistorias/...` (inclusive agenda e avarias), `/api/devolucoes/...`. Ficam abertas (núcleo, `veiculos`): `/api/categorias/...`, `/api/extras/...`, preços |
+| `locacoes_vistoria` | `/api/locacoes/...`, `/api/vistorias/...` (inclusive agenda e avarias), `/api/devolucoes/...`. Ficam abertas (núcleo, `veiculos`): `/api/extras/...` e os preços do veículo. `/api/planos-especiais/...`, `/api/planos-compra/...` e `/api/categorias/...` saíram na T-522 |
 | `contas_receber` | nenhuma rota fecha no MVP (todos os planos têm): `/api/financeiro/contas-receber/...`, `/api/financeiro/caixas/...`, devoluções ao cliente |
 | `contrato_digital` | nenhuma rota fecha (todos os planos têm) |
 | `vendas_comissoes` | `/api/vendas/...` (fase 2), `/api/financeiro/comissoes/...` (fase 2) |
@@ -480,7 +480,7 @@ O conjunto da empresa é `recursos_da_empresa()`: os `recursos` do plano atual, 
 
 Rotas que ainda não existem entram na tabela com o contrato do módulo delas; quem escreve o contrato diz o recurso.
 
-**Implantação.** Sem `recebimento_parceiro`, o passo `recebimentos` sai da lista de `PASSOS_IMPLANTACAO` da empresa: no Essencial são 9 passos, e `concluidos`, `total` e `faltam` (`configuracoes.md`, `GET /api/plataforma/empresas/{id}/`) contam 9. Passo `recebimentos` já marcado continua guardado e volta a contar ao subir de plano.
+**Implantação.** Sem `recebimento_parceiro`, o passo `recebimentos` sai da lista de `PASSOS_IMPLANTACAO` da empresa: no Essencial são 8 passos, e `concluidos`, `total` e `faltam` (`configuracoes.md`, `GET /api/plataforma/empresas/{id}/`) contam 8. Passo `recebimentos` já marcado continua guardado e volta a contar ao subir de plano.
 
 **Downgrade.** O que está aberto nos módulos que saem recusa o downgrade (`assinatura.md`, 422 `PLT-04` com `detalhes.abertos`; grupos na ADR 0024, item 7), e também a atividade que o plano novo não aceita (`detalhes.atividade`: quem só vende não vai para o Essencial, ADR 0024, item 10). O painel da plataforma (`mudar-plano`, fase 2) usa o mesmo serviço e a mesma recusa.
 

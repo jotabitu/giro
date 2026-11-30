@@ -1012,231 +1012,6 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/categorias/:
-    get:
-      operationId: categorias_list
-      summary: Categorias e preços vigentes (LOC-01)
-      parameters:
-      - in: query
-        name: ativo
-        schema:
-          type: string
-          enum:
-          - 'false'
-          - 'true'
-      - in: query
-        name: filial
-        schema:
-          type: integer
-      - in: query
-        name: tipo_veiculo
-        schema:
-          type: string
-          enum:
-          - carro
-          - moto
-      tags:
-      - categorias
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ListaDeCategorias'
-          description: ''
-    post:
-      operationId: categorias_create
-      summary: Nova categoria (LOC-01)
-      tags:
-      - categorias
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CategoriaEntrada'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/CategoriaEntrada'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/CategoriaEntrada'
-        required: true
-      security:
-      - jwtAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Categoria'
-          description: ''
-  /api/categorias/{id}/:
-    patch:
-      operationId: categorias_partial_update
-      summary: Editar categoria
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - categorias
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedCategoriaEdicao'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedCategoriaEdicao'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedCategoriaEdicao'
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Categoria'
-          description: ''
-  /api/categorias/{id}/desativar/:
-    post:
-      operationId: categorias_desativar_create
-      summary: Desativar categoria
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - categorias
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Categoria'
-          description: ''
-  /api/categorias/{id}/precos/:
-    get:
-      operationId: categorias_precos_list
-      summary: Histórico de preços da categoria (LOC-15)
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - categorias
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ListaDePrecos'
-          description: ''
-    post:
-      operationId: categorias_precos_create
-      summary: Novo preço (LOC-15)
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - categorias
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NovoPreco'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/NovoPreco'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/NovoPreco'
-        required: true
-      security:
-      - jwtAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PrecoCriado'
-          description: ''
-  /api/categorias/{id}/precos/{vigente_desde}/:
-    put:
-      operationId: categorias_precos_update
-      summary: Trocar preço agendado (LOC-15)
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      - in: path
-        name: vigente_desde
-        schema:
-          type: string
-        required: true
-      tags:
-      - categorias
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PrecoEntrada'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PrecoEntrada'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PrecoEntrada'
-        required: true
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PrecoCriado'
-          description: ''
-  /api/categorias/{id}/reativar/:
-    post:
-      operationId: categorias_reativar_create
-      summary: Reativar categoria
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - categorias
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Categoria'
-          description: ''
   /api/clientes/:
     get:
       operationId: clientes_list
@@ -3613,39 +3388,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Importacao'
           description: ''
-  /api/importacoes/{id}/categorias/:
-    post:
-      operationId: importacoes_categorias_create
-      summary: Categoria de cada modelo (IMP-08)
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - importacoes
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/EscolhaDeCategorias'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/EscolhaDeCategorias'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/EscolhaDeCategorias'
-        required: true
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Importacao'
-          description: ''
   /api/importacoes/{id}/importar/:
     post:
       operationId: importacoes_importar_create
@@ -3759,6 +3501,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Linha'
+          description: ''
+  /api/importacoes/{id}/tipos/:
+    post:
+      operationId: importacoes_tipos_create
+      summary: Veículo de cada modelo (IMP-08)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - importacoes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EscolhaDeTipos'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EscolhaDeTipos'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EscolhaDeTipos'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Importacao'
           description: ''
   /api/importacoes/modelo/:
     get:
@@ -5103,203 +4878,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/InicioDoPainel'
           description: ''
-  /api/planos-compra/:
-    get:
-      operationId: planos_compra_retrieve
-      summary: Planos de compra (LOC-16)
-      parameters:
-      - in: query
-        name: ativo
-        schema:
-          type: string
-          enum:
-          - 'false'
-          - 'true'
-      - in: query
-        name: categoria
-        schema:
-          type: integer
-      tags:
-      - planos-compra
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ListaDePlanosCompra'
-          description: ''
-    post:
-      operationId: planos_compra_create
-      summary: 'Criar plano de compra: 410, o plano é de cada veículo (VEI-16, ADR
-        0041)'
-      tags:
-      - planos-compra
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PlanoCompraEntrada'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PlanoCompraEntrada'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PlanoCompraEntrada'
-        required: true
-      security:
-      - jwtAuth: []
-      responses:
-        '410':
-          description: Os planos agora são de cada veículo (ADR 0041)
-  /api/planos-compra/{id}/:
-    patch:
-      operationId: planos_compra_partial_update
-      summary: 'Editar plano de compra: 410, o plano é de cada veículo (VEI-16, ADR
-        0041)'
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - planos-compra
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedPlanoCompraEntrada'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedPlanoCompraEntrada'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedPlanoCompraEntrada'
-      security:
-      - jwtAuth: []
-      responses:
-        '410':
-          description: Os planos agora são de cada veículo (ADR 0041)
-  /api/planos-compra/{id}/desativar/:
-    post:
-      operationId: planos_compra_desativar_create
-      summary: Desativar plano
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - planos-compra
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PlanoCompra'
-          description: ''
-  /api/planos-especiais/:
-    get:
-      operationId: planos_especiais_retrieve
-      summary: Planos especiais (LOC-01)
-      parameters:
-      - in: query
-        name: ativo
-        schema:
-          type: string
-          enum:
-          - 'false'
-          - todos
-          - 'true'
-      tags:
-      - planos-especiais
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ListaDePlanosEspeciais'
-          description: ''
-    post:
-      operationId: planos_especiais_create
-      summary: 'Criar plano especial: 410, o plano é de cada veículo (VEI-12, ADR
-        0041)'
-      tags:
-      - planos-especiais
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PlanoEspecialEntrada'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PlanoEspecialEntrada'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PlanoEspecialEntrada'
-        required: true
-      security:
-      - jwtAuth: []
-      responses:
-        '410':
-          description: Os planos agora são de cada veículo (ADR 0041)
-  /api/planos-especiais/{id}/:
-    patch:
-      operationId: planos_especiais_partial_update
-      summary: 'Editar plano especial: 410, o plano é de cada veículo (VEI-12, ADR
-        0041)'
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - planos-especiais
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedPlanoEspecialEntrada'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedPlanoEspecialEntrada'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedPlanoEspecialEntrada'
-      security:
-      - jwtAuth: []
-      responses:
-        '410':
-          description: Os planos agora são de cada veículo (ADR 0041)
-  /api/planos-especiais/{id}/desativar/:
-    post:
-      operationId: planos_especiais_desativar_create
-      summary: Desativar plano
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - planos-especiais
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PlanoEspecial'
-          description: ''
   /api/plataforma/ambiente/:
     get:
       operationId: plataforma_ambiente_retrieve
@@ -5693,21 +5271,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListaDePlanos'
-          description: ''
-  /api/precos/historico/:
-    get:
-      operationId: precos_historico_retrieve
-      summary: Mudanças de preço da empresa
-      tags:
-      - precos
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ListaDeMudancasDePreco'
           description: ''
   /api/publico/assinaturas/assinar/:
     post:
@@ -9094,7 +8657,7 @@ components:
           description: 'IMP-01: passo `primeira_locacao` marcado.'
         total:
           type: integer
-          description: 8 passos; 7 sem `recebimentos` (PLT-12).
+          description: 7 passos; 6 sem `recebimentos` (PLT-12).
         feitos:
           type: integer
         proximo:
@@ -10030,7 +9593,7 @@ components:
       - ramo
       - filiais
       - usuarios
-      - precos
+      - extras
       - modelos_contrato
       - integracoes
       - notificacoes
@@ -10044,7 +9607,7 @@ components:
         * `ramo` - ramo
         * `filiais` - filiais
         * `usuarios` - usuarios
-        * `precos` - precos
+        * `extras` - extras
         * `modelos_contrato` - modelos_contrato
         * `integracoes` - integracoes
         * `notificacoes` - notificacoes
@@ -10064,41 +9627,6 @@ components:
       required:
       - planos
       - teste
-    Categoria:
-      type: object
-      properties:
-        id:
-          type: integer
-        nome:
-          type: string
-        tipo_veiculo:
-          $ref: '#/components/schemas/TipoVeiculoEnum'
-        filial:
-          allOf:
-          - $ref: '#/components/schemas/IdNome'
-          nullable: true
-        ativo:
-          type: boolean
-        modelos_resumo:
-          type: string
-        veiculos:
-          type: integer
-        preco_vigente:
-          allOf:
-          - $ref: '#/components/schemas/PrecoComData'
-          nullable: true
-        proximo_preco:
-          allOf:
-          - $ref: '#/components/schemas/PrecoComData'
-          nullable: true
-      required:
-      - ativo
-      - filial
-      - id
-      - modelos_resumo
-      - nome
-      - tipo_veiculo
-      - veiculos
     CategoriaAuditoriaEnum:
       enum:
       - financeiro
@@ -10139,23 +9667,6 @@ components:
         * `impostos` - Impostos
         * `pessoal` - Pessoal
         * `outros` - Outros
-    CategoriaEntrada:
-      type: object
-      properties:
-        nome:
-          type: string
-          maxLength: 60
-        tipo_veiculo:
-          $ref: '#/components/schemas/TipoVeiculoEnum'
-        filial_id:
-          type: integer
-          nullable: true
-        preco:
-          $ref: '#/components/schemas/PrecoEntrada'
-      required:
-      - nome
-      - preco
-      - tipo_veiculo
     CategoriaEnum:
       enum:
       - A
@@ -10178,29 +9689,6 @@ components:
         * `AC` - AC
         * `AD` - AD
         * `AE` - AE
-    CategoriasDaImportacao:
-      type: object
-      properties:
-        pergunta:
-          type: boolean
-          description: 'Mais de uma categoria oferecida: a tela mostra a escolha por
-            modelo.'
-        opcoes:
-          type: array
-          items:
-            $ref: '#/components/schemas/OpcaoDeCategoria'
-        modelos:
-          type: array
-          items:
-            $ref: '#/components/schemas/ModeloDaImportacao'
-        falta_escolher:
-          type: boolean
-          description: 'Alguma linha a gravar sem categoria: "Importar" fica travado.'
-      required:
-      - falta_escolher
-      - modelos
-      - opcoes
-      - pergunta
     CaucaoDaTroca:
       type: object
       properties:
@@ -13274,7 +12762,7 @@ components:
       required:
       - codigo
       - rotulo
-    EscolhaDeCategorias:
+    EscolhaDeTipos:
       type: object
       properties:
         modelos:
@@ -15201,11 +14689,12 @@ components:
           - $ref: '#/components/schemas/PlanoDaImportacao'
           nullable: true
           description: Só em veículos (IMP-03); clientes não têm limite.
-        categorias:
-          allOf:
-          - $ref: '#/components/schemas/CategoriasDaImportacao'
+        tipos:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModeloDaImportacao'
           nullable: true
-          description: Só em veículos (IMP-08).
+          description: 'Só em veículos: "Veículo de cada modelo" (IMP-08).'
         aviso:
           allOf:
           - $ref: '#/components/schemas/Aviso'
@@ -15226,7 +14715,6 @@ components:
       - apagar_em
       - arquivo
       - aviso
-      - categorias
       - concluida_em
       - contagens
       - enviada_em
@@ -15236,6 +14724,7 @@ components:
       - plano
       - status
       - tipo
+      - tipos
     IndicadorDePendencias:
       type: object
       properties:
@@ -16200,11 +15689,15 @@ components:
           allOf:
           - $ref: '#/components/schemas/ObjetoDaLinha'
           nullable: true
-        categoria_id:
-          type: integer
-          nullable: true
-          description: Só em veículos (IMP-08).
-        categoria_propria:
+        tipo_veiculo:
+          allOf:
+          - $ref: '#/components/schemas/TipoVeiculoEnum'
+          description: |-
+            Só em veículos (IMP-08).
+
+            * `moto` - Moto
+            * `carro` - Carro
+        tipo_proprio:
           type: boolean
           description: A linha é exceção do modelo (IMP-08). Só em veículos.
       required:
@@ -16437,15 +15930,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AvariaAberta'
-      required:
-      - resultados
-    ListaDeCategorias:
-      type: object
-      properties:
-        resultados:
-          type: array
-          items:
-            $ref: '#/components/schemas/Categoria'
       required:
       - resultados
     ListaDeClientes:
@@ -16757,15 +16241,6 @@ components:
             $ref: '#/components/schemas/ModeloPronto'
       required:
       - resultados
-    ListaDeMudancasDePreco:
-      type: object
-      properties:
-        resultados:
-          type: array
-          items:
-            $ref: '#/components/schemas/MudancaDePreco'
-      required:
-      - resultados
     ListaDePedidos:
       type: object
       properties:
@@ -16845,49 +16320,6 @@ components:
       required:
       - anterior
       - proximo
-      - resultados
-    ListaDePlanosCompra:
-      type: object
-      properties:
-        resultados:
-          type: array
-          items:
-            $ref: '#/components/schemas/PlanoCompra'
-        proximo:
-          type: string
-          nullable: true
-        anterior:
-          type: string
-          nullable: true
-      required:
-      - anterior
-      - proximo
-      - resultados
-    ListaDePlanosEspeciais:
-      type: object
-      properties:
-        resultados:
-          type: array
-          items:
-            $ref: '#/components/schemas/PlanoEspecial'
-        proximo:
-          type: string
-          nullable: true
-        anterior:
-          type: string
-          nullable: true
-      required:
-      - anterior
-      - proximo
-      - resultados
-    ListaDePrecos:
-      type: object
-      properties:
-        resultados:
-          type: array
-          items:
-            $ref: '#/components/schemas/PrecoHistorico'
-      required:
       - resultados
     ListaDeReembolsos:
       type: object
@@ -17592,13 +17024,18 @@ components:
           type: string
         veiculos:
           type: integer
-        categoria_id:
-          type: integer
-          nullable: true
+        tipo_veiculo:
+          allOf:
+          - $ref: '#/components/schemas/TipoVeiculoEnum'
+          description: |-
+            O escolhido; sem escolha, `moto` (IMP-08).
+
+            * `moto` - Moto
+            * `carro` - Carro
       required:
-      - categoria_id
       - marca
       - modelo
+      - tipo_veiculo
       - veiculos
     ModeloDetalhe:
       type: object
@@ -17694,12 +17131,12 @@ components:
           type: string
         modelo:
           type: string
-        categoria_id:
-          type: integer
+        tipo_veiculo:
+          $ref: '#/components/schemas/TipoVeiculoEnum'
       required:
-      - categoria_id
       - marca
       - modelo
+      - tipo_veiculo
     ModeloPronto:
       type: object
       properties:
@@ -18034,35 +17471,6 @@ components:
       description: |-
         * `upgrade` - upgrade
         * `downgrade` - downgrade
-    MudancaDePreco:
-      type: object
-      properties:
-        categoria:
-          $ref: '#/components/schemas/IdNome'
-        vigente_desde:
-          type: string
-          format: date
-        campo:
-          type: string
-        antes_centavos:
-          type: integer
-          nullable: true
-        depois_centavos:
-          type: integer
-        alterado_por:
-          type: string
-          nullable: true
-        alterado_em:
-          type: string
-          format: date-time
-      required:
-      - alterado_em
-      - alterado_por
-      - antes_centavos
-      - campo
-      - categoria
-      - depois_centavos
-      - vigente_desde
     MudarRamo:
       type: object
       properties:
@@ -18217,29 +17625,6 @@ components:
       required:
       - nome
       - tipo
-    NovoPreco:
-      type: object
-      properties:
-        diaria_centavos:
-          type: integer
-          minimum: 0
-        semanal_centavos:
-          type: integer
-          minimum: 0
-        mensal_centavos:
-          type: integer
-          minimum: 0
-        caucao_centavos:
-          type: integer
-          minimum: 0
-        vigente_desde:
-          type: string
-          format: date
-      required:
-      - caucao_centavos
-      - diaria_centavos
-      - mensal_centavos
-      - semanal_centavos
     NullEnum:
       enum:
       - null
@@ -18305,19 +17690,6 @@ components:
       - itens
       - plano
       - titulo
-    OpcaoDeCategoria:
-      type: object
-      properties:
-        id:
-          type: integer
-        nome:
-          type: string
-        tipo_veiculo:
-          $ref: '#/components/schemas/TipoVeiculoEnum'
-      required:
-      - id
-      - nome
-      - tipo_veiculo
     Origem:
       type: object
       properties:
@@ -18912,17 +18284,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PermissaoExtraEnum'
-    PatchedCategoriaEdicao:
-      type: object
-      properties:
-        nome:
-          type: string
-          maxLength: 60
-        tipo_veiculo:
-          $ref: '#/components/schemas/TipoVeiculoEnum'
-        filial_id:
-          type: integer
-          nullable: true
     PatchedClienteEdicao:
       type: object
       properties:
@@ -18977,11 +18338,16 @@ components:
             type: string
             nullable: true
           description: Só os campos corrigidos, com os nomes das colunas da planilha.
-        categoria_id:
-          type: integer
+        tipo_veiculo:
           nullable: true
-          description: 'Veículos (IMP-08): a categoria só desta linha, exceção do
-            modelo; `null` volta a seguir o modelo. Ausente, não muda.'
+          description: |-
+            Veículos (IMP-08): o veículo só desta linha, exceção do modelo; `null` volta a seguir o modelo. Ausente, não muda.
+
+            * `moto` - Moto
+            * `carro` - Carro
+          oneOf:
+          - $ref: '#/components/schemas/TipoVeiculoEnum'
+          - $ref: '#/components/schemas/NullEnum'
     PatchedEdicao:
       type: object
       properties:
@@ -19211,55 +18577,6 @@ components:
         email_cobranca:
           type: string
           format: email
-    PatchedPlanoCompraEntrada:
-      type: object
-      description: 'LOC-16 (padrão A): nome, categoria, periodicidade, parcelas (2
-        a 260) e valor.'
-      properties:
-        nome:
-          type: string
-          maxLength: 60
-        categoria_id:
-          type: integer
-        periodicidade:
-          $ref: '#/components/schemas/PeriodicidadeCompraEnum'
-        parcelas:
-          type: integer
-        valor_parcela_centavos:
-          type: integer
-        condicoes:
-          type: string
-          default: ''
-    PatchedPlanoEspecialEntrada:
-      type: object
-      properties:
-        nome:
-          type: string
-          maxLength: 60
-        periodicidade:
-          $ref: '#/components/schemas/PeriodicidadeEnum'
-        regra:
-          $ref: '#/components/schemas/RegraEnum'
-        preco_centavos:
-          type: integer
-          minimum: 1
-          nullable: true
-        desconto_pct:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
-          nullable: true
-        a_partir_do_periodo:
-          type: integer
-          minimum: 1
-          nullable: true
-        categorias:
-          type: array
-          items:
-            type: integer
-        condicoes:
-          type: string
-          default: ''
     PatchedSalvarMarca:
       type: object
       description: O formato é conferido no serviço, com as mensagens do contrato.
@@ -19745,14 +19062,6 @@ components:
         * `vendedor` - Vendedor
         * `vistoriador` - Vistoriador
         * `financeiro` - Financeiro
-    PeriodicidadeCompraEnum:
-      enum:
-      - semanal
-      - mensal
-      type: string
-      description: |-
-        * `semanal` - Semanal
-        * `mensal` - Mensal
     PeriodicidadeEnum:
       enum:
       - diaria
@@ -19992,45 +19301,6 @@ components:
       - limites
       - mensal_centavos
       - nome
-    PlanoCompra:
-      type: object
-      properties:
-        id:
-          type: integer
-        nome:
-          type: string
-        categoria:
-          $ref: '#/components/schemas/IdNomeLocacao'
-        periodicidade:
-          type: string
-        parcelas:
-          type: integer
-        valor_parcela_centavos:
-          type: integer
-        condicoes:
-          type: string
-        caucao_centavos:
-          type: integer
-          description: a caução vigente da categoria
-        ultima_parcela_centavos:
-          type: integer
-          description: max(0, parcela − caução)
-        locacoes_ativas:
-          type: integer
-        ativo:
-          type: boolean
-      required:
-      - ativo
-      - categoria
-      - caucao_centavos
-      - condicoes
-      - id
-      - locacoes_ativas
-      - nome
-      - parcelas
-      - periodicidade
-      - ultima_parcela_centavos
-      - valor_parcela_centavos
     PlanoCompraDoVeiculo:
       type: object
       properties:
@@ -20109,31 +19379,6 @@ components:
       required:
       - parcelas
       - periodicidade
-    PlanoCompraEntrada:
-      type: object
-      description: 'LOC-16 (padrão A): nome, categoria, periodicidade, parcelas (2
-        a 260) e valor.'
-      properties:
-        nome:
-          type: string
-          maxLength: 60
-        categoria_id:
-          type: integer
-        periodicidade:
-          $ref: '#/components/schemas/PeriodicidadeCompraEnum'
-        parcelas:
-          type: integer
-        valor_parcela_centavos:
-          type: integer
-        condicoes:
-          type: string
-          default: ''
-      required:
-      - categoria_id
-      - nome
-      - parcelas
-      - periodicidade
-      - valor_parcela_centavos
     PlanoDaAlternativa:
       type: object
       properties:
@@ -20406,84 +19651,6 @@ components:
           nullable: true
         ativo:
           type: boolean
-    PlanoEspecial:
-      type: object
-      properties:
-        id:
-          type: integer
-        nome:
-          type: string
-        periodicidade:
-          type: string
-        regra:
-          type: string
-        preco_centavos:
-          type: integer
-          nullable: true
-        desconto_pct:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
-          nullable: true
-        a_partir_do_periodo:
-          type: integer
-          nullable: true
-        categorias:
-          type: array
-          items:
-            $ref: '#/components/schemas/IdNomeLocacao'
-        condicoes:
-          type: string
-        locacoes_ativas:
-          type: integer
-        ativo:
-          type: boolean
-      required:
-      - a_partir_do_periodo
-      - ativo
-      - categorias
-      - condicoes
-      - desconto_pct
-      - id
-      - locacoes_ativas
-      - nome
-      - periodicidade
-      - preco_centavos
-      - regra
-    PlanoEspecialEntrada:
-      type: object
-      properties:
-        nome:
-          type: string
-          maxLength: 60
-        periodicidade:
-          $ref: '#/components/schemas/PeriodicidadeEnum'
-        regra:
-          $ref: '#/components/schemas/RegraEnum'
-        preco_centavos:
-          type: integer
-          minimum: 1
-          nullable: true
-        desconto_pct:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
-          nullable: true
-        a_partir_do_periodo:
-          type: integer
-          minimum: 1
-          nullable: true
-        categorias:
-          type: array
-          items:
-            type: integer
-        condicoes:
-          type: string
-          default: ''
-      required:
-      - nome
-      - periodicidade
-      - regra
     PlanoParaMudar:
       type: object
       properties:
@@ -20738,57 +19905,6 @@ components:
       required:
       - cancela_em
       - ultimo_dia
-    PrecoComData:
-      type: object
-      properties:
-        diaria_centavos:
-          type: integer
-        semanal_centavos:
-          type: integer
-        mensal_centavos:
-          type: integer
-        caucao_centavos:
-          type: integer
-        vigente_desde:
-          type: string
-          format: date
-      required:
-      - caucao_centavos
-      - diaria_centavos
-      - mensal_centavos
-      - semanal_centavos
-      - vigente_desde
-    PrecoCriado:
-      type: object
-      properties:
-        diaria_centavos:
-          type: integer
-        semanal_centavos:
-          type: integer
-        mensal_centavos:
-          type: integer
-        caucao_centavos:
-          type: integer
-        vigente_desde:
-          type: string
-          format: date
-        alterado_por:
-          type: string
-          nullable: true
-        alterado_em:
-          type: string
-          format: date-time
-        locacoes_em_andamento_mantidas:
-          type: integer
-      required:
-      - alterado_em
-      - alterado_por
-      - caucao_centavos
-      - diaria_centavos
-      - locacoes_em_andamento_mantidas
-      - mensal_centavos
-      - semanal_centavos
-      - vigente_desde
     PrecoDaTroca:
       type: object
       properties:
@@ -20807,54 +19923,6 @@ components:
       - diaria_centavos
       - preco_do_dia
       - valor_periodo_centavos
-    PrecoEntrada:
-      type: object
-      properties:
-        diaria_centavos:
-          type: integer
-          minimum: 0
-        semanal_centavos:
-          type: integer
-          minimum: 0
-        mensal_centavos:
-          type: integer
-          minimum: 0
-        caucao_centavos:
-          type: integer
-          minimum: 0
-      required:
-      - caucao_centavos
-      - diaria_centavos
-      - mensal_centavos
-      - semanal_centavos
-    PrecoHistorico:
-      type: object
-      properties:
-        diaria_centavos:
-          type: integer
-        semanal_centavos:
-          type: integer
-        mensal_centavos:
-          type: integer
-        caucao_centavos:
-          type: integer
-        vigente_desde:
-          type: string
-          format: date
-        alterado_por:
-          type: string
-          nullable: true
-        alterado_em:
-          type: string
-          format: date-time
-      required:
-      - alterado_em
-      - alterado_por
-      - caucao_centavos
-      - diaria_centavos
-      - mensal_centavos
-      - semanal_centavos
-      - vigente_desde
     PrecosDoVeiculo:
       type: object
       properties:
@@ -21589,14 +20657,6 @@ components:
           maxLength: 200
       required:
       - motivo
-    RegraEnum:
-      enum:
-      - preco_fixo
-      - desconto
-      type: string
-      description: |-
-        * `preco_fixo` - Preço fixo
-        * `desconto` - Desconto
     RegrasDoVeiculo:
       type: object
       properties:

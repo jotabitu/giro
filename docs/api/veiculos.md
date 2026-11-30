@@ -840,48 +840,18 @@ Um por plano. Quem lê o preço pergunta pelo dia: o agendado vale a partir de `
 
 ---
 
-## Categorias e preços (Precos)
+## Categorias e preços (saíram na T-522)
 
-> **Saem na T-522 B2** (ADR 0043): o veículo não lê mais a categoria, e o seed não tem categorias. As rotas abaixo seguem de pé só até a B2, que as remove.
-
-### GET /api/categorias/
-Perfis: todos (para escolher na locação e no cadastro). Query: `?filial=<id>` (categorias da empresa + as dessa filial), `?tipo_veiculo=`, `?ativo=`.
-200:
-```json
-{ "resultados": [
-  { "id": 2, "nome": "Street 150–160", "tipo_veiculo": "moto", "filial": null, "ativo": true,
-    "modelos_resumo": "CG 160, Factor 150", "veiculos": 32,
-    "preco_vigente": { "vigente_desde": "2026-10-01", "diaria_centavos": 5490, "semanal_centavos": 32900, "mensal_centavos": 119000, "caucao_centavos": 30000 },
-    "proximo_preco": null }
-] }
-```
-`modelos_resumo` e `veiculos` contam só veículos fora de `vendido` e `baixado`. `proximo_preco` mostra um preço já agendado para o futuro.
-
-### POST /api/categorias/ · PATCH /api/categorias/{id}/
-Perfil: administrador. Corpo: `{ nome, tipo_veiculo, filial_id? }` e, no `POST`, o primeiro preço em `preco: { diaria_centavos, semanal_centavos, mensal_centavos, caucao_centavos }`.
-409 `{ "codigo": "categoria_nome_em_uso" }` (único por nome e filial).
-`tipo_veiculo` não muda se a categoria já tem veículos (422 `{ "codigo": "categoria_com_veiculos" }`), porque ele define a CNH exigida (`CLI-02`). Pelo mesmo código, `filial_id` também não muda com veículos na categoria, para nenhum veículo ficar com categoria de outra filial.
-`POST /api/categorias/{id}/desativar/` e `/reativar/`: desativada some da escolha em cadastros novos; 422 `categoria_com_veiculos` se ainda houver veículos ativos nela.
-
-### GET /api/categorias/{id}/precos/
-Perfis: todos menos o vistoriador (403). Histórico (`LOC-15`), do mais novo ao mais velho: `{ "resultados": [ { "vigente_desde": "2026-10-01", "diaria_centavos": 5490, "semanal_centavos": 32900, "mensal_centavos": 119000, "caucao_centavos": 30000, "alterado_por": "Mariana Costa", "alterado_em": "..." } ] }`.
-
-### POST /api/categorias/{id}/precos/
-Perfil: administrador. Corpo: `{ vigente_desde, diaria_centavos, semanal_centavos, mensal_centavos, caucao_centavos }`.
-- `vigente_desde` ≥ hoje (o passado não se reescreve). Padrão: hoje.
-- Preço novo vale só para contratos novos; contrato assinado mantém o preço da assinatura (`LOC-15`). A resposta traz `"locacoes_em_andamento_mantidas": 12` para a tela avisar.
-- 409 `{ "codigo": "preco_ja_definido", "mensagem": "Já existe preço a partir desta data" }` quando a data já tem preço vigente; preço agendado para o futuro pode ser trocado com `PUT /api/categorias/{id}/precos/{vigente_desde}/` até a data chegar. O `PUT` tem o mesmo corpo e responde 200 como o `POST` (com `locacoes_em_andamento_mantidas`); se a data já chegou, 409 `{ "codigo": "preco_ja_vigente" }`.
-Caso do seed: Street semanal 29940 até 30 set e 32900 a partir de 01 out; LOC-2841, assinada em 23 set, continua com 29940 (`LOC-15`).
-
-### GET /api/precos/historico/
-Perfil: administrador. Todas as mudanças de preço da empresa, para "Histórico de preços": `{ "resultados": [ { "categoria", "vigente_desde", "campo", "antes_centavos", "depois_centavos", "alterado_por", "alterado_em" } ] }`.
+Saíram na T-522 B2 (ADR 0043, item 4): `GET`, `POST` e `PATCH` de `/api/categorias/` e as rotas filhas (`desativar`, `reativar`, `precos`, `precos/{vigente_desde}`) e `GET /api/precos/historico/`, com os serviços `criar_categoria`, `editar_categoria`, `desativar_categoria`, `reativar_categoria`, `criar_preco` e `trocar_preco_futuro`. Respondem 404, sem 410: o frontend sobe junto e não há cliente de fora. O preço é de cada veículo ("Preços", acima), e o moto ou carro é `tipo_veiculo` do veículo (`VEI-11`).
+- `veiculos.Categoria` e `veiculos.PrecoCategoria` ficam guardados (nada de negócio se apaga): as locações e os planos de compra de antes da ADR 0041 apontam para eles. `veiculos.selectors.preco_vigente(categoria, data)` continua, só para essas leituras.
+- Os textos da auditoria dos eventos `categoria.definir_preco` e `categoria.trocar_preco_agendado` continuam, para os eventos antigos se lerem.
 
 ## Extras (LOC-02)
 
 `GET /api/extras/` (todos os perfis menos o vistoriador, 403; só os ativos, e `?ativo=false` mostra os desativados) → `{ "resultados": [ { "id", "nome": "Capacete extra", "valor_centavos": 1500, "cobranca": "por_periodo" | "unica", "ativo": true } ] }`.
 `POST /api/extras/`, `PATCH /api/extras/{id}/`, `POST /api/extras/{id}/desativar/` · administrador. Mudar o valor vale para locações novas.
 
-Planos especiais (`Entregador`, `Mensal fidelidade`) aparecem na tela `Precos`, mas são do app `locacoes` e ficam no contrato de locações (T-015). As "Regras de cobrança" da mesma tela vêm de `ConfiguracaoEmpresa` (contrato de empresas).
+Os extras ficam na tela "Extras" da Administração, que substitui a `Precos` (T-522 · 2, `LOC-02`); os planos especiais antigos ficam guardados no app `locacoes`, sem rota (`locacoes.md`). As "Regras de cobrança" da mesma tela vêm de `ConfiguracaoEmpresa` (contrato de empresas).
 
 ---
 
