@@ -220,9 +220,9 @@ function Formulario({ ficha }: { ficha: VeiculoDetalhe }) {
             <div className="grid gap-4 md:grid-cols-2">
               <TextField cheio rotulo="Filial" value={ficha.filial.nome} readOnly dica="A filial só muda por transferência" />
               {tipoTravado ? (
-                <SelectField cheio rotulo="Moto ou carro" opcoes={OPCOES_DE_TIPO} defaultValue={ficha.tipo_veiculo} disabled dica={tipoTravado} />
+                <SelectField cheio rotulo="Veículo" opcoes={OPCOES_DE_TIPO} defaultValue={ficha.tipo_veiculo} disabled dica={tipoTravado} />
               ) : (
-                <SelectField cheio rotulo="Moto ou carro" opcoes={OPCOES_DE_TIPO} value={v.tipo} onChange={(e) => trocarTipo(e.target.value as TipoVeiculo)} erro={erro("tipo")} />
+                <SelectField cheio rotulo="Veículo" opcoes={OPCOES_DE_TIPO} value={v.tipo} onChange={(e) => trocarTipo(e.target.value as TipoVeiculo)} erro={erro("tipo")} />
               )}
             </div>
           </Panel>

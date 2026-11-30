@@ -37,7 +37,6 @@ async function pagina(id: number): Promise<string> {
   const ficha = await veiculos.obter(id);
   const cliente = new QueryClient();
   cliente.setQueryData(["veiculo", id], ficha);
-  cliente.setQueryData(["categorias", { filial: String(ficha.filial.id), tipo: ficha.tipo_veiculo }], await veiculos.categorias({ filial: ficha.filial.id, tipo_veiculo: ficha.tipo_veiculo }));
   return renderToStaticMarkup(
     <QueryClientProvider client={cliente}>
       <EditarVeiculo id={id} />
@@ -67,7 +66,7 @@ describe("editar veículo, gerente", () => {
 
   it("test_vei_11_tipo_antes_da_categoria_e_livre_fora_da_locacao (CA-438-04)", async () => {
     const html = await pagina(504);
-    const campo = html.match(/<label[^>]*>Moto ou carro<\/label>.*?<\/select>/s)?.[0] ?? "";
+    const campo = html.match(/<label[^>]*>Veículo<\/label>.*?<\/select>/s)?.[0] ?? "";
     expect(campo).not.toContain("disabled");
     expect(campo).toMatch(/<option value="moto" selected="">Moto<\/option>/);
     expect(html).not.toContain("Tipo de plano"); // ADR 0043
@@ -75,7 +74,7 @@ describe("editar veículo, gerente", () => {
 
   it("test_vei_11_tipo_travado_com_locacao_aberta (CA-438-08)", async () => {
     const html = await pagina(501);
-    const campo = html.match(/<label[^>]*>Moto ou carro<\/label>.*?<\/span>/s)?.[0] ?? "";
+    const campo = html.match(/<label[^>]*>Veículo<\/label>.*?<\/span>/s)?.[0] ?? "";
     expect(campo).toContain("disabled");
     expect(campo).toContain("Este veículo está na LOC-2841. Troque o tipo depois da devolução.");
   });

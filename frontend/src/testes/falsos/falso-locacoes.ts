@@ -3,7 +3,7 @@
 // O formato das respostas é o do OpenAPI (tipos-locacoes.ts); os números vêm da carteira de outubro (hoje = 07 out 2026).
 import { pausa, perfilAtualFalso } from "./falso";
 import { ErroApi } from "@/lib/api/tipos";
-import { veiculosFalso } from "./falso-frota";
+import { tabelaDoVeiculoFalso, veiculosFalso } from "./falso-frota";
 import { clientesFalso } from "./falso-clientes";
 import { PLANOS_DA_TABELA } from "./falso-precos-veiculo";
 import type {
@@ -626,7 +626,7 @@ async function simular(e: EntradaDaLocacao): Promise<SimulacaoDaLocacao> {
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(e.desconto_pct) || Number(e.desconto_pct) > 100) campos.desconto_pct = "Informe um percentual de 0 a 100";
   if (Object.keys(campos).length > 0) throw new ErroApi(400, "validacao", "Confira os campos destacados", undefined, campos);
 
-  const pv = veiculo.preco_vigente!;
+  const pv = tabelaDoVeiculoFalso(veiculo.id);
   const precoDe = (k: number) => {
     if (plano?.regra === "preco_fixo" && plano.preco_centavos) return plano.preco_centavos;
     const tabela = pl ? pl.valor_centavos : per === "diaria" ? pv.diaria_centavos : per === "semanal" ? pv.semanal_centavos : pv.mensal_centavos;
@@ -696,7 +696,7 @@ async function simularCompra(e: EntradaDaLocacao): Promise<SimulacaoDaLocacao> {
   exigirCria();
   const [cliente, veiculo] = await Promise.all([clientesFalso.interno(e.cliente_id), veiculosFalso.obter(e.veiculo_id)]);
   const campos: Record<string, string> = {};
-  const plano = planoDeCompraDe(e, veiculo.categoria?.id ?? 0);
+  const plano = planoDeCompraDe(e, tabelaDoVeiculoFalso(veiculo.id).categoriaId);
   if (!plano || !plano.ativo) campos.plano_compra_id = "Este veículo não tem locação com compra ligada.";
   if ((e.extras ?? []).length > 0) campos.extras = "A locação com intenção de compra usa o valor do plano.";
   if (Number(e.desconto_pct) !== 0) campos.desconto_pct = "A locação com intenção de compra usa o valor do plano.";
@@ -757,7 +757,7 @@ async function semente(id: number, e: EntradaDaLocacao, status: StatusLocacao, a
     eventos: anterior?.eventos ?? [[AGORA_DO_SEED, "Locação criada", ""]],
     entrada: e,
     ...(e.tipo === "intencao_compra" && sim.compra
-      ? { compra: { plano: { id: planoDeCompraDe(e, veiculo.categoria?.id ?? 0)?.id ?? 0, nome: planoDeCompraDe(e, veiculo.categoria?.id ?? 0)?.nome ?? "" }, total: sim.compra.parcelas_total, valorCentavos: sim.compra.valor_parcela_centavos, ultimaCentavos: sim.compra.ultima_parcela_centavos } }
+      ? { compra: { plano: { id: planoDeCompraDe(e, tabelaDoVeiculoFalso(veiculo.id).categoriaId)?.id ?? 0, nome: planoDeCompraDe(e, tabelaDoVeiculoFalso(veiculo.id).categoriaId)?.nome ?? "" }, total: sim.compra.parcelas_total, valorCentavos: sim.compra.valor_parcela_centavos, ultimaCentavos: sim.compra.ultima_parcela_centavos } }
       : {}),
   };
 }

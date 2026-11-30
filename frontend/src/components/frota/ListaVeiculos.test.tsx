@@ -1,4 +1,4 @@
-// Frota (D-25, USR-09): sem o preço na resposta, a coluna e o campo "Diária" não aparecem.
+// Frota (D-25, USR-09): o vistoriador recebe a frota sem valores. Desde a ADR 0043 a lista não tem coluna "Diária": o preço é de cada veículo.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -28,13 +28,13 @@ async function pagina(email: string): Promise<string> {
 }
 
 describe("lista da frota por perfil", () => {
-  it("gerente vê a coluna Diária", async () => {
+  it("gerente vê a frota sem a coluna Diária (o preço é de cada veículo, ADR 0043)", async () => {
     const t = await pagina("rodrigo@motorapida.com.br");
-    expect(t).toContain("Diária");
-    expect(t).toContain("R$ 54,90");
+    expect(t).toContain("QXA-4B21");
+    expect(t).not.toContain("Diária");
   });
 
-  it("usr_09: vistoriador vê a frota sem Diária nem nenhum valor em reais", async () => {
+  it("usr_09: vistoriador vê a frota sem nenhum valor em reais", async () => {
     const t = await pagina("joao@motorapida.com.br");
     expect(t).toContain("QXA-4B21");
     expect(t).toContain("Quilometragem");
@@ -43,10 +43,9 @@ describe("lista da frota por perfil", () => {
     expect(t).not.toContain("Cadastrar veículo");
   });
 
-  it.each([["vendedor", "bruna@motorapida.com.br"], ["financeiro", "financeiro@motorapida.com.br"]])("usr_09: %s lê a frota com a Diária e sem o botão de cadastro", async (_perfil, email) => {
+  it.each([["vendedor", "bruna@motorapida.com.br"], ["financeiro", "financeiro@motorapida.com.br"]])("usr_09: %s lê a frota sem o botão de cadastro", async (_perfil, email) => {
     const t = await pagina(email);
     expect(t).toContain("QXA-4B21");
-    expect(t).toContain("Diária");
     expect(t).not.toContain("Cadastrar veículo");
   });
 });

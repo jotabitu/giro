@@ -323,7 +323,7 @@ export function NovoVeiculoForm() {
           <Panel titulo="Uso na frota">
             <div className="grid gap-4 md:grid-cols-2">
               <Selecao id="filial" rotulo="Filial" vazio="Escolha" opcoes={filiais} erro={erro("filial_id")} {...register("filial_id")} />
-              <SelectField cheio rotulo="Moto ou carro" opcoes={OPCOES_DE_TIPO} value={v.tipo} erro={erro("tipo")} onChange={(e) => trocarTipo(e.target.value as TipoVeiculo)} />
+              <SelectField cheio rotulo="Veículo" opcoes={OPCOES_DE_TIPO} value={v.tipo} erro={erro("tipo")} onChange={(e) => trocarTipo(e.target.value as TipoVeiculo)} />
             </div>
           </Panel>
 

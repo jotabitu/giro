@@ -34,7 +34,6 @@ async function pagina(id: number): Promise<string> {
   const ficha = await veiculos.obter(id);
   const cliente = new QueryClient();
   cliente.setQueryData(["veiculo", id], ficha);
-  cliente.setQueryData(["categorias", { filial: String(ficha.filial.id), tipo: ficha.tipo_veiculo }], await veiculos.categorias({ filial: ficha.filial.id, tipo_veiculo: ficha.tipo_veiculo }));
   return renderToStaticMarkup(
     <QueryClientProvider client={cliente}>
       <EditarVeiculo id={id} />
