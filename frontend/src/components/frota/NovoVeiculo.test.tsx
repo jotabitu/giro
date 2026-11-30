@@ -38,7 +38,7 @@ describe("tela Cadastrar veículo", () => {
   it("mostra os campos do contrato e as filiais da pessoa", () => {
     sessao.veiculos = "editar";
     const h = html(<NovoVeiculoForm />);
-    for (const t of ["Placa", "Marca", "Modelo", "Chassi", "Renavam", "Km atual", "Moto ou carro", "Salvar veículo", "Salvar e cadastrar outro"]) expect(h).toContain(t);
+    for (const t of ["Placa", "Marca", "Modelo", "Chassi", "Renavam", "Km atual", "Veículo", "Salvar veículo", "Salvar e cadastrar outro"]) expect(h).toContain(t);
     expect(h).toContain("Nunca diminui depois de salvo");
     expect(h).toContain(">Filial Centro</option>");
   });
@@ -55,7 +55,7 @@ describe("tela Cadastrar veículo", () => {
   it("test_vei_11_tipo_do_veiculo_com_moto_marcado_e_sem_tipo_de_plano (CA-438-01, ADR 0043)", () => {
     sessao.veiculos = "editar";
     const h = html(<NovoVeiculoForm />);
-    const tipo = h.indexOf(">Moto ou carro</label>");
+    const tipo = h.indexOf(">Veículo</label>");
     expect(tipo).toBeGreaterThan(h.indexOf(">Filial</label>"));
     expect(h).toMatch(/<option value="moto" selected="">Moto<\/option>/);
     expect(h).toContain('<option value="carro">Carro</option>');

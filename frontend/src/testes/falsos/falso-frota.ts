@@ -4,7 +4,6 @@ import { pausa, perfilAtualFalso } from "./falso";
 import {
   type GaleriaDoEditar,
   type GaleriaDoVeiculo,
-  type CategoriaVeiculo,
   type CombustivelDoVeiculo,
   type DocumentoDoVeiculo,
   type LeituraCrlvNoEditar,
@@ -38,14 +37,13 @@ export const definirLimiteDoPlanoFalso = (n: number) => {
   limiteDoPlano = n;
 };
 
-const preco = (diaria: number, semanal: number, caucao = 30000) => ({ vigente_desde: "2026-10-01", diaria_centavos: diaria, semanal_centavos: semanal, mensal_centavos: semanal * 4, caucao_centavos: caucao });
-const CATEGORIAS: CategoriaVeiculo[] = [
-  { id: 1, nome: "Urbana 110", tipo_veiculo: "moto", filial: null, ativo: true, preco_vigente: preco(3990, 23900) },
-  { id: 2, nome: "Street 150–160", tipo_veiculo: "moto", filial: null, ativo: true, preco_vigente: preco(5490, 32900) },
-  { id: 3, nome: "Street 300", tipo_veiculo: "moto", filial: null, ativo: true, preco_vigente: preco(8990, 52900, 50000) },
-  { id: 4, nome: "Scooter", tipo_veiculo: "moto", filial: { id: 2, nome: "Filial Aldeota" }, ativo: true, preco_vigente: preco(6990, 41900) },
-  { id: 5, nome: "Compacto", tipo_veiculo: "carro", filial: null, ativo: true, preco_vigente: preco(11900, 69900, 80000) },
-  { id: 6, nome: "Hatch médio", tipo_veiculo: "carro", filial: null, ativo: true, preco_vigente: preco(12900, 77900, 80000) },
+const CATEGORIAS = [
+  { id: 1, nome: "Urbana 110" },
+  { id: 2, nome: "Street 150–160" },
+  { id: 3, nome: "Street 300" },
+  { id: 4, nome: "Scooter" },
+  { id: 5, nome: "Compacto" },
+  { id: 6, nome: "Hatch médio" },
 ];
 
 type Semente = {
@@ -170,6 +168,12 @@ export function definirHistoricoDoVeiculoFalso(id: number, historico: HistoricoD
 
 const DOCUMENTO_VAZIO: DocumentoDoVeiculo = { potencia_cv: null, cilindrada_cc: null, especie: null, tipo: null, carroceria: null, lotacao: null, peso_bruto_kg: null, numero_motor: null, observacoes: null };
 
+/** Só para o falso de locações simular o valor do plano do veículo (a API de veículos já não manda o preço da categoria, ADR 0043). */
+export function tabelaDoVeiculoFalso(id: number): { diaria_centavos: number; semanal_centavos: number; mensal_centavos: number; caucao_centavos: number; categoriaId: number } {
+  const s = SEMENTES.find((x) => x.id === id)!;
+  return { diaria_centavos: s.diaria, semanal_centavos: s.semanal, mensal_centavos: s.semanal * 4, caucao_centavos: 30000, categoriaId: s.categoriaId ?? CATEGORIAS.find((c) => c.nome === s.categoria)?.id ?? 2 };
+}
+
 const SEMENTES: Semente[] = [
   { id: 501, placa: "QXA4B21", marca: "Honda", modelo: "CG 160 Fan", ano: 2023, cor: "vermelha", tipo: "moto", categoria: "Street 150–160", status: "alugado", km: 18950, diaria: 5490, semanal: 32900, proximaKm: 19900, servico: "Troca de óleo", locacao: { codigo: "LOC-2841", cliente: "Carlos Menezes", fim: "2026-10-28", atrasada: false }, chassi: "9C2KC2210PR004401",
     // Caso "Dados do CRLV-e do QXA-4B21" das regras (VEI-09).
@@ -257,8 +261,8 @@ function podeEditar(): boolean {
 /** D-25, USR-09: o vistoriador recebe a frota sem preço, valor de venda, FIPE, compra nem indicadores. As chaves vêm ausentes, não `null`. */
 function semValores<T extends Veiculo>(v: T): T {
   if (perfilAtualFalso() !== "vistoriador") return v;
-  const { preco_vigente: _a, valor_venda_centavos: _b, referencia_fipe_centavos: _c, valor_compra_centavos: _d, data_compra: _e, ...resto } = v;
-  void [_a, _b, _c, _d, _e];
+  const { valor_venda_centavos: _b, referencia_fipe_centavos: _c, valor_compra_centavos: _d, data_compra: _e, ...resto } = v;
+  void [_b, _c, _d, _e];
   if ("indicadores_financeiros" in resto) delete (resto as Partial<VeiculoDetalhe>).indicadores_financeiros;
   return resto as T;
 }
@@ -295,7 +299,6 @@ function montarCompleto(s: Semente): Veiculo {
     ano_modelo: s.ano,
     cor: s.cor,
     tipo_veiculo: s.tipo,
-    categoria: { id: s.categoriaId ?? CATEGORIAS.find((c) => c.nome === s.categoria)?.id ?? 2, nome: s.categoria },
     filial: FILIAIS.find((f) => f.id === s.filialId) ?? FILIAL,
     status: s.status,
     motivo_status: s.motivoStatus ?? null,
@@ -303,7 +306,6 @@ function montarCompleto(s: Semente): Veiculo {
     km_atual: s.km,
     km_atualizado_em: s.locacao ? "2026-09-23T12:00:00Z" : "2026-10-07T11:00:00Z",
     capacidade_tanque_litros: s.tanque !== undefined ? s.tanque : s.tipo === "moto" ? "16.0" : "47.0",
-    preco_vigente: { diaria_centavos: s.diaria, semanal_centavos: s.semanal, mensal_centavos: s.semanal * 4, caucao_centavos: 30000 },
     valor_venda_centavos: s.vendaCentavos ?? null,
     referencia_fipe_centavos: s.id === 501 ? 1240000 : s.vendaCentavos ? 2190000 : null,
     valor_compra_centavos: editar ? (s.compraCentavos !== undefined ? s.compraCentavos : 1390000) : null,
@@ -434,12 +436,6 @@ function documentosAtivos(id: number): DocumentoVeiculo[] {
 }
 
 export const veiculosFalso = {
-  async categorias(filtro: { filial?: number; tipo_veiculo?: TipoVeiculo } = {}): Promise<CategoriaVeiculo[]> {
-    await pausa(150);
-    const lista = CATEGORIAS.filter((c) => c.ativo && (!filtro.tipo_veiculo || c.tipo_veiculo === filtro.tipo_veiculo) && (!filtro.filial || !c.filial || c.filial.id === filtro.filial));
-    // O vistoriador lê as categorias sem preço (D-25): a chave vem ausente.
-    return perfilAtualFalso() === "vistoriador" ? lista.map((c) => ({ ...c, preco_vigente: undefined }) as unknown as CategoriaVeiculo) : lista;
-  },
 
   /** POST /api/veiculos/ (VEI-01, VEI-15, PLT-03). O veículo entra `indisponivel` "sem preço" (ADR 0043). */
   async criar(v: NovoVeiculo): Promise<VeiculoDetalhe> {

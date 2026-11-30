@@ -12,7 +12,7 @@ import { Paginacao } from "@/components/lista/Paginacao";
 import { veiculos, type ListaVeiculos as Lista, type OrdemDaFrota, type TipoVeiculo, type Veiculo } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { dataCurta, km, placa } from "@/lib/formatos";
-import { diaria, diasEmEstoque, fatoDoVeiculo } from "@/lib/frota";
+import { diasEmEstoque, fatoDoVeiculo } from "@/lib/frota";
 import { useBuscaNaUrl, useFiltrosNaUrl } from "@/lib/filtros-url";
 import { tomDoStatus } from "@/lib/tom";
 import { useSessao } from "@/lib/sessao";
@@ -82,7 +82,6 @@ const TODAS_AS_COLUNAS: ColunaTabela<Veiculo>[] = [
   },
   COLUNA_EM_ESTOQUE,
   { chave: "km", titulo: "Quilometragem", mono: true, celula: (v) => km(v.km_atual) },
-  { chave: "diaria", titulo: "Diária", mono: true, celula: diaria },
   {
     chave: "revisao",
     titulo: "Próxima revisão",
@@ -102,13 +101,11 @@ const TODAS_AS_COLUNAS: ColunaTabela<Veiculo>[] = [
 ];
 
 /**
- * Sem o preço na resposta (vistoriador, D-25), a coluna "Diária" não aparece; sem os dias em estoque (vistoriador, VEI-18),
- * a "Em estoque" também não. A "Em estoque" ordena pela API (`?ordem=em_estoque`).
+ * Sem os dias em estoque (vistoriador, VEI-18), a coluna "Em estoque" não aparece. A "Em estoque" ordena pela API (`?ordem=em_estoque`).
  */
 function colunasDa(veiculos: Veiculo[], ordem: ColunaTabela<Veiculo>["ordem"]): ColunaTabela<Veiculo>[] {
   const comEstoque = veiculos.some((v) => "dias_em_estoque" in v);
   return TODAS_AS_COLUNAS.flatMap((c) => {
-    if (c.chave === "diaria" && !veiculos.some((v) => v.preco_vigente)) return [];
     if (c.chave === "em_estoque") return comEstoque ? [{ ...c, ordem }] : [];
     return [c];
   });
@@ -118,7 +115,6 @@ function CartaoDoVeiculo({ v }: { v: Veiculo }) {
   // VEI-18: no veículo à venda, o terceiro dado é o tempo em estoque.
   const emEstoque = v.status === "a_venda" && "dias_em_estoque" in v;
   const fato = fatoDoVeiculo(v);
-  const valorDiaria = diaria(v);
   return (
     <Link href={`/veiculos/${v.id}`} className="flex flex-col gap-3 rounded-lg bg-surface p-4 text-ink no-underline">
       <span className="flex items-center gap-3">
@@ -136,17 +132,11 @@ function CartaoDoVeiculo({ v }: { v: Veiculo }) {
           <AluguelDesativado v={v} />
         </span>
       </span>
-      <span className={`grid ${valorDiaria ? "grid-cols-3" : "grid-cols-2"} border-t border-line pt-3 text-body`}>
+      <span className={`grid grid-cols-2 border-t border-line pt-3 text-body`}>
         <span>
           <span className="block text-caption text-ink-muted">Km</span>
           {new Intl.NumberFormat("pt-BR").format(v.km_atual)}
         </span>
-        {valorDiaria && (
-          <span>
-            <span className="block text-caption text-ink-muted">Diária</span>
-            {valorDiaria}
-          </span>
-        )}
         {emEstoque ? (
           <span className="min-w-0">
             <span className="block text-caption text-ink-muted">Em estoque</span>

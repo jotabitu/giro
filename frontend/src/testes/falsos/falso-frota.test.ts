@@ -88,13 +88,6 @@ describe("POST /api/veiculos/ no falso", () => {
     expect((await veiculosFalso.registrarKm(id, 650)).km_atual).toBe(650);
   });
 
-  it("categorias respeitam a filial e o tipo", async () => {
-    const centro = await veiculosFalso.categorias({ filial: 1, tipo_veiculo: "moto" });
-    expect(centro.map((c) => c.nome)).not.toContain("Scooter");
-    expect(centro.every((c) => c.tipo_veiculo === "moto")).toBe(true);
-    expect((await veiculosFalso.categorias({ filial: 2 })).map((c) => c.nome)).toContain("Scooter");
-  });
-
   it("só administrador e gerente cadastram: o vendedor recebe 403", async () => {
     await entrarComo("bruna@motorapida.com.br");
     const e = await falha(veiculosFalso.criar({ ...NOVO, placa: "ABC1D27", chassi: "9C2JC7500TR000004" }));

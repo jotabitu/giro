@@ -1,5 +1,5 @@
 import type { Veiculo } from "@/lib/api";
-import { dataCurta, dinheiro, km, nomeCurto } from "@/lib/formatos";
+import { dataCurta, km, nomeCurto } from "@/lib/formatos";
 
 /** Terceiro dado do cartão do celular: o que mais interessa conforme a situação (a API já decidiu a situação). */
 export function fatoDoVeiculo(v: Veiculo): { rotulo: string; valor: string } {
@@ -9,10 +9,6 @@ export function fatoDoVeiculo(v: Veiculo): { rotulo: string; valor: string } {
   if (v.manutencao?.proxima) return { rotulo: "Revisão", valor: km(v.manutencao.proxima.km) };
   return { rotulo: "Filial", valor: v.filial.nome };
 }
-
-/** Diária da tabela; `undefined` quando a API não manda o preço (vistoriador, D-25) e a tela esconde a coluna. */
-// VEI-21: com o aluguel desligado, a Frota não mostra preço de aluguel ("—"), como a ficha.
-export const diaria = (v: Veiculo) => (v.preco_vigente ? (v.aluguel_ligado === false ? "—" : dinheiro(v.preco_vigente.diaria_centavos)) : undefined);
 
 /** Rótulo e tom do documento do veículo a partir do que a API devolveu. */
 export function situacaoDoDocumento(

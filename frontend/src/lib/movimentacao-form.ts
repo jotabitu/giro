@@ -4,7 +4,7 @@ import { instanteDeLocal } from "@/lib/formatos";
 import { centavosDoTexto } from "@/lib/veiculos";
 
 // Formulário da Nova movimentação (T-289, docs/api/movimentacoes.md, MOV-01). O esquema só confere o que falta preencher;
-// quem vale é a API (veículo que não se movimenta, local inativo, categoria no destino, hora no passado).
+// quem vale é a API (veículo que não se movimenta, local inativo, hora no passado).
 
 const paradaVazia = { local_id: "", servico: "", valor_previsto: "" };
 

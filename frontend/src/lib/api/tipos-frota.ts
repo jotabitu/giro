@@ -97,8 +97,6 @@ export type Veiculo = {
   cor: string;
   /** VEI-11 (ADR 0043): moto ou carro, do próprio veículo. */
   tipo_veiculo: TipoVeiculo;
-  /** @deprecated ADR 0043 (T-522): a API não manda mais; a F1 tira das telas e da API falsa. */
-  categoria?: { id: number; nome: string };
   filial: { id: number; nome: string };
   status: StatusVeiculo;
   motivo_status: string | null;
@@ -109,8 +107,6 @@ export type Veiculo = {
   km_atual: number;
   km_atualizado_em: string;
   capacidade_tanque_litros: string | null;
-  /** @deprecated ADR 0043 (T-522): o preço da categoria saiu da API; a tela esconde a coluna "Diária" sem ele. */
-  preco_vigente?: PrecoVigente;
   /** Estes quatro campos vêm ausentes para o vistoriador (D-25, USR-09): a tela esconde o que não vier. */
   valor_venda_centavos?: number | null;
   referencia_fipe_centavos?: number | null;
@@ -232,16 +228,6 @@ export type LocacaoDoVeiculo = { id: number; codigo: string; cliente_nome: strin
 export type LocacoesDoVeiculo = { total: number; resultados: LocacaoDoVeiculo[] };
 export type ManutencaoDoVeiculo = { id: number; servico: string; data: string; km: number; custo_centavos: number };
 export type ManutencoesDoVeiculo = { resultados: ManutencaoDoVeiculo[] };
-
-/** Categoria de preço para escolher no cadastro (`GET /api/categorias/`). */
-export type CategoriaVeiculo = {
-  id: number;
-  nome: string;
-  tipo_veiculo: TipoVeiculo;
-  filial: { id: number; nome: string } | null;
-  ativo: boolean;
-  preco_vigente: PrecoVigente & { vigente_desde: string };
-};
 
 /** Corpo de `POST /api/veiculos/`. Dinheiro em centavos, datas em ISO, placa sem hífen. */
 /** POST /api/veiculos/{id}/corrigir-identificacao/ (VEI-01): só o administrador; o motivo é obrigatório. */

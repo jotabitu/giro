@@ -75,7 +75,7 @@ describe("ficha do veículo, gerente", () => {
     expect(t).toContain("próxima: troca de óleo aos 19.900 km");
     ordem(t, ["Contrato", "Cliente", "Período", "Situação", "LOC-2841", "Carlos Menezes", "23 set → 28 out", "Em andamento", "LOC-2702", "LOC-2640"]);
     ordem(t, ["Serviço", "Data", "Km", "Custo", "Troca de óleo", "12 set", "18.900 km", "R$ 48,00", "Pastilha de freio", "R$ 95,00", "Revisão 15 mil", "R$ 210,00"]);
-    ordem(t, ["Chassi", "9C2KC2210PR004401", "Renavam", "01289934410", "Compra", "mar 2023 · R$ 13.900", "Valor de venda (FIPE)", "R$ 12.400", "Preço de hoje", "Semanal R$ 329,00"]);
+    ordem(t, ["Chassi", "9C2KC2210PR004401", "Renavam", "01289934410", "Compra", "mar 2023 · R$ 13.900", "Valor de venda (FIPE)", "R$ 12.400", "Veículo", "Moto"]);
     ordem(t, ["CRLV 2026", "Em dia", "IPVA 2026", "Pago", "Seguro", "Vence em 18 dias", "Rastreador", "Online"]);
   });
 
@@ -229,11 +229,11 @@ describe("ficha do veículo, vistoriador (D-25, USR-09)", () => {
   it("usr_09: a ficha vem sem valores e a tela não mostra compra, venda, plano padrão, rendimento nem custo", async () => {
     await entrarComo("joao@motorapida.com.br");
     const ficha = await veiculos.obter(501);
-    for (const chave of ["preco_vigente", "valor_venda_centavos", "referencia_fipe_centavos", "valor_compra_centavos", "data_compra", "indicadores_financeiros"]) expect(chave in ficha, chave).toBe(false);
+    for (const chave of ["valor_venda_centavos", "referencia_fipe_centavos", "valor_compra_centavos", "data_compra", "indicadores_financeiros"]) expect(chave in ficha, chave).toBe(false);
     const { desktop, celular } = await pagina(501);
     for (const h of [desktop, celular]) {
       const t = texto(h);
-      for (const fora of ["Compra", "Valor de venda", "À venda por", "Preço de hoje", "Rendeu no ano", "Custo de manutenção", "Manutenções"]) expect(t, fora).not.toContain(fora);
+      for (const fora of ["Compra", "Valor de venda", "À venda por", "Rendeu no ano", "Custo de manutenção", "Manutenções"]) expect(t, fora).not.toContain(fora);
       expect(t).not.toMatch(/R\$ \d/);
       expect(t).toContain("Ocupação");
     }

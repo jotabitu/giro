@@ -8,7 +8,6 @@ import type {
   LeituraCrlv,
   LeituraCrlvNoEditar,
   ModeloDoCatalogo,
-  CategoriaVeiculo,
   DocumentoVeiculo,
   NovoDocumentoVeiculo,
   FiltroVeiculos,
@@ -30,16 +29,6 @@ const ROTULO_DOCUMENTO: Record<string, string> = { crlv: "CRLV", seguro: "Seguro
 type DocumentoDaApi = { id: number; tipo: string; ativo?: boolean; arquivo?: DocumentoVeiculo["arquivo"]; validade: string | null; situacao: DocumentoVeiculo["situacao"]; dias_para_vencer: number | null };
 
 export const veiculosApi = {
-  async categorias(filtro: { filial?: number; tipo_veiculo?: TipoVeiculo } = {}): Promise<CategoriaVeiculo[]> {
-    const r = await http.get<{ resultados: (Omit<CategoriaVeiculo, "preco_vigente"> & { preco_vigente?: CategoriaVeiculo["preco_vigente"] | null })[] }>("/api/categorias/", {
-      ativo: true,
-      filial: filtro.filial,
-      tipo_veiculo: filtro.tipo_veiculo,
-    });
-    // Categoria sem preço vigente (ou sem o preço, como para o vistoriador) não serve para cadastrar nem alugar.
-    return r.resultados.filter((c): c is CategoriaVeiculo => c.preco_vigente != null);
-  },
-
   /** O 201 já traz o veículo. Ler a ficha em seguida faria uma falha da leitura passar por falha do cadastro (T-240): quem abre a ficha é a página dela. */
   criar(v: NovoVeiculo, crlv?: CrlvDoCadastro): Promise<Veiculo> {
     if (!crlv) return http.post<Veiculo>("/api/veiculos/", v);
