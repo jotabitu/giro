@@ -1,6 +1,6 @@
 # Tipo do veículo no próprio veículo e saída do tipo de plano (categoria)
 
-**Status:** aceita · 26 nov 2026 · T-522 (regras: `VEI-01`, `VEI-04`, `VEI-11`, `VEI-12`, `VEI-15`, `IMP-02`, `IMP-05`, `IMP-07`, `IMP-08`, `MOV-06`, `FIL-04`, `LOC-01`, `LOC-02`, `LOC-08`, `LOC-09`, `CLI-02`, `VIS-01`; decisões do dono de 26 nov 2026; regras no PR #692 do Produto; pontos em aberto T-522 · 1 a 3 com os padrões desta ADR) · **substitui em parte a 0041** (o papel da `Categoria` como "tipo" e como modelo de preço do cadastro, da importação e do assistente) · detalha a 0011 e a 0015
+**Status:** aceita · 26 nov 2026 · T-522 (regras: `VEI-01`, `VEI-04`, `VEI-11`, `VEI-12`, `VEI-15`, `IMP-02`, `IMP-05`, `IMP-07`, `IMP-08`, `MOV-06`, `FIL-04`, `LOC-01`, `LOC-02`, `LOC-08`, `LOC-09`, `CLI-02`, `VIS-01`; decisões do dono de 26 nov 2026; regras no PR #692 do Produto; pontos T-522 · 1 a 3 decididos pelo dono em 28 nov 2026, no padrão A) · **substitui em parte a 0041** (o papel da `Categoria` como "tipo" e como modelo de preço do cadastro, da importação e do assistente) · detalha a 0011 e a 0015
 
 ## Contexto
 
@@ -84,7 +84,7 @@ Levantado no código da `origin/develop` de 26 nov 2026 (`1be376d2`).
 | Importação por modelo | `importacao.linhas` (`CATEGORIA`, `CATEGORIA_PROPRIA`, `categorias_da_filial`), `selectors` (`faltam_categorias`, `_categorias`), `services` (`escolher_categorias`, `_categoria_na_correcao`, `sem_categoria`) | vira o Veículo por modelo (item 4) |
 | Tela de tipos de plano e histórico | `veiculos.api` `/categorias/`, `.../precos/`, histórico; serviços `criar_categoria`, `editar_categoria`, `desativar_categoria`, `reativar_categoria`, `criar_preco`, `trocar_preco_futuro`; `locacoes.leituras.locacoes_da_categoria` | sai (rotas e serviços). Os formatadores de auditoria dos eventos `categoria.*` ficam, para os eventos antigos se lerem |
 | Lista de planos especiais e de compra da tela | `locacoes.api` (lista com `?categoria=`, detalhe do `PlanoCompra`), `selectors.planos_especiais`, `planos_compra` | sai (cadastro já respondia 410 desde a ADR 0041) |
-| Passo Preços e cartão de Configurações | `plataforma.services.PASSOS_IMPLANTACAO`, `FUNIL`, `veiculos.apps` (`registrar_conferencia_de_passo("precos", ...)`, `registrar_passo_implantacao("precos")`), `relatorios.configuracoes` (`precos`, `resumo_precos`), `relatorios.selectors.PASSOS_DA_CONFIGURACAO`, `categorias_ativas` | sai o passo, a conferência, o funil e o resumo. O cartão "Tabelas de preço" depende do ponto em aberto T-522 · 2 (extras) |
+| Passo Preços e cartão de Configurações | `plataforma.services.PASSOS_IMPLANTACAO`, `FUNIL`, `veiculos.apps` (`registrar_conferencia_de_passo("precos", ...)`, `registrar_passo_implantacao("precos")`), `relatorios.configuracoes` (`precos`, `resumo_precos`), `relatorios.selectors.PASSOS_DA_CONFIGURACAO`, `categorias_ativas` | sai o passo, a conferência, o funil e o resumo. O cartão "Tabelas de preço" vira "Extras" (ponto T-522 · 2, decidido) |
 | Filtro `?categoria=` | `GET /api/veiculos/`, `selectors` linha 298 | sai |
 | `preco_vigente` da categoria na ficha e na lista | `selectors` linha 502, `api/views` linha 180 | sai (já era só informativo) |
 
@@ -116,15 +116,15 @@ Levantado no código da `origin/develop` de 26 nov 2026 (`1be376d2`).
 
 - A linha guarda `_tipo_veiculo` no lugar de `_categoria_id`; a exceção da linha (`_tipo_propria`) e a escolha por modelo seguem o mecanismo que existe.
 - `POST /api/importacoes/{id}/tipos/` (no lugar de `.../categorias/`) recebe `[{marca, modelo, tipo_veiculo}]`.
-- O bloco da importação passa a `tipos`: por modelo `{marca, modelo, veiculos, tipo_veiculo}` (nulo até escolher), sempre perguntado na importação de veículos.
-- "Importar" trava com linha a gravar sem `tipo_veiculo`: erro `tipo_do_modelo`, "Escolha o veículo de cada modelo.".
+- O bloco da importação passa a `tipos`: por modelo `{marca, modelo, veiculos, tipo_veiculo}`, sempre perguntado na importação de veículos. O `tipo_veiculo` de cada modelo começa em `moto` (`IMP-08`: "Moto ou Carro, começa em Moto"), e a pessoa troca para `carro` onde for o caso; o modelo que aparece só na correção também começa em `moto`.
+- "Importar" trava com linha a gravar sem `tipo_veiculo` (só acontece se o cliente mandar o modelo sem o tipo): erro `tipo_do_modelo`, "Escolha o veículo de cada modelo.".
 - Sai o 422 `sem_categoria` do começo da importação e o erro da categoria desativada no meio do caminho.
 - Correção da linha ("Corrigir aqui"): aceita `tipo_veiculo` no lugar de `categoria_id`.
 - A linha nasce como o cadastro (item 5).
 
 **Locações**: saem as listas de planos especiais e de planos de compra da tela de preços e o filtro `?categoria=`; o cadastro deles já respondia 410 e passa a 404 com as rotas fora.
 
-**Plataforma e Configurações**: o passo `precos` sai da lista de passos (`GET /api/implantacao/`, `Plat-Empresa-Detalhe`), do funil (`Plat-Implantacoes`) e do status da configuração (`GET /api/configuracoes/`). O cartão `precos` de Configurações segue o ponto em aberto T-522 · 2.
+**Plataforma e Configurações**: o passo `precos` sai da lista de passos (`GET /api/implantacao/`, `Plat-Empresa-Detalhe`), do funil (`Plat-Implantacoes`) e do status da configuração (`GET /api/configuracoes/`). O cartão `precos` de Configurações vira "Extras" (ponto T-522 · 2, padrão A).
 
 **OpenAPI**: muda. Quem muda roda `npm run api:gerar`, `npm run typecheck` e conserta no mesmo PR o que deixar de compilar no frontend (`tarefas/README.md`).
 
@@ -137,7 +137,7 @@ Cadastro, importação e troca na venda criam o veículo pelo mesmo `_criar`, qu
 - custos vazios e o histórico de preços com a origem `cadastro` ou `importacao`;
 - **status `indisponivel` com o motivo "sem preço"** (`VEI-15`); o histórico inicial fica `"" → indisponivel`. A troca na venda já nasce `indisponivel` ("Recebido numa troca") e continua assim. O primeiro plano ligado na tela de preços leva a `disponivel` pelo caminho que já existe.
 
-Ponto em aberto **T-522 · 1**, com este padrão. Se o dono decidir nascer `disponivel` (só fora da Nova locação), muda o status no `_criar` e um teste.
+Ponto **T-522 · 1**, decidido pelo dono em 28 nov 2026 no padrão A: o veículo novo nasce sem preço, como acima.
 
 ### 6. Assistente de implantação
 
@@ -170,17 +170,17 @@ Os textos finais são os das regras no PR #692; se divergirem daqui, valem os da
 - Migração: `test_t522_migracao_preenche_tipo_pela_categoria` (carros e motos, excluído incluído) e `test_t522_migracao_na_empresa_nova` (schema vazio, pela conexão da migração).
 - O `grep` do PR final: nenhum `categoria` de veículo lido fora de `locacoes` (locações antigas) e das migrações.
 
-## Pontos em aberto (dependem do dono)
+## Pontos da T-522 (decididos)
 
-Registrados pelo Produto em `docs/regras/pontos-em-aberto.md` (PR #692), com a mesma numeração e o padrão A já aplicado nas regras. Os pontos 2 a 7 da primeira versão saem: sem tipo de plano, não há categoria de outro tipo, transferência com tabela da filial, desativar com veículos, plano especial restrito nem passo Preços para decidir.
+Registrados pelo Produto em `docs/regras/pontos-em-aberto.md` (PR #692) e decididos pelo dono em 28 nov 2026, os três no padrão A, que as regras já seguiam (PR #694). Os pontos 2 a 7 da primeira versão saíram: sem tipo de plano, não há categoria de outro tipo, transferência com tabela da filial, desativar com veículos, plano especial restrito nem passo Preços para decidir.
 
-| Ponto | Pergunta | Opções | Padrão desta ADR |
-| --- | --- | --- | --- |
-| **T-522 · 1** | Em que status nasce o veículo cadastrado ou importado, que vem sem plano ligado? | A `indisponivel` "sem preço" (`VEI-15`), sai quando um plano é ligado; B `disponivel`, só fora da Nova locação até ligar um plano | A |
-| **T-522 · 2** | Onde ficam os extras (`LOC-02`), que hoje estão na tela Tabelas de preço, que sai? | A a tela vira "Extras", só com o painel de extras, e o cartão de Configurações vira "Extras"; B dentro de Configurações, num cartão de locação; C na tela de preços de cada veículo | A |
-| **T-522 · 3** | Como a locadora preenche o preço de muitos veículos (os 86 importados da Moto Rápida nascem todos sem preço)? | A um a um na tela de preços do veículo (palavras do dono); B "copiar os planos de outro veículo" na tela de preços (tarefa nova); C colunas de preço opcionais na planilha da importação (tarefa nova) | A |
+| Ponto | Pergunta | Decisão (28 nov 2026) |
+| --- | --- | --- |
+| **T-522 · 1** | Em que status nasce o veículo cadastrado ou importado, que vem sem plano ligado? | A: nasce `indisponivel` "sem preço" (`VEI-15`) e sai quando um plano é ligado (item 5) |
+| **T-522 · 2** | Onde ficam os extras (`LOC-02`), que estavam na tela Tabelas de preço, que sai? | A: a tela vira "Extras", na Administração, só com os extras, e o cartão de Configurações vira "Extras" |
+| **T-522 · 3** | Como a locadora preenche o preço de muitos veículos (os 86 importados da Moto Rápida nascem todos sem preço)? | A: só individual, na tela de preços de cada veículo. "Copiar os planos de outro veículo" e colunas de preço na planilha da importação ficam como pedidos para depois, cada um em tarefa própria |
 
-Nenhum dos três muda o modelo desta ADR: o 1 é uma linha do `_criar`, o 2 é a rota de uma tela, o 3 é tarefa nova se o dono escolher B ou C.
+Nenhum dos três muda o modelo desta ADR.
 
 ## Divisão em tarefas
 
@@ -189,8 +189,8 @@ Nenhum dos três muda o modelo desta ADR: o 1 é uma linha do `_criar`, o 2 é a
 | **B1** · tipo no veículo | backend | #692 e este PR | itens 1 e 2 (migrações de `veiculos`), o tipo do item 3 em todos os leitores, cadastro e editar sem categoria e com `tipo_veiculo`, item 5, transferência e movimentação sem categoria, saída do `?categoria=` e do `preco_vigente` da categoria, seed sem categorias com os mesmos números; `docs/api/veiculos.md` e `movimentacoes.md`; OpenAPI e o frontend compilando (os campos `categoria` tirados das telas com o mínimo para compilar) | veículo de categoria nula passa por Nova locação, CNH, vistoria de saída, devolução e transferência; migração testada em empresa existente e nova; `make check` limpo |
 | **B2** · importação e assistente | backend | B1 | importação com o Veículo por modelo (item 4), saída do passo Preços, do funil, da `IMP-07` e do resumo de Configurações, migração da etapa no `plataforma`, saída das rotas de categoria, planos especiais e de compra da tela; `docs/api/importacao.md`, `plataforma.md`, `configuracoes.md`, `locacoes.md`; OpenAPI | Moto Rápida importa 86 veículos escolhendo o Veículo por modelo; empresa parada em Preços sai da etapa; `test_imp_*` |
 | **F1** · cadastro, editar, ficha, movimentação | frontend | B1 | cadastro sem "Tipo de plano" e sem a prévia "Preços da categoria", com "Veículo"; editar com "Veículo", travado com locação aberta como hoje; ficha sem a linha "Tipo de plano"; Nova movimentação sem a categoria no destino; capturas claro e escuro, 1440 e 390 px | testes dos componentes e o E2E do cadastro passando |
-| **F2** · importação, assistente e Administração | frontend | B2 e o ponto T-522 · 2 | `CaixaDeImportacao` com "Veículo de cada modelo"; assistente sem `PassoPrecos`; `/admin/precos` conforme o ponto 2 (padrão: só "Extras"), sem categorias, histórico, planos especiais e planos de compra; cartão de Configurações; capturas | testes do assistente e da tela de extras |
-| **DS** · telas de referência | design-system | #692 e este PR | `Veiculo-Novo` e o editar com "Veículo" e sem tipo de plano; ficha sem a linha; `Onboarding-Importar` com "Veículo de cada modelo"; sai o `Onboarding-Precos` e o assistente fica com 7 passos (11 etapas); tela "Extras" (ponto T-522 · 2); Nova movimentação sem categoria; índice `docs/telas/README.md` | as telas citadas em F1 e F2 batem com as regras do #692 |
+| **F2** · importação, assistente e Administração | frontend | B2 | `CaixaDeImportacao` com "Veículo de cada modelo", cada modelo começando em Moto; assistente sem `PassoPrecos`; `/admin/precos` vira a tela "Extras" (ponto T-522 · 2), só com os extras, sem categorias, histórico, planos especiais e planos de compra; cartão de Configurações; capturas | testes do assistente e da tela de extras |
+| **DS** · telas de referência | design-system | #692 e este PR | `Veiculo-Novo` e o editar com "Veículo" e sem tipo de plano; ficha sem a linha; `Onboarding-Importar` com "Veículo de cada modelo"; sai o `Onboarding-Precos` e o assistente fica com 7 passos (11 etapas); tela "Extras" na Administração (ponto T-522 · 2, decidido); Nova movimentação sem categoria; índice `docs/telas/README.md` | as telas citadas em F1 e F2 batem com as regras do #692 |
 | **QA** · conferência do lote | qa | B1, B2, F1, F2 | critérios e E2E com o seed novo: cadastro que nasce "sem preço", 86 veículos importados sem preço, transferência sem categoria, CNH e vistoria pelo Veículo, assistente com 7 passos | E2E verde na `develop` antes da promoção |
 
 B1 vem antes de tudo no código (o campo novo); DS pode correr junto com B1. B2 e F1 podem correr em paralelo depois de B1 mesclado; F1 e F2 seguem as telas de DS. O seed fica em B1, porque sem ele os testes da `dados-de-teste.md` quebram assim que o cadastro deixa de ler a categoria. Os extras não pedem backend novo (`/api/extras/` fica); só a rota da tela e o cartão de Configurações, em B2 e F2. Cuidado com conflito: o PR #691 (T-521, aberto) mexe no `NovoVeiculoForm`; F1 começa depois dele mesclado ou faz `merge origin/develop` antes do push.
@@ -206,7 +206,7 @@ B1 vem antes de tudo no código (o campo novo); DS pode correr junto com B1. B2 
 ## Consequências
 
 - Moto ou carro tem uma fonte só, o veículo. Não há mais coerência a conferir entre veículo e categoria.
-- O preço de cada veículo é preenchido na tela dele, desde o primeiro dia; o veículo novo fica fora da Nova locação até ter um plano ligado (ponto em aberto 1).
+- O preço de cada veículo é preenchido na tela dele, desde o primeiro dia; o veículo novo fica fora da Nova locação até ter um plano ligado (ponto T-522 · 1). Não há preço de muitos veículos de uma vez (ponto T-522 · 3).
 - O assistente perde um passo, e o funil da plataforma perde uma etapa; a empresa que estava parada nela anda sozinha na migração.
 - `Categoria`, `PrecoCategoria`, `PlanoCompra`, `PlanoEspecial` e `Veiculo.categoria` ficam como dado antigo, lidos só pelas locações de antes da ADR 0041.
 - A reversa da `0014` só funciona antes do primeiro veículo novo.
