@@ -413,10 +413,15 @@ A fase 2 foi aberta pelo dono em 29 out 2026, **sem atividade iniciada**: nenhum
 - **Pronto quando:** a API devolve o comprovante com URL assinada, a despesa paga mostra "Ver comprovante", teste.
 - **Parte do backend feita em 03 nov 2026** (branch `t-416-comprovante-despesa`, handoff `tarefas/handoffs/T-416-backend.md`): a despesa devolve `comprovante` com URL de 15 minutos na lista, no detalhe e no pagamento; `null` para o suporte (`AUD-09`). Frontend feito em 04 nov 2026 na mesma branch (PR #456): botão "Ver comprovante" (handoff `tarefas/handoffs/T-416-frontend.md`).
 
-#### T-418 · Catálogo de vendas interno
-- **Agentes:** produto (regra), arquiteto, design-system (tela), backend, frontend · **Regras:** `VEN-01` a `VEN-10`, `PLT-11`, `PLT-12` · **Depende de:** T-414 (fotos), módulo de vendas (`backend/apps/vendas/` está vazio) · **Origem:** nota "Catalogo de vendas dos veiculos".
-- **Decisão do dono (29 out):** os dois, catálogo interno primeiro. Lista dos veículos à venda com fotos e preço para o vendedor mostrar ou mandar por link ou PDF. Entra junto o botão "Colocar à venda" da ficha, hoje parado.
-- **Pronto quando:** regra e contrato escritos, tela de referência, catálogo com link e PDF, teste.
+#### T-418 · Veículos à venda: mostruário interno e controles da vitrine
+- **Agentes:** produto (regra) → design-system (tela) → arquiteto → backend e frontend · **Regras:** `VEN-01` a `VEN-10`, `VEI-10` (fotos), `PLT-11`, `PLT-12` · **Origem:** nota "Catalogo de vendas dos veiculos"; replanejada com o dono em 30 nov 2026.
+- **Já feito:** fotos do veículo (T-414 e T-437), "Colocar à venda" na ficha (T-518) e o módulo de vendas (T-501 a T-503). Nada mais bloqueia.
+- **Decisão do dono (30 nov 2026): o catálogo interno e a configuração da vitrine viram uma tela só, "Veículos à venda", no menu Vendas.** Referência: o canvas "Mostruário de vendas" (https://claude.ai/artifact/VoBfJ6o991HxiWhBS4yZqy), prancheta "Veículos à venda · mostruário e vitrine".
+  - **Mostruário, para todos os perfis de venda:** cartões dos veículos `a_venda` com foto de capa, placa, ano, km e preço; "Mostrar ao cliente" (fotos em tela cheia); "Enviar link" (a página do veículo na vitrine, `/vitrine/<veículo>`, só se o veículo está no site); "PDF" do veículo; escolher vários e mandar num link ou num PDF só.
+  - **Só gerente e administrador:** "No site" (liga e desliga cada veículo na vitrine) e "Destacar" (o veículo que abre o site) em cada cartão; a faixa com o estado do site (publicado ou fora do ar, endereço, quantos aparecem, contatos dos últimos 7 dias) e a chave que liga e desliga; "Configurar vitrine" com os textos do destaque (etiqueta, título, texto de apoio, mostrar km e revisões), o WhatsApp da vitrine e a filial exibida.
+  - **Sem o plano Completo:** o mostruário funciona só com "Mostrar ao cliente" e PDF, sem link, sem as colunas do site e sem a faixa (a vitrine é só do Completo, `PLT-11`).
+  - **Fora:** simulador de parcelas, juros, garantia, bloco de troca e cor própria da vitrine (logo e cor vêm de Administração › Marca).
+- **Pronto quando:** regras com código (o que aparece, quem vê o quê, link e PDF, sem o Completo); a tela levada do canvas para `docs/telas` (desktop e celular, cor da marca de exemplo sem verde-limão sobre branco); contrato; tela no sistema com link e PDF; testes.
 - **Leva da T-420** (decisão do dono de 03 nov 2026, CA-420-12): se esta tarefa fizer a tela `Vendas`, a venda da quitação aparece nela com o rótulo "Quitação de locação" (`origem_rotulo`), e o funil, a conversão e a meta não a contam (`origem = "balcao"`, `vendas.md`). Se a tela `Vendas` ficar para outra tarefa, o critério vai junto.
 
 #### T-419 · Vitrine pública de vendas
@@ -628,11 +633,14 @@ Saíram da comparação com um sistema de gestão de revenda de motos, feita em 
 
 #### T-483 · Site de vendas da empresa (vitrine pública)
 - **Agente:** produto → design-system → arquiteto → backend e frontend · **Regras:** `VEI` (finalidade venda, `a_venda`), `PLT` (plano Completo), white label · **Origem:** já planejada em `docs/plano.md` ("Site de vendas") e nas telas que faltam (`docs/regras/pontos-em-aberto.md`).
-- **Depende de:** T-418 (catálogo de vendas interno). **Substitui a T-419** (decisão do dono de 18 nov 2026).
+- **Depende de:** T-418 (a tela "Veículos à venda", onde a vitrine é ligada e cada veículo entra ou sai do site). **Substitui a T-419** (decisão do dono de 18 nov 2026).
 - **O caso:** a revenda quer mostrar o estoque à venda num site público com a marca dela, sem cadastrar em outro lugar.
-- **Decidido pelo dono em 30 out 2026 (vindo da T-419):** a vitrine entra só no plano Completo (`PLT-11`); fica pronta e liga quando o Completo for à venda (T-378). Começa no subdomínio da locadora no Giro (`/vendas`), e a locadora pode apontar um domínio próprio depois.
-- **Contato:** a T-419 previa o pedido de proposta (`docs/plano.md`, "Site de vendas"); esta prevê o interesse pelo WhatsApp. O produto escolhe um dos dois, ou os dois, e registra em `docs/regras/pontos-em-aberto.md` se precisar do dono.
-- **Pronto quando:** existem regras para o que aparece (só veículo `a_venda`, liga e desliga a publicação por veículo, quais campos e fotos saem, preço), para o contato (botão de interesse que abre o WhatsApp da filial ou do vendedor e registra o interesse) e para o endereço (subdomínio da empresa); telas da vitrine, da página do veículo e do pedido de interesse; ADR do arquiteto (página pública, cache, SEO, isolamento entre empresas); API pública só de leitura sem dado pessoal; testes. Revisão da segurança antes de ligar.
+- **Decidido pelo dono em 30 out 2026 (vindo da T-419):** a vitrine entra só no plano Completo (`PLT-11`); fica pronta e liga quando o Completo for à venda (T-378). A locadora pode apontar um domínio próprio depois.
+- **Decidido pelo dono em 30 nov 2026:**
+  - **Endereço:** subdomínio da locadora no Giro, em `/vitrine` (troca o `/vendas` de 30 out).
+  - **Desenho:** o site do canvas "Mostruário de vendas" (https://claude.ai/artifact/VoBfJ6o991HxiWhBS4yZqy), prancheta "Site de vendas · desktop": destaque, lista com filtro, contato. Sem simulador de parcelas, sem juros, sem garantia e sem bloco de troca; o preço aparece sozinho (as formas são as que já existem: à vista ou entrada e parcelas; financiamento só na fase 3, `VEN-18`).
+  - **Contato, os dois:** botão de WhatsApp da vitrine e formulário. O formulário vira interessado em Vendas, com o veículo escolhido, e avisa vendedores, gerentes e administradores.
+- **Pronto quando:** regras com código para o que aparece (só veículo `a_venda` marcado "No site", quais campos e fotos saem, preço), para o contato (WhatsApp e formulário, interessado e aviso) e para o endereço (`/vitrine` no subdomínio); telas do site, da página do veículo e do contato levadas do canvas para `docs/telas` (desktop e celular); ADR do arquiteto (página pública, cache, SEO, isolamento entre empresas, proteção do formulário); API pública só de leitura sem dado pessoal; testes. Revisão da segurança antes de ligar.
 
 #### T-484 · Canal de origem da venda
 - **Agente:** produto → fullstack · **Regras:** `VEN`, `CLI` · **Origem:** comparação de 13 nov 2026.
