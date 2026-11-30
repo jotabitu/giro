@@ -296,14 +296,12 @@ def test_loc_01_ca_015_03_planos_especiais(cenario):
     resposta = cenario.simular(plano_especial_id=fidelidade["id"])
     assert resposta.status_code == 400
     assert resposta.json()["campos"]["plano_especial_id"] == [services.PLANO_ESPECIAL_SAIU]
-    resposta = cenario.moto.api("Mariana").post(
-        "/api/planos-especiais/",
-        {"nome": "X", "periodicidade": "semanal", "regra": "preco_fixo", "preco_centavos": 1},
-        format="json",
-    )
-    assert (resposta.status_code, resposta.json()["codigo"]) == (410, "VEI-12")
-    lista = cenario.moto.api("Bruna").get("/api/planos-especiais/").json()["resultados"]
-    assert {p["nome"] for p in lista} == {"Entregador", "Mensal fidelidade"}
+    # T-522 (ADR 0043): as rotas dos planos especiais saíram; os planos ficam guardados.
+    assert cenario.moto.api("Mariana").get("/api/planos-especiais/").status_code == 404
+    assert set(PlanoEspecial.objects.values_list("nome", flat=True)) >= {
+        "Entregador",
+        "Mensal fidelidade",
+    }
 
 
 def test_loc_02_ca_015_04_extras_por_periodo(cenario):
@@ -762,16 +760,6 @@ def test_usr_09_vistoriador_ve_o_cliente_na_locacao_sem_abrir_a_ficha(cenario, c
     assert linha["cliente"] == {"id": cliente.pk, "nome": cliente.nome}
 
 
-def test_usr_09_vistoriador_nao_ve_planos_especiais(cenario):
-    """T-155 (M-01 da T-024): a lista dos planos especiais leva preço e desconto; o vistoriador
-    recebe 403, como na lista de locações. Os outros perfis que leem locações continuam vendo."""
-    resposta = cenario.moto.api("João").get("/api/planos-especiais/")
-    assert resposta.status_code == 403
-    assert "preco_centavos" not in resposta.content.decode()
-    for nome in ("Mariana", "Rodrigo", "Bruna", "Lúcia"):
-        assert cenario.moto.api(nome).get("/api/planos-especiais/").status_code == 200, nome
-
-
 def test_usr_09_financeiro_ficha_da_locacao_so_para_leitura(cenario, com_carteira):
     """D-27, USR-09: Lúcia vê a ficha inteira (parcelas, pagamentos, caução, contrato e
     histórico) e só recebe; não faz vistoria, devolução, renovação, troca nem cancelamento."""
@@ -914,12 +902,6 @@ def test_loc_locacao_da_empresa_a_nao_aparece_na_b(cenario):
 
 
 def test_loc_01_plano_especial_campo_da_regra(cenario):
-    resposta = cenario.moto.api("Mariana").post(
-        "/api/planos-especiais/",
-        {"nome": "Sem preço", "periodicidade": "semanal", "regra": "preco_fixo"},
-        format="json",
-    )
-    assert resposta.status_code == 410  # VEI-12: o cadastro saiu (ADR 0041, item 2)
     entrada = PlanoEspecialEntradaSerializer(
         data={"nome": "Sem preço", "periodicidade": "semanal", "regra": "preco_fixo"}
     )
@@ -929,8 +911,6 @@ def test_loc_01_plano_especial_campo_da_regra(cenario):
     plano = PlanoEspecial.objects.create(
         nome="Entregador", periodicidade="semanal", regra="preco_fixo", preco_centavos=27900
     )
-    resposta = cenario.moto.api("Mariana").post(f"/api/planos-especiais/{plano.pk}/desativar/")
-    assert resposta.status_code == 200 and resposta.json()["ativo"] is False
     assert cenario.simular(plano_especial_id=plano.pk).status_code == 400
 
 

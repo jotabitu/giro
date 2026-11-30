@@ -245,7 +245,6 @@ def test_imp_01_seed_019_06_implantacao_concluida(seed):
         "marca",
         "filial",
         "ramo",
-        "precos",
         "contrato",
         "recebimentos",
         "importar",

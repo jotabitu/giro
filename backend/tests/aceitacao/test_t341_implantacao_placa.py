@@ -13,7 +13,7 @@ from .test_t015_locacoes import cenario  # noqa: F401 - fixture
 from .test_t016_vistorias import _abrir_devolucao, da_carteira, juliana  # noqa: F401 - fixture
 from .test_t181_configuracoes import _get, _passos, moto_rapida  # noqa: F401 - fixture
 
-SEIS = ("conta", "marca", "filial", "ramo", "precos", "equipe")
+SEIS = ("conta", "marca", "filial", "ramo", "equipe")  # sem "precos" desde a T-522
 NOVA_LOCACAO = {"rotulo": "Fazer uma locação de teste", "destino": "nova_locacao"}
 
 
@@ -33,7 +33,7 @@ def essencial(monkeypatch):
 def test_imp_05_continuar_implantacao_pelo_proximo(moto_rapida):  # noqa: F811
     _passos(*SEIS)
     implantacao = _get(moto_rapida)["implantacao"]
-    assert implantacao["titulo"] == "Implantação concluída em 6 de 10 passos"
+    assert implantacao["titulo"] == "Implantação concluída em 5 de 9 passos"
     assert implantacao["acao"] == _continuar("contrato")
     # O mesmo `proximo` do assistente (`GET /api/implantacao/`).
     assistente = moto_rapida.moto.api("Mariana").get("/api/implantacao/").json()
@@ -43,8 +43,8 @@ def test_imp_05_continuar_implantacao_pelo_proximo(moto_rapida):  # noqa: F811
 def test_imp_05_plt_12_essencial_sem_recebimentos(moto_rapida, essencial):  # noqa: F811
     _passos(*SEIS)
     implantacao = _get(moto_rapida)["implantacao"]
-    assert (implantacao["concluidos"], implantacao["total"]) == (6, 9)
-    assert implantacao["titulo"] == "Implantação concluída em 6 de 9 passos"
+    assert (implantacao["concluidos"], implantacao["total"]) == (5, 8)
+    assert implantacao["titulo"] == "Implantação concluída em 5 de 8 passos"
     assert implantacao["faltam"] == "Faltam contrato, importar dados e a 1ª locação."
     assert implantacao["acao"] == _continuar("contrato")
 

@@ -88,8 +88,6 @@ def test_outros_apps_filtram_filial_so_por_filtrar_por_filial():
 # PLT-12, ADR 0024, item 4: as rotas por recurso de `docs/api/plataforma.md`.
 RECURSO_DAS_ROTAS = {
     "api/locacoes/": "locacoes_vistoria",
-    "api/planos-especiais/": "locacoes_vistoria",
-    "api/planos-compra/": "locacoes_vistoria",  # LOC-16 (T-420)
     "api/vistorias/": "locacoes_vistoria",
     "api/devolucoes/": "locacoes_vistoria",
     "api/publico/recibos/": "locacoes_vistoria",  # T-411: a página pública do recibo

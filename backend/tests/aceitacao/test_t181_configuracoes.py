@@ -1,6 +1,6 @@
 """T-181 · Resumo da tela de Configurações (`docs/api/configuracoes.md`, "Casos para teste").
 
-Roda na `empresa_a` com as pessoas, a Filial Centro, as 4 categorias e o modelo de locação
+Roda na `empresa_a` com as pessoas, a Filial Centro e o modelo de locação
 publicado da Moto Rápida (cenário da T-015), com o relógio em 07 out 2026.
 """
 
@@ -16,11 +16,10 @@ from apps.contratos.models import ModeloContrato
 from apps.filiais.models import Filial
 from apps.plataforma.models import Empresa, UsoEmpresa
 from apps.relatorios import configuracoes as textos
+from apps.veiculos import services as veiculos_services
 
-from .frota import criar_categorias
 from .test_t014_clientes import _suporte
 from .test_t015_locacoes import (
-    _plano,
     cenario,  # noqa: F401 - fixture
 )
 
@@ -49,7 +48,7 @@ SEED = [
     {"chave": "ramo", "titulo": "O que a empresa faz", "resumo": "Locação e venda · motos"},
     {"chave": "filiais", "titulo": "Filiais", "resumo": "1 filial · Filial Centro, Fortaleza"},
     {"chave": "usuarios", "titulo": "Usuários e perfis", "resumo": "5 de 10 usuários"},
-    {"chave": "precos", "titulo": "Tabelas de preço", "resumo": "4 categorias"},
+    {"chave": "extras", "titulo": "Extras", "resumo": "Nenhum extra cadastrado"},
     {"chave": "modelos_contrato", "titulo": "Modelos de contrato", "resumo": "1 modelo"},
     {"chave": "assinatura", "titulo": "Assinatura", "resumo": "Profissional · teste até 21 out"},
     {"chave": "auditoria", "titulo": "Auditoria", "resumo": "Quem fez o quê no sistema"},
@@ -74,9 +73,6 @@ def moto_rapida(cenario, settings):  # noqa: F811
     )
     UsoEmpresa.objects.filter(empresa=cenario.moto.empresa).update(usuarios=5)
     _passos("conta", "filial", "primeira_locacao")
-    # O resumo "Tabelas de preço" ainda conta as categorias antigas, até sair na T-522 B2
-    # (ADR 0043); o cenário não as cria mais, então elas entram aqui, como dado de antes.
-    criar_categorias(cenario.pessoas["Mariana"])
     return cenario
 
 
@@ -106,7 +102,7 @@ def test_usr_05_configuracoes_so_cartoes_de_apps_ativos(moto_rapida, settings):
         "ramo",
         "filiais",
         "usuarios",
-        "precos",
+        "extras",
         "modelos_contrato",
         "assinatura",
         "suporte",
@@ -139,14 +135,14 @@ def test_usr_05_configuracoes_so_cartoes_de_apps_ativos(moto_rapida, settings):
     assert _chaves(_get(moto_rapida)) == [
         "filiais",
         "usuarios",
-        "precos",
+        "extras",
         "modelos_contrato",
         "assinatura",
         "suporte",
     ]
-    # Sem `locacoes`, o plano especial sai do texto (o cartão é de `veiculos`).
+    # O cartão "Extras" é de `veiculos`: sem `locacoes`, continua.
     settings.GIRO_MODULOS_ATIVOS = [m for m in TODOS_OS_MODULOS if m != "locacoes"]
-    assert _resumo(_get(moto_rapida), "precos") == "4 categorias"
+    assert _resumo(_get(moto_rapida), "extras") == "Nenhum extra cadastrado"
 
 
 def test_plt_03_configuracoes_usuarios_conta_convites(moto_rapida):
@@ -157,25 +153,20 @@ def test_plt_03_configuracoes_usuarios_conta_convites(moto_rapida):
     assert _resumo(_get(moto_rapida), "usuarios") == "7 de 10 usuários · 2 convites"
 
 
-def test_loc_01_configuracoes_planos_especiais(moto_rapida):
-    """Os planos especiais de antes da ADR 0041 (o cadastro pela API agora é 410 `VEI-12`)."""
-    for dados in (
-        {
-            "nome": "Entregador",
-            "periodicidade": "semanal",
-            "regra": "preco_fixo",
-            "preco_centavos": 27900,
-        },
-        {
-            "nome": "Mensal fidelidade",
-            "periodicidade": "mensal",
-            "regra": "desconto",
-            "desconto_pct": "10.00",
-            "a_partir_do_periodo": 3,
-        },
-    ):
-        _plano(moto_rapida, **dados)
-    assert _resumo(_get(moto_rapida), "precos") == "4 categorias · 2 planos especiais"
+def test_loc_02_configuracoes_cartao_extras(moto_rapida):
+    """T-522 · 2 (padrão A): o cartão "Tabelas de preço" vira "Extras" e conta os extras
+    ativos; as categorias e os planos especiais antigos não entram mais."""
+    for nome in ("Capacete extra", "Baú"):
+        veiculos_services.criar_extra(
+            {"nome": nome, "valor_centavos": 1500, "cobranca": "por_periodo"}
+        )
+    desativado = veiculos_services.criar_extra(
+        {"nome": "Seguro", "valor_centavos": 900, "cobranca": "unica"}
+    )
+    veiculos_services.desativar_extra(desativado)
+    corpo = _get(moto_rapida)
+    assert _resumo(corpo, "extras") == "2 extras"
+    assert "precos" not in _chaves(corpo)
 
 
 def test_imp_04_configuracoes_rascunho_e_sem_modelo_publicado(moto_rapida):
@@ -208,20 +199,21 @@ def test_usr_05_configuracoes_so_administrador(moto_rapida, quem):
 
 
 def test_imp_05_configuracoes_faixa_da_implantacao(moto_rapida):
+    # IMP-05 (T-522): o passo Preços saiu; o "precos" guardado não conta.
     _passos("conta", "marca", "filial", "ramo", "precos", "equipe")
     assert _get(moto_rapida)["implantacao"] == {
-        "concluidos": 6,
-        "total": 10,
-        "titulo": "Implantação concluída em 6 de 10 passos",
+        "concluidos": 5,
+        "total": 9,
+        "titulo": "Implantação concluída em 5 de 9 passos",
         "faltam": "Faltam contrato, recebimentos, importar dados e a 1ª locação.",
         # T-340/T-341: o botão leva ao passo que o assistente manda fazer.
         "acao": {"rotulo": "Continuar implantação", "destino": "implantacao", "passo": "contrato"},
     }
     _passos(*[p for p in textos.NOMES_DOS_PASSOS if p != "primeira_locacao"])
     assert _get(moto_rapida)["implantacao"] == {
-        "concluidos": 9,
-        "total": 10,
-        "titulo": "Implantação concluída em 9 de 10 passos",
+        "concluidos": 8,
+        "total": 9,
+        "titulo": "Implantação concluída em 8 de 9 passos",
         "faltam": "Falta a 1ª locação.",
         "acao": {"rotulo": "Fazer uma locação de teste", "destino": "nova_locacao"},
     }
@@ -279,8 +271,8 @@ def test_usr_05_configuracoes_textos_dos_cartoes():
     assert textos.resumo_filiais(3, ["A", "B", "C"], None) == "3 filiais · A, B e C"
     assert textos.resumo_filiais(5, ["A", "B", "C", "D"], None) == "5 filiais em 4 cidades"
     assert textos.resumo_usuarios(3, None, 1) == "3 usuários · 1 convite"
-    assert textos.resumo_precos(1, 1) == "1 categoria · 1 plano especial"
-    assert textos.resumo_precos(0, 2) == "Nenhuma categoria cadastrada"
+    assert textos.resumo_extras(1) == "1 extra"
+    assert textos.resumo_extras(0) == "Nenhum extra cadastrado"
     assert textos.resumo_modelos(1, 0, True) == "1 modelo"
 
     def assinatura(status: str, pausada_ate: date | None = None) -> str:

@@ -633,7 +633,6 @@ def test_imp_05_ca_010_16_moto_rapida_na_lista_e_no_detalhe(criar_empresa, equip
         "marca",
         "filial",
         "ramo",
-        "precos",
         "contrato",
         "recebimentos",
         "importar",
