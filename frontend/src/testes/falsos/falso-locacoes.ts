@@ -8,13 +8,11 @@ import { clientesFalso } from "./falso-clientes";
 import { PLANOS_DA_TABELA } from "./falso-precos-veiculo";
 import type {
   CompraDaLocacao,
-  PlanoDeCompra,
   LinkDoContrato,
   AbaLocacoes,
   AvisoLocacao,
   EntradaDaLocacao,
   ExtraDeLocacao,
-  PlanoEspecial,
   SimulacaoDaLocacao,
   FiltroLocacoes,
   FormaDevolucaoCancelamento,
@@ -94,6 +92,8 @@ type Semente = {
 };
 
 /** Planos de compra (LOC-16): o seed do CA-420-01. A tela Precos e a Nova locação leem daqui. */
+/** Plano de compra do seed (CA-420-01), só para a simulação do falso: a rota `/api/planos-compra/` saiu na T-522 (ADR 0043). */
+type PlanoDeCompra = { id: number; nome: string; categoria: { id: number; nome: string }; periodicidade: "semanal" | "mensal"; parcelas: number; valor_parcela_centavos: number; condicoes: string; caucao_centavos: number; ultima_parcela_centavos: number; locacoes_ativas: number; ativo: boolean };
 export const PLANOS_COMPRA: PlanoDeCompra[] = [
   { id: 3, nome: "Compra Street 24 meses", categoria: { id: 2, nome: "Street 150–160" }, periodicidade: "mensal", parcelas: 24, valor_parcela_centavos: 119000, condicoes: "", caucao_centavos: 30000, ultima_parcela_centavos: 89000, locacoes_ativas: 1, ativo: true },
   { id: 4, nome: "Compra Urbana 24 meses", categoria: { id: 1, nome: "Urbana 110–125" }, periodicidade: "mensal", parcelas: 24, valor_parcela_centavos: 99000, condicoes: "", caucao_centavos: 30000, ultima_parcela_centavos: 69000, locacoes_ativas: 0, ativo: true },
@@ -571,6 +571,7 @@ const EXTRAS: ExtraDeLocacao[] = [
   { id: 4, nome: "Condutor adicional", valor_centavos: 400, cobranca: "unica", ativo: true },
 ];
 
+type PlanoEspecial = { id: number; nome: string; periodicidade: Periodicidade; regra: "preco_fixo" | "desconto_a_partir"; preco_centavos: number | null; desconto_pct: string | null; a_partir_do_periodo: number | null; categorias: never[]; condicoes: string; locacoes_ativas: number; ativo: boolean };
 const PLANOS: PlanoEspecial[] = [
   { id: 1, nome: "Entregador", periodicidade: "semanal", regra: "preco_fixo", preco_centavos: 27900, desconto_pct: null, a_partir_do_periodo: null, categorias: [], condicoes: "Semanal com km livre e troca de óleo inclusa", locacoes_ativas: 18, ativo: true },
   { id: 2, nome: "Mensal fidelidade", periodicidade: "mensal", regra: "desconto_a_partir", preco_centavos: null, desconto_pct: "10.00", a_partir_do_periodo: 3, categorias: [], condicoes: "10% a partir do 3º mês seguido", locacoes_ativas: 4, ativo: true },
@@ -766,16 +767,6 @@ export const locacoesFalso = {
   async extras(): Promise<{ resultados: ExtraDeLocacao[] }> {
     await pausa(100);
     return { resultados: EXTRAS.filter((x) => x.ativo) };
-  },
-
-  async planosDeCompra(f: { categoria?: number } = {}): Promise<{ resultados: PlanoDeCompra[] }> {
-    await pausa(100);
-    return { resultados: PLANOS_COMPRA.filter((p) => p.ativo && (!f.categoria || p.categoria.id === f.categoria)) };
-  },
-
-  async planosEspeciais(): Promise<{ resultados: PlanoEspecial[] }> {
-    await pausa(100);
-    return { resultados: PLANOS.filter((p) => p.ativo) };
   },
 
   async simular(e: EntradaDaLocacao): Promise<SimulacaoDaLocacao> {

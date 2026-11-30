@@ -1,9 +1,9 @@
-// T-364 · Passos Primeira filial, Tabela de preços, Modelo de contrato e Convidar equipe dentro da casca do assistente
-// (docs/api/plataforma.md, "Rotas de cada passo do assistente"; IMP-04, IMP-05, IMP-07).
+// T-364 · Passos Primeira filial, Modelo de contrato e Convidar equipe dentro da casca do assistente
+// (docs/api/plataforma.md, "Rotas de cada passo do assistente"; IMP-04, IMP-05; o passo Preços saiu na T-522).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { contas, filiais, modelosContrato, precos, usuarios, type AndamentoDoAssistente, type Eu } from "@/lib/api";
+import { contas, filiais, modelosContrato, usuarios, type AndamentoDoAssistente, type Eu } from "@/lib/api";
 import { definirModelosFalsos } from "@/testes/falsos/falso-modelos-contrato";
 import { definirPrecosFalsos } from "@/testes/falsos/falso-precos";
 import { andamentoFalso, ANDAMENTO_PROFISSIONAL } from "@/testes/falsos/falso-implantacao";
@@ -39,7 +39,6 @@ async function passo(chave: string, andamento: AndamentoDoAssistente, semMatriz 
   cache.setQueryData(["implantacao"], andamento);
   const lista = await filiais.listar();
   cache.setQueryData(["filiais-admin", "lista"], semMatriz ? { ...lista, resultados: [] } : lista);
-  cache.setQueryData(["precos", "categorias", "todas"], await precos.categorias());
   const modelos = await modelosContrato.listar();
   cache.setQueryData(["contratos", "modelos"], modelos);
   const primeiro = modelos[0]!;
@@ -60,8 +59,8 @@ beforeEach(async () => {
 });
 
 describe("nenhum passo com tela mostra o aviso de etapa indisponível", () => {
-  it("imp_05_sem_aviso: filial, preços, contrato, equipe, marca, ramo; recebimentos também (T-397)", async () => {
-    for (const chave of ["filial", "precos", "contrato", "recebimentos", "equipe"]) {
+  it("imp_05_sem_aviso: filial, contrato, equipe, marca, ramo; recebimentos também (T-397)", async () => {
+    for (const chave of ["filial", "contrato", "recebimentos", "equipe"]) {
       expect(await passo(chave, ANDAMENTO_PROFISSIONAL), chave).not.toContain(SEM_TELA);
     }
   });
@@ -104,34 +103,19 @@ describe("Primeira filial (Onboarding-Filial)", () => {
   });
 });
 
-describe("Tabela de preços (Onboarding-Precos)", () => {
-  it("imp_07_precos: reaproveita o painel de categorias e preço, com Nova categoria no cabeçalho", async () => {
-    const h = await passo("precos", andamentoFalso(["marca", "filial", "ramo"]));
-    ordem(texto(h), ["Quanto você cobra?", "Nova categoria", "Para continuar, crie ao menos uma categoria com preço.", "Por categoria", "Urbana 110–125", "R$ 44,90", "Street 150–160", "Voltar", "Pular por agora", "Continuar"]);
-    expect(botaoDesligado(h, "Continuar")).toBe(true);
-    expect(h).toContain('href="/implantacao/ramo"');
-    expect(h).toContain('href="/implantacao/contrato"');
-  });
-
-  it("com o passo feito pela API, o Continuar vale e o texto de ajuda some", async () => {
-    const h = await passo("precos", andamentoFalso(["marca", "filial", "ramo", "precos"]));
-    expect(botaoDesligado(h, "Continuar")).toBe(false);
-    expect(h).not.toContain("Para continuar, crie ao menos uma categoria");
-  });
-});
-
 describe("Modelo de contrato (Onboarding-Contrato)", () => {
   it("imp_04_contrato: reaproveita a lista de modelos, com prévia, edição e publicar", async () => {
-    const h = await passo("contrato", andamentoFalso(["marca", "filial", "ramo", "precos"]));
+    const h = await passo("contrato", andamentoFalso(["marca", "filial", "ramo"]));
     ordem(texto(h), ["Seu contrato de locação", "Novo modelo", "Para continuar, publique ao menos um modelo de locação.", "Locação semanal", "Publicado · v3", "Ver com dados reais", "Editar texto", "Arquivar", "Campos automáticos", "Peça ao seu advogado", "Voltar", "Pular por agora", "Continuar"]);
     expect(botaoDesligado(h, "Continuar")).toBe(true);
-    expect(h).toContain('href="/implantacao/precos"');
+    expect(h).toContain('href="/implantacao/ramo"');
+    expect(h).not.toContain("/implantacao/precos");
     // No Profissional o passo seguinte é o dos recebimentos.
     expect(h).toContain('href="/implantacao/recebimentos"');
   });
 
   it("no Essencial, depois do contrato vem importar (recebimentos não existe no plano)", async () => {
-    const h = await passo("contrato", andamentoFalso(["marca", "filial", "ramo", "precos", "contrato"], ["recebimentos"]));
+    const h = await passo("contrato", andamentoFalso(["marca", "filial", "ramo", "contrato"], ["recebimentos"]));
     expect(h).toContain('href="/implantacao/importar"');
     expect(h).not.toContain('href="/implantacao/recebimentos"');
     expect(botaoDesligado(h, "Continuar")).toBe(false);
@@ -140,7 +124,7 @@ describe("Modelo de contrato (Onboarding-Contrato)", () => {
 
 describe("Convidar equipe (Onboarding-Equipe)", () => {
   it("usr_01_equipe: convites enviados, o que cada perfil vê, Convidar depois e Concluir", async () => {
-    const h = await passo("equipe", andamentoFalso(["marca", "filial", "ramo", "precos", "contrato", "importar"]));
+    const h = await passo("equipe", andamentoFalso(["marca", "filial", "ramo", "contrato", "importar"]));
     const t = texto(h);
     ordem(t, ["Quem trabalha com você?", "Convidar pessoa", "Convite pendente", "O que cada perfil vê", "Gerente:", "Vendedor:", "Vistoriador:", "Financeiro:", "Voltar", "Convidar depois", "Concluir"]);
     expect(h).toContain('href="/inicio"');
@@ -149,7 +133,7 @@ describe("Convidar equipe (Onboarding-Equipe)", () => {
   });
 
   it("depois do primeiro convite a API marca o passo e o Concluir vale", async () => {
-    const h = await passo("equipe", andamentoFalso(["marca", "filial", "ramo", "precos", "contrato", "importar", "equipe"]));
+    const h = await passo("equipe", andamentoFalso(["marca", "filial", "ramo", "contrato", "importar", "equipe"]));
     expect(botaoDesligado(h, "Concluir")).toBe(false);
   });
 });

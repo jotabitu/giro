@@ -11,8 +11,6 @@ import type {
   ListaLocacoes,
   LocacaoCompleta,
   PedidoDeCancelamento,
-  PlanoDeCompra,
-  PlanoEspecial,
   SimulacaoDaLocacao,
   SimulacaoDaRenovacao,
   SimulacaoDoCancelamento,
@@ -25,15 +23,6 @@ type CorpoDeRenovacao = { periodos?: number | null; fim_previsto?: string | null
 export const locacoesApi = {
   extras(): Promise<{ resultados: ExtraDeLocacao[] }> {
     return http.get("/api/extras/", { ativo: true });
-  },
-
-  planosEspeciais(): Promise<{ resultados: PlanoEspecial[] }> {
-    return http.get("/api/planos-especiais/", { ativo: true });
-  },
-
-  /** LOC-16: os planos de compra ativos, para a Nova locação escolher. */
-  planosDeCompra(f: { categoria?: number } = {}): Promise<{ resultados: PlanoDeCompra[] }> {
-    return http.get("/api/planos-compra/", { ativo: true, categoria: f.categoria });
   },
 
   simular(e: EntradaDaLocacao): Promise<SimulacaoDaLocacao> {

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { TabelaDePrecos } from "@/components/precos/TabelaDePrecos";
+import { TelaDeExtras } from "@/components/extras/TelaDeExtras";
 
-export const metadata: Metadata = { title: "Tabelas de preço" };
+export const metadata: Metadata = { title: "Extras" };
 
-export default function Precos() {
-  return <TabelaDePrecos />;
+export default function Extras() {
+  return <TelaDeExtras />;
 }
