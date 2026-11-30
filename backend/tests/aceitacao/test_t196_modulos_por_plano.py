@@ -133,7 +133,7 @@ def test_plt_12_essencial_sem_modulos_do_profissional(criar_moto):
     assert "locacoes" in menu and "receber" in menu
     assert not menu & {"vendas", "manutencoes", "despesas", "comissoes", "conciliacao"}
     assert "relatorios" not in menu
-    # Sem `recebimento_parceiro`, o passo Recebimentos não existe; sem Preços (T-522), ficam 8 passos.
+    # Sem `recebimento_parceiro` e sem Preços (T-522), ficam 8 passos.
     assert "recebimentos" not in json.dumps(_get(api, IMPLANTACAO).json())
     assert implantacao(moto.recarregar())["total"] == 8  # `GET /api/plataforma/empresas/{id}/`
     with tenant_context(moto.empresa):
