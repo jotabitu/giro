@@ -53,12 +53,12 @@ export function TelaDeExtras() {
         <Link href="/admin/configuracoes" aria-label="Voltar" className="wl-icon-btn size-11 md:hidden">
           <Icone de={ArrowLeft} />
         </Link>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_100%] md:flex-1">
           <div className="text-caption text-ink-muted md:text-body">Administração</div>
           <h1 className="text-title md:mt-1.5 md:text-display">Extras</h1>
           <p className="m-0 mt-1.5 text-body text-ink-muted">Itens que a locadora cobra junto com a locação. Mudanças valem só para locações novas.</p>
         </div>
-        <div className="ml-auto flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 md:ml-auto">
           <Button variante="solido" icone={<Icone de={Plus} />} onClick={() => setDialogo({ extra: null })}>
             Novo extra
           </Button>
@@ -74,7 +74,9 @@ export function TelaDeExtras() {
       <section className="wl-panel" aria-label="Extras da locação">
         <div className="wl-panel__head">
           <h2 className="wl-panel__title">Extras da locação</h2>
-          <SegmentedControl rotulo="Situação" opcoes={SITUACOES} valor={situacao} aoMudar={setSituacao} />
+          <div className="max-w-full [&_.wl-seg]:max-w-full [&_.wl-seg_button]:whitespace-nowrap [&_.wl-seg_button]:px-3 md:[&_.wl-seg_button]:px-[18px]">
+            <SegmentedControl rotulo="Situação" opcoes={SITUACOES} valor={situacao} aoMudar={setSituacao} />
+          </div>
         </div>
 
         {consulta.isPending && (
