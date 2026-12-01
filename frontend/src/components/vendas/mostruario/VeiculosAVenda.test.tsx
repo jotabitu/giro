@@ -9,7 +9,7 @@ import { contagemDeCaracteres, linkDosEscolhidos, textoDosEscolhidos } from "@/l
 
 const sessao = vi.hoisted(() => ({ eu: null as unknown }));
 vi.mock("@/lib/sessao", () => ({ useSessao: () => ({ eu: sessao.eu as Eu, sair: async () => {} }) }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, replace() {} }), usePathname: () => "/vendas/veiculos", useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, replace() {} }), usePathname: () => "/vendas/vitrine", useSearchParams: () => new URLSearchParams() }));
 
 import { CartaoDoMostruario as CartaoNaGrade } from "./CartaoDoMostruario";
 import { FaixaDaVitrine } from "./FaixaDaVitrine";
@@ -88,7 +88,7 @@ describe("Veículos à venda · gerente com a vitrine publicada (VEN-20, VEN-22)
   const t = texto(h);
 
   it("mostra o título, o texto do topo da API e a faixa do site", () => {
-    expect(t).toContain("Veículos à venda");
+    expect(t).toContain("Vitrine");
     expect(t).toContain(TOPO);
     expect(t).toContain("Vitrine publicada");
     expect(t).toContain("motorapida.girolocadoras.com.br/vitrine");

@@ -128,7 +128,7 @@ export function VeiculosAVenda() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="m-0 text-body text-ink-muted">{["Vendas", filial].filter(Boolean).join(" · ")}</p>
-          <h1 className="text-title md:text-display">Veículos à venda</h1>
+          <h1 className="text-title md:text-display">Vitrine</h1>
         </div>
         {vitrine?.acoes.configurar && (
           <Button variante="solido" aria-expanded={configurando} aria-controls="configurar-vitrine" onClick={() => setConfigurando((v) => !v)}>
