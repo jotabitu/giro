@@ -299,7 +299,9 @@ def conferir_rota_do_suporte(request: Request, ator: AtorSuporte) -> None:
 
     - `suporte_proibido = True` (ou o conjunto de métodos proibidos): 403 `PLT-07` sempre, com a
       mensagem de `mensagem_suporte_proibido` quando a view tem a dela (assinatura, CA-ASS-19);
-    - "só ver": só métodos de leitura em views com `suporte_somente_leitura = True`;
+    - "só ver": só métodos de leitura em views com `suporte_somente_leitura = True`. A view cujo
+      `POST` não grava nada (o PDF do mostruário, `VEN-21`) o declara em
+      `suporte_metodos_de_leitura`, e ele conta como leitura;
     - `so_suporte = True`: rota do próprio suporte (`auth/suporte/sair/`), vale nos dois modos.
     """
     view = (getattr(request, "parser_context", None) or {}).get("view")
@@ -308,8 +310,11 @@ def conferir_rota_do_suporte(request: Request, ator: AtorSuporte) -> None:
     proibido = getattr(view, "suporte_proibido", False)
     if proibido is True or (isinstance(proibido, frozenset) and request.method in proibido):
         raise SemPermissao(*getattr(view, "mensagem_suporte_proibido", SUPORTE_PROIBIDO))
+    leitura = request.method in SAFE_METHODS or request.method in getattr(
+        view, "suporte_metodos_de_leitura", frozenset()
+    )
     if ator.permissao == SUPORTE_SO_VER and (
-        request.method not in SAFE_METHODS or not getattr(view, "suporte_somente_leitura", False)
+        not leitura or not getattr(view, "suporte_somente_leitura", False)
     ):
         raise SemPermissao(*SUPORTE_SO_LEITURA)
 

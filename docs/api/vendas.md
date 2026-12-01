@@ -427,7 +427,7 @@ Corpo: `{ "feita_em": "2028-10-15" }` (não depois de hoje, não antes de `quita
 
 ## Veículos à venda: mostruário e vitrine (T-418, ADR 0044)
 
-Tela "Veículos à venda", no menu "Vitrine" (`(empresa)/vendas/vitrine`, `Vitrine-Desktop` e `-Mobile`), regras `VEN-20` a `VEN-23`, critérios `docs/qa/criterios/T-418.md` (CA-418-01 a 23). Modelo: itens 17a a 17c do modelo de dados. O site público (`/vitrine`) é da T-483.
+Tela "Veículos à venda", no menu "Vitrine" (`(empresa)/vendas/vitrine`, `Vitrine-Desktop` e `-Mobile`), regras `VEN-20` a `VEN-23`, critérios `docs/qa/criterios/T-418.md` (CA-418-01 a 24). Modelo: itens 17a a 17c do modelo de dados. O site público (`/vitrine`) é da T-483.
 
 ### Quem pode
 
@@ -440,7 +440,7 @@ Tela "Veículos à venda", no menu "Vitrine" (`(empresa)/vendas/vitrine`, `Vitri
 
 - Sem o recurso: 403 `PLT-12` (`ModuloDoPlano`). O recurso `vitrine` é só do Completo (ADR 0044, item 2); até a T-378, nenhuma empresa o tem.
 - Vistoriador e financeiro: 403 em todas. Vendedor: 403 em `/api/vendas/vitrine/...`, e o `GET` não manda os campos de controle.
-- Suporte Giro (`PLT-07`): com "ver e editar", faz tudo menos copiar link (403 `PLT-07` "No modo suporte você não gera link para o cliente."); com "só ver", só lê.
+- Suporte Giro (`PLT-07`): com "ver e editar", faz tudo menos copiar link (403 `PLT-07` "No modo suporte você não gera link para o cliente."); com "só ver", só lê, e o PDF de um e de vários conta como leitura mesmo sendo `POST` (não grava nada; leitura do produto de 01 dez 2026). O link segue com 403 `PLT-07` nos dois modos.
 - Veículo fora do escopo de filial em PDF e seleção, ou que não está `a_venda`: 404.
 - "No site" e "Destacar" de veículo de outra filial: 403 `VEN-22` "Este veículo é de outra filial." (o mesmo texto vai em `acoes.no_site.motivo` e `acoes.destacar.motivo`). Suporte em "só ver": `permitido: false` com "No modo só ver você não pode fazer isto" e `vitrine.acoes.publicar`/`configurar` falsos.
 
@@ -483,7 +483,8 @@ Filtra por `X-Filial` e `?filial=` (`USR-07`, como `vendas/resumo/`). Ordem `em_
     "contatos_7_dias": 0,
     "texto": "2 de 12 veículos à venda aparecem no site · 0 contatos nos últimos 7 dias",
     "acoes": { "publicar": true, "configurar": true }
-  }
+  },
+  "pdf_de_varios": { "maximo": 24, "motivo_acima": "Escolha até 24 veículos para o PDF." }
 }
 ```
 
@@ -493,6 +494,7 @@ Filtra por `X-Filial` e `?filial=` (`USR-07`, como `vendas/resumo/`). Ordem `em_
 - **Vendedor com o recurso:** sai `vitrine` da faixa, `acoes.no_site` e `acoes.destacar`; cada cartão traz `vitrine: {"no_site": bool}` (sem `destaque`), para a barra dos escolhidos travar o link.
 - `acoes.enviar_link`: com a vitrine fora do ar, `permitido: false`, "A vitrine está fora do ar.", sem `link`; com o veículo fora do site, "Este veículo não está no site."; no suporte, "No modo suporte você não gera link para o cliente.". `link` só com `permitido: true`.
 - `acoes.no_site` e `acoes.destacar`: `permitido: false` para veículo de outra filial (gerente), e o `destacar` também sem foto ("Envie uma foto do veículo antes de colocá-lo no site."). A marca "Fora do site", "Destaque" e "Em destaque" saem de `vitrine.no_site` e `vitrine.destaque`.
+- `pdf_de_varios` (sempre, em qualquer plano e perfil): o teto do PDF de vários (`VEN-21`). Com mais de `maximo` escolhidos, a tela trava "Baixar PDF" e mostra `motivo_acima`; o "Enviar link" não tem teto.
 - Nunca: valor de compra, custo, margem, FIPE (`VEN-20`). Serializer próprio, com lista fechada.
 
 ### POST /api/vendas/mostruario/pdf/
@@ -500,8 +502,11 @@ Filtra por `X-Filial` e `?filial=` (`USR-07`, como `vendas/resumo/`). Ordem `em_
 `{"veiculos": [41, 42, 43]}`, na ordem do mostruário (a tela manda na ordem em que mostra). 200 `application/pdf`, `Content-Disposition: attachment`, `Cache-Control: no-store`, e o cabeçalho `Giro-Mensagem` com a mensagem codificada (`quote`): "PDF de Honda Biz 125 (PVE-1A07) baixado." (um) ou "PDF com 3 veículos baixado." (vários). Uma página por veículo com o conteúdo da `VEN-21` (ADR 0044, item 8). Nada é gravado.
 
 - 400 `{"veiculos": ["Escolha ao menos um veículo."]}` com a lista vazia.
+- 400 `VEN-21` com mais de 24 veículos (contados sem repetir), antes de procurar qualquer um e sem gerar o PDF: `{"codigo": "VEN-21", "mensagem": "Escolha até 24 veículos para o PDF.", "detalhes": {"maximo": 24}}`. Vale também para o suporte.
 - 404 quando algum veículo está fora do escopo ou saiu de `a_venda` (a tela recarrega o mostruário).
+- Suporte em "só ver": 200, como leitura (`suporte_metodos_de_leitura`).
 - Limite: 10 por minuto por pessoa (429; revisão da Segurança da T-418).
+- Medição (T-418, máquina de desenvolvimento): 24 veículos com 4 fotos de 4000×3000 cada, de 13 a 15 s e de 4,7 a 10,6 MB; com fotos de 1600×1200 que quase não comprimem (pior caso de tamanho), 3,3 s e 80,5 MB.
 
 ### POST /api/vendas/mostruario/selecao/
 
@@ -515,7 +520,7 @@ Filtra por `X-Filial` e `?filial=` (`USR-07`, como `vendas/resumo/`). Ordem `em_
 
 - Mensagens: "Link copiado com 3 veículos." sem nenhum fora; "2 escolhidos não estão no site e ficaram fora." no plural (`VEN-21`). Com um só levado: "Link copiado com 1 veículo.".
 - Limite: 60 por hora por pessoa (429; revisão da Segurança da T-418).
-- 409 `VEN-21` "Nenhum dos escolhidos está no site."; 409 `VEN-21` "A vitrine está fora do ar."; 400 com a lista vazia; 404 como no PDF; 403 `PLT-07` no suporte.
+- 409 `VEN-21` "Nenhum dos escolhidos está no site."; 409 `VEN-21` "A vitrine está fora do ar."; 400 com a lista vazia; 404 como no PDF; 403 `PLT-07` no suporte. Sem o teto de 24 do PDF (o limite técnico da lista é 100).
 - Sem evento de auditoria; a seleção guarda `criada_por` e `criada_em`.
 
 ### POST /api/vendas/vitrine/veiculos/{id}/no-site/

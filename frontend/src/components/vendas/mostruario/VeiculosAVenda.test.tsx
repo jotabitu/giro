@@ -70,16 +70,18 @@ const FAIXA: DadosDaFaixa = {
   acoes: { publicar: true, configurar: true },
 };
 const TOPO = "Entram aqui os veículos com status à venda. Mostre ao cliente, mande o link ou o PDF.";
+const PDF_DE_VARIOS = { maximo: 24, motivo_acima: "Escolha até 24 veículos para o PDF." };
 
-const GERENTE: Mostruario = { texto_topo: TOPO, vazio: null, veiculos: [{ ...BIZ, vitrine: { no_site: true, destaque: true } }, CG], vitrine: FAIXA };
+const GERENTE: Mostruario = { texto_topo: TOPO, vazio: null, pdf_de_varios: PDF_DE_VARIOS, veiculos: [{ ...BIZ, vitrine: { no_site: true, destaque: true } }, CG], vitrine: FAIXA };
 // Vendedor com o Completo: sem a faixa, sem `no_site` e `destacar`; o cartão traz só `vitrine.no_site`.
 const VENDEDOR: Mostruario = {
   texto_topo: TOPO,
   vazio: null,
+  pdf_de_varios: PDF_DE_VARIOS,
   veiculos: [BIZ, CG].map((c) => ({ ...c, vitrine: { no_site: c.vitrine!.no_site }, acoes: { mostrar_ao_cliente: true, pdf: true, enviar_link: c.acoes.enviar_link } })),
 };
 // Sem o plano Completo: só "Mostrar ao cliente" e PDF (VEN-23).
-const SEM_COMPLETO: Mostruario = { texto_topo: TOPO, vazio: null, veiculos: [BIZ, CG].map((c) => ({ ...c, vitrine: undefined, acoes: { mostrar_ao_cliente: true, pdf: true } })) };
+const SEM_COMPLETO: Mostruario = { texto_topo: TOPO, vazio: null, pdf_de_varios: PDF_DE_VARIOS, veiculos: [BIZ, CG].map((c) => ({ ...c, vitrine: undefined, acoes: { mostrar_ao_cliente: true, pdf: true } })) };
 
 const tela = (m: Mostruario) => html(<VeiculosAVenda />, (c) => c.setQueryData(["vendas", "mostruario"], m));
 
@@ -152,7 +154,7 @@ describe("Veículos à venda · sem o plano Completo (VEN-23)", () => {
 
 describe("Veículos à venda · mostruário vazio e carregando", () => {
   it("sem veículos mostra o texto que a API mandou", () => {
-    const t = texto(tela({ texto_topo: TOPO, vazio: "Nenhum veículo à venda agora. Coloque um veículo à venda pela ficha dele.", veiculos: [] }));
+    const t = texto(tela({ texto_topo: TOPO, pdf_de_varios: PDF_DE_VARIOS, vazio: "Nenhum veículo à venda agora. Coloque um veículo à venda pela ficha dele.", veiculos: [] }));
     expect(t).toContain("Nenhum veículo à venda agora. Coloque um veículo à venda pela ficha dele.");
   });
   it("antes da resposta mostra o carregando", () => {

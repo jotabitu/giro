@@ -1661,8 +1661,10 @@ def test_plt_07_lista_de_rotas_que_o_suporte_le():
         "api/movimentacoes/pessoas/",
         "api/movimentacoes/locais/",
         "api/movimentacoes/<int:pk>/recebedores/",
-        # T-418 (VEN-20, VEN-22): o mostruário e a configuração da vitrine; o PDF e o link não.
+        # T-418 (VEN-20, VEN-21, VEN-22): o mostruário, a configuração da vitrine e o PDF (um
+        # POST que não grava, `suporte_metodos_de_leitura`); o link não.
         "api/vendas/mostruario/",
+        "api/vendas/mostruario/pdf/",
         "api/vendas/vitrine/",
     }
 

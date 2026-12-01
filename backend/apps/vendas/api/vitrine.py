@@ -98,10 +98,18 @@ class FaixaSerializer(serializers.Serializer[Any]):
     acoes = AcoesDaFaixaSerializer()
 
 
+class PdfDeVariosSerializer(serializers.Serializer[Any]):
+    maximo = serializers.IntegerField(help_text="teto de veículos no PDF (24)")
+    motivo_acima = serializers.CharField(
+        help_text='a tela trava "Baixar PDF" com mais de `maximo` escolhidos e mostra este texto'
+    )
+
+
 class MostruarioSerializer(serializers.Serializer[Any]):
     texto_topo = serializers.CharField()
     vazio = serializers.CharField(allow_null=True)
     veiculos = CartaoSerializer(many=True)
+    pdf_de_varios = PdfDeVariosSerializer(help_text="teto do PDF de vários (VEN-21)")
     vitrine = FaixaSerializer(required=False, help_text="só administrador e gerente, no Completo")
 
 
@@ -113,6 +121,14 @@ class VeiculosEscolhidosSerializer(serializers.Serializer[Any]):
         error_messages={"empty": ESCOLHA_UM, "required": ESCOLHA_UM},
         help_text="na ordem do mostruário",
     )
+
+
+class VeiculosDoPdfSerializer(VeiculosEscolhidosSerializer):
+    """Os mesmos campos; com mais de 24 veículos, 400 `VEN-21` (`mostruario.PDF_MAXIMO`)."""
+
+    def validate_veiculos(self, ids: list[int]) -> list[int]:
+        mostruario.conferir_teto_do_pdf(ids)
+        return ids
 
 
 class SelecaoCriadaSerializer(serializers.Serializer[Any]):
@@ -167,8 +183,10 @@ class ConfigurarVitrineSerializer(serializers.Serializer[Any]):
 # --- Apoio ---
 
 
-def _escolhidos(request: Request) -> list[Veiculo]:
-    entrada = VeiculosEscolhidosSerializer(data=request.data)
+def _escolhidos(
+    request: Request, entrada_de: type[VeiculosEscolhidosSerializer] = VeiculosEscolhidosSerializer
+) -> list[Veiculo]:
+    entrada = entrada_de(data=request.data)
     entrada.is_valid(raise_exception=True)
     filiais = [f.pk for f in _filiais(request)]
     return mostruario.escolhidos(filiais, entrada.validated_data["veiculos"])
@@ -221,14 +239,17 @@ class MostruarioView(ViewDeVendas):
 class PdfDoMostruarioView(ViewDeVendas):
     permission_classes = VENDEM
     throttle_classes = [PdfDoMostruarioPorUsuario]
+    # O PDF não grava nada: o suporte em "só ver" também baixa (VEN-21, PLT-07).
+    suporte_somente_leitura = True
+    suporte_metodos_de_leitura = frozenset({"POST"})
 
     @extend_schema(
-        request=VeiculosEscolhidosSerializer,
+        request=VeiculosDoPdfSerializer,
         responses={(200, "application/pdf"): OpenApiTypes.BINARY},
-        summary="PDF de um ou de vários veículos à venda (VEN-21); mensagem em Giro-Mensagem",
+        summary="PDF de um ou de até 24 veículos à venda (VEN-21); mensagem em Giro-Mensagem",
     )
     def post(self, request: Request) -> HttpResponse:
-        gerado = folheto.gerar(_escolhidos(request))
+        gerado = folheto.gerar(_escolhidos(request, VeiculosDoPdfSerializer))
         resposta = HttpResponse(gerado.conteudo, content_type="application/pdf")
         resposta["Content-Disposition"] = f'attachment; filename="{gerado.nome_arquivo}"'
         resposta["Cache-Control"] = "no-store"

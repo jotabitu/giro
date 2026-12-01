@@ -7481,20 +7481,20 @@ paths:
   /api/vendas/mostruario/pdf/:
     post:
       operationId: vendas_mostruario_pdf_create
-      summary: PDF de um ou de vários veículos à venda (VEN-21); mensagem em Giro-Mensagem
+      summary: PDF de um ou de até 24 veículos à venda (VEN-21); mensagem em Giro-Mensagem
       tags:
       - vendas
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VeiculosEscolhidos'
+              $ref: '#/components/schemas/VeiculosDoPdf'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/VeiculosEscolhidos'
+              $ref: '#/components/schemas/VeiculosDoPdf'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/VeiculosEscolhidos'
+              $ref: '#/components/schemas/VeiculosDoPdf'
         required: true
       security:
       - jwtAuth: []
@@ -17600,11 +17600,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Cartao'
+        pdf_de_varios:
+          allOf:
+          - $ref: '#/components/schemas/PdfDeVarios'
+          description: teto do PDF de vários (VEN-21)
         vitrine:
           allOf:
           - $ref: '#/components/schemas/Faixa'
           description: só administrador e gerente, no Completo
       required:
+      - pdf_de_varios
       - texto_topo
       - vazio
       - veiculos
@@ -19116,6 +19121,19 @@ components:
       - rotulo
       - situacao
       - volta_em
+    PdfDeVarios:
+      type: object
+      properties:
+        maximo:
+          type: integer
+          description: teto de veículos no PDF (24)
+        motivo_acima:
+          type: string
+          description: a tela trava "Baixar PDF" com mais de `maximo` escolhidos e
+            mostra este texto
+      required:
+      - maximo
+      - motivo_acima
     PecaDaTroca:
       type: object
       properties:
@@ -23843,6 +23861,19 @@ components:
       required:
       - id
       - placa
+    VeiculosDoPdf:
+      type: object
+      description: Os mesmos campos; com mais de 24 veículos, 400 `VEN-21` (`mostruario.PDF_MAXIMO`).
+      properties:
+        veiculos:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: na ordem do mostruário
+          maxItems: 100
+      required:
+      - veiculos
     VeiculosEnum:
       enum:
       - editar

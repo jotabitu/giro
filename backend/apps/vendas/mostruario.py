@@ -12,6 +12,7 @@ from datetime import timedelta
 from typing import Any
 
 from django.db.models import QuerySet
+from rest_framework import status
 
 from apps.veiculos import selectors as veiculos_selectors
 from apps.veiculos.models import FotoVeiculo, Veiculo
@@ -19,7 +20,7 @@ from apps.veiculos.services import formatar_km
 from comum import arquivos, relogio
 from comum.autenticacao import SUPORTE_SO_LEITURA, suporte_so_ver
 from comum.empresa import tem_recurso
-from comum.erros import NaoEncontrado
+from comum.erros import ErroDeNegocio, NaoEncontrado
 from comum.permissoes import filiais_permitidas
 
 from . import selectors, vitrine
@@ -32,6 +33,16 @@ VAZIO = "Nenhum veículo à venda agora."
 SUPORTE_NAO_GERA_LINK = "No modo suporte você não gera link para o cliente."
 OUTRA_FILIAL = "Este veículo é de outra filial."
 CONTATOS_DIAS = 7
+# Teto do PDF de vários (VEN-21, leitura do produto de 01 dez 2026, revisão de segurança S1): o
+# PDF é gerado na hora, sem fila. O link de vários não tem esse teto.
+PDF_MAXIMO = 24
+PDF_ACIMA_DO_MAXIMO = f"Escolha até {PDF_MAXIMO} veículos para o PDF."
+
+
+class AcimaDoTetoDoPdf(ErroDeNegocio):
+    """O PDF de vários passou do teto (`VEN-21`). HTTP 400, com a mensagem da regra."""
+
+    status_http = status.HTTP_400_BAD_REQUEST
 
 
 @dataclass(frozen=True)
@@ -75,6 +86,12 @@ def a_venda(filiais: Iterable[int]) -> QuerySet[Veiculo]:
         .select_related("filial")
         .order_by(*veiculos_selectors.ORDEM_EM_ESTOQUE)
     )
+
+
+def conferir_teto_do_pdf(ids: list[int]) -> None:
+    """Com mais de 24 veículos (contados sem repetir), 400 `VEN-21` antes de ler qualquer um."""
+    if len(dict.fromkeys(ids)) > PDF_MAXIMO:
+        raise AcimaDoTetoDoPdf("VEN-21", PDF_ACIMA_DO_MAXIMO, {"maximo": PDF_MAXIMO})
 
 
 def escolhidos(filiais: Iterable[int], ids: list[int]) -> list[Veiculo]:
@@ -226,7 +243,12 @@ def montar(usuario: Any, filiais: Iterable[int]) -> dict[str, Any]:
     vazio = None
     if not veiculos:
         vazio = VAZIO_GESTAO if ctx.controla else VAZIO
-    dados: dict[str, Any] = {"texto_topo": TEXTO_TOPO, "vazio": vazio, "veiculos": cartoes}
+    dados: dict[str, Any] = {
+        "texto_topo": TEXTO_TOPO,
+        "vazio": vazio,
+        "veiculos": cartoes,
+        "pdf_de_varios": {"maximo": PDF_MAXIMO, "motivo_acima": PDF_ACIMA_DO_MAXIMO},
+    }
     if ctx.com_vitrine and ctx.controla:
         aparecem = sum(1 for linha in linhas.values() if linha.no_site)
         dados["vitrine"] = faixa(ctx, aparecem, len(veiculos))

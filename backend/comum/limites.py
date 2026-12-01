@@ -302,7 +302,7 @@ LIMITES_DO_LINK_PROPOSTA = [LinkPropostaPorVenda, LinkPropostaPorUsuario]
 
 
 class PdfDoMostruarioPorUsuario(_PorUsuario):
-    """PDF do mostruário: 10 por minuto por pessoa (VEN-21). Síncrono, com até 100 veículos e 4
+    """PDF do mostruário: 10 por minuto por pessoa (VEN-21). Síncrono, com até 24 veículos e 4
     fotos reduzidas na hora por veículo: sem limite, uma pessoa prende os workers (T-418 S)."""
 
     scope = "pdf_mostruario_usuario"
