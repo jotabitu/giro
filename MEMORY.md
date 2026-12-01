@@ -240,3 +240,9 @@ Favicon: o ícone do Giro aparece em todas as abas do navegador, inclusive no si
 - Recurso de plano `vitrine` (só Completo). Sem linha em `VeiculoNaVitrine` = fora do site; o código público do veículo nunca muda e só o sufixo do endereço identifica (o prefixo é livre para a T-483). Estado efetivo da vitrine = `publicada` e o recurso: nada é gravado no downgrade.
 - `veiculos.services.transicionar` publica `veiculos.saiu_da_venda`; `vendas` desliga site e destaque em nome do Sistema. Não criar evento genérico de status.
 - Implementação (#710): `plataforma.selectors.recursos_para` tira `vitrine` junto com `vendas_comissoes` (ramo só locação). O PDF (`vendas/folheto.py`) reduz as fotos com `Image.draft` antes de decodificar: 12 veículos × 4 fotos de 10 MB levaram 9 s. A foto do PDF precisa de altura fixa (`height` + `object-fit`), senão a página do veículo transborda para duas.
+
+### [2026-12-01] Site público da vitrine (T-483, ADR 0045)
+- Páginas no Next, grupo `(vitrine)`, renderizadas no servidor (prévia do WhatsApp e buscadores); o servidor do Next chama `/api/publico/vitrine/` com `X-Forwarded-Host` e o `X-Forwarded-For` do nginx. A rede do Next tem que estar em `GIRO_REDES_PROXY`, senão todo visitante vira o mesmo IP e os limites calam o site.
+- Sem cache nenhum (`no-store`): "na hora" sem ganchos de invalidação. Cache só com ADR nova.
+- Venda do site: `origem` continua `balcao` (funil, meta e ticket leem só `balcao`); o "Site" é `contato_site_em`. Sem cadastro, nome e celular ficam na venda (`VEN-14` como está). Consentimento vai no evento, sem nome nem telefone (`AUD-06`).
+- Fotos públicas: variantes em `FotoVeiculo` geradas só por Celery; rota pública pela posição (nunca o `pk`), 302 para URL de 120 s.
