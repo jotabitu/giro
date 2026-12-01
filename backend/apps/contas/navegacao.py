@@ -300,7 +300,18 @@ MENU_COMPLETO: Grupos = [
     (None, ["inicio", "aprovacoes", "veiculos"]),
     (
         "Operação",
-        ["locacoes", "agenda", "avarias", "vendas", "clientes", "manutencoes", "movimentacoes"],
+        [
+            "locacoes",
+            "agenda",
+            "avarias",
+            "vendas",
+            # VEN-20: os perfis de venda têm "Veículos à venda" logo depois de Vendas (tela
+            # Veiculos-A-Venda, menu do administrador).
+            "veiculos_a_venda",
+            "clientes",
+            "manutencoes",
+            "movimentacoes",
+        ],
     ),
     (
         "Financeiro",
@@ -323,7 +334,10 @@ MENU_COMPLETO: Grupos = [
 MENU_INICIO: dict[str, Grupos] = {
     "gerente": [
         (None, [("inicio", "Visão da filial"), "aprovacoes", "veiculos"]),
-        ("Operação", ["locacoes", "vendas", "clientes", "manutencoes", "movimentacoes"]),
+        (
+            "Operação",
+            ["locacoes", "vendas", "veiculos_a_venda", "clientes", "manutencoes", "movimentacoes"],
+        ),
         ("Filial", [("caixa", "Caixa da filial"), "relatorios"]),
     ],
     "vendedor": [

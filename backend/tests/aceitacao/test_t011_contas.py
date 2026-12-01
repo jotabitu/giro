@@ -1810,7 +1810,18 @@ def test_usr_05_usr_08_navegacao_por_perfil(adm, settings):
     assert mariana["inicio"] == {"rota": "/inicio", "variante": "implantacao"}
     assert _chaves(mariana["menu_completo"]) == [
         (None, ["inicio", "aprovacoes", "veiculos"]),
-        ("Operação", ["locacoes", "agenda", "avarias", "vendas", "clientes", "manutencoes"]),
+        (
+            "Operação",
+            [
+                "locacoes",
+                "agenda",
+                "avarias",
+                "vendas",
+                "veiculos_a_venda",
+                "clientes",
+                "manutencoes",
+            ],
+        ),
         ("Financeiro", FINANCEIRO_DE_QUEM_PAGA),
         ("Administração", ADMINISTRACAO),
     ]
@@ -1827,14 +1838,14 @@ def test_usr_05_usr_08_navegacao_por_perfil(adm, settings):
     assert rodrigo["inicio"]["variante"] == "gerente"
     assert _chaves(rodrigo["menu_inicio"]) == [
         (None, ["inicio", "aprovacoes", "veiculos"]),
-        ("Operação", ["locacoes", "vendas", "clientes", "manutencoes"]),
+        ("Operação", ["locacoes", "vendas", "veiculos_a_venda", "clientes", "manutencoes"]),
         ("Filial", ["caixa", "relatorios"]),
     ]
     assert rodrigo["menu_inicio"][0]["itens"][0]["rotulo"] == "Visão da filial"
     assert rodrigo["menu_inicio"][2]["itens"][0]["rotulo"] == "Caixa da filial"
     assert _chaves(rodrigo["menu_completo"]) == [
         (None, ["inicio", "aprovacoes", "veiculos"]),
-        ("Operação", ["locacoes", "vendas", "clientes", "manutencoes"]),
+        ("Operação", ["locacoes", "vendas", "veiculos_a_venda", "clientes", "manutencoes"]),
         ("Financeiro", ["caixa", "receber", "despesas", "reembolsos", "relatorios"]),
     ]
     assert rodrigo["menu_completo"][2]["itens"][2]["contador"] == "despesas"  # aprova despesas
@@ -1851,7 +1862,7 @@ def test_usr_05_usr_08_navegacao_por_perfil(adm, settings):
     ]
     assert _chaves(bruna["menu_completo"]) == [
         (None, ["inicio", "veiculos"]),
-        ("Operação", ["locacoes", "vendas", "clientes"]),
+        ("Operação", ["locacoes", "vendas", "veiculos_a_venda", "clientes"]),
         ("Financeiro", ["caixa", "receber", "despesas"]),
     ]
     assert bruna["menu_completo"][2]["itens"][2]["contador"] is None  # lança, não aprova
@@ -1951,6 +1962,43 @@ def test_usr_05_ven_11_menu_padrao_tem_vendas_sem_os_itens_da_t418(adm):
         assert not chaves & (sem_tela | {"vendas", "minhas_vendas"}), nome
 
 
+def test_ven_20_menu_veiculos_a_venda_dos_perfis_de_venda(adm, settings, planos):
+    """VEN-20 (USR-05): administrador, gerente e vendedor têm "Veículos à venda"; no menu do
+    administrador e do gerente, logo depois de Vendas na Operação (tela Veiculos-A-Venda). O
+    financeiro e o vistoriador não têm o item; sem vendas no plano (Essencial, PLT-12), ninguém
+    tem."""
+    settings.GIRO_MODULOS_ATIVOS = TODOS_OS_MODULOS
+
+    def operacao(menu: list[dict[str, Any]]) -> list[str]:
+        return dict(_chaves(menu)).get("Operação", [])
+
+    def todas(nav: dict[str, Any]) -> set[str]:
+        menus = [nav["menu_completo"], nav["menu_inicio"] or []]
+        return {item["chave"] for menu in menus for grupo in menu for item in grupo["itens"]}
+
+    for nome in ("Mariana", "Rodrigo"):
+        nav = _navegacao(adm, nome)
+        for menu in (nav["menu_completo"], nav["menu_inicio"]):
+            itens = operacao(menu)
+            assert itens[itens.index("vendas") + 1] == "veiculos_a_venda", nome
+        item = next(
+            item
+            for grupo in nav["menu_completo"]
+            for item in grupo["itens"]
+            if item["chave"] == "veiculos_a_venda"
+        )
+        assert item == {"chave": "veiculos_a_venda", "rotulo": "Veículos à venda", "contador": None}
+    bruna = _navegacao(adm, "Bruna")
+    assert "veiculos_a_venda" in dict(_chaves(bruna["menu_inicio"]))["Vendas"]
+    for nome in ("Lúcia", "João"):
+        assert "veiculos_a_venda" not in todas(_navegacao(adm, nome)), nome
+
+    adm.empresa.plano = planos["Essencial"]
+    adm.empresa.save(update_fields=["plano"])
+    for nome in ("Mariana", "Rodrigo", "Bruna"):
+        assert "veiculos_a_venda" not in todas(_navegacao(adm, nome)), nome
+
+
 def test_usr_05_plano_atividade_e_modulos_escondem_itens(adm, settings, planos):
     from apps.contas import navegacao, selectors
 
@@ -1992,7 +2040,7 @@ def test_usr_05_plano_atividade_e_modulos_escondem_itens(adm, settings, planos):
     )
     assert _chaves(so_vende["menu_inicio"])[1] == (
         "Operação",
-        ["vendas", "clientes", "manutencoes"],
+        ["vendas", "veiculos_a_venda", "clientes", "manutencoes"],
     )
     assert so_vende["barra_celular"] == ["inicio", "veiculos", "mais"]
 

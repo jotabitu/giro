@@ -198,6 +198,7 @@ Itens do `menu_completo`, na ordem:
 | Operação | `agenda` | Vistorias de hoje | só o administrador (`administracao` e `vistorias_fazer`, T-442); o vistoriador a tem no menu dele | `locacoes_vistoria` | aluga |
 | Operação | `avarias` | Avarias abertas | como `agenda` | `locacoes_vistoria` | aluga |
 | Operação | `vendas` | Vendas | `vendas_criar` | `vendas_comissoes` | vende |
+| Operação | `veiculos_a_venda` | Veículos à venda | `vendas_criar` (administrador, gerente e vendedor; `VEN-20`, logo depois de `vendas`, como na tela `Veiculos-A-Venda`) | `vendas_comissoes` | vende |
 | Operação | `clientes` | Clientes | `clientes_cadastrar` ou `caixa_receber` | — | — |
 | Operação | `manutencoes` | Manutenções | `os_abrir` | `manutencao_despesas` | — |
 | Operação | `movimentacoes` | Movimentações | `pode.movimentacoes` = `gerir`; para `levar`, só com uma movimentação `agendada`, `em_transito` ou `no_local` que a pessoa leva (contador: quantas) | — | — |
@@ -215,7 +216,7 @@ Os `menu_inicio` de cada variante seguem as telas `Gerente`, `Vendedor`, `Vistor
 
 | Variante | Grupos e itens, na ordem |
 | --- | --- |
-| `gerente` | — `inicio` ("Visão da filial"), `aprovacoes`, `veiculos` · Operação: `locacoes`, `vendas`, `clientes`, `manutencoes`, `movimentacoes` · Filial: `caixa` ("Caixa da filial"), `relatorios` |
+| `gerente` | — `inicio` ("Visão da filial"), `aprovacoes`, `veiculos` · Operação: `locacoes`, `vendas`, `veiculos_a_venda`, `clientes`, `manutencoes`, `movimentacoes` · Filial: `caixa` ("Caixa da filial"), `relatorios` |
 | `vendedor` | — `inicio` ("Início") · Operação: `locacoes`, `veiculos`, `clientes`, `movimentacoes` · Vendas: `propostas`, `minhas_vendas`, `veiculos_a_venda`, `minhas_comissoes` |
 | `vistoriador` | — `agenda`, `consultar_veiculo`, `avarias`, `movimentacoes` |
 | `financeiro` | — `inicio` ("Início"), `receber`, `contas_a_pagar`, `caixa_e_bancos`, `veiculos`, `comissoes` |
@@ -227,7 +228,7 @@ Os `menu_inicio` de cada variante seguem as telas `Gerente`, `Vendedor`, `Vistor
 - Exemplo do Essencial (CA-ASS-22): administrador de empresa que aluga e vende vê Início, Aprovações, Veículos, Locações, Clientes, Caixa do dia, Contas a receber, Reembolsos e a Administração; não vê Vendas, Manutenções, Despesas, Pendências do pagamento, Comissões, Conciliação nem Relatórios.
 - `GIRO_MODULOS_ATIVOS` lista os apps entregues (vale para todas as empresas; o que é de cada empresa são os recursos). Item e app: `aprovacoes` → `aprovacoes`; `veiculos` e `consultar_veiculo` → `veiculos`; `locacoes` → `locacoes`; `vendas` e `minhas_vendas` → `vendas` (a lista de `/vendas`, T-420, `VEN-11`); `propostas`, `veiculos_a_venda`, `comissoes` e `minhas_comissoes` → `vendas_balcao` (entra com as telas da T-418); `clientes` → `clientes`; `manutencoes` → `manutencao`; `caixa`, `receber`, `despesas`, `reembolsos`, `pendencias_pagamento`, `conciliacao`, `contas_a_pagar` e `caixa_e_bancos` → `financeiro`; `relatorios` → `relatorios`; `agenda` e `avarias` → `vistorias`; `config` → `configuracoes` (chave própria, T-181); `marca` → `empresas`; `filiais` → `filiais`; `usuarios` → `contas`; `assinatura` → `plataforma`; `auditoria` → `auditoria`; `movimentacoes` → `movimentacoes` (entrou na lista com as telas da T-289, para o menu não levar a uma tela que não existe). `inicio` vem sempre. O padrão é o de `config/settings/base.py` (hoje `aprovacoes,auditoria,clientes,configuracoes,contas,contratos,filiais,financeiro,locacoes,movimentacoes,plataforma,veiculos,vendas,vistorias`); `empresas` entra com a T-153 e a T-154.
 - Enquanto `ConfiguracaoEmpresa.atividade` não existe, a atividade conta como os dois (aluga e vende).
-- A variante `implantacao` vale até o passo `primeira_locacao` da implantação (`IMP-01`). As variantes `geral` e `implantacao` usam o `menu_completo`. Na variante `vistoriador`, o `menu_completo` é igual ao `menu_inicio` (`agenda`, `consultar_veiculo`, `avarias` e, quando leva, `movimentacoes`): o vistoriador tem um menu só (`USR-05`, T-141). Itens próprios do início: `agenda` ("Vistorias de hoje"), `avarias` ("Avarias abertas") e `consultar_veiculo` (vistoriador); `propostas`, `minhas_vendas`, `veiculos_a_venda` e `minhas_comissoes` (vendedor, fase 2); `contas_a_pagar` e `caixa_e_bancos` (financeiro).
+- A variante `implantacao` vale até o passo `primeira_locacao` da implantação (`IMP-01`). As variantes `geral` e `implantacao` usam o `menu_completo`. Na variante `vistoriador`, o `menu_completo` é igual ao `menu_inicio` (`agenda`, `consultar_veiculo`, `avarias` e, quando leva, `movimentacoes`): o vistoriador tem um menu só (`USR-05`, T-141). Itens próprios do início: `agenda` ("Vistorias de hoje"), `avarias` ("Avarias abertas") e `consultar_veiculo` (vistoriador); `propostas`, `minhas_vendas` e `minhas_comissoes` (vendedor, fase 2); `veiculos_a_venda` também está no `menu_completo` e no início do gerente (`VEN-20`); `contas_a_pagar` e `caixa_e_bancos` (financeiro).
 
 ### PATCH /api/auth/eu/
 Corpo: `{ nome?, celular? }`. E-mail e perfil não mudam por aqui. 200: igual ao `GET`.
