@@ -1,7 +1,7 @@
 // Cliente HTTP (T-126): JWT, renovação, erros 401/403/409/422 no formato da API e cursores das listas.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErroApi } from "./tipos";
-import { accessAtual, aoPerderSessao, aoTerminarSuporte, chamar, chamarComStatus, cursoresDaLista, definirAccess, definirFilial, emModoSuporte, http, renovarAccess } from "./http";
+import { accessAtual, aoPerderSessao, aoTerminarSuporte, chamar, chamarArquivo, chamarComStatus, cursoresDaLista, definirAccess, definirFilial, emModoSuporte, http, renovarAccess } from "./http";
 import { contasApi } from "./contas";
 import { locacoesApi } from "./locacoes";
 import { financeiroApi } from "./financeiro";
@@ -420,5 +420,22 @@ describe("modo suporte (PLT-07, ADR 0013)", () => {
     await contasApi.entrarComoSuporte("tok-suporte");
     definirAccess("access-comum");
     expect(emModoSuporte()).toBe(false);
+  });
+});
+
+describe("arquivo com mensagem (T-418, VEN-21)", () => {
+  it("devolve o PDF e a mensagem decodificada de Giro-Mensagem", async () => {
+    definirAccess("tk");
+    fetchMock.mockImplementationOnce(async () => new Response("%PDF-1.4", { status: 200, headers: { "content-type": "application/pdf", "Giro-Mensagem": encodeURIComponent("PDF com 3 veículos baixado.") } }));
+    const r = await chamarArquivo("POST", "/api/vendas/mostruario/pdf/", { veiculos: [41, 42, 43] });
+    expect(r.mensagem).toBe("PDF com 3 veículos baixado.");
+    expect(r.arquivo.size).toBe(8);
+    expect(JSON.parse(chamada(0)[1].body as string)).toEqual({ veiculos: [41, 42, 43] });
+  });
+
+  it("sem o cabeçalho a mensagem é nula", async () => {
+    definirAccess("tk");
+    fetchMock.mockImplementationOnce(async () => new Response("x", { status: 200 }));
+    expect((await chamarArquivo("POST", "/api/vendas/mostruario/pdf/", { veiculos: [41] })).mensagem).toBeNull();
   });
 });
