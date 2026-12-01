@@ -2,7 +2,7 @@
 
 > Parte das regras de negócio do Giro. Convenções e índice: [`docs/regras-de-negocio.md`](../regras-de-negocio.md). O histórico de mudanças desta seção fica em [`historico.md`](historico.md).
 
-A venda tem 7 estados (o funil da tela mostra os 4 principais) e só vende veículo `a_venda`. Telas: `Vendas` (lista), `Venda` (Nova venda, 3 passos: Negócio → Documentos → Assinatura), `Vendedor` (início da vendedora), `Gerente` (aprovações), `Comissoes`, "Veículos à venda" (mostruário e controles da vitrine, `VEN-20` a `VEN-23`).
+A venda tem 7 estados (o funil da tela mostra os 4 principais) e só vende veículo `a_venda`. Telas: `Vendas` (lista), `Venda` (Nova venda, 3 passos: Negócio → Documentos → Assinatura), `Vendedor` (início da vendedora), `Gerente` (aprovações), `Comissoes`, `Vitrine` (mostruário e controles da vitrine, `VEN-20` a `VEN-23`; antes "Veículos à venda").
 
 | Estado | Significa |
 | --- | --- |
@@ -102,12 +102,12 @@ O fluxo da `VEN-01` à `VEN-10` e as regras `VEN-13` a `VEN-19` seguem as decis�
   - **Vendedor sem propostas abertas:** "Você não tem propostas abertas."
   - **Números da tela `Vendas`** sem a VEN-0176 (financiamento fora, `VEN-03`): "Em negociação" R$ 56.068 (21.068 + 13.200 + 21.800) e 3 propostas abertas.
 
-## Veículos à venda: mostruário e vitrine
+## Vitrine: mostruário e controles do site
 
-Decisão do dono de 30 nov 2026 (T-418): o catálogo interno e a configuração da vitrine são uma tela só, "Veículos à venda", no menu Vendas. Referência: canvas "Mostruário de vendas", prancheta "Veículos à venda · mostruário e vitrine". O site público, a página do veículo e o contato são da T-483. Os nove pontos que essa decisão não cobria foram decididos pelo dono em 30 nov 2026, no padrão A, e estão escritos abaixo.
+Decisão do dono de 30 nov 2026 (T-418): o catálogo interno e a configuração da vitrine são uma tela só, no menu de vendas. Decisão do dono de 01 dez 2026: a tela se chama "Vitrine" (título e item do menu) e fica em `/vendas/vitrine`; antes se chamava "Veículos à venda". Referência: canvas "Mostruário de vendas", prancheta "Veículos à venda · mostruário e vitrine". O site público, a página do veículo e o contato são da T-483. Os nove pontos que essa decisão não cobria foram decididos pelo dono em 30 nov 2026, no padrão A, e estão escritos abaixo.
 
 - `VEN-20` **Mostruário: o que aparece e quem vê.** A API monta; a tela só mostra.
-  - **Quem vê:** os perfis de venda (administrador, gerente e vendedor; tabela de perfis, "Criar venda / proposta"). O item "Veículos à venda" fica no menu Vendas deles (`USR-05`). O financeiro e o vistoriador não têm o item, e a API recusa a rota (403). Sem o módulo de vendas no plano (Essencial, `PLT-12`), a tela não existe para ninguém.
+  - **Quem vê:** os perfis de venda (administrador, gerente e vendedor; tabela de perfis, "Criar venda / proposta"). O item "Vitrine" fica no menu de vendas deles (`USR-05`) e abre a tela "Vitrine" em `/vendas/vitrine` (decisão do dono de 01 dez 2026). A tela "Vendas" em `/vendas` continua como era. O site público da vitrine, para o cliente, é outro endereço (`<subdomínio>/vitrine`, T-483). O financeiro e o vistoriador não têm o item, e a API recusa a rota (403). Sem o módulo de vendas no plano (Essencial, `PLT-12`), a tela não existe para ninguém.
   - **O que entra:** só os veículos `a_venda` (tabela de estados do veículo). O veículo que sai de `a_venda` (vendido, "Voltar para a frota", baixado) sai do mostruário na hora.
   - **Cada cartão:** foto de capa da galeria (`VEI-10`), marca e modelo, placa, ano do modelo, km atual e o preço de venda (`VEN-01`). Sem foto na galeria, o cartão mostra o espaço da foto vazio com "Sem foto". Custo, valor de compra, margem e referência FIPE não aparecem no mostruário para nenhum perfil (`VEI-13`, `VEI-20`).
   - **Texto do topo:** "Entram aqui os veículos com status à venda. Mostre ao cliente, mande o link ou o PDF." Sem veículo à venda: "Nenhum veículo à venda agora. Coloque um veículo à venda pela ficha dele." (para o vendedor, que não coloca à venda: "Nenhum veículo à venda agora.").
