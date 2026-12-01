@@ -301,6 +301,20 @@ class LinkPropostaPorUsuario(_PorUsuario):
 LIMITES_DO_LINK_PROPOSTA = [LinkPropostaPorVenda, LinkPropostaPorUsuario]
 
 
+class PdfDoMostruarioPorUsuario(_PorUsuario):
+    """PDF do mostruário: 10 por minuto por pessoa (VEN-21). Síncrono, com até 100 veículos e 4
+    fotos reduzidas na hora por veículo: sem limite, uma pessoa prende os workers (T-418 S)."""
+
+    scope = "pdf_mostruario_usuario"
+
+
+class SelecaoDaVitrinePorUsuario(_PorUsuario):
+    """Link de vários veículos da vitrine: 60 por hora por pessoa (VEN-21). Cada um grava uma
+    `SelecaoVitrine` sem prazo (T-418 S)."""
+
+    scope = "selecao_vitrine_usuario"
+
+
 class PropostaPublicaPorIP(_PorIP):
     """Página pública da proposta: 10 por minuto por IP, com escopo próprio (como o recibo)."""
 

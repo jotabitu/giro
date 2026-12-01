@@ -27,7 +27,7 @@ function ficha(d: Precos): string {
   cache.setQueryData(["veiculo-precos", 900], d);
   return renderToStaticMarkup(
     <QueryClientProvider client={cache}>
-      <PrecosNaFicha id={900} />
+      <PrecosNaFicha id={900} tipo={d.veiculo.tipo_veiculo} />
     </QueryClientProvider>,
   );
 }
@@ -258,5 +258,54 @@ describe("Preços desta moto na ficha", () => {
     expect(tv).not.toContain("Lucro R$");
     expect(tv).not.toContain("margem 56");
     expect(tv).not.toContain("Margem calculada");
+  });
+});
+
+describe("Preços deste carro (VEI-11, T-522)", () => {
+  const comoCarro = (d: Precos): Precos => ({ ...d, veiculo: { ...d.veiculo, tipo_veiculo: "carro" } });
+  const carro = comoCarro(PRECOS_POP);
+
+  it("vei_11_ficha_de_carro_diz_deste_carro", () => {
+    const t = texto(ficha(carro));
+    expect(t).toContain("Preços deste carro");
+    expect(t).toContain("Margem calculada sobre o custo deste carro: R$ 530,00 por mês");
+    expect(t).toContain("o carro vira do cliente");
+    expect(t).toContain("Pago no carro");
+    expect(t).toContain("Recebe pelo carro");
+    expect(t).toContain("Não aparece na nova locação. Ligue e defina valor, caução e franquia só para este carro.");
+    expect(t).not.toMatch(/moto/i);
+  });
+
+  it("vei_11_ficha_de_carro_sem_plano_mostra_o_aviso_da_api", () => {
+    const aviso = "A tabela de preços deste carro não está preenchida. Preencha para alugar ou colocar à venda.";
+    const t = texto(ficha({ ...comoCarro(semPlano), aviso_preco: aviso }));
+    expect(t).toContain("Preços deste carro");
+    expect(t).toContain(aviso);
+    expect(t).not.toMatch(/moto/i);
+  });
+
+  it("vei_11_tela_de_precos_de_carro", () => {
+    const t = texto(pagina(carro));
+    expect(t).toContain("Base de todas as margens deste carro.");
+    expect(t).toContain("Pago no carro");
+    expect(t).toContain("Quanto você espera vender o carro daqui a 24 meses. Vazio: sem desvalorização no custo.");
+    expect(t).toContain("Ligue os planos que este carro oferece. Margem = lucro por mês ÷ receita, já com a desvalorização até a venda.");
+    expect(t).toContain("O cliente paga o valor de venda em parcelas e o carro é dele no fim.");
+    expect(t).toContain("do carro + ");
+    expect(t).toContain("Recebe pelo carro");
+    expect(t).toContain("Regras deste carro");
+    expect(t).not.toMatch(/moto/i);
+  });
+
+  it("vei_11_carro_so_leitura_e_sem_valor_de_compra", () => {
+    expect(texto(pagina({ ...carro, pode_editar: false }))).toContain("Você vê os preços deste carro, mas só o administrador altera.");
+    const t = texto(pagina(comoCarro(PRECOS_BIZ_SEM_COMPRA)));
+    expect(t).toContain("A margem não conta a compra deste carro. Informe o valor de compra para ver a margem real.");
+    expect(t).not.toMatch(/moto/i);
+  });
+
+  it("vei_11_moto_continua_desta_moto", () => {
+    const t = texto(pagina(PRECOS_POP));
+    for (const frase of ["Base de todas as margens desta moto.", "Pago na moto", "Recebe pela moto", "Regras desta moto", "Ligue os planos que esta moto oferece.", "a moto é dele no fim", "da moto + "]) expect(t).toContain(frase);
   });
 });

@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { Aviso, InputDeDinheiro, Button, LigaDesliga, StatusBadge } from "@/design-system";
-import type { PlanoDoVeiculo } from "@/lib/api";
+import type { PlanoDoVeiculo, TipoVeiculo } from "@/lib/api";
 import { dinheiro } from "@/lib/formatos";
 import {
-  DICA_SEM_CUSTO_COMPRA,
   FORMAS,
   MARCA_SEM_CUSTO_COMPRA,
   OPCOES_DE_PARCELAS_DA_CAUCAO,
@@ -18,6 +17,8 @@ import {
   textoDaFranquia,
   textoDaMargem,
   textoDoAgendado,
+  dicaSemCustoCompra,
+  palavrasDoTipo,
   textoDoPagamento,
   tomDaMargem,
   type ErrosDeCampo,
@@ -130,7 +131,7 @@ function DetalheDoPlano({ p, atual, erros, somenteLeitura, acoes, ocupado, hoje 
   );
 }
 
-function LinhaDoPlano({ p, atual, erros, somenteLeitura, acoes, aberto, aoAbrir, ocupado, tentou, hoje }: { p: PlanoRascunho; atual: PlanoDoVeiculo | undefined; erros: ErrosDeCampo; somenteLeitura: boolean; acoes: AcoesDoPlano; aberto: boolean; aoAbrir: () => void; ocupado: boolean; tentou: boolean; hoje: string }) {
+function LinhaDoPlano({ p, atual, erros, somenteLeitura, acoes, aberto, aoAbrir, ocupado, tentou, hoje, tipo }: { p: PlanoRascunho; atual: PlanoDoVeiculo | undefined; erros: ErrosDeCampo; somenteLeitura: boolean; acoes: AcoesDoPlano; aberto: boolean; aoAbrir: () => void; ocupado: boolean; tentou: boolean; hoje: string; tipo: TipoVeiculo }) {
   const k = (c: string) => `plano.${p.chave}.${c}`;
   const margem = atual?.margem;
   const mostrarCampos = p.ligado || p.valor !== "" || tentou;
@@ -196,7 +197,7 @@ function LinhaDoPlano({ p, atual, erros, somenteLeitura, acoes, aberto, aoAbrir,
                 </StatusBadge>
               )}
               {margem.sem_custo_compra && (
-                <span className="whitespace-nowrap text-ink-muted md:order-3" title={DICA_SEM_CUSTO_COMPRA}>
+                <span className="whitespace-nowrap text-ink-muted md:order-3" title={dicaSemCustoCompra(tipo)}>
                   {MARCA_SEM_CUSTO_COMPRA}
                 </span>
               )}
@@ -235,6 +236,7 @@ export function PlanosDeAluguel({
   mensagemDaLiga,
   aluguelLigado,
   aoLigarAluguel,
+  tipo,
 }: {
   rascunho: PlanoRascunho[];
   exibidos: PlanoDoVeiculo[];
@@ -247,6 +249,8 @@ export function PlanosDeAluguel({
   mensagemDaLiga: string | null;
   aluguelLigado: boolean;
   aoLigarAluguel: (ligado: boolean) => void;
+  /** VEI-11: "esta moto" ou "este carro", pelo tipo que a API manda. */
+  tipo: TipoVeiculo;
 }) {
   const comErro = Object.keys(erros).some((k) => k.startsWith("plano."));
   const { aberto, alternar: alternarBloco } = useBlocoRecolhivel(!aluguelLigado, comErro);
@@ -266,7 +270,7 @@ export function PlanosDeAluguel({
           <LigaDesliga ligado={aluguelLigado} rotulo="Oferecer aluguel" desabilitado={somenteLeitura || ocupado === "aluguel"} aoMudar={aoLigarAluguel} />
           <div className="min-w-0">
             <h2 className="wl-panel__title">Aluguel</h2>
-            <p className="wl-panel__sub">Ligue os planos que esta moto oferece. Margem = lucro por mês ÷ receita, já com a desvalorização até a venda.</p>
+            <p className="wl-panel__sub">Ligue os planos que {palavrasDoTipo(tipo).esta} oferece. Margem = lucro por mês ÷ receita, já com a desvalorização até a venda.</p>
           </div>
         </div>
         <SetaDoBloco aberto={aberto} oQue="os planos de aluguel" controla="planos-de-aluguel" aoAlternar={alternarBloco} />
@@ -306,6 +310,7 @@ export function PlanosDeAluguel({
               ocupado={ocupado === p.chave}
               tentou={tentaram.has(p.chave)}
               hoje={hoje}
+              tipo={tipo}
             />
           ))}
         </div>

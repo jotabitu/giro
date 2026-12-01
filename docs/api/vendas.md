@@ -501,6 +501,7 @@ Filtra por `X-Filial` e `?filial=` (`USR-07`, como `vendas/resumo/`). Ordem `em_
 
 - 400 `{"veiculos": ["Escolha ao menos um veículo."]}` com a lista vazia.
 - 404 quando algum veículo está fora do escopo ou saiu de `a_venda` (a tela recarrega o mostruário).
+- Limite: 10 por minuto por pessoa (429; revisão da Segurança da T-418).
 
 ### POST /api/vendas/mostruario/selecao/
 
@@ -513,6 +514,7 @@ Filtra por `X-Filial` e `?filial=` (`USR-07`, como `vendas/resumo/`). Ordem `em_
 ```
 
 - Mensagens: "Link copiado com 3 veículos." sem nenhum fora; "2 escolhidos não estão no site e ficaram fora." no plural (`VEN-21`). Com um só levado: "Link copiado com 1 veículo.".
+- Limite: 60 por hora por pessoa (429; revisão da Segurança da T-418).
 - 409 `VEN-21` "Nenhum dos escolhidos está no site."; 409 `VEN-21` "A vitrine está fora do ar."; 400 com a lista vazia; 404 como no PDF; 403 `PLT-07` no suporte.
 - Sem evento de auditoria; a seleção guarda `criada_por` e `criada_em`.
 

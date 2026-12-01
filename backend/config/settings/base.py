@@ -249,6 +249,9 @@ REST_FRAMEWORK = {
         "link_proposta_usuario": "20/hour",
         "proposta_publica_ip": "10/min",
         "proposta_publica_token": "20/min",
+        # PDF e link de vários do mostruário (VEN-21, revisão da Segurança da T-418).
+        "pdf_mostruario_usuario": "10/min",
+        "selecao_vitrine_usuario": "60/hour",
         # Leitura do CRLV-e e da CNH-e em PDF, somadas (ADR 0026, item 6).
         "leitura_documento_usuario": "30/hour",
         "leitura_documento_empresa": "200/hour",

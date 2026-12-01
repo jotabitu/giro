@@ -43,6 +43,7 @@ import {
   CampoComSugestoes,
   CampoDeDinheiro,
   TextField,
+  SilhuetaVeiculo,
   VehicleCard,
 } from "@/design-system";
 
@@ -687,6 +688,12 @@ function ExemploVehicleCard() {
       </div>
       <div style={{ width: 520, maxWidth: "100%" }}>
         <VehicleCard tipo="carro" placa="ROE-2A88" status="Devolução hoje" modelo="Fiat Mobi Like" cliente="Pedro Alencar" contrato="LOC-2847" diasCorridos={27} diasContratados={30} fatos={fatos} acao={abrir} />
+      </div>
+      <div className="rounded-[22px] bg-surface-sunken px-4 py-[14px]" style={{ width: 340, maxWidth: "100%" }}>
+        <SilhuetaVeiculo tipo="moto" />
+      </div>
+      <div className="rounded-[22px] bg-surface-sunken px-4 py-[14px]" style={{ width: 340, maxWidth: "100%" }}>
+        <SilhuetaVeiculo tipo="carro" />
       </div>
     </div>
   );

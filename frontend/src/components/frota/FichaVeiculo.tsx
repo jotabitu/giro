@@ -312,7 +312,7 @@ function FichaDesktop({ v, docs, locacoes, manutencoes, abrir }: { v: VeiculoDet
 
           <GaleriaNaFicha v={v} />
 
-          <FotosEAvarias vistoria={v.vistoria_recente} />
+          <FotosEAvarias vistoria={v.vistoria_recente} tipo={v.tipo_veiculo} />
 
           {locacoes && (
           <Panel titulo="Locações" acao={locacoes.data ? <span className="text-[13px] text-ink-muted">{locacoes.data.total} no total</span> : undefined}>
@@ -334,7 +334,7 @@ function FichaDesktop({ v, docs, locacoes, manutencoes, abrir }: { v: VeiculoDet
           </Panel>
           )}
 
-          <PrecosNaFicha id={v.id} />
+          <PrecosNaFicha id={v.id} tipo={v.tipo_veiculo} />
 
           <MovimentacoesDoVeiculo v={v} />
 
@@ -520,7 +520,7 @@ function FichaCelular({ v, docs, manutencoes, abrir }: { v: VeiculoDetalhe; abri
       </CartaoDoCelular>
       )}
 
-      <PrecosNaFicha id={v.id} />
+      <PrecosNaFicha id={v.id} tipo={v.tipo_veiculo} />
 
       <VendasDoVeiculo v={v} celular />
 

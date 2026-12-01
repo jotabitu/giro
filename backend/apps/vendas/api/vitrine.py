@@ -21,6 +21,7 @@ from apps.filiais.models import Filial
 from apps.plataforma.models import Recurso
 from apps.veiculos.models import Veiculo
 from comum.erros import SemPermissao
+from comum.limites import PdfDoMostruarioPorUsuario, SelecaoDaVitrinePorUsuario
 from comum.permissoes import com_padrao, exige_perfil, filiais_permitidas
 
 from .. import folheto, mostruario, selectors, vitrine
@@ -219,6 +220,7 @@ class MostruarioView(ViewDeVendas):
 
 class PdfDoMostruarioView(ViewDeVendas):
     permission_classes = VENDEM
+    throttle_classes = [PdfDoMostruarioPorUsuario]
 
     @extend_schema(
         request=VeiculosEscolhidosSerializer,
@@ -238,6 +240,7 @@ class PdfDoMostruarioView(ViewDeVendas):
 class SelecaoView(ViewDeVendas):
     permission_classes = VENDEM
     recurso_do_plano = Recurso.VITRINE
+    throttle_classes = [SelecaoDaVitrinePorUsuario]
     suporte_proibido = True
     mensagem_suporte_proibido = SUPORTE_NAO_GERA_LINK
 

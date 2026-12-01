@@ -55,6 +55,10 @@ export function Preco({ rotulo, centavos }: { rotulo: string; centavos: number }
 }
 
 /** Cadastrar veículo (Veiculo-Novo-Desktop|Mobile): POST /api/veiculos/ (VEI-01, PLT-03). A API valida; o erro volta no campo. */
+/** VEI-12: o rodapé do cadastro, antes de salvar. */
+export const RODAPE_DO_CADASTRO =
+  "O veículo entra na frota como Indisponível, sem preço. Ele passa a Disponível quando tiver um plano ligado em Planos e preços. Placa e chassi não podem repetir, nem de veículo vendido ou baixado.";
+
 export function NovoVeiculoForm() {
   const cliente = useQueryClient();
   const blocos = useBlocoVisivel();
@@ -378,7 +382,8 @@ export function NovoVeiculoForm() {
           </section>
 
           <section className="wl-panel">
-            <p className="text-body text-ink-muted">O veículo entra na frota como Disponível. Placa e chassi não podem repetir, nem de veículo vendido ou baixado.</p>
+            {/* VEI-12 (T-522): o veículo novo nasce indisponível, "sem preço" (VEI-15). */}
+            <p className="text-body text-ink-muted">{RODAPE_DO_CADASTRO}</p>
           </section>
 
           <section ref={blocos.ref()} className="wl-panel flex flex-col gap-3">

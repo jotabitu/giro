@@ -23,3 +23,11 @@ import { IconButton, Icone, VehicleCard } from "@/design-system";
 ```
 
 `fotoSrc` é opcional; sem ela aparece o desenho neutro, escolhido por `tipo` (`moto`, padrão, ou `carro`; `IlustracaoVeiculo`, SVG próprio com `currentColor`). A barra de progresso é só visual: os dias vêm da API. `tomDoStatus` segue a tabela do StatusBadge (padrão `atencao`).
+
+## SilhuetaVeiculo
+
+Contorno grande, de perfil, para a ficha do veículo ("Fotos e avarias", VEI-11). `tipo` é `moto` ou `carro` e vem da API (`tipo_veiculo`); a tela não decide. Mesmo traço e mesma caixa (320 x 170) nos dois, cor do token `ink-muted`, claro e escuro. Sem marcadores de avaria. Preview em `/design-system/vehicle-card`.
+
+```tsx
+<SilhuetaVeiculo tipo={v.tipo_veiculo} />
+```
