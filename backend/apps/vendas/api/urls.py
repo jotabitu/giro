@@ -2,11 +2,39 @@
 
 from django.urls import URLPattern, path
 
-from . import fase_1c, views
+from . import fase_1c, views, vitrine
 
 urlpatterns: list[URLPattern] = [
     path("vendas/", views.VendasView.as_view(), name="vendas"),
     path("vendas/simular/", views.SimularView.as_view(), name="vendas-simular"),
+    # T-418 (VEN-20 a VEN-23, ADR 0044): "Veículos à venda", o mostruário e a vitrine.
+    path("vendas/mostruario/", vitrine.MostruarioView.as_view(), name="vendas-mostruario"),
+    path(
+        "vendas/mostruario/pdf/",
+        vitrine.PdfDoMostruarioView.as_view(),
+        name="vendas-mostruario-pdf",
+    ),
+    path(
+        "vendas/mostruario/selecao/",
+        vitrine.SelecaoView.as_view(),
+        name="vendas-mostruario-selecao",
+    ),
+    path("vendas/vitrine/", vitrine.ConfiguracaoVitrineView.as_view(), name="vendas-vitrine"),
+    path(
+        "vendas/vitrine/publicacao/",
+        vitrine.PublicacaoView.as_view(),
+        name="vendas-vitrine-publicacao",
+    ),
+    path(
+        "vendas/vitrine/veiculos/<int:pk>/no-site/",
+        vitrine.NoSiteView.as_view(),
+        name="vendas-vitrine-no-site",
+    ),
+    path(
+        "vendas/vitrine/veiculos/<int:pk>/destacar/",
+        vitrine.DestacarView.as_view(),
+        name="vendas-vitrine-destacar",
+    ),
     # Fase 1c (VEN-08, VEN-09, VEN-12, VEN-15, VEN-16): resumo, metas e o link da proposta.
     path("vendas/resumo/", fase_1c.ResumoView.as_view(), name="vendas-resumo"),
     path("vendas/metas/", fase_1c.MetasView.as_view(), name="vendas-metas"),

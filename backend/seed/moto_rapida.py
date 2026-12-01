@@ -37,7 +37,7 @@ from apps.veiculos import services as veiculos_services
 from apps.veiculos.models import Veiculo
 from comum.estados import transicionar
 
-from . import carteira, estoque, fotos, frota, precos
+from . import carteira, estoque, fotos, frota, precos, vitrine
 from . import financeiro as financeiro_do_seed
 from .relogio import RelogioDoSeed
 
@@ -320,6 +320,9 @@ def carregar_negocio(
     with transaction.atomic():
         if fotos.garantir_fotos_do_qxa(relogio):
             criado.append("fotos do QXA-4B21")
+    with transaction.atomic():
+        if vitrine.garantir_vitrine(centro, relogio):
+            criado.append("galeria dos veículos à venda e vitrine")
 
 
 PASSOS_FEITOS_NO_DEV = ("marca", "ramo", "contrato", "recebimentos", "importar", "equipe")

@@ -1101,6 +1101,8 @@ def recursos_para(plano: Plano | None, atividade: str) -> frozenset[str]:
     for lado, recurso in RECURSO_DA_ATIVIDADE.items():
         if atividade not in (lado, "ambos"):
             recursos.discard(recurso)
+    if Recurso.VENDAS_COMISSOES not in recursos:
+        recursos.discard(Recurso.VITRINE)  # a vitrine é do módulo de vendas (ADR 0044, item 2)
     return frozenset(recursos)
 
 

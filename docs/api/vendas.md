@@ -442,6 +442,7 @@ Tela "Veículos à venda" (`(empresa)/vendas/veiculos`, `Veiculos-A-Venda-Deskto
 - Vistoriador e financeiro: 403 em todas. Vendedor: 403 em `/api/vendas/vitrine/...`, e o `GET` não manda os campos de controle.
 - Suporte Giro (`PLT-07`): com "ver e editar", faz tudo menos copiar link (403 `PLT-07` "No modo suporte você não gera link para o cliente."); com "só ver", só lê.
 - Veículo fora do escopo de filial em PDF e seleção, ou que não está `a_venda`: 404.
+- "No site" e "Destacar" de veículo de outra filial: 403 `VEN-22` "Este veículo é de outra filial." (o mesmo texto vai em `acoes.no_site.motivo` e `acoes.destacar.motivo`). Suporte em "só ver": `permitido: false` com "No modo só ver você não pode fazer isto" e `vitrine.acoes.publicar`/`configurar` falsos.
 
 ### GET /api/vendas/mostruario/?filial=
 

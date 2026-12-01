@@ -31,11 +31,13 @@ AVARIAS_NA_VISTORIA = 7
 TIRADAS_EM = datetime(2026, 9, 23, 9, 2, tzinfo=FUSO)
 
 
-def imagem_ficticia(rotulo: str, nome: str) -> "ContentFile[bytes]":  # genérico só no stub
-    """JPG 1600×1200, fundo neutro, com "QXA-4B21 · <rótulo> · foto fictícia"."""
+def imagem_ficticia(
+    rotulo: str, nome: str, placa: str = "QXA-4B21"
+) -> "ContentFile[bytes]":  # genérico só no stub
+    """JPG 1600×1200, fundo neutro, com "<placa> · <rótulo> · foto fictícia"."""
     imagem = Image.new("RGB", (1600, 1200), (214, 217, 222))
     desenho = ImageDraw.Draw(imagem)
-    texto = f"QXA-4B21 · {rotulo} · foto fictícia"
+    texto = f"{placa} · {rotulo} · foto fictícia"
     try:
         fonte: ImageFont.FreeTypeFont | ImageFont.ImageFont = ImageFont.load_default(size=72)
     except (OSError, TypeError):  # Pillow sem FreeType: a fonte pequena de sempre

@@ -805,6 +805,14 @@ def capa(veiculo: Veiculo) -> FotoVeiculo | None:
     return foto
 
 
+def capas(veiculo_ids: Iterable[int]) -> dict[int, FotoVeiculo]:
+    """`{veiculo_id: capa}` de vários veículos numa consulta só (mostruário da T-418)."""
+    return {
+        foto.veiculo_id: foto
+        for foto in FotoVeiculo.ativos.filter(veiculo_id__in=list(veiculo_ids), capa=True)
+    }
+
+
 def nome_da_placa(placa: str) -> str:
     """A placa no nome do arquivo baixado, com hífen e só `A-Z`, `a-z`, `0-9` e `-`."""
     return "".join(c for c in placa_com_hifen(placa) if c.isascii() and (c.isalnum() or c == "-"))

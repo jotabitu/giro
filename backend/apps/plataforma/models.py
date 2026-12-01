@@ -50,6 +50,7 @@ class Recurso(models.TextChoices):
     RECEBIMENTO_PARCEIRO = "recebimento_parceiro", "Pix e boleto automáticos"
     COBRANCA_WHATSAPP = "cobranca_whatsapp", "Cobrança pelo WhatsApp"
     SUPORTE_PRIORITARIO = "suporte_prioritario", "Suporte prioritário"
+    VITRINE = "vitrine", "Vitrine de vendas"  # só o Completo (VEN-23, ADR 0044, item 2)
 
 
 RECURSO_FORA_DA_LISTA = "Use só os recursos da lista."

@@ -278,3 +278,130 @@ class MetaVenda(ModeloBase):
 
     def __str__(self) -> str:
         return f"Meta de {self.mes:%m/%Y}"
+
+
+# --- Vitrine (T-418, ADR 0044, item 3; modelo de dados, itens 17a a 17c) ---
+
+# 8 (veículo) e 12 (seleção) caracteres deste alfabeto, sem 0, o, 1, i, l (ADR 0044, item 3).
+ALFABETO_DO_CODIGO = "abcdefghjkmnpqrstuvwxyz23456789"
+TAMANHO_CODIGO_VEICULO = 8
+TAMANHO_CODIGO_SELECAO = 12
+WHATSAPP_VALIDO = r"^[1-9][0-9]9[0-9]{8}$"  # DDD + 9 dígitos, só dígitos
+
+
+class ConfiguracaoVitrine(models.Model):
+    """A configuração da vitrine, uma por empresa (`VEN-22`). Linha única (`pk = 1`), criada vazia
+    na primeira leitura de quem tem o recurso (`selectors.configuracao_vitrine`). Muda só por
+    `vendas.vitrine`."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    publicada = models.BooleanField(default=False)
+    etiqueta = models.CharField(max_length=40, blank=True, default="")
+    titulo = models.CharField(max_length=80, blank=True, default="")
+    texto_apoio = models.CharField(max_length=200, blank=True, default="")
+    mostrar_km_revisoes = models.BooleanField(default=False)
+    whatsapp = models.CharField(max_length=11, blank=True, default="")
+    # Nula = a matriz atual; inativa vale a matriz, sem gravar nada (ADR 0044, item 10, caso 2).
+    filial_exibida = models.ForeignKey(
+        "filiais.Filial", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    alterada_em = models.DateTimeField(null=True, blank=True)
+    alterada_por = models.ForeignKey(
+        "contas.Usuario", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    # O WhatsApp da vitrine é da empresa, como o da filial: vai inteiro.
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"inteiro": ["whatsapp"]}
+
+    class Meta:
+        verbose_name = "configuração da vitrine"
+        constraints = [
+            models.CheckConstraint(condition=models.Q(id=1), name="vitrine_uma_configuracao"),
+            models.CheckConstraint(
+                condition=models.Q(whatsapp="") | models.Q(whatsapp__regex=WHATSAPP_VALIDO),
+                name="vitrine_whatsapp_valido",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(publicada=False)
+                | (~models.Q(titulo="") & ~models.Q(whatsapp="")),
+                name="vitrine_publicada_completa",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return "Configuração da vitrine"
+
+
+class VeiculoNaVitrine(ModeloBase):
+    """As marcas da vitrine de um veículo (`VEN-22`). Sem linha = fora do site e sem destaque; a
+    linha nasce no primeiro "No site" ou "Destacar" e o `codigo` público nunca muda (ADR 0044,
+    item 3). Muda só por `vendas.vitrine`."""
+
+    veiculo = models.OneToOneField(
+        "veiculos.Veiculo", on_delete=models.PROTECT, related_name="na_vitrine"
+    )
+    codigo = models.CharField(max_length=TAMANHO_CODIGO_VEICULO, unique=True)
+    no_site = models.BooleanField(default=False)
+    destaque = models.BooleanField(default=False)
+    alterado_em = models.DateTimeField(null=True, blank=True)
+    alterado_por = models.ForeignKey(
+        "contas.Usuario", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        verbose_name = "veículo na vitrine"
+        verbose_name_plural = "veículos na vitrine"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["destaque"], condition=models.Q(destaque=True), name="vitrine_um_destaque"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(destaque=False) | models.Q(no_site=True),
+                name="vitrine_destaque_no_site",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.codigo
+
+
+class SelecaoVitrine(ModeloBase):
+    """A página de vários veículos (`/vitrine/selecao/<código>`, `VEN-21`): sem prazo, nunca
+    editada. Não guarda preço nem dado do veículo; a T-483 filtra na hora os que continuam à venda
+    e no site."""
+
+    codigo = models.CharField(max_length=TAMANHO_CODIGO_SELECAO, unique=True)
+    veiculos: "models.ManyToManyField[VeiculoNaVitrine, ItemSelecaoVitrine]" = (
+        models.ManyToManyField(
+            VeiculoNaVitrine, through="ItemSelecaoVitrine", related_name="selecoes"
+        )
+    )
+    criada_por = models.ForeignKey("contas.Usuario", on_delete=models.PROTECT, related_name="+")
+    criada_em = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "seleção da vitrine"
+        verbose_name_plural = "seleções da vitrine"
+
+    def __str__(self) -> str:
+        return self.codigo
+
+
+class ItemSelecaoVitrine(models.Model):
+    """Um veículo da seleção, na ordem do mostruário."""
+
+    id = models.BigAutoField(primary_key=True)
+    selecao = models.ForeignKey(SelecaoVitrine, on_delete=models.PROTECT, related_name="itens")
+    veiculo = models.ForeignKey(VeiculoNaVitrine, on_delete=models.PROTECT, related_name="+")
+    ordem = models.PositiveSmallIntegerField()
+
+    class Meta:
+        verbose_name = "veículo da seleção"
+        ordering = ["selecao", "ordem"]
+        constraints = [
+            models.UniqueConstraint(fields=["selecao", "veiculo"], name="selecao_veiculo_unico"),
+            models.UniqueConstraint(fields=["selecao", "ordem"], name="selecao_ordem_unica"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.selecao_id}:{self.ordem}"

@@ -78,3 +78,12 @@ def decisao_do_pedido(
     estado de antes do pedido (`VEN-13`), na transação da decisão."""
     if origem_tipo == services.ORIGEM and tipo == "APR-01":
         services.aplicar_decisao_desconto(origem_id, status, motivo, decidido_por_id)
+
+
+@assinante("veiculos.saiu_da_venda")
+def saiu_da_venda(*, veiculo_id: int, para: str, **_: Any) -> None:
+    """VEN-22 (ADR 0044, item 4): o veículo que sai de `a_venda` sai do site e perde o destaque,
+    em nome do Sistema, na transação de quem mudou o status."""
+    from . import vitrine
+
+    vitrine.tirar_da_vitrine_ao_sair(veiculo_id, para)

@@ -162,3 +162,93 @@ DO_FLUXO: dict[str, Callable[[Any, dict[str, Any]], Texto]] = {
     "venda.registrar_entrada": registrar_entrada,
     "venda.concluir": concluir,
 }
+
+
+# --- Vitrine (VEN-22, T-418, ADR 0044, item 9) ---
+
+ROTULOS_DA_CONFIGURACAO = {
+    "etiqueta": "Etiqueta",
+    "titulo": "Título",
+    "texto_apoio": "Texto de apoio",
+    "mostrar_km_revisoes": "Mostrar km e revisões",
+    "whatsapp": "WhatsApp",
+    "filial_exibida_id": "Filial exibida",
+}
+
+
+def whatsapp_texto(digitos: str) -> str:
+    """ "(85) 99999-0000"; vazio fica vazio."""
+    if len(digitos) != 11:
+        return digitos
+    return f"({digitos[:2]}) {digitos[2:7]}-{digitos[7:]}"
+
+
+def _placa(evento: Any) -> str:
+    return str(evento.objeto_codigo or "o veículo")
+
+
+def _valor_da_configuracao(campo: str, valor: Any) -> str:
+    if campo == "mostrar_km_revisoes":
+        return "Sim" if valor else "Não"
+    if campo == "whatsapp":
+        return whatsapp_texto(str(valor or "")) or "vazio"
+    if campo == "filial_exibida_id":
+        from apps.filiais.models import Filial
+
+        nome = Filial.objects.filter(pk=valor).values_list("nome", flat=True).first()
+        return str(nome) if nome else "a matriz"
+    return f"“{valor}”" if valor else "vazio"
+
+
+def vitrine_ligar(evento: Any, _: dict[str, Any]) -> Texto:
+    return Texto("Ligou a vitrine")
+
+
+def vitrine_desligar(evento: Any, _: dict[str, Any]) -> Texto:
+    return Texto("Desligou a vitrine")
+
+
+def vitrine_colocar_no_site(evento: Any, _: dict[str, Any]) -> Texto:
+    return Texto(f"Colocou {_placa(evento)} no site")
+
+
+def vitrine_tirar_do_site(evento: Any, _: dict[str, Any]) -> Texto:
+    tirou = bool((evento.depois or {}).get("tirou_destaque"))
+    return Texto(f"Tirou {_placa(evento)} do site", "e tirou o destaque" if tirou else "")
+
+
+def vitrine_destacar(evento: Any, _: dict[str, Any]) -> Texto:
+    depois = evento.depois or {}
+    anterior = depois.get("no_lugar_de")
+    resumo = f"Destacou {_placa(evento)}" + (f" no lugar de {anterior}" if anterior else "")
+    return Texto(resumo, "e colocou no site" if depois.get("ligou_no_site") else "")
+
+
+def vitrine_configurar(evento: Any, _: dict[str, Any]) -> Texto:
+    antes, depois = evento.antes or {}, evento.depois or {}
+    linhas = [
+        f"{rotulo}: {_valor_da_configuracao(campo, antes.get(campo))} → "
+        f"{_valor_da_configuracao(campo, depois.get(campo))}"
+        for campo, rotulo in ROTULOS_DA_CONFIGURACAO.items()
+        if campo in depois
+    ]
+    return Texto("Mudou a configuração da vitrine", "; ".join(linhas))
+
+
+def vitrine_saiu_do_site(evento: Any, _: dict[str, Any]) -> Texto:
+    from apps.veiculos.models import StatusVeiculo
+
+    status = (evento.depois or {}).get("status")
+    rotulo = StatusVeiculo(status).label if status in StatusVeiculo.values else ""
+    return Texto(f"{_placa(evento)} saiu do site", f"Status novo: {rotulo}" if rotulo else "")
+
+
+DA_VITRINE: dict[str, Callable[[Any, dict[str, Any]], Texto]] = {
+    "vitrine.ligar": vitrine_ligar,
+    "vitrine.desligar": vitrine_desligar,
+    "vitrine.colocar_no_site": vitrine_colocar_no_site,
+    "vitrine.tirar_do_site": vitrine_tirar_do_site,
+    "vitrine.destacar": vitrine_destacar,
+    "vitrine.configurar": vitrine_configurar,
+    "vitrine.saiu_do_site": vitrine_saiu_do_site,
+}

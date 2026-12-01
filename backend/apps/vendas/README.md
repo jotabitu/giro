@@ -42,3 +42,13 @@ Em módulos próprios, para não cruzar com a fase 1b (`services.py`, `contratos
 - `api/fase_1c.py`: as rotas `vendas/resumo/`, `vendas/metas/`, `vendas/{id}/proposta/link/` e `publico/propostas/consultar/`.
 
 `services.enviar_proposta` e `services.criar(acao="enviar")` só chamam `envio.agendar_envio`.
+
+## Veículos à venda e vitrine (T-418, ADR 0044)
+
+- `models.py`: `ConfiguracaoVitrine` (linha única), `VeiculoNaVitrine` (código público estável, um destaque por empresa no banco) e `SelecaoVitrine` com `ItemSelecaoVitrine` (ordem).
+- `vitrine.py`: os serviços que mudam a vitrine (`ligar_no_site`, `destacar`, `publicar`, `configurar`, `criar_selecao`, `tirar_da_vitrine_ao_sair`), os códigos e os links públicos (`link_do_veiculo`, `link_da_selecao`).
+- `mostruario.py`: a leitura do mostruário (cartões, faixa, ações por perfil, plano e suporte); nunca grava.
+- `folheto.py`: o PDF de um ou de vários, síncrono, com as fotos reduzidas em memória.
+- `api/vitrine.py`: as rotas `vendas/mostruario/` e `vendas/vitrine/`.
+- `eventos.saiu_da_venda`: assina `veiculos.saiu_da_venda`.
+- Testes: `tests/aceitacao/test_t418_vitrine.py`. Seed: `seed/vitrine.py`.
