@@ -327,6 +327,8 @@ T-414, `VEI-10`, ADR 0036. A galeria do veículo (fotos de cadastro, para a fich
 | `enviada_em` | momento | `relogio.agora()` no envio |
 | `substituida_por` | FK → `FotoVeiculo`, nulo, `related_name="+"` | na foto antiga de uma troca |
 | `apagada_por` | FK → `Usuario`, nulo | quem apagou (o quando é o `atualizado_em`; o evento de auditoria guarda os dois) |
+| `variante_cartao`, `variante_grande` | arquivo, nulo | T-483, ADR 0045, item 8: JPEG recodificado do zero (640 e 1600 px no lado maior), sem metadados, gerado por tarefa Celery; o original não muda |
+| `variantes_em` | momento, nulo | quando as variantes foram geradas |
 
 - Restrições: único parcial `(veiculo)` com `ativo AND capa` (`foto_veiculo_uma_capa`); único parcial `(veiculo, ordem)` com `ativo` (`foto_veiculo_ordem_ativa`). O limite de 20 ativas é do serviço, com `select_for_update` no veículo.
 - Índice `(veiculo, ativo, ordem)`. Exibição: `ORDER BY capa DESC, ordem`.
@@ -560,6 +562,7 @@ T-420, `LOC-16`, ADR 0037 (padrão A do ponto em aberto 1). Cadastro do administ
 - **Uma venda aberta por veículo (`VEN-10`):** `UniqueConstraint(fields=["veiculo"], condition=Q(status__in=["proposta", "negociacao", "aguardando_aprovacao"]), name="uma_venda_aberta_por_veiculo")`. Vários `interessado` podem existir para o mesmo veículo; quando ele vira `vendido`, o serviço passa os outros `interessado` dele para `perdida` com `motivo_perda` "veículo vendido".
 - `VEN-07`: o cancelamento cancela as parcelas em aberto, estorna as pagas, estorna a comissão e devolve o veículo para `a_venda`, tudo na mesma transação.
 - **T-501 (ADR 0042):** o fluxo de balcão ganha `cliente` nulo com `interessado_nome` e `interessado_celular` (`VEN-14`), `desconto_centavos`, `parcela_centavos`, `status_antes_aprovacao`, `aprovacao`, `pedido_aprovacao_id`, `desconto_aprovado_pct`, `motivo_recusa`, `entrou_proposta_em`, `entrou_negociacao_em`, `perdida_em`, `ultimo_contato_em` (`VEN-16`), `contrato` (FK → `contratos.Contrato`), `contrato_assinado_em`, `conta_entrada` (FK → `financeiro.ContaReceber`), `entrada_paga_em` e, na fase 2, `troca_dados`. O índice da transferência passa a `status = 'vendida' AND transferencia_feita_em IS NULL` (as duas origens, `VEN-17`). Transições, restrições e serviços na ADR 0042; o cancelamento devolve por reembolso (`VEN-07`, fase 2).
+- **T-483 (ADR 0045, item 9):** `contato_site_em` (momento, nulo; só o formulário da vitrine preenche; é a origem "Site" na tela e a conta de `contatos_da_vitrine`) e `nome_no_site` (texto(80), vazio; mascarado na auditoria). Índice parcial `(contato_site_em)` com `contato_site_em IS NOT NULL`. A venda do site é `origem = 'balcao'`, para contar no funil, na meta e no ticket (`VEN-28`), e nasce sem `vendedor` até alguém assumir.
 - Apoio `MetaVenda` (ADR 0042, item 3): `vendedor`, `filial`, `mes` (data dia 1), `valor_centavos`, `definida_por`; único `(vendedor, filial, mes)` (`VEN-09`). Meta da filial = soma.
 
 ### 17a. Configuração da vitrine · `vendas.ConfiguracaoVitrine` · uma por empresa
