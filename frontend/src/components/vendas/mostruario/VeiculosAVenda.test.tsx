@@ -194,7 +194,7 @@ describe("Barra dos escolhidos (VEN-21)", () => {
   });
 
   it("nenhum escolhido no site: travado com o motivo", () => {
-    expect(linkDosEscolhidos([CG])).toEqual({ permitido: false, motivo: "Este veículo não está no site." });
+    expect(linkDosEscolhidos([CG])).toEqual({ permitido: false, motivo: "Nenhum dos escolhidos está no site." });
     const outro = { ...CG, id: 43 };
     expect(linkDosEscolhidos([CG, outro])?.permitido).toBe(false);
   });
