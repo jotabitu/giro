@@ -7458,6 +7458,81 @@ paths:
               schema:
                 $ref: '#/components/schemas/QuadroDeMetas'
           description: ''
+  /api/vendas/mostruario/:
+    get:
+      operationId: vendas_mostruario_retrieve
+      summary: Mostruário dos veículos à venda (VEN-20 a VEN-23)
+      parameters:
+      - in: query
+        name: filial
+        schema:
+          type: integer
+      tags:
+      - vendas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mostruario'
+          description: ''
+  /api/vendas/mostruario/pdf/:
+    post:
+      operationId: vendas_mostruario_pdf_create
+      summary: PDF de um ou de vários veículos à venda (VEN-21); mensagem em Giro-Mensagem
+      tags:
+      - vendas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VeiculosEscolhidos'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VeiculosEscolhidos'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VeiculosEscolhidos'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/vendas/mostruario/selecao/:
+    post:
+      operationId: vendas_mostruario_selecao_create
+      summary: Link de vários veículos da vitrine (VEN-21)
+      tags:
+      - vendas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VeiculosEscolhidos'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VeiculosEscolhidos'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VeiculosEscolhidos'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SelecaoCriada'
+          description: ''
   /api/vendas/resumo/:
     get:
       operationId: vendas_resumo_retrieve
@@ -7510,6 +7585,127 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SimulacaoDaVenda'
+          description: ''
+  /api/vendas/vitrine/:
+    get:
+      operationId: vendas_vitrine_retrieve
+      summary: Configuração da vitrine (VEN-22)
+      tags:
+      - vendas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfiguracaoVitrine'
+          description: ''
+    patch:
+      operationId: vendas_vitrine_partial_update
+      summary: Mudar a configuração da vitrine (VEN-22)
+      tags:
+      - vendas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedConfigurarVitrine'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedConfigurarVitrine'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedConfigurarVitrine'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfiguracaoVitrine'
+          description: ''
+  /api/vendas/vitrine/publicacao/:
+    post:
+      operationId: vendas_vitrine_publicacao_create
+      summary: Chave "Site publicado" (VEN-22); devolve a faixa
+      tags:
+      - vendas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Publicacao'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Publicacao'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Publicacao'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Faixa'
+          description: ''
+  /api/vendas/vitrine/veiculos/{id}/destacar/:
+    post:
+      operationId: vendas_vitrine_veiculos_destacar_create
+      summary: Destacar um veículo na vitrine (VEN-22); devolve o mostruário
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vendas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mostruario'
+          description: ''
+  /api/vendas/vitrine/veiculos/{id}/no-site/:
+    post:
+      operationId: vendas_vitrine_veiculos_no_site_create
+      summary: '"No site" de um veículo (VEN-22)'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vendas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoSite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NoSite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoSite'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cartao'
           description: ''
   /api/vistorias/{id}/:
     get:
@@ -7789,6 +7985,17 @@ components:
           minimum: 0
       required:
       - troco_centavos
+    Acao:
+      type: object
+      properties:
+        permitido:
+          type: boolean
+        motivo:
+          type: string
+          nullable: true
+      required:
+      - motivo
+      - permitido
     AcaoAgenda:
       type: object
       properties:
@@ -8156,6 +8363,16 @@ components:
             estado'
       required:
       - copiar_link_recibo
+    AcoesDaFaixa:
+      type: object
+      properties:
+        publicar:
+          type: boolean
+        configurar:
+          type: boolean
+      required:
+      - configurar
+      - publicar
     AcoesDaFatura:
       type: object
       properties:
@@ -8332,6 +8549,28 @@ components:
       - fechar
       - receber
       - sangria
+    AcoesDoCartao:
+      type: object
+      properties:
+        mostrar_ao_cliente:
+          type: boolean
+        pdf:
+          type: boolean
+        enviar_link:
+          allOf:
+          - $ref: '#/components/schemas/EnviarLink'
+          description: só com o recurso `vitrine`
+        no_site:
+          allOf:
+          - $ref: '#/components/schemas/Acao'
+          description: só administrador e gerente, no Completo
+        destacar:
+          allOf:
+          - $ref: '#/components/schemas/Acao'
+          description: só administrador e gerente, no Completo
+      required:
+      - mostrar_ao_cliente
+      - pdf
     AcoesDoCliente:
       type: object
       properties:
@@ -9562,6 +9801,62 @@ components:
           type: string
           default: ''
           maxLength: 500
+    Capa:
+      type: object
+      properties:
+        url:
+          type: string
+          nullable: true
+          description: URL assinada de 15 minutos (AUD-05)
+        largura:
+          type: integer
+          nullable: true
+        altura:
+          type: integer
+          nullable: true
+      required:
+      - altura
+      - largura
+      - url
+    Cartao:
+      type: object
+      properties:
+        id:
+          type: integer
+        marca_modelo:
+          type: string
+        placa:
+          type: string
+        ano_modelo:
+          type: integer
+        km_atual:
+          type: integer
+        km_texto:
+          type: string
+        valor_venda_centavos:
+          type: integer
+          nullable: true
+        capa:
+          allOf:
+          - $ref: '#/components/schemas/Capa'
+          nullable: true
+          description: 'nula sem foto: a tela mostra ''Sem foto'''
+        vitrine:
+          allOf:
+          - $ref: '#/components/schemas/VitrineDoCartao'
+          description: só com o recurso `vitrine`
+        acoes:
+          $ref: '#/components/schemas/AcoesDoCartao'
+      required:
+      - acoes
+      - ano_modelo
+      - capa
+      - id
+      - km_atual
+      - km_texto
+      - marca_modelo
+      - placa
+      - valor_venda_centavos
     CartaoDaForma:
       type: object
       description: 'Só a bandeira e o final: o token do cartão nunca sai da API (ADR
@@ -10580,6 +10875,44 @@ components:
       - nome
       - numero
       - tipo_empresa
+    ConfiguracaoVitrine:
+      type: object
+      properties:
+        etiqueta:
+          type: string
+        titulo:
+          type: string
+        texto_apoio:
+          type: string
+        mostrar_km_revisoes:
+          type: boolean
+        whatsapp:
+          type: string
+          description: só dígitos
+        whatsapp_texto:
+          type: string
+        filial_exibida:
+          allOf:
+          - $ref: '#/components/schemas/FilialDaVitrine'
+          nullable: true
+          description: a gravada, se ativa; senão a matriz
+        filiais:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilialDaVitrine'
+          description: só as ativas
+        publicada:
+          type: boolean
+      required:
+      - etiqueta
+      - filiais
+      - filial_exibida
+      - mostrar_km_revisoes
+      - publicada
+      - texto_apoio
+      - titulo
+      - whatsapp
+      - whatsapp_texto
     Configuracoes:
       type: object
       properties:
@@ -12724,6 +13057,22 @@ components:
       required:
       - access
       - usuario
+    EnviarLink:
+      type: object
+      properties:
+        permitido:
+          type: boolean
+        motivo:
+          type: string
+          nullable: true
+        link:
+          type: string
+          nullable: true
+          description: só com `permitido`
+      required:
+      - link
+      - motivo
+      - permitido
     Envio:
       type: object
       properties:
@@ -13485,6 +13834,37 @@ components:
           default: 1
       required:
       - extra_id
+    Faixa:
+      type: object
+      properties:
+        publicada:
+          type: boolean
+        titulo_faixa:
+          type: string
+        endereco:
+          type: string
+        url:
+          type: string
+        aparecem:
+          type: integer
+        total:
+          type: integer
+        contatos_7_dias:
+          type: integer
+        texto:
+          type: string
+        acoes:
+          $ref: '#/components/schemas/AcoesDaFaixa'
+      required:
+      - acoes
+      - aparecem
+      - contatos_7_dias
+      - endereco
+      - publicada
+      - texto
+      - titulo_faixa
+      - total
+      - url
     FaixaAtrasoEnum:
       enum:
       - '1_7'
@@ -13856,6 +14236,16 @@ components:
       - id
       - nome
     FilialDaImportacao:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+      required:
+      - id
+      - nome
+    FilialDaVitrine:
       type: object
       properties:
         id:
@@ -17198,6 +17588,26 @@ components:
       description: |-
         * `calcular` - Calcular pelos juros
         * `digitar` - Digitar a parcela
+    Mostruario:
+      type: object
+      properties:
+        texto_topo:
+          type: string
+        vazio:
+          type: string
+          nullable: true
+        veiculos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cartao'
+        vitrine:
+          allOf:
+          - $ref: '#/components/schemas/Faixa'
+          description: só administrador e gerente, no Completo
+      required:
+      - texto_topo
+      - vazio
+      - veiculos
     Motivo:
       type: object
       properties:
@@ -17531,6 +17941,13 @@ components:
         * `meio` - 1/2
         * `tres_quartos` - 3/4
         * `cheio` - Cheio
+    NoSite:
+      type: object
+      properties:
+        no_site:
+          type: boolean
+      required:
+      - no_site
     Nota:
       type: object
       properties:
@@ -18329,6 +18746,24 @@ components:
           nullable: true
         consentimento:
           type: boolean
+    PatchedConfigurarVitrine:
+      type: object
+      description: Os tamanhos e o WhatsApp se conferem no serviço, com as mensagens
+        da regra (VEN-22).
+      properties:
+        etiqueta:
+          type: string
+        titulo:
+          type: string
+        texto_apoio:
+          type: string
+        mostrar_km_revisoes:
+          type: boolean
+        whatsapp:
+          type: string
+          description: com ou sem máscara; a API guarda os dígitos
+        filial_exibida:
+          type: integer
     PatchedCorrecao:
       type: object
       properties:
@@ -20260,6 +20695,13 @@ components:
       description: |-
         * `autorizar_pix` - autorizar_pix
         * `pagina_parceiro` - pagina_parceiro
+    Publicacao:
+      type: object
+      properties:
+        publicada:
+          type: boolean
+      required:
+      - publicada
     Quadro:
       type: object
       properties:
@@ -21105,6 +21547,22 @@ components:
       required:
       - quantidade
       - rotulo
+    SelecaoCriada:
+      type: object
+      properties:
+        link:
+          type: string
+        levados:
+          type: integer
+        fora:
+          type: integer
+        mensagem:
+          type: string
+      required:
+      - fora
+      - levados
+      - link
+      - mensagem
     Sessao:
       type: object
       properties:
@@ -23394,6 +23852,18 @@ components:
         * `km_e_avarias` - km_e_avarias
         * `ver` - ver
         * `nao` - nao
+    VeiculosEscolhidos:
+      type: object
+      properties:
+        veiculos:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: na ordem do mostruário
+          maxItems: 100
+      required:
+      - veiculos
     Venda:
       type: object
       description: O item da lista.
@@ -23930,6 +24400,16 @@ components:
       description: |-
         * `saida` - saida
         * `devolucao` - devolucao
+    VitrineDoCartao:
+      type: object
+      properties:
+        no_site:
+          type: boolean
+        destaque:
+          type: boolean
+          description: só administrador e gerente
+      required:
+      - no_site
   securitySchemes:
     jwtAuth:
       type: http
