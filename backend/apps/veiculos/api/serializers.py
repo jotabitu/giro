@@ -967,6 +967,8 @@ class VeiculoDosPrecosSerializer(serializers.Serializer[Any]):
     marca = serializers.CharField()
     modelo = serializers.CharField()
     status = serializers.ChoiceField(choices=StatusVeiculo.choices)
+    # VEI-11: "desta moto" ou "deste carro" nos textos fixos da tela de preços.
+    tipo_veiculo = serializers.ChoiceField(choices=TipoVeiculo.choices)
 
 
 class PrecosDoVeiculoSerializer(serializers.Serializer[Any]):

@@ -18,6 +18,9 @@ import {
   textoDoAgendado,
   textoDoPagamento,
   textosDaConfirmacao,
+  dicaSemCustoCompra,
+  palavrasDoTipo,
+  tituloDosPrecos,
 } from "./precos-veiculo";
 
 describe("leitura do que se digita", () => {
@@ -166,9 +169,32 @@ describe("revenda estimada e textos de confirmação", () => {
     expect(corpoDaDiferenca({ ...base, revenda: "" }, base).corpo.custos).toEqual({ revenda_estimada_centavos: null });
   });
   it("vei_12_textos_aprovados_de_ligar_e_desligar", () => {
-    expect(textosDaConfirmacao({ alvo: "plano", nome: "Semanal", ligar: true, ultimo: false })).toMatchObject({ titulo: "Ligar o plano Semanal?", confirmar: "Ligar plano", cancelar: "Continuar desligado" });
-    expect(textosDaConfirmacao({ alvo: "compra", nome: "", ligar: false, ultimo: false })).toMatchObject({ titulo: "Desligar a locação com compra?", confirmar: "Desligar locação com compra", cancelar: "Continuar ligada" });
-    expect(textosDaConfirmacao({ alvo: "compra", nome: "", ligar: true, ultimo: false }).confirmar).toBe("Ligar locação com compra");
-    expect(textosDaConfirmacao({ alvo: "plano", nome: "Mensal", ligar: false, ultimo: true }).titulo).toBe("Desligar o último plano?");
+    expect(textosDaConfirmacao({ alvo: "plano", nome: "Semanal", ligar: true, ultimo: false, tipo: "moto" })).toMatchObject({ titulo: "Ligar o plano Semanal?", confirmar: "Ligar plano", cancelar: "Continuar desligado" });
+    expect(textosDaConfirmacao({ alvo: "compra", nome: "", ligar: false, ultimo: false, tipo: "moto" })).toMatchObject({ titulo: "Desligar a locação com compra?", confirmar: "Desligar locação com compra", cancelar: "Continuar ligada" });
+    expect(textosDaConfirmacao({ alvo: "compra", nome: "", ligar: true, ultimo: false, tipo: "moto" }).confirmar).toBe("Ligar locação com compra");
+    expect(textosDaConfirmacao({ alvo: "plano", nome: "Mensal", ligar: false, ultimo: true, tipo: "moto" }).titulo).toBe("Desligar o último plano?");
+  });
+});
+
+describe("moto ou carro nos textos dos preços (VEI-11, T-522)", () => {
+  it("vei_11_concordancia_de_moto_e_de_carro", () => {
+    expect(tituloDosPrecos("moto")).toBe("Preços desta moto");
+    expect(tituloDosPrecos("carro")).toBe("Preços deste carro");
+    expect(palavrasDoTipo("moto")).toMatchObject({ pagoNo: "Pago na moto", recebePelo: "Recebe pela moto", a: "a moto", da: "da moto" });
+    expect(palavrasDoTipo("carro")).toMatchObject({ pagoNo: "Pago no carro", recebePelo: "Recebe pelo carro", a: "o carro", A: "O carro", da: "do carro", desta: "deste carro", esta: "este carro" });
+  });
+  it("vei_11_dica_e_confirmacoes_de_carro", () => {
+    expect(dicaSemCustoCompra("moto")).toBe("A margem não conta a compra desta moto. Informe o valor de compra para ver a margem real.");
+    expect(dicaSemCustoCompra("carro")).toBe("A margem não conta a compra deste carro. Informe o valor de compra para ver a margem real.");
+    expect(textosDaConfirmacao({ alvo: "plano", nome: "Semanal", ligar: true, ultimo: false, tipo: "carro" }).texto).toBe(
+      "Este plano passa a aparecer na Nova locação, com o valor, a caução e a franquia definidos para este carro.",
+    );
+    expect(textosDaConfirmacao({ alvo: "compra", nome: "", ligar: true, ultimo: false, tipo: "carro" }).texto).toBe(
+      "A locação com compra passa a aparecer na Nova locação, com o valor de venda, as parcelas e os juros definidos para este carro.",
+    );
+    expect(textosDaConfirmacao({ alvo: "plano", nome: "Mensal", ligar: false, ultimo: true, tipo: "carro" }).texto).toBe(
+      "Este é o último plano ligado. Sem nenhum plano ligado, este carro fica indisponível, com o motivo sem preço, e não aparece na Nova locação. As locações já confirmadas continuam com o preço delas.",
+    );
+    expect(textosDaConfirmacao({ alvo: "plano", nome: "Mensal", ligar: false, ultimo: true, tipo: "moto" }).texto).toContain("esta moto fica indisponível");
   });
 });

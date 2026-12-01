@@ -3,11 +3,11 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Button, Dialogo, Gaveta, InputDeDinheiro } from "@/design-system";
-import { ErroApi, veiculos, type CustosDoVeiculo, type PrecosDoVeiculo } from "@/lib/api";
+import { ErroApi, veiculos, type CustosDoVeiculo, type PrecosDoVeiculo, type TipoVeiculo } from "@/lib/api";
 import { useAtrasado } from "@/lib/atrasado";
 import { aparelhoAtual, mensagemDoErro } from "@/lib/erros";
 import { dinheiro } from "@/lib/formatos";
-import { custosParaCorpo, custosParaRascunho, errosDaApi, textoDaOcupacao, type CustosRascunho } from "@/lib/precos-veiculo";
+import { custosParaCorpo, custosParaRascunho, errosDaApi, palavrasDoTipo, textoDaOcupacao, type CustosRascunho } from "@/lib/precos-veiculo";
 
 // Referência: "Modal 'Editar custos mensais'" (desktop) e a gaveta de baixo (celular) de Veiculo-Precos-*.dc.html.
 // O "Custos por mês" é o que a API devolve no `simular`; a tela não soma nem divide o IPVA.
@@ -93,8 +93,9 @@ function Formulario({ veiculoId, atual, ocupacaoReal, aoSalvar, aoFechar }: { ve
   );
 }
 
-export function CustosMensais({ aberto, aoFechar, veiculoId, atual, ocupacaoReal, aoSalvar }: { aberto: boolean; aoFechar: () => void; veiculoId: number; atual: CustosDoVeiculo; ocupacaoReal: string; aoSalvar: (d: PrecosDoVeiculo) => void }) {
-  const descricao = "Base das margens desta moto. O IPVA se digita pelo valor do ano e entra dividido por 12.";
+export function CustosMensais({ aberto, aoFechar, veiculoId, atual, ocupacaoReal, aoSalvar, tipo }: { aberto: boolean; aoFechar: () => void; veiculoId: number; atual: CustosDoVeiculo; ocupacaoReal: string; aoSalvar: (d: PrecosDoVeiculo) => void; tipo: TipoVeiculo }) {
+  // VEI-11: "desta moto" ou "deste carro", pelo tipo que a API manda.
+  const descricao = `Base das margens ${palavrasDoTipo(tipo).desta}. O IPVA se digita pelo valor do ano e entra dividido por 12.`;
   // O formulário só existe com a caixa aberta: cada abertura começa dos valores gravados.
   const corpo = aberto ? <Formulario veiculoId={veiculoId} atual={atual} ocupacaoReal={ocupacaoReal} aoSalvar={aoSalvar} aoFechar={aoFechar} /> : null;
   return aparelhoAtual() === "celular" ? (

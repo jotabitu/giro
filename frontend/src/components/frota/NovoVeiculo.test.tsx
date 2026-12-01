@@ -64,6 +64,15 @@ describe("tela Cadastrar veículo", () => {
     expect(h).not.toContain("Preços da categoria");
   });
 
+  it("test_vei_12_rodape_do_cadastro_diz_indisponivel_sem_preco (T-522)", () => {
+    sessao.veiculos = "editar";
+    const h = html(<NovoVeiculoForm />);
+    expect(h).toContain(
+      "O veículo entra na frota como Indisponível, sem preço. Ele passa a Disponível quando tiver um plano ligado em Planos e preços. Placa e chassi não podem repetir, nem de veículo vendido ou baixado.",
+    );
+    expect(h).not.toContain("entra na frota como Disponível");
+  });
+
   it("a leitura do CRLV-e está ligada e a FIPE segue desativada (VEI-08)", () => {
     sessao.veiculos = "editar";
     const h = html(<NovoVeiculoForm />);

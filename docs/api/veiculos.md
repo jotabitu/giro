@@ -51,7 +51,7 @@ Ver é liberado a todos os perfis no escopo das suas filiais porque toda a opera
 }
 ```
 
-- `aviso_preco` (T-494, `VEI-15`, ADR 0041): na lista e na ficha, em qualquer status, `"A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda."` quando o veículo não tem nenhum plano ligado (de aluguel ou a locação com compra); senão `null`. Não é status: o veículo `disponivel` sem plano vai para `indisponivel` com `motivo_status` "Sem preço · ligue um plano" (seção "Preços do veículo").
+- `aviso_preco` (T-494, `VEI-15`, ADR 0041): na lista e na ficha, em qualquer status, `"A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda."` quando o veículo não tem nenhum plano ligado (de aluguel ou a locação com compra); senão `null`. No carro, "deste carro", pelo tipo do veículo (`VEI-11`, T-522); a recusa 409 `VEI-15` traz o mesmo texto. Não é status: o veículo `disponivel` sem plano vai para `indisponivel` com `motivo_status` "Sem preço · ligue um plano" (seção "Preços do veículo").
 - `aluguel_ligado` (T-507, `VEI-21`): o "Oferecer aluguel" do veículo. `false` não é status: a Frota e a ficha mostram o selo neutro "Aluguel desativado" ao lado do status, que continua o dele (seção "Aluguel desligado").
 
 - **Dias em estoque** (T-486, `VEI-18`, `VEI-19`): na lista e na ficha, `a_venda_desde` (data da última entrada no estoque, em `America/Sao_Paulo`), `dias_em_estoque` (inteiro, 0 = colocado à venda hoje) e `parado` (`dias_em_estoque` acima do limite da empresa). Exemplo do PVE-1A07 em 07 out: `"a_venda_desde": "2026-08-15", "dias_em_estoque": 53, "parado": true`.
@@ -669,7 +669,7 @@ Telas `Veiculo-Precos-Desktop` (`/veiculos/[id]/precos`) e o componente "Preços
 
 ```json
 {
-  "veiculo": { "id": 900, "placa": "TBC5H21", "marca": "Honda", "modelo": "Pop 110i", "status": "disponivel" },
+  "veiculo": { "id": 900, "placa": "TBC5H21", "marca": "Honda", "modelo": "Pop 110i", "status": "disponivel", "tipo_veiculo": "moto" },
   "valor_venda_centavos": 1590000,
   "aluguel_ligado": true,
   "aviso_aluguel": null,
@@ -737,6 +737,7 @@ Telas `Veiculo-Precos-Desktop` (`/veiculos/[id]/precos`) e o componente "Preços
 - `plano_compra` `null` enquanto o veículo não tem um; `resultado` `null` sem valor de venda ou com entrada maior ou igual a ele. O "recebe pela moto" usa a parcela arredondada × `n` + entrada (padrão A: Pop R$ 17.768,96). A parcela nas 4 periodicidades usa o mesmo prazo em meses; a parcela da moto e o adicional se arredondam cada um.
 - `alertas`: `{ "codigo": "venda_abaixo_do_pago", "mensagem": "Valor de venda abaixo do que foi pago: o lucro vem só dos juros." }` e, com juros acima de 1% ao mês, `{ "codigo": "VEI-16", "mensagem": "Locadora não é financeira: juros acima de 1% ao mês (12% ao ano) pedem confirmação. Valide o contrato com seu advogado." }`.
 - `aviso_preco`: o mesmo da representação do veículo, calculado sobre o documento mostrado.
+- `veiculo.tipo_veiculo` (`VEI-11`, T-522): `moto` ou `carro`. A tela escolhe por ele o "desta moto" ou "deste carro" dos textos fixos (títulos, rótulos, diálogos).
 - `aluguel_ligado` e `aviso_aluguel` (`VEI-21`): com o aluguel desligado, `aviso_aluguel` traz "O aluguel desta moto está desativado. O administrador ativa em Planos e preços." ("deste carro" no carro, pelo tipo do veículo); ligado, `null`. A Nova locação mostra esse texto no lugar dos planos de aluguel.
 - `pode_editar`: `true` só para o administrador; `false` para o suporte Giro, nos dois modos.
 

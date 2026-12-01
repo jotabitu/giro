@@ -13,6 +13,7 @@ import type {
   PrecosEntrada,
   RegrasEntrada,
   TipoDePlano,
+  TipoVeiculo,
 } from "@/lib/api";
 import { dataCurta, dinheiro } from "@/lib/formatos";
 import { centavosDoTexto } from "@/lib/veiculos";
@@ -135,7 +136,7 @@ export const tomDaMargem = (abaixo: boolean, semCustoCompra = false) => (semCust
 
 /** VEI-13 (padrão A de 22 nov 2026, T-505): a marca e as dicas. Quem decide é a API (`sem_custo_compra`, `revenda_acima_do_pago`). */
 export const MARCA_SEM_CUSTO_COMPRA = "sem custo de compra";
-export const DICA_SEM_CUSTO_COMPRA = "A margem não conta a compra desta moto. Informe o valor de compra para ver a margem real.";
+export const dicaSemCustoCompra = (tipo: TipoVeiculo): string => `A margem não conta a compra ${palavrasDoTipo(tipo).desta}. Informe o valor de compra para ver a margem real.`;
 export const DICA_REVENDA_ACIMA_DO_PAGO = "A revenda passa do que foi pago: sem desvalorização no custo.";
 
 /** "84,00" da API em "84%". */
@@ -146,11 +147,34 @@ export const textoDosJuros = (pct: string): string => `${pct.replace(".", ",")}%
 
 export const textoDeMeses = (meses: string): string => `${Number(meses).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} meses`;
 
+// ---------------------------------------------------------------- Moto ou carro nos textos (VEI-11, T-522)
+
+/** A concordância dos textos dos preços pelo tipo que a API manda: "desta moto" ou "deste carro", "a moto" ou "o carro" etc. Não há texto neutro (VEI-11). */
+export function palavrasDoTipo(tipo: TipoVeiculo) {
+  const carro = tipo === "carro";
+  return {
+    desta: carro ? "deste carro" : "desta moto",
+    esta: carro ? "este carro" : "esta moto",
+    a: carro ? "o carro" : "a moto",
+    A: carro ? "O carro" : "A moto",
+    da: carro ? "do carro" : "da moto",
+    na: carro ? "no carro" : "na moto",
+    pela: carro ? "pelo carro" : "pela moto",
+    /** "Pago na moto" ou "Pago no carro" (VEI-13). */
+    pagoNo: carro ? "Pago no carro" : "Pago na moto",
+    /** "Recebe pela moto" ou "Recebe pelo carro" (VEI-16). */
+    recebePelo: carro ? "Recebe pelo carro" : "Recebe pela moto",
+  };
+}
+
+/** Título do componente da ficha (VEI-11): "Preços desta moto" ou "Preços deste carro". */
+export const tituloDosPrecos = (tipo: TipoVeiculo): string => `Preços ${palavrasDoTipo(tipo).desta}`;
+
 // ---------------------------------------------------------------- Textos fixos (VEI-12, VEI-15; aprovados pelo Produto)
 
 export const TEXTO_DESLIGAR = "Este plano deixa de aparecer na Nova locação. As locações já confirmadas continuam com o preço delas.";
-export const TEXTO_DESLIGAR_O_ULTIMO =
-  "Este é o último plano ligado. Sem nenhum plano ligado, esta moto fica indisponível, com o motivo sem preço, e não aparece na Nova locação. As locações já confirmadas continuam com o preço delas.";
+export const textoDesligarOUltimo = (tipo: TipoVeiculo): string =>
+  `Este é o último plano ligado. Sem nenhum plano ligado, ${palavrasDoTipo(tipo).esta} fica indisponível, com o motivo sem preço, e não aparece na Nova locação. As locações já confirmadas continuam com o preço delas.`;
 
 // ---------------------------------------------------------------- Rascunho da tela
 
@@ -445,16 +469,18 @@ export const textoDaMargem = (pct: string): string => `${Number(pct).toLocaleStr
 
 export type TextosDaConfirmacao = { titulo: string; texto: string; confirmar: string; cancelar: string };
 
-/** Confirmações de ligar e desligar (VEI-12, VEI-15, VEI-16), com os textos aprovados pelo Produto em 18 nov 2026. `nome` é o do plano ("Semanal"). */
-export function textosDaConfirmacao(c: { alvo: "plano" | "compra"; nome: string; ligar: boolean; ultimo: boolean }): TextosDaConfirmacao {
+/** Confirmações de ligar e desligar (VEI-12, VEI-15, VEI-16), com os textos aprovados pelo Produto em 18 nov 2026. `nome` é o do plano ("Semanal"); `tipo`, o do veículo (VEI-11). */
+export function textosDaConfirmacao(c: { alvo: "plano" | "compra"; nome: string; ligar: boolean; ultimo: boolean; tipo: TipoVeiculo }): TextosDaConfirmacao {
+  const { esta } = palavrasDoTipo(c.tipo);
+  const ultimo = textoDesligarOUltimo(c.tipo);
   if (c.alvo === "plano") {
-    if (c.ligar) return { titulo: `Ligar o plano ${c.nome}?`, texto: "Este plano passa a aparecer na Nova locação, com o valor, a caução e a franquia definidos para esta moto.", confirmar: "Ligar plano", cancelar: "Continuar desligado" };
-    return { titulo: c.ultimo ? "Desligar o último plano?" : `Desligar o plano ${c.nome}?`, texto: c.ultimo ? TEXTO_DESLIGAR_O_ULTIMO : TEXTO_DESLIGAR, confirmar: "Desligar plano", cancelar: "Continuar ligado" };
+    if (c.ligar) return { titulo: `Ligar o plano ${c.nome}?`, texto: `Este plano passa a aparecer na Nova locação, com o valor, a caução e a franquia definidos para ${esta}.`, confirmar: "Ligar plano", cancelar: "Continuar desligado" };
+    return { titulo: c.ultimo ? "Desligar o último plano?" : `Desligar o plano ${c.nome}?`, texto: c.ultimo ? ultimo : TEXTO_DESLIGAR, confirmar: "Desligar plano", cancelar: "Continuar ligado" };
   }
-  if (c.ligar) return { titulo: "Ligar a locação com compra?", texto: "A locação com compra passa a aparecer na Nova locação, com o valor de venda, as parcelas e os juros definidos para esta moto.", confirmar: "Ligar locação com compra", cancelar: "Continuar desligada" };
+  if (c.ligar) return { titulo: "Ligar a locação com compra?", texto: `A locação com compra passa a aparecer na Nova locação, com o valor de venda, as parcelas e os juros definidos para ${esta}.`, confirmar: "Ligar locação com compra", cancelar: "Continuar desligada" };
   return {
     titulo: c.ultimo ? "Desligar o último plano?" : "Desligar a locação com compra?",
-    texto: c.ultimo ? TEXTO_DESLIGAR_O_ULTIMO : "A locação com compra deixa de aparecer na Nova locação. As locações já confirmadas continuam com o preço e as parcelas delas.",
+    texto: c.ultimo ? ultimo : "A locação com compra deixa de aparecer na Nova locação. As locações já confirmadas continuam com o preço e as parcelas delas.",
     confirmar: "Desligar locação com compra",
     cancelar: "Continuar ligada",
   };

@@ -23738,12 +23738,15 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/StatusVeiculoEnum'
+        tipo_veiculo:
+          $ref: '#/components/schemas/TipoVeiculoEnum'
       required:
       - id
       - marca
       - modelo
       - placa
       - status
+      - tipo_veiculo
     VeiculoEntrada:
       type: object
       description: |-

@@ -26,7 +26,7 @@ const base = (p: Partial<PlanoDoVeiculo> & Pick<PlanoDoVeiculo, "tipo" | "rotulo
 });
 
 export const PRECOS_POP: PrecosDoVeiculo = {
-  veiculo: { id: 900, placa: "TBC5H21", marca: "Honda", modelo: "Pop 110i", status: "disponivel" },
+  veiculo: { id: 900, placa: "TBC5H21", marca: "Honda", modelo: "Pop 110i", status: "disponivel", tipo_veiculo: "moto" },
   valor_venda_centavos: 1590000,
   aluguel_ligado: true,
   aviso_aluguel: null,
@@ -128,7 +128,7 @@ const compraPop = PRECOS_POP.plano_compra as NonNullable<PrecosDoVeiculo["plano_
 const resultadoPop = compraPop.resultado as NonNullable<typeof compraPop.resultado>;
 export const PRECOS_BIZ_SEM_COMPRA: PrecosDoVeiculo = {
   ...PRECOS_POP,
-  veiculo: { id: 900, placa: "ADJ4T71", marca: "Honda", modelo: "Biz 125", status: "disponivel" },
+  veiculo: { id: 900, placa: "ADJ4T71", marca: "Honda", modelo: "Biz 125", status: "disponivel", tipo_veiculo: "moto" },
   margem_minima_pct: "80.00",
   pago_na_moto: { total_centavos: null, compra_centavos: null, despesas_centavos: 0 },
   custos: { ...(PRECOS_POP.custos as NonNullable<PrecosDoVeiculo["custos"]>), custo_mes_centavos: 33000, sem_custo_compra: true },
@@ -152,7 +152,7 @@ export const PLANOS_DA_TABELA: PlanoDoVeiculo[] = [
 async function precosDoSeed(id: number): Promise<PrecosDoVeiculo> {
   const v = await veiculosFalso.obter(id).catch(() => null);
   if (!v) throw new ErroApi(404, "nao_encontrado", "Veículo não encontrado");
-  return { ...structuredClone(PRECOS_POP), veiculo: { id: v.id, placa: v.placa, marca: v.marca, modelo: v.modelo, status: v.status }, planos: structuredClone(PLANOS_DA_TABELA), plano_compra: structuredClone(PRECOS_POP.plano_compra) };
+  return { ...structuredClone(PRECOS_POP), veiculo: { id: v.id, placa: v.placa, marca: v.marca, modelo: v.modelo, status: v.status, tipo_veiculo: v.tipo_veiculo }, planos: structuredClone(PLANOS_DA_TABELA), plano_compra: structuredClone(PRECOS_POP.plano_compra) };
 }
 
 /** Só o que `PUT` e `simular` precisam nos testes: devolve o documento do contrato; os testes de tela não conferem conta. */
