@@ -1986,7 +1986,7 @@ def test_ven_20_vitrine_no_menu_com_os_modulos_padrao(adm):
 def test_ven_20_menu_veiculos_a_venda_dos_perfis_de_venda(adm, settings, planos):
     """VEN-20 (USR-05): administrador, gerente e vendedor têm "Vitrine" (o rótulo, decisão do
     dono de 01 dez 2026; a chave segue `veiculos_a_venda`); no menu do
-    administrador e do gerente, logo depois de Vendas na Operação (tela Veiculos-A-Venda). O
+    administrador e do gerente, logo depois de Vendas na Operação (tela Vitrine). O
     financeiro e o vistoriador não têm o item; sem vendas no plano (Essencial, PLT-12), ninguém
     tem."""
     settings.GIRO_MODULOS_ATIVOS = TODOS_OS_MODULOS

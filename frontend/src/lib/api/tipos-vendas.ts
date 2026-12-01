@@ -52,3 +52,11 @@ export type NovaVenda = PropostaDaVenda & {
 };
 
 export type EdicaoDaVenda = PropostaDaVenda & { cliente_id?: number | null; interessado?: InteressadoDaVenda | null };
+
+// Veículos à venda: mostruário e vitrine (T-418, VEN-20 a VEN-23, docs/api/vendas.md).
+export type Mostruario = S["Mostruario"];
+export type CartaoDoMostruario = S["Cartao"];
+export type FaixaDaVitrine = S["Faixa"];
+export type ConfiguracaoDaVitrine = S["ConfiguracaoVitrine"];
+export type EdicaoDaVitrine = S["PatchedConfigurarVitrine"];
+export type SelecaoDaVitrine = S["SelecaoCriada"];

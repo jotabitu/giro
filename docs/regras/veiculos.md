@@ -11,7 +11,7 @@ O veículo tem 9 estados e só muda de estado por um evento de outro módulo (lo
 | `alugado` | com uma locação ativa | não | Frota, Locações |
 | `em_manutencao` | com uma ordem de serviço aberta | não | Frota, Manutenções |
 | `indisponivel` | parado por documento vencido, sinistro ou decisão do gerente | não | Frota |
-| `a_venda` | saiu da frota de locação e está à venda | não | Vendas, Veículos à venda |
+| `a_venda` | saiu da frota de locação e está à venda | não | Vendas, Vitrine |
 | `vendido` | venda concluída | não | histórico |
 | `baixado` | perda total, roubo, sucata | não | histórico |
 | `em_movimentacao` | saiu da filial numa movimentação (em trânsito ou num local de apoio, `MOV-03`) | não | Frota, Movimentações |

@@ -74,7 +74,7 @@ describe("as outras situações usam o texto da API e não mostram o formulário
   });
 
   it("imp_07_recebimentos_so_na_aprovacao: aprovada com o passo feito libera o Continuar", () => {
-    const feito = andamentoFalso(["marca", "filial", "ramo", "precos", "contrato", "recebimentos"]);
+    const feito = andamentoFalso(["marca", "filial", "ramo", "contrato", "recebimentos"]);
     const h = passo("aprovada", feito);
     expect(h).toContain("Recebimentos ligados");
     expect(h).toContain("Pix e boleto saem pelo parceiro");

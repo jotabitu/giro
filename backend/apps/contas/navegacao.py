@@ -308,7 +308,7 @@ MENU_COMPLETO: Grupos = [
             "avarias",
             "vendas",
             # VEN-20: os perfis de venda têm "Vitrine" logo depois de Vendas (tela
-            # Veiculos-A-Venda, menu do administrador).
+            # Vitrine, menu do administrador).
             "veiculos_a_venda",
             "clientes",
             "manutencoes",

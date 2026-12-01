@@ -68,7 +68,7 @@ describe("Configurações", () => {
   it("acao nova_locacao mostra o botão e leva a /locacoes/nova", async () => {
     await entrar("mariana@motorapida.com.br");
     const acao = { rotulo: "Fazer uma locação de teste", destino: "nova_locacao" } as const;
-    const h = await tela({ ...(await configuracoes.resumo()), implantacao: { ...IMPLANTANDO, concluidos: 9, titulo: "Implantação concluída em 9 de 10 passos", faltam: "Falta a 1ª locação.", acao } });
+    const h = await tela({ ...(await configuracoes.resumo()), implantacao: { ...IMPLANTANDO, concluidos: 8, titulo: "Implantação concluída em 8 de 9 passos", faltam: "Falta a 1ª locação.", acao } });
     expect(h).toContain("Fazer uma locação de teste");
     expect(h).toContain('href="/locacoes/nova"');
     expect(destinoDaAcao(acao)).toBe("/locacoes/nova");

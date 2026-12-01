@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button, Dialogo, Icone } from "@/design-system";
 import type { FotoDoVeiculo } from "@/lib/api";
 import { placaSemQuebra } from "@/lib/formatos";
@@ -28,6 +28,9 @@ export type VisualizadorProps = {
   inicial: number;
   /** Recarrega a ficha para trazer links novos depois de `url_expira_em`. */
   aoAtualizarLinks?: () => void;
+  /** "Mostrar ao cliente" (VEN-21): a tela vira para o cliente. Sem a frase sobre origens e sem "Baixar"; o que o cliente vê vai em `rodape`. */
+  paraCliente?: boolean;
+  rodape?: ReactNode;
 };
 
 function Seta({ lado, desabilitada, aoClicar }: { lado: "esquerda" | "direita"; desabilitada: boolean; aoClicar: () => void }) {
@@ -44,7 +47,7 @@ function Seta({ lado, desabilitada, aoClicar }: { lado: "esquerda" | "direita"; 
   );
 }
 
-export function VisualizadorDeFotos({ aberto, aoFechar, origem, legenda, fotos, inicial, aoAtualizarLinks }: VisualizadorProps) {
+export function VisualizadorDeFotos({ aberto, aoFechar, origem, legenda, fotos, inicial, aoAtualizarLinks, paraCliente = false, rodape }: VisualizadorProps) {
   const [indice, setIndice] = useState(inicial);
   const [agora, setAgora] = useState(() => Date.now());
   const total = fotos.length;
@@ -101,9 +104,15 @@ export function VisualizadorDeFotos({ aberto, aoFechar, origem, legenda, fotos, 
             </>
           )}
         </div>
-        <p role="status" className="m-0 text-caption text-ink-muted">
-          {placaSemQuebra(`${legenda(foto, i, total)} · Origem: ${origem}`)} ({total} {total === 1 ? "foto" : "fotos"}). As setas passam só por esta origem.
-        </p>
+        {paraCliente ? (
+          <p role="status" className="m-0 text-caption text-ink-muted">
+            {legenda(foto, i, total)}
+          </p>
+        ) : (
+          <p role="status" className="m-0 text-caption text-ink-muted">
+            {placaSemQuebra(`${legenda(foto, i, total)} · Origem: ${origem}`)} ({total} {total === 1 ? "foto" : "fotos"}). As setas passam só por esta origem.
+          </p>
+        )}
         {total > 1 && (
           <ul className="m-0 flex list-none gap-2 overflow-x-auto p-0 pb-1" aria-label="Fotos desta origem">
             {fotos.map((f, n) => (
@@ -122,7 +131,7 @@ export function VisualizadorDeFotos({ aberto, aoFechar, origem, legenda, fotos, 
             ))}
           </ul>
         )}
-        {foto.url_download && !venceu && (
+        {!paraCliente && foto.url_download && !venceu && (
           <div className="flex flex-col gap-1">
             <a href={foto.url_download} download={foto.nome_arquivo} rel="noopener" className="wl-btn wl-btn--solid inline-flex min-h-[44px] items-center justify-center gap-2 no-underline">
               <Icone de={Download} />
@@ -131,6 +140,7 @@ export function VisualizadorDeFotos({ aberto, aoFechar, origem, legenda, fotos, 
             <span className="text-caption text-ink-muted">Link válido por 15 minutos.</span>
           </div>
         )}
+        {rodape}
       </div>
     </Dialogo>
   );

@@ -55,7 +55,7 @@ describe("passo Importar dados (Onboarding-Importar)", () => {
   it("sem nada enviado: duas caixas com área de envio, planilha modelo e os botões do passo", async () => {
     await entrar("mariana@motorapida.com.br");
     const t = texto(await pagina());
-    for (const trecho of ["Moto Rápida", "Configuração inicial", "Salvar e sair", "Passo 7 de 8", "Importar dados", "Convidar equipe", "Traga sua frota e seus clientes", "Baixe a planilha modelo, preencha e envie. Conferimos linha por linha antes de importar.", "Veículos", "Clientes", "Nome, CPF, CNH, telefone e endereço", "Arraste a planilha aqui", "ou clique para escolher (.xlsx ou .csv)", "Baixar planilha modelo de veículos", "Baixar planilha modelo de clientes", "Contratos em andamento você cadastra pela tela de nova locação", "Voltar", "Cadastrar um por um depois", "Continuar"]) {
+    for (const trecho of ["Moto Rápida", "Configuração inicial", "Salvar e sair", "Passo 6 de 7", "Importar dados", "Convidar equipe", "Traga sua frota e seus clientes", "Baixe a planilha modelo, preencha e envie. Conferimos linha por linha antes de importar.", "Veículos", "Clientes", "Nome, CPF, CNH, telefone e endereço", "Arraste a planilha aqui", "ou clique para escolher (.xlsx ou .csv)", "Baixar planilha modelo de veículos", "Baixar planilha modelo de clientes", "Contratos em andamento você cadastra pela tela de nova locação", "Voltar", "Cadastrar um por um depois", "Continuar"]) {
       expect(t, trecho).toContain(trecho);
     }
   });

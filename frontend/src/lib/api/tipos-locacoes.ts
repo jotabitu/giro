@@ -2,7 +2,6 @@
 // O gerador deixa alguns campos como `string` ou `unknown`; aqui eles ganham os valores fechados do contrato (docs/api/locacoes.md).
 import type { components } from "./schema";
 import type { TomApi } from "./tipos-frota";
-import type { PlanoCompraEntradaLegado, PlanoCompraLegado, PlanoEspecialLegado } from "./tipos-legado-precos";
 
 type S = components["schemas"];
 
@@ -67,14 +66,10 @@ export type TrocaDaLocacao = S["TrocaPendente"];
 export type FormaPagamento = "pix" | "pix_automatico" | "cartao" | "boleto" | "dinheiro";
 export type ParcelamentoMensal = "a_vista" | "quatro_semanais" | "duas_quinzenais";
 export type ExtraDeLocacao = S["Extra"];
-/** Legado até a F2 da T-522: a rota saiu na B2 (`tipos-legado-precos.ts`). */
-export type PlanoEspecial = Omit<PlanoEspecialLegado, "periodicidade" | "regra"> & { periodicidade: Periodicidade; regra: "preco_fixo" | "desconto_a_partir" };
 export type SimulacaoDaLocacao = S["SimulacaoLocacao"];
 export type TipoDaLocacao = S["TipoLocacaoEnum"];
 
-/** LOC-16 (T-420): o plano de compra (Precos e Nova locação) e o andamento da compra na ficha. */
-export type PlanoDeCompra = Omit<PlanoCompraLegado, "periodicidade"> & { periodicidade: "semanal" | "mensal" };
-export type CorpoDoPlanoDeCompra = PlanoCompraEntradaLegado;
+/** LOC-16 (T-420): o andamento da compra na ficha da locação. */
 export type CompraDaLocacao = S["CompraLocacao"];
 export type VendaDaCompra = S["VendaDaCompra"];
 /** Corpo de simular, criar e atualizar (`PATCH` do rascunho): o mesmo formulário. */

@@ -157,7 +157,7 @@ export function renovarAccess(): Promise<string> {
 }
 
 /** Chamada à API; devolve o status junto, para as rotas em que ele muda o sentido (200 x 202). */
-export async function chamarComStatus<T>(metodo: string, caminho: string, o: OpcoesDaChamada = {}): Promise<{ status: number; dados: T }> {
+export async function chamarComStatus<T>(metodo: string, caminho: string, o: OpcoesDaChamada = {}): Promise<{ status: number; dados: T; cabecalhos?: Headers }> {
   const token = o.semSessao ? null : (o.token ?? access);
   let r = await enviar(metodo, caminho, o, token);
 
@@ -194,7 +194,7 @@ export async function chamarComStatus<T>(metodo: string, caminho: string, o: Opc
     throw erro;
   }
   if (r.status === 204) return { status: 204, dados: undefined as T };
-  if (o.blob) return { status: r.status, dados: (await r.blob()) as T };
+  if (o.blob) return { status: r.status, dados: (await r.blob()) as T, cabecalhos: r.headers };
   return { status: r.status, dados: cursoresDaLista(await r.json()) as T };
 }
 
@@ -219,6 +219,21 @@ export function cursoresDaLista(dados: unknown): unknown {
 
 export async function chamar<T>(metodo: string, caminho: string, o: OpcoesDaChamada = {}): Promise<T> {
   return (await chamarComStatus<T>(metodo, caminho, o)).dados;
+}
+
+/** Arquivo gerado pela API (PDF) com a mensagem que ela manda em `Giro-Mensagem` (codificada com `quote`). */
+export async function chamarArquivo(metodo: string, caminho: string, corpo?: unknown): Promise<{ arquivo: Blob; mensagem: string | null }> {
+  const r = await chamarComStatus<Blob>(metodo, caminho, { corpo, blob: true });
+  const bruta = r.cabecalhos?.get("Giro-Mensagem") ?? null;
+  let mensagem = bruta;
+  if (bruta) {
+    try {
+      mensagem = decodeURIComponent(bruta);
+    } catch {
+      mensagem = bruta;
+    }
+  }
+  return { arquivo: r.dados, mensagem };
 }
 
 export const http = {

@@ -40,13 +40,13 @@ const ESSENCIAL = andamentoFalso(["marca", "filial"], ["recebimentos"]);
 describe("navegação entre passos (lib/implantacao)", () => {
   it("segue a ordem que a API mandou: continuar vai ao seguinte e voltar ao anterior", () => {
     expect(vizinhos(ANDAMENTO_PROFISSIONAL, "ramo").anterior?.passo).toBe("filial");
-    expect(destinoDepoisDe(ANDAMENTO_PROFISSIONAL, "ramo")).toBe("/implantacao/precos");
+    expect(destinoDepoisDe(ANDAMENTO_PROFISSIONAL, "ramo")).toBe("/implantacao/contrato");
     expect(destinoAntesDe(ANDAMENTO_PROFISSIONAL, "ramo")).toBe("/implantacao/filial");
   });
 
   it("no Essencial o passo recebimentos não existe: depois do contrato vem importar", () => {
     expect(destinoDepoisDe(ESSENCIAL, "contrato")).toBe("/implantacao/importar");
-    expect(ESSENCIAL.total).toBe(7);
+    expect(ESSENCIAL.total).toBe(6);
   });
 
   it("nas pontas volta ao início; passo desconhecido não tem vizinhos", () => {
@@ -56,19 +56,21 @@ describe("navegação entre passos (lib/implantacao)", () => {
   });
 
   it("todos os passos têm tela (recebimentos entrou na T-397); a rota é a mesma da chave", () => {
-    expect(["marca", "ramo", "importar", "filial", "precos", "contrato", "recebimentos", "equipe"].filter((p) => !passoTemTela(p))).toEqual([]);
+    expect(["marca", "ramo", "importar", "filial", "contrato", "recebimentos", "equipe"].filter((p) => !passoTemTela(p))).toEqual([]);
     expect(rotaDoPasso("ramo")).toBe("/implantacao/ramo");
   });
 });
 
 describe("CascaDoAssistente", () => {
-  it("desktop: marca da empresa, Passo 3 de 8 e os oito passos na ordem da API", async () => {
+  it("desktop: marca da empresa, Passo 3 de 7 e os sete passos na ordem da API", async () => {
     await entrar("mariana@motorapida.com.br");
     const h = comCache(<CascaDoAssistente passo="ramo">{() => <p>corpo</p>}</CascaDoAssistente>);
-    for (const t of ["Moto Rápida", "Configuração inicial", "Salvar e sair", "Passo 3 de 8", "Empresa e marca", "Primeira filial", "O que a empresa faz", "Tabela de preços", "Modelo de contrato", "Recebimentos", "Importar dados", "Convidar equipe", "corpo"]) expect(h).toContain(t);
+    for (const t of ["Moto Rápida", "Configuração inicial", "Salvar e sair", "Passo 3 de 7", "Empresa e marca", "Primeira filial", "O que a empresa faz", "Modelo de contrato", "Recebimentos", "Importar dados", "Convidar equipe", "corpo"]) expect(h).toContain(t);
     expect(h.indexOf("Empresa e marca")).toBeLessThan(h.indexOf("Convidar equipe"));
     expect(h).toContain('aria-current="step"');
-    expect(h).toContain("Tabela de preços a seguir");
+    expect(h).toContain("Modelo de contrato a seguir");
+    expect(h).not.toContain("Tabela de preços");
+    expect(h).not.toContain("/implantacao/precos");
   });
 
   it("os passos com tela viram link; só o atual não", async () => {
@@ -82,10 +84,10 @@ describe("CascaDoAssistente", () => {
     expect(h).toContain('href="/implantacao/recebimentos"');
   });
 
-  it("Essencial: o número vem da API (importar é o 6 de 7)", async () => {
+  it("Essencial: o número vem da API (importar é o 5 de 6)", async () => {
     await entrar("mariana@motorapida.com.br");
     const h = comCache(<CascaDoAssistente passo="importar">{() => null}</CascaDoAssistente>, ESSENCIAL);
-    expect(h).toContain("Passo 6 de 7");
+    expect(h).toContain("Passo 5 de 6");
     expect(h).not.toContain("Recebimentos");
   });
 
