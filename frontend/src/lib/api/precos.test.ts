@@ -1,4 +1,4 @@
-// T-359 · Tabelas de preço na API real: rotas, métodos e filtros do contrato (docs/api/veiculos.md, docs/api/locacoes.md).
+// T-522 F2 · Extras na API real: rotas, métodos e filtros do contrato (docs/api/veiculos.md).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { definirAccess } from "./http";
 import { precosApi } from "./precos";
@@ -14,31 +14,20 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("precosApi", () => {
-  it("loc_15_rotas: categorias com filtros, preço novo (POST) e preço agendado (PUT)", async () => {
-    const corpo = { diaria_centavos: 1, semanal_centavos: 2, mensal_centavos: 3, caucao_centavos: 4, vigente_desde: "2026-11-01" };
-    await precosApi.categorias({ filial: 2, ativo: true });
-    await precosApi.definirPreco(5, corpo);
-    await precosApi.trocarPrecoAgendado(5, "2026-11-01", corpo);
-    await precosApi.planosEspeciais({ ativo: "todos" });
-    await precosApi.historico();
-    expect(chamada(0)[0]).toBe("/api/categorias/?filial=2&ativo=true");
-    expect([chamada(1)[0], chamada(1)[1].method]).toEqual(["/api/categorias/5/precos/", "POST"]);
-    expect(JSON.parse(chamada(1)[1].body as string)).toEqual(corpo);
-    expect([chamada(2)[0], chamada(2)[1].method]).toEqual(["/api/categorias/5/precos/2026-11-01/", "PUT"]);
-    expect(chamada(3)[0]).toBe("/api/planos-especiais/?ativo=todos");
-    expect(chamada(4)[0]).toBe("/api/precos/historico/");
-  });
-
-  it("desativar e reativar usam POST nas rotas próprias", async () => {
-    await precosApi.desativarCategoria(1);
-    await precosApi.reativarCategoria(1);
+  it("loc_02_rotas_dos_extras: lista com filtro, cria, altera e desativa", async () => {
+    const corpo = { nome: "Capacete extra", valor_centavos: 300, cobranca: "por_periodo" as const };
+    await precosApi.extras({ ativo: true });
+    await precosApi.extras();
+    await precosApi.criarExtra(corpo);
+    await precosApi.alterarExtra(2, { valor_centavos: 400 });
     await precosApi.desativarExtra(2);
-    await precosApi.desativarPlanoEspecial(3);
     expect(fetchMock.mock.calls.map((c) => [(c as [string, RequestInit])[0], (c as [string, RequestInit])[1].method])).toEqual([
-      ["/api/categorias/1/desativar/", "POST"],
-      ["/api/categorias/1/reativar/", "POST"],
+      ["/api/extras/?ativo=true", "GET"],
+      ["/api/extras/", "GET"],
+      ["/api/extras/", "POST"],
+      ["/api/extras/2/", "PATCH"],
       ["/api/extras/2/desativar/", "POST"],
-      ["/api/planos-especiais/3/desativar/", "POST"],
     ]);
+    expect(JSON.parse(chamada(2)[1].body as string)).toEqual(corpo);
   });
 });
