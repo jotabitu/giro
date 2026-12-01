@@ -562,6 +562,48 @@ T-420, `LOC-16`, ADR 0037 (padrão A do ponto em aberto 1). Cadastro do administ
 - **T-501 (ADR 0042):** o fluxo de balcão ganha `cliente` nulo com `interessado_nome` e `interessado_celular` (`VEN-14`), `desconto_centavos`, `parcela_centavos`, `status_antes_aprovacao`, `aprovacao`, `pedido_aprovacao_id`, `desconto_aprovado_pct`, `motivo_recusa`, `entrou_proposta_em`, `entrou_negociacao_em`, `perdida_em`, `ultimo_contato_em` (`VEN-16`), `contrato` (FK → `contratos.Contrato`), `contrato_assinado_em`, `conta_entrada` (FK → `financeiro.ContaReceber`), `entrada_paga_em` e, na fase 2, `troca_dados`. O índice da transferência passa a `status = 'vendida' AND transferencia_feita_em IS NULL` (as duas origens, `VEN-17`). Transições, restrições e serviços na ADR 0042; o cancelamento devolve por reembolso (`VEN-07`, fase 2).
 - Apoio `MetaVenda` (ADR 0042, item 3): `vendedor`, `filial`, `mes` (data dia 1), `valor_centavos`, `definida_por`; único `(vendedor, filial, mes)` (`VEN-09`). Meta da filial = soma.
 
+### 17a. Configuração da vitrine · `vendas.ConfiguracaoVitrine` · uma por empresa
+
+T-418, ADR 0044, item 3 (`VEN-22`). `pk` fixo 1 (`CHECK (id = 1)`), criada vazia na primeira leitura.
+
+| Campo | Tipo | Observação |
+| --- | --- | --- |
+| `publicada` | bool, padrão `False` | chave "Site publicado"; efetiva só com o recurso `vitrine` |
+| `etiqueta` | texto(40), vazio | |
+| `titulo` | texto(80), vazio | pedido para publicar |
+| `texto_apoio` | texto(200), vazio | |
+| `mostrar_km_revisoes` | bool, padrão `False` | |
+| `whatsapp` | texto(11), vazio | dígitos, DDD + 9; pedido para publicar |
+| `filial_exibida` | FK → `Filial`, nulo, `PROTECT` | nula ou inativa = a matriz |
+| `alterada_em`, `alterada_por` | momento, FK → `contas.Usuario`; nulos | |
+
+- `CHECK (NOT publicada OR (titulo <> '' AND whatsapp <> ''))` (`vitrine_publicada_completa`) e o formato do WhatsApp (`whatsapp = '' OR whatsapp ~ '^[1-9][0-9]9[0-9]{8}$'`).
+
+### 17b. Veículo na vitrine · `vendas.VeiculoNaVitrine`
+
+T-418, ADR 0044, item 3 (`VEN-21`, `VEN-22`). Sem linha = fora do site e sem destaque; nasce no primeiro "No site" ou "Destacar" e nunca é apagada.
+
+| Campo | Tipo | Observação |
+| --- | --- | --- |
+| `veiculo` | OneToOne → `Veiculo`, `PROTECT` | |
+| `codigo` | texto(8), único | código público do endereço `/vitrine/<prefixo>-<codigo>`; nunca muda |
+| `no_site` | bool, padrão `False` | |
+| `destaque` | bool, padrão `False` | |
+| `alterado_em`, `alterado_por` | momento, FK nula | `null` quando foi o Sistema |
+
+- Único parcial `(destaque) WHERE destaque` (`vitrine_um_destaque`) e `CHECK (NOT destaque OR no_site)` (`vitrine_destaque_no_site`).
+- Saída de `a_venda`: desliga os dois pelo evento `veiculos.saiu_da_venda`.
+
+### 17c. Seleção da vitrine · `vendas.SelecaoVitrine`
+
+T-418, ADR 0044, item 3 (`VEN-21`). A página `/vitrine/selecao/<codigo>` da T-483; sem prazo.
+
+| Campo | Tipo | Observação |
+| --- | --- | --- |
+| `codigo` | texto(12), único | aleatório |
+| `veiculos` | M2M → `VeiculoNaVitrine` pela `SelecaoVitrineItem` (`selecao`, `veiculo`, `ordem`) | único `(selecao, veiculo)` |
+| `criada_por`, `criada_em` | FK → `contas.Usuario`, momento | |
+
 ### 18. Conta a receber · `financeiro.ContaReceber` · máquina
 
 | Campo | Tipo | Observação |

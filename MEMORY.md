@@ -235,3 +235,7 @@ Favicon: o ícone do Giro aparece em todas as abas do navegador, inclusive no si
 
 ### [2026-11-24] Dinheiro ao digitar: um campo só (T-509)
 - Todo campo de reais usa `CampoDeDinheiro` (ou `InputDeDinheiro` em input solto) de `design-system`: os dígitos entram pela direita como centavos e a pontuação aparece a cada tecla. A máscara roda no próprio evento, então serve a `register` e a campo controlado, e o texto continua sendo lido por `centavosDoTexto`/`centavosDoCampo` (a API segue recebendo centavos). `prefixo` põe "R$ " só onde a tela já mostrava. Não crie campo de dinheiro com `TextField` e `inputMode` à mão.
+
+### [2026-11-30] Veículos à venda e vitrine no app `vendas` (T-418, ADR 0044)
+- Recurso de plano `vitrine` (só Completo). Sem linha em `VeiculoNaVitrine` = fora do site; o código público do veículo nunca muda e só o sufixo do endereço identifica (o prefixo é livre para a T-483). Estado efetivo da vitrine = `publicada` e o recurso: nada é gravado no downgrade.
+- `veiculos.services.transicionar` publica `veiculos.saiu_da_venda`; `vendas` desliga site e destaque em nome do Sistema. Não criar evento genérico de status.
