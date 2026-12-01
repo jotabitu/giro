@@ -95,6 +95,10 @@ RECURSO_DAS_ROTAS = {
     "api/financeiro/despesas/": "manutencao_despesas",
     "api/financeiro/conciliacao/": "conciliacao",
     "api/relatorios/": "relatorios",
+    # T-418 (VEN-21, VEN-22): o link de vários e os controles da vitrine são do recurso vitrine;
+    # o mostruário e o PDF ficam no de vendas. A primeira chave que casa vale.
+    "api/vendas/mostruario/selecao/": "vitrine",
+    "api/vendas/vitrine/": "vitrine",
     "api/vendas/": "vendas_comissoes",
     "api/financeiro/comissoes/": "vendas_comissoes",
     "api/manutencao/": "manutencao_despesas",
