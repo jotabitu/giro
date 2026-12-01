@@ -334,7 +334,7 @@ function FichaDesktop({ v, docs, locacoes, manutencoes, abrir }: { v: VeiculoDet
           </Panel>
           )}
 
-          <PrecosNaFicha id={v.id} />
+          <PrecosNaFicha id={v.id} tipo={v.tipo_veiculo} />
 
           <MovimentacoesDoVeiculo v={v} />
 
@@ -520,7 +520,7 @@ function FichaCelular({ v, docs, manutencoes, abrir }: { v: VeiculoDetalhe; abri
       </CartaoDoCelular>
       )}
 
-      <PrecosNaFicha id={v.id} />
+      <PrecosNaFicha id={v.id} tipo={v.tipo_veiculo} />
 
       <VendasDoVeiculo v={v} celular />
 

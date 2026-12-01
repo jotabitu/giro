@@ -58,12 +58,12 @@ from .models import (
     Veiculo,
 )
 from .services import (
-    AVISO_PRECO,
     CAMPOS_DAS_REGRAS,
     CAMPOS_DOS_CUSTOS,
     DocumentoDePrecos,
     SituacaoDocumento,
     aviso_aluguel_desativado,
+    aviso_sem_preco,
     chave_do_plano,
     despesas_do_veiculo,
     montar_documento,
@@ -547,7 +547,7 @@ def plano_para_locacao(veiculo: Veiculo, plano_id: Any, dia: date) -> PrecoDoPla
     if plano is None or plano.veiculo_id != veiculo.pk:
         raise ErroDeValidacao({"plano_veiculo_id": ["Escolha um plano deste veículo."]})
     if not (plano.ativo and plano.ligado):
-        raise sem_preco()
+        raise sem_preco(veiculo)
     return _preco_do_plano(plano, dia, regras_para_locacao(veiculo))
 
 
@@ -560,7 +560,7 @@ def plano_do_mesmo_tipo(veiculo: Veiculo, tipo: str, nome: str, dia: date) -> Pr
         planos = planos.filter(nome__iexact=nome)
     plano = planos.order_by("id").first()
     if plano is None:
-        raise sem_preco()
+        raise sem_preco(veiculo)
     return _preco_do_plano(plano, dia, regras_para_locacao(veiculo))
 
 
@@ -568,7 +568,7 @@ def plano_compra_para_locacao(veiculo: Veiculo) -> PrecoDaCompra:
     """VEI-16, LOC-16: o plano de compra ligado do veículo; desligado ou ausente, 409 `VEI-15`."""
     compra = PlanoCompraVeiculo.objects.filter(veiculo_id=veiculo.pk, ligado=True).first()
     if compra is None:
-        raise sem_preco()
+        raise sem_preco(veiculo)
     regras = regras_para_locacao(veiculo)
     regras.pop("desconto_sem_aprovacao_pct")  # a compra não tem desconto (LOC-16)
     return PrecoDaCompra(
@@ -591,7 +591,7 @@ def aviso_preco(veiculo: Veiculo) -> str | None:
     tem = getattr(veiculo, "tem_plano_ligado", None)
     if tem is None:
         tem = tem_plano_ligado(veiculo)
-    return None if tem else AVISO_PRECO
+    return None if tem else aviso_sem_preco(veiculo)
 
 
 def _dividir(valor: int, partes: int) -> dict[str, int]:
@@ -753,6 +753,7 @@ def precos_do_veiculo(
             "marca": veiculo.marca,
             "modelo": veiculo.modelo,
             "status": veiculo.status,
+            "tipo_veiculo": veiculo.tipo_veiculo,  # VEI-11: o "desta moto" ou "deste carro"
         },
         "valor_venda_centavos": documento.valor_venda_centavos,
         "aluguel_ligado": documento.aluguel_ligado,  # VEI-21
@@ -764,7 +765,7 @@ def precos_do_veiculo(
         "regras": {campo: getattr(regras, campo) for campo in CAMPOS_DAS_REGRAS},
         "plano_compra": _compra(documento.compra, resultado.compra, custo),
         "alertas": resultado.alertas,
-        "aviso_preco": None if tem else AVISO_PRECO,
+        "aviso_preco": None if tem else aviso_sem_preco(veiculo),
         "pede_confirmacao_juros": pede_confirmacao,
         # VEI-12: o suporte Giro só vê, nos dois modos (o `PUT` é `suporte_proibido`).
         "pode_editar": perfil == "administrador" and not getattr(usuario, "e_suporte", False),

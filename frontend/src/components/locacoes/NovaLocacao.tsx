@@ -9,14 +9,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { BarraDeAcoes, Button, Icone, Panel, TextField, useBlocoVisivel } from "@/design-system";
 import { CampoSelecao } from "@/components/lista/CampoSelecao";
-import { clientes, ErroApi, locacoes, veiculos, type EntradaDaLocacao, type Periodicidade } from "@/lib/api";
+import { clientes, ErroApi, locacoes, veiculos, type EntradaDaLocacao, type Periodicidade, type TipoVeiculo } from "@/lib/api";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
 import { dataCompleta, dinheiro, diaDe, instanteDeLocal, localDeInstante } from "@/lib/formatos";
 import { agoraNoDia, useAgora, useAmbiente } from "@/lib/ambiente";
 import { useFilial } from "@/lib/filial-escolhida";
 import { corpoDaLocacao, descontoValido, esquemaLocacao, formasDoPlano, linhasDoPlano, periodicidadeDoPlano, retiradaPadrao, valoresDoRascunho, valoresIniciais, valorDoPlano, type ValoresLocacao } from "@/lib/locacao-form";
 import { textoDoPeriodo } from "@/lib/locacoes";
-import { porPeriodoDaCompra, textoDaCaucaoParcelada, textoDoPagamento } from "@/lib/precos-veiculo";
+import { palavrasDoTipo, porPeriodoDaCompra, textoDaCaucaoParcelada, textoDoPagamento } from "@/lib/precos-veiculo";
 import { CartaoDoCliente, CartaoDoVeiculo, EscolherCliente, EscolherVeiculo } from "./SeletoresDaLocacao";
 
 // Referência: docs/telas/html/Locacao-Desktop.dc.html e Locacao-Mobile.dc.html.
@@ -52,8 +52,8 @@ function Etapas() {
   );
 }
 
-/** VEI-15: o texto da regra, para o veículo que a API não mandou com aviso. */
-const AVISO_SEM_PLANO = "A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda.";
+/** VEI-15: o texto da regra, para o veículo que a API não mandou com aviso, com moto ou carro (VEI-11). */
+const avisoSemPlano = (tipo: TipoVeiculo) => `A tabela de preços ${palavrasDoTipo(tipo).desta} não está preenchida. Preencha para alugar ou colocar à venda.`;
 
 function Plano({ ativo, nome, detalhe, linhas, onClick }: { ativo: boolean; nome: string; detalhe?: string; linhas?: string[]; onClick: () => void }) {
   return (
@@ -111,7 +111,7 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
   const ligados = useMemo(() => (precos.data?.aluguel_ligado === false ? [] : (precos.data?.planos ?? []).filter((p) => p.ligado)), [precos.data]);
   const plano = ligados.find((p) => p.id === v.plano_veiculo_id);
   const planoDeCompra = precos.data?.plano_compra?.ligado ? precos.data.plano_compra : null;
-  const avisoDoVeiculo = precos.data && ligados.length === 0 ? (precos.data.aviso_aluguel ?? precos.data.aviso_preco ?? AVISO_SEM_PLANO) : null;
+  const avisoDoVeiculo = precos.data && ligados.length === 0 ? (precos.data.aviso_aluguel ?? precos.data.aviso_preco ?? avisoSemPlano(precos.data.veiculo.tipo_veiculo)) : null;
 
   // Retomar um rascunho: o formulário volta do detalhe da locação.
   const rascunho = useQuery({ queryKey: ["locacao", rascunhoInicial], queryFn: () => locacoes.obter(rascunhoInicial ?? 0), enabled: !!rascunhoInicial, retry: false });

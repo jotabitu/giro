@@ -375,7 +375,7 @@ def _plano_do_veiculo(dados: dict[str, Any], veiculo: Veiculo, dia: date) -> Pre
     if dados.get("plano_veiculo_id"):
         return veiculos_selectors.plano_para_locacao(veiculo, dados["plano_veiculo_id"], dia)
     if not veiculos_selectors.planos_para_locacao(veiculo, dia):
-        raise veiculos.sem_preco()
+        raise veiculos.sem_preco(veiculo)
     tipo = TIPO_DA_PERIODICIDADE.get(dados.get("periodicidade") or "")
     if tipo is None:
         raise ErroDeValidacao({"plano_veiculo_id": [ESCOLHA_O_PLANO]})

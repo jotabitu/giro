@@ -278,7 +278,7 @@ def colocar_a_venda(
     ligado, 409 `VEI-15` (a tabela de preços não preenchida)."""
     with transaction.atomic():
         if not tem_plano_ligado(_travar(veiculo)):
-            raise sem_preco()
+            raise sem_preco(veiculo)
         transicionar(veiculo, S.A_VENDA, origem=MANUAL, acao="colocar_a_venda")
         with auditar(veiculo, "veiculo.definir_valor_venda", CategoriaAuditoria.OPERACAO):
             veiculo.valor_venda_centavos = valor_venda_centavos
@@ -1618,6 +1618,9 @@ MOTIVO_SEM_PRECO = "Sem preço · ligue um plano"
 AVISO_PRECO = (
     "A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda."
 )
+AVISO_PRECO_CARRO = (
+    "A tabela de preços deste carro não está preenchida. Preencha para alugar ou colocar à venda."
+)
 MENSAGEM_VALOR_PARA_LIGAR = "Informe um valor maior que zero para ligar o plano."
 MENSAGEM_FORMA_PARA_LIGAR = "Escolha ao menos uma forma de pagamento para ligar o plano."
 MENSAGEM_CAUCAO_PARA_LIGAR = "Informe a caução para ligar o plano. Pode ser R$ 0,00."
@@ -1628,6 +1631,11 @@ def aviso_aluguel_desativado(veiculo: Veiculo) -> str:
     """VEI-21: o texto da recusa (e do aviso da Nova locação) com o aluguel desligado."""
     deste = "deste carro" if veiculo.tipo_veiculo == TipoVeiculo.CARRO else "desta moto"
     return f"O aluguel {deste} está desativado. O administrador ativa em Planos e preços."
+
+
+def aviso_sem_preco(veiculo: Veiculo) -> str:
+    """VEI-15, VEI-11: o aviso da tabela não preenchida, com "desta moto" ou "deste carro"."""
+    return AVISO_PRECO_CARRO if veiculo.tipo_veiculo == TipoVeiculo.CARRO else AVISO_PRECO
 
 
 def conferir_aluguel_ligado(veiculo: Veiculo) -> None:
@@ -1684,9 +1692,10 @@ CAMPOS_DA_COMPRA = (
 )
 
 
-def sem_preco() -> Conflito:
-    """409 `VEI-15`: o veículo sem plano ligado não entra na locação, na troca nem à venda."""
-    return Conflito("VEI-15", AVISO_PRECO)
+def sem_preco(veiculo: Veiculo) -> Conflito:
+    """409 `VEI-15`: o veículo sem plano ligado não entra na locação, na troca nem à venda.
+    O texto segue o tipo do veículo (VEI-11)."""
+    return Conflito("VEI-15", aviso_sem_preco(veiculo))
 
 
 def tem_plano_ligado(veiculo: Veiculo) -> bool:

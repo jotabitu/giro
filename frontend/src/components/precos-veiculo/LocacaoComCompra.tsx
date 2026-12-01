@@ -1,13 +1,14 @@
 "use client";
 
 import { Aviso, InputDeDinheiro, LigaDesliga, SegmentedControl, StatusBadge } from "@/design-system";
-import type { PrecosDoVeiculo } from "@/lib/api";
+import type { PrecosDoVeiculo, TipoVeiculo } from "@/lib/api";
 import { dinheiro } from "@/lib/formatos";
 import {
-  DICA_SEM_CUSTO_COMPRA,
   MARCA_SEM_CUSTO_COMPRA,
   MODOS_DA_PARCELA,
   ROTULO_DA_PERIODICIDADE_DA_COMPRA,
+  dicaSemCustoCompra,
+  palavrasDoTipo,
   pluralDaCompra,
   porPeriodoDaCompra,
   textoDaMargem,
@@ -55,6 +56,7 @@ export function LocacaoComCompra({
   ocupado,
   aoEditar,
   aoLigar,
+  tipo,
 }: {
   c: CompraRascunho;
   atual: PrecosDoVeiculo["plano_compra"];
@@ -65,8 +67,11 @@ export function LocacaoComCompra({
   ocupado: boolean;
   aoEditar: (mudanca: Partial<CompraRascunho>) => void;
   aoLigar: (ligado: boolean) => void;
+  /** VEI-11: "a moto" ou "o carro", pelo tipo que a API manda. */
+  tipo: TipoVeiculo;
 }) {
   const r = atual?.resultado ?? null;
+  const w = palavrasDoTipo(tipo);
   const e = (campo: string) => erros[`compra.${campo}`];
   const digitando = c.modo === "digitar";
   const unidade = pluralDaCompra(c.periodicidade);
@@ -84,7 +89,7 @@ export function LocacaoComCompra({
           <LigaDesliga ligado={c.ligado} rotulo="Oferecer locação com compra" desabilitado={somenteLeitura || ocupado} aoMudar={aoLigar} />
           <div className="min-w-0">
             <h2 className="wl-panel__title">Locação com compra</h2>
-            <p className="wl-panel__sub">O cliente paga o valor de venda em parcelas e a moto é dele no fim.</p>
+            <p className="wl-panel__sub">O cliente paga o valor de venda em parcelas e {w.a} é dele no fim.</p>
           </div>
         </div>
         <SetaDoBloco aberto={aberto} oQue="a locação com compra" controla="locacao-com-compra" aoAlternar={alternar} />
@@ -158,16 +163,16 @@ export function LocacaoComCompra({
                 </small>
               </div>
               <span className="text-[13px] text-ink-muted">
-                {dinheiro(r.parcela_moto_centavos)} da moto + {dinheiro(r.adicional_centavos)} de adicional
+                {dinheiro(r.parcela_moto_centavos)} {w.da} + {dinheiro(r.adicional_centavos)} de adicional
               </span>
               {pagoPct != null && lucroPct != null && r.lucro_centavos != null && (
-                <div className="mt-[10px] mb-1 flex h-3 overflow-hidden rounded-pill" role="img" aria-label={`Pago na moto ${dinheiro(pagoNaMoto ?? 0)} e lucro ${dinheiro(r.lucro_centavos)} do total recebido`}>
+                <div className="mt-[10px] mb-1 flex h-3 overflow-hidden rounded-pill" role="img" aria-label={`${w.pagoNo} ${dinheiro(pagoNaMoto ?? 0)} e lucro ${dinheiro(r.lucro_centavos)} do total recebido`}>
                   <i className="block h-full bg-line" style={{ width: `${pagoPct}%` }} />
                   <i className="block h-full bg-solid" style={{ width: `${lucroPct}%` }} />
                 </div>
               )}
-              <Linha rotulo="Recebe pela moto">{dinheiro(r.recebe_pela_moto_centavos)}</Linha>
-              {pagoNaMoto != null && <Linha rotulo="Pago na moto">{dinheiro(pagoNaMoto)}</Linha>}
+              <Linha rotulo={w.recebePelo}>{dinheiro(r.recebe_pela_moto_centavos)}</Linha>
+              {pagoNaMoto != null && <Linha rotulo={w.pagoNo}>{dinheiro(pagoNaMoto)}</Linha>}
               {r.lucro_centavos != null && <Linha rotulo="Lucro">{dinheiro(r.lucro_centavos)}</Linha>}
               {r.margem_sobre_pago_pct != null && (
                 <Linha rotulo="Margem sobre o pago">
@@ -180,7 +185,7 @@ export function LocacaoComCompra({
               {r.sem_custo_compra && (
                 <div className="mt-2">
                   <Aviso tom="info">
-                    <b>Lucro e margem {MARCA_SEM_CUSTO_COMPRA}.</b> {DICA_SEM_CUSTO_COMPRA}
+                    <b>Lucro e margem {MARCA_SEM_CUSTO_COMPRA}.</b> {dicaSemCustoCompra(tipo)}
                   </Aviso>
                 </div>
               )}
