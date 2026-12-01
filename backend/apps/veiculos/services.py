@@ -210,6 +210,10 @@ def transicionar(
             motivo=(motivo or "")[:200],
             **_origem(origem),
         )
+        if de == S.A_VENDA and novo_status != S.A_VENDA:
+            # VEN-22 (ADR 0044, item 4): quem cuida da vitrine tira o veículo do site, na mesma
+            # transação. Sem assinante, nada acontece.
+            publicar("veiculos.saiu_da_venda", veiculo_id=travado.pk, para=novo_status)
         if de not in FORA_DA_FROTA and novo_status in FORA_DA_FROTA:
             atualizar_uso("veiculos", -1)
         elif de in FORA_DA_FROTA and novo_status not in FORA_DA_FROTA:
