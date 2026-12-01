@@ -5,7 +5,7 @@ import { Icone, LigaDesliga } from "@/design-system";
 import type { CartaoDoMostruario as Cartao } from "@/lib/api";
 import { dinheiro, placa as placaFormatada } from "@/lib/formatos";
 
-// Cartão da grade "Veículos à venda" (VEN-20 a VEN-22). Referência: Veiculos-A-Venda-Desktop e -Mobile.
+// Cartão da grade "Veículos à venda" (VEN-20 a VEN-22). Referência: Vitrine-Desktop e -Mobile.
 // Tudo que aparece ou trava vem de `acoes` e `vitrine`, que a API manda por perfil e plano; a tela não decide.
 
 export type AcoesDoCartaoNaTela = {

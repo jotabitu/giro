@@ -15,7 +15,7 @@ import { FaixaDaVitrine } from "./FaixaDaVitrine";
 import { MostrarAoCliente } from "./MostrarAoCliente";
 
 // Veículos à venda: mostruário e vitrine (T-418, ADR 0044, VEN-20 a VEN-23).
-// Referência: docs/telas/html/Veiculos-A-Venda-Desktop.dc.html e -Mobile.dc.html. A API monta tudo: cartões, textos,
+// Referência: docs/telas/html/Vitrine-Desktop.dc.html e -Mobile.dc.html. A API monta tudo: cartões, textos,
 // faixa e o que cada perfil e plano pode fazer (`acoes`); a tela só mostra e manda o pedido.
 
 const CHAVE = ["vendas", "mostruario"] as const;
