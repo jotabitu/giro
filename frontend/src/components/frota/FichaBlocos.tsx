@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Camera } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Button, Icone, Panel, ProgressBar, StatusBadge } from "@/design-system";
+import { Button, Icone, Panel, ProgressBar, SilhuetaVeiculo, StatusBadge } from "@/design-system";
 import { financeiro, type VeiculoDetalhe, type VistoriaRecente } from "@/lib/api";
 import { dataCurta, dinheiro, iniciais, km } from "@/lib/formatos";
 import { diasEmEstoque } from "@/lib/frota";
@@ -234,28 +234,6 @@ function GradeDaVistoria({ vistoria, classe }: { vistoria: VistoriaRecente; clas
   );
 }
 
-/** Contorno de moto, sem marcadores: a API não manda a posição da avaria (só a descrição). */
-function Silhueta() {
-  return (
-    <svg viewBox="0 0 320 170" className="block h-[170px] w-full" role="img" aria-label="Contorno do veículo">
-      <g fill="none" stroke="var(--ink-muted)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="62" cy="118" r="38" />
-        <circle cx="62" cy="118" r="14" />
-        <circle cx="258" cy="118" r="38" />
-        <circle cx="258" cy="118" r="14" />
-        <path d="M62 118 L112 70 L178 66 L212 84 L258 118" />
-        <path d="M112 70 Q128 46 160 46 L196 48 Q206 50 210 62 L212 84" />
-        <path d="M150 46 L176 34 L206 36" />
-        <path d="M232 30 L244 70 L258 118" />
-        <path d="M222 28 L246 24" />
-        <path d="M240 46 L252 44" />
-        <path d="M136 92 L196 92 L204 108 L144 108 Z" />
-        <path d="M84 100 L140 102" />
-      </g>
-    </svg>
-  );
-}
-
 function descricaoDaAvaria(a: VistoriaRecente["avarias"][number]): string {
   const quando = dataCurta(a.registrada_em);
   if (a.preexistente) return `${quando} · já existia, não cobrar`;
@@ -263,7 +241,7 @@ function descricaoDaAvaria(a: VistoriaRecente["avarias"][number]): string {
 }
 
 /** "Fotos e avarias" pela `vistoria_recente`. Sem a chave (financeiro, veículo sem vistoria) o painel não aparece. */
-export function FotosEAvarias({ vistoria }: { vistoria: VistoriaRecente | null | undefined }) {
+export function FotosEAvarias({ vistoria, tipo }: { vistoria: VistoriaRecente | null | undefined; tipo: "moto" | "carro" }) {
   if (!vistoria) return null;
   const { fotos, avarias } = vistoria;
   return (
@@ -287,7 +265,7 @@ export function FotosEAvarias({ vistoria }: { vistoria: VistoriaRecente | null |
         </div>
         <div className="rounded-[22px] bg-surface-sunken px-4 py-[14px]">
           <div className="mb-1 font-semibold">{avarias.length === 0 ? "Nenhuma avaria registrada" : avarias.length === 1 ? "1 avaria registrada" : `${avarias.length} avarias registradas`}</div>
-          <Silhueta />
+          <SilhuetaVeiculo tipo={tipo} />
           {avarias.map((a, i) => (
             <div key={a.id} className="flex items-start gap-3 border-b border-line py-[10px]">
               <span className="grid size-6 shrink-0 place-items-center rounded-full bg-warning text-[12px] font-bold text-on-warning">{i + 1}</span>
