@@ -1,9 +1,9 @@
 // Vendas na API real (docs/api/vendas.md). Só abre com o recurso `vendas_comissoes` (PLT-12); o vistoriador recebe 403.
 // Fase 1a da T-502: lista, detalhe, simular, criar, editar, enviar (só o estado e a data), resposta, pedir aprovação e perder.
 // Fase 1b: assinatura (contrato e entrada), link e reenvio do contrato, PDF e transferência no Detran.
-import { http } from "./http";
+import { chamarArquivo, http } from "./http";
 import type { LinkDoContrato } from "./tipos-locacoes";
-import type { EdicaoDaVenda, FiltroDeVendas, ListaDeVendas, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
+import type { CartaoDoMostruario, ConfiguracaoDaVitrine, EdicaoDaVenda, EdicaoDaVitrine, FaixaDaVitrine, Mostruario, SelecaoDaVitrine, FiltroDeVendas, ListaDeVendas, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
 
 export const vendasApi = {
   listar(f: FiltroDeVendas = {}): Promise<ListaDeVendas> {
@@ -81,5 +81,43 @@ export const vendasApi = {
   /** VEN-17: administrador e gerente da filial, na venda `vendida`. */
   registrarTransferencia(id: number, feita_em: string): Promise<VendaDetalhe> {
     return http.post(`/api/vendas/${id}/transferencia/`, { feita_em });
+  },
+
+  // Veículos à venda (T-418, VEN-20 a VEN-23). O mostruário segue o seletor de filial (`X-Filial`, USR-07).
+  mostruario(): Promise<Mostruario> {
+    return http.get("/api/vendas/mostruario/");
+  },
+
+  /** PDF de um ou de vários, na ordem em que a tela mostra. A mensagem pronta vem em `Giro-Mensagem`. */
+  pdfDoMostruario(veiculos: number[]): Promise<{ arquivo: Blob; mensagem: string | null }> {
+    return chamarArquivo("POST", "/api/vendas/mostruario/pdf/", { veiculos });
+  },
+
+  /** Link de uma página só com os escolhidos que estão no site (`VEN-21`). */
+  selecaoDoMostruario(veiculos: number[]): Promise<SelecaoDaVitrine> {
+    return http.post("/api/vendas/mostruario/selecao/", { veiculos });
+  },
+
+  /** "No site" de um veículo; devolve o cartão. */
+  noSite(id: number, no_site: boolean): Promise<CartaoDoMostruario> {
+    return http.post(`/api/vendas/vitrine/veiculos/${id}/no-site/`, { no_site });
+  },
+
+  /** Devolve o mostruário inteiro: o destaque anterior e o novo mudam. */
+  destacar(id: number): Promise<Mostruario> {
+    return http.post(`/api/vendas/vitrine/veiculos/${id}/destacar/`, {});
+  },
+
+  vitrine(): Promise<ConfiguracaoDaVitrine> {
+    return http.get("/api/vendas/vitrine/");
+  },
+
+  configurarVitrine(corpo: EdicaoDaVitrine): Promise<ConfiguracaoDaVitrine> {
+    return http.patch("/api/vendas/vitrine/", corpo);
+  },
+
+  /** A chave "Site publicado". Devolve a faixa. */
+  publicarVitrine(publicada: boolean): Promise<FaixaDaVitrine> {
+    return http.post("/api/vendas/vitrine/publicacao/", { publicada });
   },
 };

@@ -61,7 +61,7 @@ const DESTINOS: Record<string, { href: string; icone: LucideIcon }> = {
   caixa_e_bancos: { href: "/financeiro/caixa", icone: Landmark },
   propostas: { href: "/vendas?aba=propostas", icone: Tag },
   minhas_vendas: { href: "/vendas", icone: Tag },
-  veiculos_a_venda: { href: "/veiculos?status=a_venda", icone: Car },
+  veiculos_a_venda: { href: "/vendas/vitrine", icone: Car },
   minhas_comissoes: { href: "/financeiro/comissoes", icone: Percent },
 };
 

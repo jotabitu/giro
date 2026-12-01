@@ -130,7 +130,7 @@ describe("rotas do menu (T-055, docs/telas/README.md)", () => {
       caixa_e_bancos: "/financeiro/caixa",
       propostas: "/vendas?aba=propostas",
       minhas_vendas: "/vendas",
-      veiculos_a_venda: "/veiculos?status=a_venda",
+      veiculos_a_venda: "/vendas/vitrine",
       minhas_comissoes: "/financeiro/comissoes",
     });
   });
@@ -138,7 +138,8 @@ describe("rotas do menu (T-055, docs/telas/README.md)", () => {
   it("rota ativa compara só o caminho, sem a query, e marca um item por vez", () => {
     const itens = montarMenu(grupo("minhas_vendas", "propostas", "veiculos_a_venda"), "/vendas")[0]!.itens;
     expect(itens.map((i) => i.ativo)).toEqual([true, false, false]);
-    expect(montarMenu(grupo("veiculos_a_venda"), "/veiculos/501")[0]!.itens[0]!.ativo).toBe(true);
+    // Vitrine (T-418) abre em /vendas/vitrine e, com o caminho mais longo, fica ativo sozinho (sem acender "Minhas vendas").
+    expect(montarMenu(grupo("minhas_vendas", "veiculos_a_venda"), "/vendas/vitrine")[0]!.itens.map((i) => i.ativo)).toEqual([false, true]);
   });
 
   it("destino com query na rota junta o filtro", () => {
