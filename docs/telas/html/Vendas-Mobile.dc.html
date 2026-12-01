@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- ajustada no repositório: 12/11/2026, T-420 -->
 <!-- ajustada no repositório: 18/11/2026, T-503 -->
+<!-- ajustada no repositório: 01/12/2026, T-483 -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -76,7 +77,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 </nav>
 </div>
 <section style="display: flex; flex-direction: column; gap: 28px; padding: 24px 16px 40px; border-top: 1px solid var(--line); background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
-<div><h2 class="h2">Estados desta tela</h2><p class="sub" style="margin-top: 4px;">Referência dos casos da VEN-08, VEN-09 e VEN-15. Na tela real, aparece um de cada vez. Tudo que é número ou texto de situação vem da API; a tela só mostra.</p></div>
+<div><h2 class="h2">Estados desta tela</h2><p class="sub" style="margin-top: 4px;">Referência dos casos da VEN-08, VEN-09, VEN-15 e VEN-28. Na tela real, aparece um de cada vez. Tudo que é número ou texto de situação vem da API; a tela só mostra.</p></div>
 
 <div class="est"><h3>Definir metas (gaveta de baixo; gerente e administrador)</h3>
 <div class="sheet" role="dialog" aria-label="Metas de outubro">
@@ -114,9 +115,20 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 </section>
 <span class="sub">Texto de situação montado pela API (<span class="wl-mono">situacao_texto</span>). "Aguardando assinatura" e "Aguardando entrada" aparecem enquanto a venda está na etapa Assinatura; "Perdida" traz o motivo.</span>
 </div>
+<div class="est"><h3>Venda do site: origem "Site" e "Assumir"</h3>
+<section class="card">
+<div class="row" style="align-items: flex-start;"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Carla Souza</div><small>Honda Biz 125 2023 · VEN-0181 · sem vendedor</small><small>Site · Contato pelo site em 07 out, 10:15</small><div style="margin-top: 6px;"><span class="wl-badge wl-badge--sm">Interessado</span></div><div style="margin-top: 10px;"><button class="wl-btn wl-btn--solid wl-btn--sm" type="button">Assumir</button></div></div></div>
+<div class="row" style="align-items: flex-start;"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Lucas Ferreira</div><small>Honda Biz 125 2023 · VEN-0182 · sem vendedor</small><small>Nome no site: Lucas F.</small><small>Site · Contato pelo site em 07 out, 11:30</small><div style="margin-top: 6px;"><span class="wl-badge wl-badge--sm">Interessado</span></div><div style="margin-top: 10px;"><button class="wl-btn wl-btn--solid wl-btn--sm" type="button">Assumir</button></div></div></div>
+<div class="row" style="align-items: flex-start;"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Carla Souza</div><small>Honda Biz 125 2023 · VEN-0181 · Bruna</small><small>Site · Contato pelo site em 07 out, 10:15</small><div style="margin-top: 6px;"><span class="wl-badge wl-badge--sm">Interessado</span></div></div></div>
+</section>
+<span class="sub">A venda do site nasce em Interessado, sem vendedor e sem preço, e aparece para os vendedores, gerentes e administradores da filial do veículo, com "Assumir" (<span class="wl-mono">acoes.assumir.permitido</span>, vindo da API). Quem assume vira o vendedor, e o botão some. Até alguém assumir, ninguém recebe comissão por ela. O "Nome no site" só aparece quando é diferente do cadastro do cliente.</span></div>
+
+<div class="est"><h3>Assumir: a venda já foi assumida por outra pessoa</h3>
+<div class="wl-note wl-note--critical" role="alert">Esta venda já foi assumida por Bruna Alves.</div>
+<span class="sub">A API recusa (409 <span class="wl-mono">VEN-28</span>), a tela recarrega e passa a mostrar o vendedor, sem o botão.</span></div>
 </section>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":390,"height":3300}}'>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":390,"height":4300}}'>
 class Component extends DCLogic {
   renderVals() {
     var b = String(this.props.brand || '#c8f04a').replace('#', '');
