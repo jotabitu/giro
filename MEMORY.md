@@ -239,3 +239,4 @@ Favicon: o ícone do Giro aparece em todas as abas do navegador, inclusive no si
 ### [2026-11-30] Veículos à venda e vitrine no app `vendas` (T-418, ADR 0044)
 - Recurso de plano `vitrine` (só Completo). Sem linha em `VeiculoNaVitrine` = fora do site; o código público do veículo nunca muda e só o sufixo do endereço identifica (o prefixo é livre para a T-483). Estado efetivo da vitrine = `publicada` e o recurso: nada é gravado no downgrade.
 - `veiculos.services.transicionar` publica `veiculos.saiu_da_venda`; `vendas` desliga site e destaque em nome do Sistema. Não criar evento genérico de status.
+- Implementação (#710): `plataforma.selectors.recursos_para` tira `vitrine` junto com `vendas_comissoes` (ramo só locação). O PDF (`vendas/folheto.py`) reduz as fotos com `Image.draft` antes de decodificar: 12 veículos × 4 fotos de 10 MB levaram 9 s. A foto do PDF precisa de altura fixa (`height` + `object-fit`), senão a página do veículo transborda para duas.
