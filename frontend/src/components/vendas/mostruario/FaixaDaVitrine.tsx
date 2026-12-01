@@ -7,7 +7,7 @@ import type { FaixaDaVitrine as Faixa } from "@/lib/api";
 // Faixa escura com o estado do site (VEN-22): publicado ou fora do ar, o endereço, quantos aparecem e a chave "Site publicado".
 // Só gerente e administrador, só com o plano Completo: a API manda o bloco `vitrine` ou não. Textos e números vêm dela.
 
-// A chave sobre a faixa escura (Veiculos-A-Venda-Desktop): trilho apagado desligada, cor da marca ligada.
+// A chave sobre a faixa escura (Vitrine-Desktop): trilho apagado desligada, cor da marca ligada.
 const CHAVE =
   "[&_.wl-toggle]:bg-on-solid-muted [&_.wl-toggle::after]:bg-on-solid [&_.wl-toggle[aria-checked='true']]:bg-brand [&_.wl-toggle[aria-checked='true']::after]:bg-on-brand";
 
