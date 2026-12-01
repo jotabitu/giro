@@ -427,7 +427,7 @@ Corpo: `{ "feita_em": "2028-10-15" }` (não depois de hoje, não antes de `quita
 
 ## Veículos à venda: mostruário e vitrine (T-418, ADR 0044)
 
-Tela "Veículos à venda" (`(empresa)/vendas/veiculos`, `Veiculos-A-Venda-Desktop` e `-Mobile`), regras `VEN-20` a `VEN-23`, critérios `docs/qa/criterios/T-418.md` (CA-418-01 a 23). Modelo: itens 17a a 17c do modelo de dados. O site público (`/vitrine`) é da T-483.
+Tela "Veículos à venda", no menu "Vitrine" (`(empresa)/vendas/vitrine`, rota por decisão do dono de 01 dez 2026; `Veiculos-A-Venda-Desktop` e `-Mobile`), regras `VEN-20` a `VEN-23`, critérios `docs/qa/criterios/T-418.md` (CA-418-01 a 23). Modelo: itens 17a a 17c do modelo de dados. O site público (`/vitrine`) é da T-483.
 
 ### Quem pode
 
