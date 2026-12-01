@@ -198,7 +198,7 @@ Itens do `menu_completo`, na ordem:
 | Operação | `agenda` | Vistorias de hoje | só o administrador (`administracao` e `vistorias_fazer`, T-442); o vistoriador a tem no menu dele | `locacoes_vistoria` | aluga |
 | Operação | `avarias` | Avarias abertas | como `agenda` | `locacoes_vistoria` | aluga |
 | Operação | `vendas` | Vendas | `vendas_criar` | `vendas_comissoes` | vende |
-| Operação | `veiculos_a_venda` | Veículos à venda | `vendas_criar` (administrador, gerente e vendedor; `VEN-20`, logo depois de `vendas`, como na tela `Veiculos-A-Venda`) | `vendas_comissoes` | vende |
+| Operação | `veiculos_a_venda` | Vitrine (decisão do dono de 01 dez 2026; a chave e a rota `/vendas/veiculos` ficam) | `vendas_criar` (administrador, gerente e vendedor; `VEN-20`, logo depois de `vendas`, como na tela `Veiculos-A-Venda`) | `vendas_comissoes` | vende |
 | Operação | `clientes` | Clientes | `clientes_cadastrar` ou `caixa_receber` | — | — |
 | Operação | `manutencoes` | Manutenções | `os_abrir` | `manutencao_despesas` | — |
 | Operação | `movimentacoes` | Movimentações | `pode.movimentacoes` = `gerir`; para `levar`, só com uma movimentação `agendada`, `em_transito` ou `no_local` que a pessoa leva (contador: quantas) | — | — |

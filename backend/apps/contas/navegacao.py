@@ -258,7 +258,8 @@ ITENS: dict[str, Item] = {
         ),
         Item(
             "veiculos_a_venda",
-            "Veículos à venda",
+            # Rótulo "Vitrine" por decisão do dono (01 dez 2026); a chave e a rota ficam.
+            "Vitrine",
             None,
             lambda p: bool(p["vendas_criar"]),
             Recurso.VENDAS_COMISSOES,
@@ -305,7 +306,7 @@ MENU_COMPLETO: Grupos = [
             "agenda",
             "avarias",
             "vendas",
-            # VEN-20: os perfis de venda têm "Veículos à venda" logo depois de Vendas (tela
+            # VEN-20: os perfis de venda têm "Vitrine" logo depois de Vendas (tela
             # Veiculos-A-Venda, menu do administrador).
             "veiculos_a_venda",
             "clientes",

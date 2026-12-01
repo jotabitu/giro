@@ -1963,7 +1963,8 @@ def test_usr_05_ven_11_menu_padrao_tem_vendas_sem_os_itens_da_t418(adm):
 
 
 def test_ven_20_menu_veiculos_a_venda_dos_perfis_de_venda(adm, settings, planos):
-    """VEN-20 (USR-05): administrador, gerente e vendedor têm "Veículos à venda"; no menu do
+    """VEN-20 (USR-05): administrador, gerente e vendedor têm "Vitrine" (o rótulo, decisão do
+    dono de 01 dez 2026; a chave segue `veiculos_a_venda`); no menu do
     administrador e do gerente, logo depois de Vendas na Operação (tela Veiculos-A-Venda). O
     financeiro e o vistoriador não têm o item; sem vendas no plano (Essencial, PLT-12), ninguém
     tem."""
@@ -1987,8 +1988,11 @@ def test_ven_20_menu_veiculos_a_venda_dos_perfis_de_venda(adm, settings, planos)
             for item in grupo["itens"]
             if item["chave"] == "veiculos_a_venda"
         )
-        assert item == {"chave": "veiculos_a_venda", "rotulo": "Veículos à venda", "contador": None}
+        assert item == {"chave": "veiculos_a_venda", "rotulo": "Vitrine", "contador": None}
     bruna = _navegacao(adm, "Bruna")
+    vendas = next(grupo for grupo in bruna["menu_inicio"] if grupo["grupo"] == "Vendas")
+    rotulos = {item["chave"]: item["rotulo"] for item in vendas["itens"]}
+    assert rotulos["veiculos_a_venda"] == "Vitrine"
     assert "veiculos_a_venda" in dict(_chaves(bruna["menu_inicio"]))["Vendas"]
     for nome in ("Lúcia", "João"):
         assert "veiculos_a_venda" not in todas(_navegacao(adm, nome)), nome
