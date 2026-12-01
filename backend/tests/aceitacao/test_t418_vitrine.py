@@ -287,7 +287,9 @@ def test_ven_21_pdf_de_um_veiculo(seed):
 def test_ven_21_pagina_do_pdf_com_as_fotos_e_sem_foto(seed):
     imagens: dict[str, Any] = {}
     pagina = folheto._pagina(_veiculo("PVE-1A07"), imagens, "")
-    assert "Placa final …1A07" in pagina and "R$ 12.900,00" in pagina
+    # O rótulo aparece uma vez só: "Placa final" na célula do rótulo e "…1A07" na do valor (VEN-21).
+    assert "<td>Placa final</td><td>…1A07</td>" in pagina and "R$ 12.900,00" in pagina
+    assert pagina.count("Placa") == 1
     assert len(imagens) == 2  # frente (capa) e lateral
     assert pagina.index(next(iter(imagens))) < pagina.index(list(imagens)[1])
     vazias: dict[str, Any] = {}

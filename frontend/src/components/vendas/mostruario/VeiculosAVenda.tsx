@@ -192,7 +192,10 @@ export function VeiculosAVenda() {
                 c={c}
                 escolhido={escolhidos.includes(c.id)}
                 ocupado={ocupado}
-                aoEscolher={(x, marcar) => setEscolhidos((atual) => (marcar ? [...atual, x.id] : atual.filter((id) => id !== x.id)))}
+                aoEscolher={(x, marcar) => {
+                  setAviso(null); // o aviso era da escolha anterior
+                  setEscolhidos((atual) => (marcar ? [...atual, x.id] : atual.filter((id) => id !== x.id)));
+                }}
                 aoMostrar={(x) => setVendo(x.id)}
                 aoEnviarLink={copiarLinkDe}
                 aoBaixarPdf={(x) => pdf.mutate([x.id])}

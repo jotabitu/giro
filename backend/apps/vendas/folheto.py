@@ -139,7 +139,7 @@ def _pagina(veiculo: Veiculo, imagens: pdf.Imagens, contato: str) -> str:
         ("Ano", str(veiculo.ano_modelo)),
         ("Km", f"{formatar_km(veiculo.km_atual)} km"),
         ("Cor", veiculo.cor),
-        ("Placa", f"Placa final …{placa_final(veiculo)}"),
+        ("Placa final", f"…{placa_final(veiculo)}"),
     ]
     tabela = "".join(
         f"<tr><td>{html.escape(rotulo)}</td><td>{html.escape(valor)}</td></tr>"

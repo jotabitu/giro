@@ -10,6 +10,8 @@ export function textoDosEscolhidos(n: number): string {
 }
 
 const SEM_NENHUM_NO_SITE = "Nenhum dos escolhidos está no site.";
+/** Motivo só do botão de um veículo; na barra o texto é o de "nenhum no site" (VEN-21). */
+const MOTIVO_DO_VEICULO = "Este veículo não está no site.";
 
 /**
  * "Enviar link" da barra dos escolhidos. Sem a ação em nenhum cartão (sem o plano Completo), o botão nem existe (`null`).
@@ -22,7 +24,7 @@ export function linkDosEscolhidos(escolhidos: CartaoDoMostruario[], todos: Carta
   const acoes = escolhidos.map((c) => c.acoes.enviar_link);
   if (acoes.length === 0) return { permitido: false, motivo: null };
   if (acoes.some((a) => a?.permitido)) return { permitido: true, motivo: null };
-  const motivos = new Set(acoes.map((a) => a?.motivo ?? SEM_NENHUM_NO_SITE));
+  const motivos = new Set(acoes.map((a) => (a?.motivo && a.motivo !== MOTIVO_DO_VEICULO ? a.motivo : SEM_NENHUM_NO_SITE)));
   return { permitido: false, motivo: motivos.size === 1 ? [...motivos][0]! : SEM_NENHUM_NO_SITE };
 }
 

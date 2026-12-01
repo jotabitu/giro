@@ -50,11 +50,11 @@ export function CartaoDoMostruario({ c, escolhido, ocupado, ...a }: { c: Cartao;
         )}
       </div>
 
-      <div className="flex items-end justify-between gap-2 px-1.5">
+      <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1 px-1.5">
         <div className="min-w-0">
           <h3 className="m-0 text-[17px] font-semibold leading-[22px]">{c.marca_modelo}</h3>
           <div className="text-body text-ink-muted">
-            <span className="wl-mono">{placaFormatada(c.placa)}</span> · {c.ano_modelo} · {c.km_texto}
+            <span className="wl-mono">{placaFormatada(c.placa)}</span> · {c.ano_modelo} · <span className="whitespace-nowrap">{c.km_texto}</span>
           </div>
         </div>
         <div className="whitespace-nowrap text-[20px] font-semibold leading-6 tracking-[-0.02em]">{c.valor_venda_centavos === null ? "—" : dinheiro(c.valor_venda_centavos)}</div>
