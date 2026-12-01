@@ -1,6 +1,6 @@
 # Vendas
 
-**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 30 nov 2026 (T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Veiculos-A-Venda, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16)
+**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 30 nov 2026 (T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Vitrine, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16)
 
 Convenções gerais em `docs/api/README.md`. Modelo: item 17 (`Venda`) em `docs/decisoes/modelo-de-dados.md` e item 3 da ADR 0042.
 
@@ -427,7 +427,7 @@ Corpo: `{ "feita_em": "2028-10-15" }` (não depois de hoje, não antes de `quita
 
 ## Veículos à venda: mostruário e vitrine (T-418, ADR 0044)
 
-Tela "Veículos à venda" (`(empresa)/vendas/vitrine`, `Vitrine-Desktop` e `-Mobile`), regras `VEN-20` a `VEN-23`, critérios `docs/qa/criterios/T-418.md` (CA-418-01 a 23). Modelo: itens 17a a 17c do modelo de dados. O site público (`/vitrine`) é da T-483.
+Tela "Veículos à venda", no menu "Vitrine" (`(empresa)/vendas/vitrine`, `Vitrine-Desktop` e `-Mobile`), regras `VEN-20` a `VEN-23`, critérios `docs/qa/criterios/T-418.md` (CA-418-01 a 23). Modelo: itens 17a a 17c do modelo de dados. O site público (`/vitrine`) é da T-483.
 
 ### Quem pode
 
