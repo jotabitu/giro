@@ -635,7 +635,7 @@ def test_ven_27_limite_por_numero(site, monkeypatch):
     assert _enviar(_contato()).status_code == 201
     assert _enviar(_contato(veiculo=FAN)).status_code == 429
     assert _enviar(_contato(veiculo=FAN, whatsapp="85977776666")).status_code == 201
-    chaves = [str(k) for k in cache._cache]  # type: ignore[attr-defined]
+    chaves = [str(k) for k in getattr(cache, "_cache", {})]
     assert chaves and not any("85988881234" in k for k in chaves)
 
 
@@ -743,12 +743,15 @@ def test_ven_28_mais_de_um_cliente_com_o_celular(site):
         Cliente._base_manager.filter(pk=cliente.pk).update(
             celular=numero, status=status, criado_em=f"{dia}T12:00:00Z"
         )
-    assert pelo_celular(numero).pk == tres[2].pk
+    achado = pelo_celular(numero)
+    assert achado is not None and achado.pk == tres[2].pk
     Cliente._base_manager.filter(pk=tres[2].pk).update(status="bloqueado", bloqueio_motivo="manual")
     Cliente._base_manager.filter(pk=tres[1].pk).update(status="inativo")
-    assert pelo_celular(numero).pk == tres[2].pk
+    achado = pelo_celular(numero)
+    assert achado is not None and achado.pk == tres[2].pk
     Cliente._base_manager.filter(pk=tres[2].pk).update(criado_em="2024-01-01T12:00:00Z")
-    assert pelo_celular(numero).pk == tres[1].pk
+    achado = pelo_celular(numero)
+    assert achado is not None and achado.pk == tres[1].pk
 
 
 def test_ven_28_assumir(site, relogio):
@@ -766,7 +769,7 @@ def test_ven_28_assumir(site, relogio):
     assert depois.json()["codigo"] == "VEN-28"
     assert depois.json()["mensagem"] == "Esta venda já foi assumida por Bruna Alves."
     venda.refresh_from_db()
-    assert venda.vendedor.nome == "Bruna Alves"
+    assert venda.vendedor is not None and venda.vendedor.nome == "Bruna Alves"
     assert EventoAuditoria.objects.filter(acao="venda.assumir", objeto_id=venda.pk).count() == 1
 
 
@@ -828,6 +831,7 @@ def test_ven_28_seed_do_caso_contato_pelo_site(site, relogio, django_capture_on_
     assert len(vendas) == 3
     carla_biz, carla_fan, lucas = vendas
     assert (carla_biz.veiculo.placa, carla_fan.veiculo.placa) == ("PVE1A07", "PVF2B18")
+    assert carla_biz.vendedor is not None and lucas.cliente is not None
     assert carla_biz.vendedor.nome == "Bruna Alves" and carla_fan.vendedor_id is None
     assert lucas.cliente.nome == "Lucas Ferreira" and lucas.nome_no_site == "Lucas F."
     assert contato_site.simular_contatos(relogio) is False
