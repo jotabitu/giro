@@ -162,6 +162,11 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
     )
     token_proposta_hash = models.CharField(max_length=64, unique=True, null=True, blank=True)
     token_proposta_expira_em = models.DateTimeField(null=True, blank=True)
+    # T-483 (VEN-28, ADR 0045, item 9): a venda que nasceu do formulário da vitrine. O "Site" da
+    # lista e do detalhe vem daqui; `origem` continua `balcao`, para contar no funil, na meta e
+    # no ticket. `nome_no_site` é o nome digitado pelo visitante.
+    contato_site_em = models.DateTimeField(null=True, blank=True)
+    nome_no_site = models.CharField(max_length=80, blank=True, default="")
 
     # ADR 0042, item 2 (VEN-13). `aguardando_aprovacao` volta ao estado de antes do pedido; a
     # que vinha de `interessado` volta a ele só na recusa (aprovada, vira `proposta`). Reenviar a
@@ -180,7 +185,11 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
     # O interessado sem cadastro é dado pessoal: mascarado na auditoria, como o do cliente. O
     # `token_proposta_hash` sai sozinho (termina em `_hash`); o vencimento do link vai inteiro.
     CAMPOS_AUDITORIA: ClassVar[dict[str, Any]] = {
-        "mascarar": {"interessado_nome": "nome", "interessado_celular": "telefone"},
+        "mascarar": {
+            "interessado_nome": "nome",
+            "interessado_celular": "telefone",
+            "nome_no_site": "nome",
+        },
         "inteiro": ["token_proposta_expira_em"],
     }
 
@@ -206,6 +215,12 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
                 fields=["filial", "criado_em"],
                 condition=models.Q(origem="balcao"),
                 name="venda_balcao_criado_em",
+            ),
+            # A faixa da vitrine, "contatos nos últimos 7 dias" (VEN-22, T-483).
+            models.Index(
+                fields=["contato_site_em"],
+                condition=models.Q(contato_site_em__isnull=False),
+                name="venda_contato_site",
             ),
             # A rotina do vencimento (AUT-19).
             models.Index(

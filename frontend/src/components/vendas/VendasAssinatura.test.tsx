@@ -22,7 +22,7 @@ function html(el: ReactElement, semear?: (c: QueryClient) => void) {
   return renderToStaticMarkup(<QueryClientProvider client={c}>{el}</QueryClientProvider>);
 }
 
-const NENHUMA = { editar: false, enviar: false, registrar_resposta: false, pedir_aprovacao: false, perder: false, cancelar: false, registrar_transferencia: false, preparar_assinatura: false, cancelar_assinatura: false, copiar_link_contrato: false, reenviar_contrato: false };
+const NENHUMA = { editar: false, enviar: false, registrar_resposta: false, pedir_aprovacao: false, perder: false, cancelar: false, registrar_transferencia: false, preparar_assinatura: false, cancelar_assinatura: false, copiar_link_contrato: false, reenviar_contrato: false, assumir: { permitido: false, motivo: null } };
 
 const PROPOSTA: VendaDetalhe = {
   id: 177,
@@ -53,6 +53,8 @@ const PROPOSTA: VendaDetalhe = {
   comissao_centavos: 63204,
   transferencia: { feita_em: null, registrada_por: null, pendente: false },
   contrato_pdf_disponivel: false,
+  origem_site: null,
+  nome_no_site: null,
   acoes: { ...NENHUMA, editar: true, enviar: true, registrar_resposta: true, pedir_aprovacao: true, perder: true, preparar_assinatura: true },
   calculo: {
     preco_tabela_centavos: 2290000,

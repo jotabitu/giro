@@ -44,6 +44,8 @@ class Parado:
     venda_centavos: int
     # (descrição, valor, dia) das despesas ligadas ao veículo que contam no custo.
     despesas: tuple[tuple[str, int, str], ...] = ()
+    # VEI-08: vazio fica sem combustível (caso "Site da vitrine em 07 out": flex no PVE-1A07).
+    combustivel: str = ""
 
 
 URBANA = "Urbana 110–125"
@@ -56,13 +58,14 @@ PARADOS: tuple[Parado, ...] = (
         "Honda",
         "Biz 125",
         "9C2JC4810PR200107",
-        "vermelha",
+        "branca",
         9120,
         "2026-08-15",
         "2026-08-03",
         1120000,
         1290000,
         (("Revisão e pneu traseiro", 45000, "2026-08-10"),),
+        "flex",
     ),
     Parado(
         "PVF2B18",
@@ -70,7 +73,7 @@ PARADOS: tuple[Parado, ...] = (
         "Honda",
         "CG 160 Fan",
         "9C2KC2210PR200218",
-        "preta",
+        "vermelha",
         12480,
         "2026-09-06",
         "2026-08-28",
@@ -205,6 +208,8 @@ def garantir_estoque_parado(
         extras: dict[str, Any] = {}
         if dados.categoria == STREET:
             extras["capacidade_tanque_litros"] = Decimal("16.0")
+        if dados.combustivel:
+            extras["combustivel"] = dados.combustivel
         relogio.em(f"{dados.compra_em} 09:00")
         veiculo = cadastrar_veiculo(
             NUMERO_BASE + posicao,

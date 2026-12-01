@@ -579,3 +579,32 @@ def indicadores(qs: QuerySet[Cliente], contagem: dict[str, int | None]) -> dict[
 def total_ativos() -> int:
     """Clientes fora de `inativo`: o indicador da implantação no painel."""
     return int(Cliente.objects.exclude(status=S.INATIVO).count())
+
+
+# --- Cliente pelo celular (VEN-28, T-483; caso 2 da ADR 0045) ---
+
+PRIMEIRO_PELO_CELULAR = (S.ATIVO, S.INCOMPLETO)
+DEPOIS_PELO_CELULAR = (S.BLOQUEADO, S.INATIVO)
+
+
+def ids_pelo_celular(celular: str) -> list[int]:
+    """Os clientes (não excluídos) com esse celular, só dígitos."""
+    if not celular:
+        return []
+    return list(Cliente.objects.filter(celular=celular).values_list("pk", flat=True))
+
+
+def pelo_celular(celular: str) -> Cliente | None:
+    """O cadastro que o formulário da vitrine usa: o mais recente entre os `ativo` e
+    `incompleto`; sem nenhum deles, o mais recente entre os `bloqueado` e `inativo` (o celular
+    não é único). Sem nenhum, `None`."""
+    if not celular:
+        return None
+    mesmos = Cliente.objects.filter(celular=celular, anonimizado_em__isnull=True)
+    for grupo in (PRIMEIRO_PELO_CELULAR, DEPOIS_PELO_CELULAR):
+        achado: Cliente | None = (
+            mesmos.filter(status__in=grupo).order_by("-criado_em", "-id").first()
+        )
+        if achado is not None:
+            return achado
+    return None

@@ -143,6 +143,34 @@ def concluir(evento: Any, _: dict[str, Any]) -> Texto:
     return Texto(f"Venda{_codigo(evento)} concluída", "Contrato assinado e entrada paga")
 
 
+# --- Site da vitrine (VEN-28, T-483, ADR 0045, item 10) ---
+
+
+def criar_pelo_site(evento: Any, _: dict[str, Any]) -> Texto:
+    """ "Contato pelo site: Honda Biz 125 (PVE-1A07)", "Formulário do site"."""
+    depois = evento.depois or {}
+    veiculo = depois.get("veiculo") if isinstance(depois.get("veiculo"), str) else ""
+    origem = str(depois.get("origem") or "")
+    return Texto(f"Contato pelo site: {veiculo}" if veiculo else "Contato pelo site", origem)
+
+
+def _vendedor(lado: Any) -> str:
+    valor = (lado or {}).get("vendedor")
+    return valor if isinstance(valor, str) else ""
+
+
+def assumir(evento: Any, _: dict[str, Any]) -> Texto:
+    """ "Assumiu a venda VEN-0178"."""
+    return Texto(f"Assumiu a venda{_codigo(evento)}", "")
+
+
+def trocar_vendedor(evento: Any, _: dict[str, Any]) -> Texto:
+    """ "Trocou o vendedor da VEN-0178", "De Bruna Alves para Carlos Lima"."""
+    antes, depois = _vendedor(evento.antes), _vendedor(evento.depois)
+    detalhe = f"De {antes} para {depois}" if antes and depois else depois
+    return Texto(f"Trocou o vendedor {_da(evento)}", detalhe)
+
+
 DO_FLUXO: dict[str, Callable[[Any, dict[str, Any]], Texto]] = {
     "venda.criar": criar,
     "venda.editar": editar,
@@ -161,6 +189,9 @@ DO_FLUXO: dict[str, Callable[[Any, dict[str, Any]], Texto]] = {
     "venda.registrar_assinatura": registrar_assinatura,
     "venda.registrar_entrada": registrar_entrada,
     "venda.concluir": concluir,
+    "venda.criar_pelo_site": criar_pelo_site,
+    "venda.assumir": assumir,
+    "venda.trocar_vendedor": trocar_vendedor,
 }
 
 

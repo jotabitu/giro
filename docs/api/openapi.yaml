@@ -5580,6 +5580,161 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConsultaDoRecibo'
           description: ''
+  /api/publico/vitrine/:
+    get:
+      operationId: publico_vitrine_retrieve
+      summary: 'A vitrine: destaque, lista, contato e formulário (VEN-24 a VEN-27)'
+      tags:
+      - publico
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaDaVitrine'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VitrineNaoEncontrada'
+          description: ''
+  /api/publico/vitrine/cabecalho/:
+    get:
+      operationId: publico_vitrine_cabecalho_retrieve
+      summary: Marca da empresa e se a vitrine abre (VEN-24, VEN-25)
+      tags:
+      - publico
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CabecalhoDaVitrine'
+          description: ''
+  /api/publico/vitrine/contatos/:
+    post:
+      operationId: publico_vitrine_contatos_create
+      summary: 'Formulário de contato da vitrine: cria o interessado (VEN-27, VEN-28)'
+      tags:
+      - publico
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContatoEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContatoEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContatoEntrada'
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContatoEnviado'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VitrineNaoEncontrada'
+          description: ''
+  /api/publico/vitrine/selecoes/{codigo}/:
+    get:
+      operationId: publico_vitrine_selecoes_retrieve
+      summary: A página da seleção de vários veículos (VEN-21, VEN-24)
+      parameters:
+      - in: path
+        name: codigo
+        schema:
+          type: string
+        required: true
+      tags:
+      - publico
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaDaSelecao'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VitrineNaoEncontrada'
+          description: ''
+  /api/publico/vitrine/veiculos/{codigo}/:
+    get:
+      operationId: publico_vitrine_veiculos_retrieve
+      summary: A página de um veículo da vitrine, pelo código (VEN-24, VEN-25)
+      parameters:
+      - in: path
+        name: codigo
+        schema:
+          type: string
+        required: true
+      tags:
+      - publico
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaDoVeiculo'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VitrineNaoEncontrada'
+          description: ''
+  /api/publico/vitrine/veiculos/{codigo}/fotos/{posicao}/{tamanho}/:
+    get:
+      operationId: publico_vitrine_veiculos_fotos_retrieve
+      summary: Foto pública de um veículo da vitrine (VEN-25, ADR 0045, item 8)
+      parameters:
+      - in: path
+        name: codigo
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: posicao
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: tamanho
+        schema:
+          type: string
+        required: true
+      tags:
+      - publico
+      security:
+      - {}
+      responses:
+        '302':
+          description: URL assinada de 120 s da variante
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VitrineNaoEncontrada'
+          description: ''
   /api/ramo/:
     get:
       operationId: ramo_retrieve
@@ -7154,6 +7309,29 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/vendas/{id}/assumir/:
+    post:
+      operationId: vendas_assumir_create
+      description: '"Assumir" a venda do site sem vendedor (VEN-28, ADR 0045, item
+        12).'
+      summary: 'Assumir a venda do site: quem pede vira o vendedor (VEN-28)'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vendas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VendaDetalhe'
+          description: ''
   /api/vendas/{id}/contrato/link/:
     post:
       operationId: vendas_contrato_link_create
@@ -7397,6 +7575,40 @@ paths:
             schema:
               $ref: '#/components/schemas/TransferenciaEntrada'
         required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VendaDetalhe'
+          description: ''
+  /api/vendas/{id}/vendedor/:
+    patch:
+      operationId: vendas_vendedor_partial_update
+      description: 'Trocar o vendedor (VEN-28): gerente e administrador, no escopo
+        de filial.'
+      summary: Trocar o vendedor da venda (VEN-28)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vendas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTrocarVendedor'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTrocarVendedor'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTrocarVendedor'
       security:
       - jwtAuth: []
       responses:
@@ -8049,6 +8261,17 @@ components:
         * `gerar_contrato` - gerar_contrato
         * `reenviar_contrato` - reenviar_contrato
         * `copiar_link_contrato` - copiar_link_contrato
+    AcaoDaVenda:
+      type: object
+      properties:
+        permitido:
+          type: boolean
+        motivo:
+          type: string
+          nullable: true
+      required:
+      - motivo
+      - permitido
     AcaoDoPasso:
       type: object
       properties:
@@ -8509,7 +8732,10 @@ components:
           type: boolean
         reenviar_contrato:
           type: boolean
+        assumir:
+          $ref: '#/components/schemas/AcaoDaVenda'
       required:
+      - assumir
       - cancelar
       - cancelar_assinatura
       - copiar_link_contrato
@@ -9384,6 +9610,16 @@ components:
       description: |-
         * `atraso` - atraso
         * `manual` - manual
+    CabecalhoDaVitrine:
+      type: object
+      properties:
+        aberta:
+          type: boolean
+        empresa:
+          $ref: '#/components/schemas/EmpresaDaVitrine'
+      required:
+      - aberta
+      - empresa
     Caixa:
       type: object
       properties:
@@ -11621,6 +11857,52 @@ components:
             format: email
           - type: string
             maxLength: 0
+    ContatoDaVitrine:
+      type: object
+      properties:
+        titulo:
+          type: string
+        filial:
+          type: string
+        endereco:
+          type: string
+        horario:
+          type: string
+        telefone:
+          type: string
+      required:
+      - endereco
+      - filial
+      - horario
+      - telefone
+      - titulo
+    ContatoEntrada:
+      type: object
+      description: 'Só para o OpenAPI: a validação, com as mensagens da `VEN-27`,
+        é do serviço.'
+      properties:
+        nome:
+          type: string
+        whatsapp:
+          type: string
+          description: só dígitos
+        veiculo:
+          type: string
+          description: o código
+        autorizo:
+          type: boolean
+        marca:
+          type: string
+        site:
+          type: string
+          description: 'isca: vazio'
+    ContatoEnviado:
+      type: object
+      properties:
+        mensagem:
+          type: string
+      required:
+      - mensagem
     ContratoDaAssinatura:
       type: object
       properties:
@@ -12285,6 +12567,29 @@ components:
         * `todas` - todas
         * `manutencao` - manutencao
         * `nao` - nao
+    DestaqueDaVitrine:
+      type: object
+      properties:
+        etiqueta:
+          type: string
+          nullable: true
+        titulo:
+          type: string
+        texto_apoio:
+          type: string
+          nullable: true
+        contagem:
+          type: string
+        veiculo:
+          allOf:
+          - $ref: '#/components/schemas/VeiculoDaVitrine'
+          nullable: true
+      required:
+      - contagem
+      - etiqueta
+      - texto_apoio
+      - titulo
+      - veiculo
     Destino:
       type: object
       properties:
@@ -12714,6 +13019,25 @@ components:
       - cor_marca
       - logo_url
       - nome_exibicao
+    EmpresaDaVitrine:
+      type: object
+      properties:
+        nome_exibicao:
+          type: string
+        logo_url:
+          type: string
+          nullable: true
+        cor_marca:
+          type: string
+          nullable: true
+        rodape:
+          type: string
+          description: razão social e CNPJ
+      required:
+      - cor_marca
+      - logo_url
+      - nome_exibicao
+      - rodape
     EmpresaDetalhe:
       type: object
       properties:
@@ -14379,6 +14703,19 @@ components:
       - id
       - nome
       - nome_curto
+    FiltroDaVitrine:
+      type: object
+      properties:
+        valor:
+          type: string
+        rotulo:
+          type: string
+        contagem:
+          type: string
+      required:
+      - contagem
+      - rotulo
+      - valor
     FinalidadeEnum:
       enum:
       - locacao
@@ -14520,6 +14857,32 @@ components:
         * `planilha` - Planilha
         * `csv` - CSV
         * `zip` - Backup completo
+    FormularioDaVitrine:
+      type: object
+      properties:
+        marca:
+          type: string
+          description: marca anti-robô; volta no POST
+        veiculos:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcaoDoFormulario'
+        escolhido:
+          type: string
+          nullable: true
+        autorizacao:
+          type: string
+        aviso:
+          type: string
+        botao:
+          type: string
+      required:
+      - autorizacao
+      - aviso
+      - botao
+      - escolhido
+      - marca
+      - veiculos
     Foto:
       type: object
       properties:
@@ -14683,6 +15046,16 @@ components:
         * `lado_direito` - lado_direito
         * `painel` - painel
         * `avaria` - avaria
+    FotoDaVitrine:
+      type: object
+      properties:
+        cartao:
+          type: string
+        grande:
+          type: string
+      required:
+      - cartao
+      - grande
     FotoEntrada:
       type: object
       properties:
@@ -16313,6 +16686,32 @@ components:
       - anterior
       - proximo
       - resultados
+    ListaDaVitrine:
+      type: object
+      properties:
+        titulo:
+          type: string
+        filtros:
+          type: array
+          items:
+            $ref: '#/components/schemas/FiltroDaVitrine'
+          nullable: true
+        veiculos:
+          type: array
+          items:
+            $ref: '#/components/schemas/VeiculoDaVitrine'
+        contagem:
+          type: string
+        vazia:
+          allOf:
+          - $ref: '#/components/schemas/ListaVazia'
+          nullable: true
+      required:
+      - contagem
+      - filtros
+      - titulo
+      - vazia
+      - veiculos
     ListaDeAvarias:
       type: object
       properties:
@@ -16803,6 +17202,16 @@ components:
       - anterior
       - proximo
       - resultados
+    ListaVazia:
+      type: object
+      properties:
+        texto:
+          type: string
+        whatsapp:
+          $ref: '#/components/schemas/WhatsappDaVitrine'
+      required:
+      - texto
+      - whatsapp
     Locacao:
       type: object
       description: Linha da lista. Para o vistoriador, o detalhe sai sem `pagamento`
@@ -17370,6 +17779,33 @@ components:
       required:
       - valor_centavos
       - vendedor_id
+    MetadadosDaVitrine:
+      type: object
+      properties:
+        titulo:
+          type: string
+        descricao:
+          type: string
+        og_titulo:
+          type: string
+        og_descricao:
+          type: string
+        og_imagem:
+          type: string
+          nullable: true
+        canonico:
+          type: string
+          nullable: true
+        indexar:
+          type: boolean
+      required:
+      - canonico
+      - descricao
+      - indexar
+      - og_descricao
+      - og_imagem
+      - og_titulo
+      - titulo
     MinhaFilial:
       type: object
       properties:
@@ -18107,6 +18543,16 @@ components:
       - itens
       - plano
       - titulo
+    OpcaoDoFormulario:
+      type: object
+      properties:
+        codigo:
+          type: string
+        rotulo:
+          type: string
+      required:
+      - codigo
+      - rotulo
     Origem:
       type: object
       properties:
@@ -18227,6 +18673,14 @@ components:
       description: |-
         * `nacional` - Nacional
         * `local` - Local
+    OrigemSite:
+      type: object
+      properties:
+        texto:
+          type: string
+          description: '"Contato pelo site em 07 out, 10:15" (VEN-28)'
+      required:
+      - texto
     OrigemTipoEnum:
       enum:
       - locacao
@@ -18296,6 +18750,83 @@ components:
       required:
       - forma
       - pago_em
+    PaginaDaSelecao:
+      type: object
+      properties:
+        empresa:
+          $ref: '#/components/schemas/EmpresaDaVitrine'
+        titulo:
+          type: string
+        whatsapp:
+          $ref: '#/components/schemas/WhatsappDaVitrine'
+        veiculos:
+          type: array
+          items:
+            $ref: '#/components/schemas/VeiculoDaVitrine'
+        vazia:
+          allOf:
+          - $ref: '#/components/schemas/SelecaoVazia'
+          nullable: true
+        metadados:
+          $ref: '#/components/schemas/MetadadosDaVitrine'
+      required:
+      - empresa
+      - metadados
+      - titulo
+      - vazia
+      - veiculos
+      - whatsapp
+    PaginaDaVitrine:
+      type: object
+      properties:
+        empresa:
+          $ref: '#/components/schemas/EmpresaDaVitrine'
+        whatsapp:
+          $ref: '#/components/schemas/WhatsappDaVitrine'
+        destaque:
+          $ref: '#/components/schemas/DestaqueDaVitrine'
+        lista:
+          $ref: '#/components/schemas/ListaDaVitrine'
+        contato:
+          allOf:
+          - $ref: '#/components/schemas/ContatoDaVitrine'
+          nullable: true
+        formulario:
+          $ref: '#/components/schemas/FormularioDaVitrine'
+        metadados:
+          $ref: '#/components/schemas/MetadadosDaVitrine'
+      required:
+      - contato
+      - destaque
+      - empresa
+      - formulario
+      - lista
+      - metadados
+      - whatsapp
+    PaginaDoVeiculo:
+      type: object
+      properties:
+        empresa:
+          $ref: '#/components/schemas/EmpresaDaVitrine'
+        veiculo:
+          $ref: '#/components/schemas/VeiculoComFotos'
+        contato:
+          allOf:
+          - $ref: '#/components/schemas/ContatoDaVitrine'
+          nullable: true
+        formulario:
+          $ref: '#/components/schemas/FormularioDaVitrine'
+        whatsapp:
+          $ref: '#/components/schemas/WhatsappDaVitrine'
+        metadados:
+          $ref: '#/components/schemas/MetadadosDaVitrine'
+      required:
+      - contato
+      - empresa
+      - formulario
+      - metadados
+      - veiculo
+      - whatsapp
     PagoNaMoto:
       type: object
       properties:
@@ -19036,6 +19567,13 @@ components:
           type: string
         nome_exibicao:
           type: string
+    PatchedTrocarVendedor:
+      type: object
+      description: 'VEN-28: o vendedor novo, ativo e da filial da venda (validado
+        no serviço).'
+      properties:
+        vendedor_id:
+          type: integer
     PatchedVeiculoEdicao:
       type: object
       description: |-
@@ -21563,6 +22101,19 @@ components:
       - levados
       - link
       - mensagem
+    SelecaoVazia:
+      type: object
+      properties:
+        texto:
+          type: string
+        botao:
+          type: string
+        caminho:
+          type: string
+      required:
+      - botao
+      - caminho
+      - texto
     Sessao:
       type: object
       properties:
@@ -23492,6 +24043,71 @@ components:
       - situacao
       - status
       - tipo_veiculo
+    VeiculoComFotos:
+      type: object
+      properties:
+        codigo:
+          type: string
+        caminho:
+          type: string
+        titulo:
+          type: string
+        tipo:
+          type: string
+        ano_modelo:
+          type: integer
+        anos:
+          type: string
+        km:
+          type: string
+          nullable: true
+        cor:
+          type: string
+        combustivel:
+          type: string
+          nullable: true
+        linha_de_dados:
+          type: string
+        placa_final:
+          type: string
+        revisoes:
+          type: string
+          nullable: true
+        preco:
+          type: string
+        destaque:
+          type: boolean
+        rotulo_quero:
+          type: string
+        capa:
+          allOf:
+          - $ref: '#/components/schemas/FotoDaVitrine'
+          nullable: true
+        whatsapp:
+          $ref: '#/components/schemas/WhatsappDaVitrine'
+        fotos:
+          type: array
+          items:
+            $ref: '#/components/schemas/FotoDaVitrine'
+      required:
+      - ano_modelo
+      - anos
+      - caminho
+      - capa
+      - codigo
+      - combustivel
+      - cor
+      - destaque
+      - fotos
+      - km
+      - linha_de_dados
+      - placa_final
+      - preco
+      - revisoes
+      - rotulo_quero
+      - tipo
+      - titulo
+      - whatsapp
     VeiculoDaLocacao:
       type: object
       properties:
@@ -23565,6 +24181,66 @@ components:
       - id
       - modelo
       - placa
+    VeiculoDaVitrine:
+      type: object
+      properties:
+        codigo:
+          type: string
+        caminho:
+          type: string
+        titulo:
+          type: string
+        tipo:
+          type: string
+        ano_modelo:
+          type: integer
+        anos:
+          type: string
+        km:
+          type: string
+          nullable: true
+        cor:
+          type: string
+        combustivel:
+          type: string
+          nullable: true
+        linha_de_dados:
+          type: string
+        placa_final:
+          type: string
+        revisoes:
+          type: string
+          nullable: true
+        preco:
+          type: string
+        destaque:
+          type: boolean
+        rotulo_quero:
+          type: string
+        capa:
+          allOf:
+          - $ref: '#/components/schemas/FotoDaVitrine'
+          nullable: true
+        whatsapp:
+          $ref: '#/components/schemas/WhatsappDaVitrine'
+      required:
+      - ano_modelo
+      - anos
+      - caminho
+      - capa
+      - codigo
+      - combustivel
+      - cor
+      - destaque
+      - km
+      - linha_de_dados
+      - placa_final
+      - preco
+      - revisoes
+      - rotulo_quero
+      - tipo
+      - titulo
+      - whatsapp
     VeiculoDetalhe:
       type: object
       description: A ficha e as respostas do `POST` e do `PATCH` (VEI-09); a lista
@@ -23951,6 +24627,15 @@ components:
           type: boolean
           description: O contrato da venda tem PDF (o mesmo `contrato.pdf_disponivel`
             do detalhe).
+        origem_site:
+          allOf:
+          - $ref: '#/components/schemas/OrigemSite'
+          nullable: true
+          description: 'VEN-28: a venda nasceu do formulário da vitrine'
+        nome_no_site:
+          type: string
+          nullable: true
+          description: 'VEN-28: o nome digitado, só quando difere do cadastro'
         acoes:
           $ref: '#/components/schemas/AcoesDaVenda'
       required:
@@ -23969,8 +24654,10 @@ components:
       - interessado
       - locacao
       - motivo_perda
+      - nome_no_site
       - origem
       - origem_rotulo
+      - origem_site
       - perdida_em
       - preco_final_centavos
       - proposta_enviada_em
@@ -24085,6 +24772,15 @@ components:
           type: boolean
           description: O contrato da venda tem PDF (o mesmo `contrato.pdf_disponivel`
             do detalhe).
+        origem_site:
+          allOf:
+          - $ref: '#/components/schemas/OrigemSite'
+          nullable: true
+          description: 'VEN-28: a venda nasceu do formulário da vitrine'
+        nome_no_site:
+          type: string
+          nullable: true
+          description: 'VEN-28: o nome digitado, só quando difere do cadastro'
         acoes:
           $ref: '#/components/schemas/AcoesDaVenda'
         calculo:
@@ -24135,8 +24831,10 @@ components:
       - interessado
       - locacao
       - motivo_perda
+      - nome_no_site
       - origem
       - origem_rotulo
+      - origem_site
       - perder_texto
       - perdida_em
       - preco_final_centavos
@@ -24413,6 +25111,27 @@ components:
           description: só administrador e gerente
       required:
       - no_site
+    VitrineNaoEncontrada:
+      type: object
+      properties:
+        codigo:
+          type: string
+        aberta:
+          type: boolean
+      required:
+      - aberta
+      - codigo
+    WhatsappDaVitrine:
+      type: object
+      properties:
+        rotulo:
+          type: string
+        link:
+          type: string
+          description: wa.me com a mensagem já codificada (VEN-26)
+      required:
+      - link
+      - rotulo
   securitySchemes:
     jwtAuth:
       type: http

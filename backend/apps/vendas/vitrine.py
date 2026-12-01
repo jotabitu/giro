@@ -2,7 +2,8 @@
 
 Todo o que muda a vitrine passa por aqui, com a auditoria (`AUD-01`) e a trava da linha do
 veículo (`veiculos.services.travar`). Quem pode e o plano são conferidos na view; aqui só as
-regras do veículo e da configuração. O site público que lê estes dados é da T-483.
+regras do veículo e da configuração. O site público que lê estes dados está em
+`vitrine_publica` (T-483).
 """
 
 import re
@@ -16,6 +17,7 @@ from django.db import transaction
 
 from apps.contratos.selectors import marca_e_host
 from apps.filiais.models import Filial
+from apps.veiculos import fotos as veiculos_fotos
 from apps.veiculos import selectors as veiculos_selectors
 from apps.veiculos import services as veiculos_services
 from apps.veiculos.models import Veiculo
@@ -188,6 +190,7 @@ def ligar_no_site(veiculo: Veiculo, ligar: bool) -> VeiculoNaVitrine | None:
         if ligar:
             _gravar(linha, no_site=True)
             _evento("vitrine.colocar_no_site", linha, antes, {"no_site": True})
+            veiculos_fotos.agendar_as_que_faltam(travado.pk)  # ADR 0045, item 8
         else:
             _gravar(linha, no_site=False, destaque=False)
             _evento(
@@ -227,6 +230,7 @@ def destacar(veiculo: Veiculo) -> VeiculoNaVitrine:
             antes,
             {"no_site": True, "destaque": True, "no_lugar_de": no_lugar_de, "ligou_no_site": ligou},
         )
+        veiculos_fotos.agendar_as_que_faltam(travado.pk)  # ADR 0045, item 8
         return linha
 
 

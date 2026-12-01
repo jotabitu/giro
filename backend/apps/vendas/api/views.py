@@ -49,6 +49,7 @@ from .serializers import (
     SimulacaoSerializer,
     SimularVendaSerializer,
     TransferenciaEntradaSerializer,
+    TrocarVendedorSerializer,
     VendaDetalheSerializer,
     VendaEnviadaSerializer,
     VendaSerializer,
@@ -253,6 +254,41 @@ class PerderView(ViewDeAcao):
         entrada.is_valid(raise_exception=True)
         venda = services.perder(
             _venda(request, pk), entrada.validated_data.get("motivo", ""), request.user
+        )
+        return Response(_detalhe(venda, request))
+
+
+class AssumirView(ViewDeAcao):
+    """ "Assumir" a venda do site sem vendedor (VEN-28, ADR 0045, item 12)."""
+
+    suporte_proibido = True
+    mensagem_suporte_proibido = services.SUPORTE_NAO_ASSUME
+
+    @extend_schema(
+        request=None,
+        responses=VendaDetalheSerializer,
+        summary="Assumir a venda do site: quem pede vira o vendedor (VEN-28)",
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        venda = services.assumir(_venda(request, pk), request.user)
+        return Response(_detalhe(venda, request))
+
+
+class VendedorDaVendaView(ViewDeVendas):
+    """Trocar o vendedor (VEN-28): gerente e administrador, no escopo de filial."""
+
+    permission_classes = REGISTRAM
+
+    @extend_schema(
+        request=TrocarVendedorSerializer,
+        responses=VendaDetalheSerializer,
+        summary="Trocar o vendedor da venda (VEN-28)",
+    )
+    def patch(self, request: Request, pk: int) -> Response:
+        entrada = TrocarVendedorSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        venda = services.trocar_vendedor(
+            _venda(request, pk), entrada.validated_data["vendedor_id"], request.user
         )
         return Response(_detalhe(venda, request))
 

@@ -814,6 +814,18 @@ def capas(veiculo_ids: Iterable[int]) -> dict[int, FotoVeiculo]:
     }
 
 
+def fotos_da_galeria(veiculo_ids: Iterable[int]) -> dict[int, list[FotoVeiculo]]:
+    """`{veiculo_id: fotos ativas}` na ordem de exibição (capa primeiro, depois a ordem de envio),
+    numa consulta só. Só a galeria (`VEI-10`): nunca vistoria, avaria nem documento. Para a vitrine
+    pública da T-483 (ADR 0045, item 8), que usa só as variantes."""
+    por_veiculo: dict[int, list[FotoVeiculo]] = {}
+    for foto in FotoVeiculo.ativos.filter(veiculo_id__in=list(veiculo_ids)).order_by(
+        "veiculo_id", "-capa", "ordem", "id"
+    ):
+        por_veiculo.setdefault(foto.veiculo_id, []).append(foto)
+    return por_veiculo
+
+
 def nome_da_placa(placa: str) -> str:
     """A placa no nome do arquivo baixado, com hífen e só `A-Z`, `a-z`, `0-9` e `-`."""
     return "".join(c for c in placa_com_hifen(placa) if c.isascii() and (c.isalnum() or c == "-"))

@@ -87,3 +87,12 @@ def saiu_da_venda(*, veiculo_id: int, para: str, **_: Any) -> None:
     from . import vitrine
 
     vitrine.tirar_da_vitrine_ao_sair(veiculo_id, para)
+
+
+@assinante("veiculos.foto_apagada")
+def foto_apagada(*, veiculo_id: int, restantes: int, **_: Any) -> None:
+    """VEN-25 (ADR 0045, item 8; ponto T-483 · 6): a última foto do veículo no site não se apaga.
+    A exceção desfaz a transação de quem apagou. A troca não publica este evento."""
+    from . import vitrine_publica
+
+    vitrine_publica.recusar_apagar_ultima_foto(veiculo_id, restantes)

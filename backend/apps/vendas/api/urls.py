@@ -2,7 +2,7 @@
 
 from django.urls import URLPattern, path
 
-from . import fase_1c, views, vitrine
+from . import fase_1c, views, vitrine, vitrine_publica
 
 urlpatterns: list[URLPattern] = [
     path("vendas/", views.VendasView.as_view(), name="vendas"),
@@ -47,6 +47,13 @@ urlpatterns: list[URLPattern] = [
         name="venda-pedir-aprovacao",
     ),
     path("vendas/<int:pk>/perder/", views.PerderView.as_view(), name="venda-perder"),
+    # T-483 (VEN-28, ADR 0045, item 12): a venda do site sem vendedor.
+    path("vendas/<int:pk>/assumir/", views.AssumirView.as_view(), name="venda-assumir"),
+    path(
+        "vendas/<int:pk>/vendedor/",
+        views.VendedorDaVendaView.as_view(),
+        name="venda-vendedor",
+    ),
     # Fase 1b (VEN-15, VEN-17, VEN-19)
     path("vendas/<int:pk>/assinatura/", views.AssinaturaView.as_view(), name="venda-assinatura"),
     path(
@@ -78,6 +85,37 @@ urlpatterns: list[URLPattern] = [
         "publico/propostas/consultar/",
         fase_1c.ConsultarPropostaView.as_view(),
         name="proposta-publica-consultar",
+    ),
+    # T-483 (VEN-24 a VEN-28, ADR 0045): o site público da vitrine, sem login.
+    path(
+        "publico/vitrine/",
+        vitrine_publica.VitrineView.as_view(),
+        name="vitrine-publica",
+    ),
+    path(
+        "publico/vitrine/cabecalho/",
+        vitrine_publica.CabecalhoView.as_view(),
+        name="vitrine-publica-cabecalho",
+    ),
+    path(
+        "publico/vitrine/veiculos/<str:codigo>/",
+        vitrine_publica.VeiculoDaVitrineView.as_view(),
+        name="vitrine-publica-veiculo",
+    ),
+    path(
+        "publico/vitrine/veiculos/<str:codigo>/fotos/<int:posicao>/<str:tamanho>/",
+        vitrine_publica.FotoDaVitrineView.as_view(),
+        name="vitrine-publica-foto",
+    ),
+    path(
+        "publico/vitrine/selecoes/<str:codigo>/",
+        vitrine_publica.SelecaoDaVitrineView.as_view(),
+        name="vitrine-publica-selecao",
+    ),
+    path(
+        "publico/vitrine/contatos/",
+        vitrine_publica.ContatoDaVitrineView.as_view(),
+        name="vitrine-publica-contatos",
     ),
     path(
         "locacoes/<int:pk>/transferencia/",
