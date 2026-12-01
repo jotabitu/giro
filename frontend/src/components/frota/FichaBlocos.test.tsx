@@ -114,7 +114,7 @@ const vistoria: VistoriaRecente = {
 
 describe("Fotos e avarias (desktop)", () => {
   it("fotos nas cinco posições, avarias numeradas com a origem e o aviso de que a da saída não é cobrada", () => {
-    const t = texto(html(<FotosEAvarias vistoria={vistoria} />));
+    const t = texto(html(<FotosEAvarias vistoria={vistoria} tipo="moto" />));
     expect(t).toContain("Vistoria de saída · LOC-2841 · 23 set · João Silva");
     for (const p of ["Frente", "Traseira", "Lado esquerdo", "Lado direito", "Painel"]) expect(t).toContain(p);
     expect(t).toContain("Ver as 12 fotos da vistoria");
@@ -126,17 +126,27 @@ describe("Fotos e avarias (desktop)", () => {
   });
 
   it("o selo de avaria fica na foto a que a avaria aponta", () => {
-    const h = html(<FotosEAvarias vistoria={vistoria} />);
+    const h = html(<FotosEAvarias vistoria={vistoria} tipo="moto" />);
     expect(h.match(/absolute right-2 top-2/g)).toHaveLength(2);
   });
 
   it("sem a vistoria (financeiro, veículo sem vistoria) o painel não aparece", () => {
-    expect(html(<FotosEAvarias vistoria={undefined} />)).toBe("");
-    expect(html(<FotosEAvarias vistoria={null} />)).toBe("");
+    expect(html(<FotosEAvarias vistoria={undefined} tipo="moto" />)).toBe("");
+    expect(html(<FotosEAvarias vistoria={null} tipo="moto" />)).toBe("");
+  });
+
+  it("VEI-11: o contorno segue o tipo que a API manda, moto ou carro", () => {
+    const moto = html(<FotosEAvarias vistoria={{ ...vistoria, avarias: [] }} tipo="moto" />);
+    const carro = html(<FotosEAvarias vistoria={{ ...vistoria, avarias: [] }} tipo="carro" />);
+    expect(moto).toContain('data-tipo="moto"');
+    expect(moto).toContain("Contorno da moto");
+    expect(carro).toContain('data-tipo="carro"');
+    expect(carro).toContain("Contorno do carro");
+    expect(carro).not.toContain("Contorno da moto");
   });
 
   it("vistoria sem avarias diz que não há nenhuma e não mostra o aviso da devolução", () => {
-    const t = texto(html(<FotosEAvarias vistoria={{ ...vistoria, avarias: [] }} />));
+    const t = texto(html(<FotosEAvarias vistoria={{ ...vistoria, avarias: [] }} tipo="moto" />));
     expect(t).toContain("Nenhuma avaria registrada");
     expect(t).not.toContain("não é cobrada");
   });

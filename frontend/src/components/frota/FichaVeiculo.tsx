@@ -312,7 +312,7 @@ function FichaDesktop({ v, docs, locacoes, manutencoes, abrir }: { v: VeiculoDet
 
           <GaleriaNaFicha v={v} />
 
-          <FotosEAvarias vistoria={v.vistoria_recente} />
+          <FotosEAvarias vistoria={v.vistoria_recente} tipo={v.tipo_veiculo} />
 
           {locacoes && (
           <Panel titulo="Locações" acao={locacoes.data ? <span className="text-[13px] text-ink-muted">{locacoes.data.total} no total</span> : undefined}>

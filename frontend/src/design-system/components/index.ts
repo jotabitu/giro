@@ -31,4 +31,5 @@ export { CampoComSugestoes, type CampoComSugestoesProps, type OpcaoDeSugestao } 
 export { CampoDeDinheiro, InputDeDinheiro, propsDeDinheiro, type CampoDeDinheiroProps } from "./CampoDeDinheiro/CampoDeDinheiro";
 export { centavosDoColado, digitosDoDinheiro, mascaraDinheiro } from "./CampoDeDinheiro/logica";
 export { IlustracaoVeiculo, type TipoVeiculo } from "./VehicleCard/IlustracaoVeiculo";
+export { SilhuetaVeiculo } from "./VehicleCard/SilhuetaVeiculo";
 export { VehicleCard, type FatoVeiculo } from "./VehicleCard/VehicleCard";
