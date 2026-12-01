@@ -21,3 +21,6 @@ class VendasConfig(AppConfig):
         registrar_formatador("venda.registrar_transferencia", textos.registrar_transferencia)
         for acao, funcao in textos.DO_FLUXO.items():
             registrar_formatador(acao, funcao)
+        # VEN-22 (T-418, ADR 0044, item 9)
+        for acao, funcao in textos.DA_VITRINE.items():
+            registrar_formatador(acao, funcao)

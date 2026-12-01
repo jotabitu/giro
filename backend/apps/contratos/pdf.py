@@ -40,6 +40,16 @@ class Marca:
     nome: str
     cor: str = "#1f1f1f"
     logo_svg: bytes | None = None
+    # O logo PNG da marca (T-418, ADR 0044, item 8), pelo mesmo endereço interno do SVG.
+    logo_png: bytes | None = None
+
+    @property
+    def logo(self) -> tuple[bytes, str] | None:
+        if self.logo_svg is not None:
+            return self.logo_svg, "image/svg+xml"
+        if self.logo_png is not None:
+            return self.logo_png, "image/png"
+        return None
 
 
 # Imagem já lida do armazenamento privado por quem monta o PDF (ex.: as fotos do recibo da
@@ -65,11 +75,10 @@ def buscador(marca: Marca, imagens: Imagens | None = None) -> Any:
             if imagens and url in imagens:
                 conteudo, tipo = imagens[url]
                 return URLFetcherResponse(url, body=conteudo, headers={"Content-Type": tipo})
-            if url != URL_DO_LOGO or marca.logo_svg is None:
+            logo = marca.logo
+            if url != URL_DO_LOGO or logo is None:
                 raise UrlRecusada(f"URL recusada no PDF do contrato: {url[:80]}")
-            return URLFetcherResponse(
-                url, body=marca.logo_svg, headers={"Content-Type": "image/svg+xml"}
-            )
+            return URLFetcherResponse(url, body=logo[0], headers={"Content-Type": logo[1]})
 
     return Buscador(fail_on_errors=False)
 
@@ -77,7 +86,7 @@ def buscador(marca: Marca, imagens: Imagens | None = None) -> Any:
 def documento(corpo: str, marca: Marca, registro: list[tuple[str, str]] | None = None) -> str:
     """O HTML completo: cabeçalho com a marca, o corpo já montado e, se houver, a página de
     registro da assinatura."""
-    logo = f'<img src="{URL_DO_LOGO}" alt="">' if marca.logo_svg else ""
+    logo = f'<img src="{URL_DO_LOGO}" alt="">' if marca.logo is not None else ""
     linhas = "".join(
         f"<tr><td>{html.escape(rotulo)}</td><td>{html.escape(valor)}</td></tr>"
         for rotulo, valor in registro or []

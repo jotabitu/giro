@@ -14,6 +14,7 @@ from apps.clientes.models import StatusCliente
 from apps.contratos import selectors as contratos_selectors
 from apps.contratos.models import Contrato, StatusContrato
 from apps.filiais import selectors as filiais_selectors
+from apps.filiais.models import Filial
 from apps.financeiro.models import (
     Comissao,
     ContaReceber,
@@ -21,14 +22,18 @@ from apps.financeiro.models import (
     StatusComissao,
     StatusConta,
 )
+from apps.plataforma.models import Recurso
 from comum import relogio
 from comum.classificacao import mascarar_email, mascarar_nome, mascarar_telefone
 from comum.dinheiro import formatar_reais
 from comum.documentos import placa_com_hifen
+from comum.empresa import tem_recurso
 from comum.permissoes import PERFIS_QUE_VEEM_TODAS, filiais_permitidas
 
 from . import calculo, resumo, services
-from .models import EM_ANDAMENTO, OrigemVenda, StatusVenda, Venda
+from .models import EM_ANDAMENTO, ConfiguracaoVitrine, OrigemVenda, StatusVenda, Venda
+
+RECURSO_VITRINE = Recurso.VITRINE  # só no Completo (ADR 0044, item 2)
 
 RELACIONADOS = (
     "filial",
@@ -573,3 +578,51 @@ def vendidas_entre(
         vendas = vendas.filter(vendedor_id=vendedor_id)
     totais = vendas.order_by().aggregate(quantidade=Count("id"), soma=Sum("preco_final_centavos"))
     return int(totais["quantidade"] or 0), int(totais["soma"] or 0)
+
+
+# --- Vitrine (T-418, ADR 0044, itens 3 e 11; lidos também pela T-483) ---
+
+
+def configuracao_vitrine() -> ConfiguracaoVitrine:
+    """A configuração da vitrine da empresa, criada vazia na primeira leitura (`VEN-22`, "A
+    configuração nasce vazia"). Só quem tem o recurso `vitrine` chega aqui."""
+    configuracao, _ = ConfiguracaoVitrine.objects.get_or_create(pk=1)
+    return configuracao
+
+
+def filial_exibida(configuracao: ConfiguracaoVitrine | None = None) -> Filial | None:
+    """A filial do contato da vitrine e do PDF: a gravada, se ativa; senão a matriz atual (ADR
+    0044, item 10, caso 2). Nada é gravado. Sem configuração (leitura do PDF sem o recurso),
+    a gravada, se houver linha."""
+    if configuracao is None:
+        configuracao = ConfiguracaoVitrine.objects.select_related("filial_exibida").first()
+    gravada = configuracao.filial_exibida if configuracao is not None else None
+    if gravada is not None and gravada.ativo:
+        return gravada
+    matriz: Filial | None = Filial.objects.filter(matriz=True, ativo=True).first()
+    return matriz
+
+
+def vitrine_no_ar(configuracao: ConfiguracaoVitrine | None = None) -> bool:
+    """O estado efetivo: `publicada` e o recurso `vitrine` no plano (ADR 0044, item 3). Nada é
+    gravado na mudança de plano (`VEN-23`)."""
+    if not tem_recurso(RECURSO_VITRINE):
+        return False
+    if configuracao is None:
+        return ConfiguracaoVitrine.objects.filter(pk=1, publicada=True).exists()
+    return configuracao.publicada
+
+
+def veiculos_no_site() -> QuerySet[Any]:
+    """Os veículos `a_venda` com "No site", com a vitrine no ar; senão nenhum (T-483)."""
+    from apps.veiculos.models import Veiculo
+
+    if not vitrine_no_ar():
+        return Veiculo.objects.none()
+    return Veiculo.objects.filter(status="a_venda", na_vitrine__no_site=True)
+
+
+def contatos_da_vitrine(desde: datetime) -> int:
+    """Contatos recebidos pelo formulário da vitrine desde `desde` (`VEN-22`, ponto T-418 · 9).
+    O interessado pela vitrine nasce na T-483; até lá, 0."""
+    return 0
