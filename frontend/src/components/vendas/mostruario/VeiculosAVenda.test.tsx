@@ -5,7 +5,7 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { CartaoDoMostruario, Eu, FaixaDaVitrine as DadosDaFaixa, Mostruario } from "@/lib/api";
-import { contagemDeCaracteres, linkDosEscolhidos, textoDosEscolhidos } from "@/lib/mostruario";
+import { contagemDeCaracteres, linkDosEscolhidos, pdfDosEscolhidos, textoDosEscolhidos } from "@/lib/mostruario";
 
 const sessao = vi.hoisted(() => ({ eu: null as unknown }));
 vi.mock("@/lib/sessao", () => ({ useSessao: () => ({ eu: sessao.eu as Eu, sair: async () => {} }) }));
@@ -215,6 +215,12 @@ describe("Barra dos escolhidos (VEN-21)", () => {
     expect(linkDosEscolhidos([], SEM_COMPLETO.veiculos)).toBeNull();
     expect(linkDosEscolhidos([SEM_COMPLETO.veiculos[0]!], SEM_COMPLETO.veiculos)).toBeNull();
     expect(linkDosEscolhidos([], [BIZ, CG])).toEqual({ permitido: false, motivo: null });
+  });
+
+  it("PDF de vários: 24 escolhidos libera, 25 trava com o motivo da API; sem escolhidos trava sem motivo (CA-418-24)", () => {
+    expect(pdfDosEscolhidos(24, PDF_DE_VARIOS)).toEqual({ permitido: true, motivo: null });
+    expect(pdfDosEscolhidos(25, PDF_DE_VARIOS)).toEqual({ permitido: false, motivo: PDF_DE_VARIOS.motivo_acima });
+    expect(pdfDosEscolhidos(0, PDF_DE_VARIOS)).toEqual({ permitido: false, motivo: null });
   });
 
   it("contagem de caracteres", () => {
