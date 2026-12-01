@@ -1,6 +1,6 @@
 # Vendas
 
-**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 24 nov 2026 (T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-12 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042 · **Telas:** Vendas, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16)
+**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 30 nov 2026 (T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Veiculos-A-Venda, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16)
 
 Convenções gerais em `docs/api/README.md`. Modelo: item 17 (`Venda`) em `docs/decisoes/modelo-de-dados.md` e item 3 da ADR 0042.
 
@@ -425,6 +425,131 @@ Corpo: `{ "feita_em": "2028-10-15" }` (não depois de hoje, não antes de `quita
 - Auditoria `venda.registrar_transferencia` e uma linha no histórico do veículo.
 - 409 `VEN-11` "A transferência desta venda já foi registrada."; 404 se a locação não tem venda da quitação; 400 em `feita_em`; 403 para os outros perfis e para o suporte em "só ver".
 
+## Veículos à venda: mostruário e vitrine (T-418, ADR 0044)
+
+Tela "Veículos à venda" (`(empresa)/vendas/veiculos`, `Veiculos-A-Venda-Desktop` e `-Mobile`), regras `VEN-20` a `VEN-23`, critérios `docs/qa/criterios/T-418.md` (CA-418-01 a 23). Modelo: itens 17a a 17c do modelo de dados. O site público (`/vitrine`) é da T-483.
+
+### Quem pode
+
+| Ação | Administrador | Gerente | Vendedor | Vistoriador | Financeiro | Plano |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ver o mostruário, mostrar ao cliente, PDF de um e de vários | sim | sim (filiais dele) | sim (filiais dele) | — | — | `vendas_comissoes` |
+| Enviar link de um e de vários | sim | sim (filiais dele) | sim (filiais dele) | — | — | `vitrine` |
+| "No site" e "Destacar" | sim | só veículo das filiais dele (403 nos outros) | — | — | — | `vitrine` |
+| Faixa, chave "Site publicado", "Configurar vitrine" | sim | sim (da empresa, qualquer filial) | — | — | — | `vitrine` |
+
+- Sem o recurso: 403 `PLT-12` (`ModuloDoPlano`). O recurso `vitrine` é só do Completo (ADR 0044, item 2); até a T-378, nenhuma empresa o tem.
+- Vistoriador e financeiro: 403 em todas. Vendedor: 403 em `/api/vendas/vitrine/...`, e o `GET` não manda os campos de controle.
+- Suporte Giro (`PLT-07`): com "ver e editar", faz tudo menos copiar link (403 `PLT-07` "No modo suporte você não gera link para o cliente."); com "só ver", só lê.
+- Veículo fora do escopo de filial em PDF e seleção, ou que não está `a_venda`: 404.
+
+### GET /api/vendas/mostruario/?filial=
+
+Filtra por `X-Filial` e `?filial=` (`USR-07`, como `vendas/resumo/`). Ordem `em_estoque` da lista da Frota (`VEI-18`). Exemplo para a Mariana no Completo (seed, caso "Veículos à venda em 07 out"):
+
+```json
+{
+  "texto_topo": "Entram aqui os veículos com status à venda. Mostre ao cliente, mande o link ou o PDF.",
+  "vazio": null,
+  "veiculos": [
+    {
+      "id": 41,
+      "marca_modelo": "Honda Biz 125",
+      "placa": "PVE-1A07",
+      "ano_modelo": 2023,
+      "km_atual": 9120,
+      "km_texto": "9.120 km",
+      "valor_venda_centavos": 1290000,
+      "capa": { "url": "https://...assinada-15-min", "largura": null, "altura": null },
+      "vitrine": { "no_site": true, "destaque": false },
+      "acoes": {
+        "mostrar_ao_cliente": true,
+        "pdf": true,
+        "enviar_link": { "permitido": true, "motivo": null,
+                         "link": "https://motorapida.girolocadoras.com.br/vitrine/honda-biz-125-2023-k7q2mx4p" },
+        "no_site": { "permitido": true, "motivo": null },
+        "destacar": { "permitido": true, "motivo": null }
+      }
+    }
+  ],
+  "vitrine": {
+    "publicada": true,
+    "titulo_faixa": "Vitrine publicada",
+    "endereco": "motorapida.girolocadoras.com.br/vitrine",
+    "url": "https://motorapida.girolocadoras.com.br/vitrine",
+    "aparecem": 2,
+    "total": 12,
+    "contatos_7_dias": 0,
+    "texto": "2 de 12 veículos à venda aparecem no site · 0 contatos nos últimos 7 dias",
+    "acoes": { "publicar": true, "configurar": true }
+  }
+}
+```
+
+- `capa`: `null` sem foto (a tela mostra "Sem foto"). As fotos de "Mostrar ao cliente" vêm de `GET /api/veiculos/{id}/fotos/` (ADR 0036), capa primeiro; sem foto, a tela mostra "Este veículo ainda não tem fotos.".
+- `vazio`: `null` com veículos; sem nenhum, "Nenhum veículo à venda agora. Coloque um veículo à venda pela ficha dele." (administrador e gerente) ou "Nenhum veículo à venda agora." (vendedor).
+- **Sem o recurso `vitrine`:** saem `vitrine` (o bloco da faixa e o de cada cartão), `acoes.enviar_link`, `acoes.no_site` e `acoes.destacar`.
+- **Vendedor com o recurso:** sai `vitrine` da faixa, `acoes.no_site` e `acoes.destacar`; cada cartão traz `vitrine: {"no_site": bool}` (sem `destaque`), para a barra dos escolhidos travar o link.
+- `acoes.enviar_link`: com a vitrine fora do ar, `permitido: false`, "A vitrine está fora do ar.", sem `link`; com o veículo fora do site, "Este veículo não está no site."; no suporte, "No modo suporte você não gera link para o cliente.". `link` só com `permitido: true`.
+- `acoes.no_site` e `acoes.destacar`: `permitido: false` para veículo de outra filial (gerente), e o `destacar` também sem foto ("Envie uma foto do veículo antes de colocá-lo no site."). A marca "Fora do site", "Destaque" e "Em destaque" saem de `vitrine.no_site` e `vitrine.destaque`.
+- Nunca: valor de compra, custo, margem, FIPE (`VEN-20`). Serializer próprio, com lista fechada.
+
+### POST /api/vendas/mostruario/pdf/
+
+`{"veiculos": [41, 42, 43]}`, na ordem do mostruário (a tela manda na ordem em que mostra). 200 `application/pdf`, `Content-Disposition: attachment`, `Cache-Control: no-store`, e o cabeçalho `Giro-Mensagem` com a mensagem codificada (`quote`): "PDF de Honda Biz 125 (PVE-1A07) baixado." (um) ou "PDF com 3 veículos baixado." (vários). Uma página por veículo com o conteúdo da `VEN-21` (ADR 0044, item 8). Nada é gravado.
+
+- 400 `{"veiculos": ["Escolha ao menos um veículo."]}` com a lista vazia.
+- 404 quando algum veículo está fora do escopo ou saiu de `a_venda` (a tela recarrega o mostruário).
+
+### POST /api/vendas/mostruario/selecao/
+
+`{"veiculos": [41, 42, 43]}`. Cria a `SelecaoVitrine` com os que estão no site, na ordem enviada. 201:
+
+```json
+{ "link": "https://motorapida.girolocadoras.com.br/vitrine/selecao/r8kq2m4tz7wd",
+  "levados": 2, "fora": 1,
+  "mensagem": "Link copiado com 2 veículos. 1 escolhido não está no site e ficou fora." }
+```
+
+- Mensagens: "Link copiado com 3 veículos." sem nenhum fora; "2 escolhidos não estão no site e ficaram fora." no plural (`VEN-21`). Com um só levado: "Link copiado com 1 veículo.".
+- 409 `VEN-21` "Nenhum dos escolhidos está no site."; 409 `VEN-21` "A vitrine está fora do ar."; 400 com a lista vazia; 404 como no PDF; 403 `PLT-07` no suporte.
+- Sem evento de auditoria; a seleção guarda `criada_por` e `criada_em`.
+
+### POST /api/vendas/vitrine/veiculos/{id}/no-site/
+
+`{"no_site": true}`. 200 com o cartão (mesmo formato do mostruário). Ligar sem foto: 409 `VEN-22` "Envie uma foto do veículo antes de colocá-lo no site.". Desligar o destacado tira o destaque junto. Pedir o estado que já está: 200 sem evento. Gerente com veículo de outra filial: 403.
+
+### POST /api/vendas/vitrine/veiculos/{id}/destacar/
+
+Sem corpo. 200 com o mostruário inteiro (o destaque anterior e o novo mudam, e a faixa pode mudar). Liga o "No site" do veículo se estava desligado. Sem foto: 409 `VEN-22` com o mesmo texto. O destaque anterior pode ser de outra filial (decisão de 30 nov 2026, CA-418-23). Já em destaque: 200 sem evento. Não há rota para tirar o destaque: ele sai ao destacar outro, ao desligar o "No site" do destacado ou quando o veículo sai de `a_venda`.
+
+### GET /api/vendas/vitrine/ · PATCH /api/vendas/vitrine/
+
+```json
+{ "etiqueta": "Seminovas revisadas da nossa frota",
+  "titulo": "Moto revisada, com histórico de cada quilômetro",
+  "texto_apoio": "Todas passaram pela nossa oficina e têm manutenções registradas.",
+  "mostrar_km_revisoes": true,
+  "whatsapp": "85999990000",
+  "whatsapp_texto": "(85) 99999-0000",
+  "filial_exibida": { "id": 1, "nome": "Filial Centro" },
+  "filiais": [ { "id": 1, "nome": "Filial Centro" } ],
+  "publicada": true }
+```
+
+- `filial_exibida`: a gravada se ativa; senão a matriz (inativa ou nula). `filiais`: só as ativas.
+- `PATCH` aceita `etiqueta`, `titulo`, `texto_apoio`, `mostrar_km_revisoes`, `whatsapp` (com ou sem máscara; a API guarda os dígitos) e `filial_exibida` (id). 200 com o mesmo formato. Erros no campo: "Use até 40 caracteres." (etiqueta), "Use até 80 caracteres." (título), "Use até 200 caracteres." (texto de apoio), "Informe o WhatsApp com DDD e 9 dígitos.", "Escolha uma filial ativa.". Apagar o título ou o WhatsApp com a vitrine publicada: 409 `VEN-22` "Preencha o título e o WhatsApp da vitrine antes de publicar.".
+- `publicada` não muda pelo `PATCH`.
+
+### POST /api/vendas/vitrine/publicacao/
+
+`{"publicada": true}`. 200 com o bloco `vitrine` da faixa. Ligar sem título ou WhatsApp: 409 `VEN-22` "Preencha o título e o WhatsApp da vitrine antes de publicar.". Desligar mantém os "No site" e o destaque. O mesmo estado: 200 sem evento.
+
+### Saída de `a_venda` e mudança de plano
+
+- `veiculos.services.transicionar` publica `veiculos.saiu_da_venda(veiculo_id, para)`; `vendas.eventos.saiu_da_venda` desliga "No site" e destaque em nome do Sistema (`vitrine.saiu_do_site`). Na volta a `a_venda`, o veículo chega desligado.
+- Sem o Completo, nada é gravado: a vitrine fica fora do ar porque o recurso saiu, e tudo volta como estava com o Completo (`VEN-23`, CA-418-19).
+
 ## Na auditoria
 
 | Ação | Regra | `resumo` | `detalhe` |
@@ -452,6 +577,11 @@ Corpo: `{ "feita_em": "2028-10-15" }` (não depois de hoje, não antes de `quita
 | `meta_venda.definir`, `meta_venda.tirar` | VEN-09 | texto genérico | o valor de antes e o de depois (fase 1c) |
 | `venda.criar_da_quitacao` | VEN-11 | Criou a venda VEN-0001 da quitação | Quitação da LOC-2856 |
 | `venda.registrar_transferencia` | VEN-11 | Registrou a transferência no Detran da VEN-0001 | Feita em 13/11/2026 |
+| `vitrine.ligar`, `vitrine.desligar` | VEN-22 | Ligou a vitrine; Desligou a vitrine | (T-418) |
+| `vitrine.colocar_no_site`, `vitrine.tirar_do_site` | VEN-22 | Colocou PVE-1A07 no site; Tirou PVE-1A07 do site | "e tirou o destaque", quando era o destacado |
+| `vitrine.destacar` | VEN-22 | Destacou PVF-2B18 no lugar de PVE-1A07 (ou Destacou PVF-2B18) | "e colocou no site", quando ligou junto |
+| `vitrine.configurar` | VEN-22 | Mudou a configuração da vitrine | cada campo, antes e depois |
+| `vitrine.saiu_do_site` | VEN-22 | PVF-2B18 saiu do site | ator Sistema; o status novo do veículo |
 
 `interessado_nome` e `interessado_celular` vão mascarados (`CAMPOS_AUDITORIA`).
 
@@ -477,6 +607,10 @@ Testes: `tests/aceitacao/test_t502_fluxo_de_venda.py`, `tests/aceitacao/test_t50
 | `vendas.resumo` | fase 1c: `resumo(usuario, filiais, mes, onde)`, `vendidas_do_mes`, `funil`, `conversao`, `em_negociacao`, `meta`, `para_retornar`, `ticket`; lido pelo início do vendedor e pelo contador `propostas` (`relatorios`). |
 | `vendas.envio` | fase 1c: o PDF (`pdf_da_proposta`, `gravar_pdf`), o e-mail depois do commit (`agendar_envio`, tarefa `vendas_enviar_proposta`), o texto do envio e o link público (`gerar_link`, `consultar`). |
 | `vendas.metas` | fase 1c: `definir_metas(filial, mes, pedidas, por)`, `quadro(filial, mes)`, `soma(filiais, mes, vendedor_id)`. |
+| `vendas.eventos.saiu_da_venda` | assinante de `veiculos.saiu_da_venda` (T-418): `vitrine.tirar_da_vitrine_ao_sair`, em nome do Sistema. |
+| `vendas.vitrine` | T-418 (ADR 0044): `ligar_no_site`, `destacar`, `publicar`, `configurar`, `criar_selecao`, `link_do_veiculo`, `link_da_selecao`. |
+| `vendas.folheto` | T-418: o PDF de um ou de vários veículos à venda (`contratos.pdf.gerar`). |
+| `vendas.selectors.configuracao_vitrine()`, `filial_exibida()`, `veiculos_no_site()`, `contatos_da_vitrine(desde)` | T-418; lidos também pela T-483. |
 
 `financeiro` ganha `lancar_comissao(..., base_centavos=, pct=)`, `recalcular_comissao(origem, base_centavos=, valor_centavos=)` (só a `pendente`) e o tipo de conta `entrada`. `empresas.ConfiguracaoEmpresa` ganha `comissao_venda_pct` (3,00) e `juros_venda_mes_pct` (0,00).
 
