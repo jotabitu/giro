@@ -552,8 +552,8 @@ GIRO_PEPPER_HMAC = env_preenchida("GIRO_PEPPER_HMAC", PEPPER_DE_EXEMPLO)
 # que não existe (USR-05, T-047). Cada entrega acrescenta o seu. Fora por enquanto: `empresas`
 # (Configurações e Empresa e marca, sem tela até a T-154 e a T-173), `relatorios` (fase 2; o
 # painel do início responde sem ele), `manutencao` e `conciliacao` (fase 2). `vendas` entrou com a
-# lista da T-420 (VEN-11); propostas, veículos à venda e comissões ficam em `vendas_balcao`, fora
-# até a T-418 (`contas/navegacao.py`).
+# lista da T-420 (VEN-11) e traz a Vitrine (T-418, VEN-20); propostas e comissões ficam em
+# `vendas_balcao`, fora até terem tela (`contas/navegacao.py`).
 GIRO_MODULOS_ATIVOS = env.list(
     "GIRO_MODULOS_ATIVOS",
     default=[

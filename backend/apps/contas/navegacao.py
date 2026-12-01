@@ -24,10 +24,11 @@ ATIVIDADE_PADRAO = "ambos"
 
 Pode = dict[str, Any]
 
-# O app `vendas` entrou com a T-420 só com a lista e o detalhe (`/vendas`, VEN-11). Propostas,
-# veículos à venda e comissões são da venda de balcão (T-418) e ainda não têm tela: ficam neste
-# módulo à parte, fora de `GIRO_MODULOS_ATIVOS`, para o menu não levar a tela que não existe
-# (USR-05, T-047). A T-418 acrescenta `vendas_balcao` à lista.
+# O app `vendas` entrou com a T-420 com a lista e o detalhe (`/vendas`, VEN-11); a Vitrine
+# (`veiculos_a_venda`, `/vendas/vitrine`, VEN-20) entrou nele com a tela da T-418. Propostas e
+# comissões ainda não têm tela: ficam neste módulo à parte, fora de `GIRO_MODULOS_ATIVOS`, para o
+# menu não levar a tela que não existe (USR-05, T-047). Quem entregar essas telas acrescenta
+# `vendas_balcao` à lista.
 VENDAS_BALCAO = "vendas_balcao"
 
 
@@ -264,7 +265,7 @@ ITENS: dict[str, Item] = {
             lambda p: bool(p["vendas_criar"]),
             Recurso.VENDAS_COMISSOES,
             "vende",
-            VENDAS_BALCAO,
+            "vendas",
         ),
         Item(
             "minhas_comissoes",
