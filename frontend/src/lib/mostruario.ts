@@ -28,6 +28,16 @@ export function linkDosEscolhidos(escolhidos: CartaoDoMostruario[], todos: Carta
   return { permitido: false, motivo: motivos.size === 1 ? [...motivos][0]! : SEM_NENHUM_NO_SITE };
 }
 
+/**
+ * "Baixar PDF" da barra dos escolhidos (VEN-21). Sem escolhidos fica travado; acima do teto que a API manda
+ * (`pdf_de_varios`), trava com o motivo dela. O "Enviar link" não tem teto.
+ */
+export function pdfDosEscolhidos(n: number, teto: { maximo: number; motivo_acima: string } | undefined): { permitido: boolean; motivo: string | null } {
+  if (n === 0) return { permitido: false, motivo: null };
+  if (teto && n > teto.maximo) return { permitido: false, motivo: teto.motivo_acima };
+  return { permitido: true, motivo: null };
+}
+
 /** "34 de 40 caracteres." sob o campo (as telas de referência mostram a contagem). */
 export function contagemDeCaracteres(valor: string, limite: number): string {
   return `${valor.length} de ${limite} caracteres.`;

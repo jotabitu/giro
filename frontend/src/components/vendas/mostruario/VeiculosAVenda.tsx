@@ -7,7 +7,7 @@ import { vendas, type CartaoDoMostruario, type Mostruario } from "@/lib/api";
 import { copiarQuandoChegar } from "@/lib/area-de-transferencia";
 import { mensagemDoErro } from "@/lib/erros";
 import { useFilial } from "@/lib/filial-escolhida";
-import { baixarArquivo, linkDosEscolhidos, textoDosEscolhidos } from "@/lib/mostruario";
+import { baixarArquivo, linkDosEscolhidos, pdfDosEscolhidos, textoDosEscolhidos } from "@/lib/mostruario";
 import { useSessao } from "@/lib/sessao";
 import { CartaoDoMostruario as CartaoNaGrade } from "./CartaoDoMostruario";
 import { ConfigurarVitrine } from "./ConfigurarVitrine";
@@ -110,6 +110,7 @@ export function VeiculosAVenda() {
   // Na ordem do mostruário, que é a ordem do PDF e da página da seleção (VEN-21).
   const idsNaOrdem = cartoes.filter((c) => escolhidos.includes(c.id)).map((c) => c.id);
   const link = linkDosEscolhidos(escolhidosNaTela, cartoes);
+  const pdfDeVarios = pdfDosEscolhidos(escolhidos.length, m?.pdf_de_varios);
   const ocupado = noSite.isPending || destacar.isPending || publicar.isPending || pdf.isPending || selecao.isPending;
   const cartaoVisto = cartoes.find((c) => c.id === vendo) ?? null;
   const vitrine = m?.vitrine;
@@ -159,12 +160,13 @@ export function VeiculosAVenda() {
                 Enviar link
               </Button>
             )}
-            <Button compacto disabled={escolhidos.length === 0 || ocupado} onClick={() => pdf.mutate(idsNaOrdem)}>
+            <Button compacto disabled={!pdfDeVarios.permitido || ocupado} onClick={() => pdf.mutate(idsNaOrdem)}>
               Baixar PDF
             </Button>
           </div>
         </div>
         {link && !link.permitido && link.motivo && <p className="m-0 text-caption text-ink-muted">{link.motivo}</p>}
+        {pdfDeVarios.motivo && <p className="m-0 text-caption text-ink-muted">{pdfDeVarios.motivo}</p>}
 
         {aviso && (
           <div role="status" className="rounded-md bg-success-soft px-3.5 py-2.5 text-body text-success-ink [overflow-wrap:anywhere]">
