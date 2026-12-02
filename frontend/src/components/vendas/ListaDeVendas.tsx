@@ -15,6 +15,7 @@ import type { AoIrPagina } from "@/lib/paginacao";
 import { dataCompleta, dinheiro, dinheiroSemZeros, placa } from "@/lib/formatos";
 import { useSessao } from "@/lib/sessao";
 import { BotaoDoContrato } from "./AssinaturaDaVenda";
+import { AvisoDeAssumir, BotaoAssumir, useAssumirVenda } from "./AssumirVenda";
 import { codigoEVendedor, comMaiuscula, mesDoDia, mesPorExtenso, tomDaVenda, ultimoContato } from "@/lib/vendas";
 
 // Referência: docs/telas/html/Vendas-Desktop.dc.html e Vendas-Mobile.dc.html (T-503, VEN-08 a VEN-19; T-420, VEN-11).
@@ -61,7 +62,21 @@ function Abrir({ v, rotulo, quieto }: { v: Venda; rotulo: string; quieto?: boole
 }
 
 // `comprador_nome`: o cliente, ou o interessado sem cadastro (VEN-14); a API escolhe.
-const celulaCliente = (v: Venda) => <CelulaDupla principal={v.comprador_nome} secundaria={<span className="wl-mono">{codigoEVendedor(v)}</span>} />;
+// VEN-28: a venda do site mostra a origem e, quando difere do cadastro, o nome digitado (textos prontos da API).
+const celulaCliente = (v: Venda) => (
+  <CelulaDupla
+    principal={v.comprador_nome}
+    secundaria={
+      <>
+        <span className="wl-mono">{codigoEVendedor(v)}</span>
+        {v.nome_no_site && <span className="block">Nome no site: {v.nome_no_site}</span>}
+        {v.origem_site && <span className="block">Site · {v.origem_site.texto}</span>}
+      </>
+    }
+  />
+);
+
+type Assumir = ReturnType<typeof useAssumirVenda>;
 const celulaVeiculo = (v: Venda) => <CelulaDupla principal={<span className="font-normal">{v.veiculo.modelo}</span>} secundaria={placa(v.veiculo.placa)} />;
 const celulaValor = (v: Venda) => <CelulaDupla principal={<span className="font-semibold">{dinheiro(v.preco_final_centavos)}</span>} secundaria={v.forma_texto || (v.locacao ? v.origem_rotulo : null)} />;
 
@@ -81,13 +96,22 @@ const COLUNAS_PENDENTES: ColunaTabela<Venda>[] = [
   { chave: "abrir", titulo: "", celula: (v) => <Abrir v={v} rotulo="Ver venda" /> },
 ];
 
-const colunasAbertas = (agora: Date): ColunaTabela<Venda>[] => [
+const colunasAbertas = (agora: Date, assumir: Assumir): ColunaTabela<Venda>[] => [
   { chave: "cliente", titulo: "Cliente", celula: celulaCliente },
   { chave: "veiculo", titulo: "Veículo", celula: celulaVeiculo },
   { chave: "valor", titulo: "Valor", celula: celulaValor },
   { chave: "situacao", titulo: "Situação", celula: (v) => <Situacao v={v} /> },
   { chave: "contato", titulo: "Último contato", celula: (v) => <span className="text-ink-muted">{ultimoContato(v.ultimo_contato_em, agora)}</span> },
-  { chave: "abrir", titulo: "", celula: (v) => <Abrir v={v} rotulo="Ver proposta" quieto /> },
+  {
+    chave: "abrir",
+    titulo: "",
+    celula: (v) => (
+      <span className="flex items-center justify-end gap-1">
+        {v.acoes.assumir.permitido && <BotaoAssumir rotulo={`Assumir ${v.codigo}`} ocupado={assumir.ocupado} aoAssumir={() => assumir.assumir(v.id)} />}
+        <Abrir v={v} rotulo="Ver proposta" quieto />
+      </span>
+    ),
+  },
 ];
 
 const COLUNAS_VENDIDAS: ColunaTabela<Venda>[] = [
@@ -110,9 +134,10 @@ const COLUNAS_VENDIDAS: ColunaTabela<Venda>[] = [
 ];
 
 /** `transferencia`: no bloco das pendentes, o selo é o da transferência; nas outras listas, a situação da venda. */
-function CartaoDaVenda({ v, agora, comissao, transferencia }: { v: Venda; agora: Date; comissao?: boolean; transferencia?: boolean }) {
+function CartaoDaVenda({ v, agora, comissao, transferencia, assumir }: { v: Venda; agora: Date; comissao?: boolean; transferencia?: boolean; assumir?: Assumir }) {
   const href = v.locacao ? `/locacoes/${v.locacao.id}` : `/vendas/${v.id}`;
   return (
+    <div className="flex flex-col gap-2">
     <Link href={href} className="flex flex-col gap-2 rounded-lg bg-surface-sunken p-4 text-ink no-underline">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1.5">
@@ -121,6 +146,8 @@ function CartaoDaVenda({ v, agora, comissao, transferencia }: { v: Venda; agora:
             <div className="text-caption text-ink-muted">
               {v.veiculo.modelo} · <span className="wl-mono">{v.locacao ? `${v.codigo} · ${v.origem_rotulo}` : v.codigo}</span>
             </div>
+            {v.nome_no_site && <div className="text-caption text-ink-muted">Nome no site: {v.nome_no_site}</div>}
+            {v.origem_site && <div className="text-caption text-ink-muted">Site · {v.origem_site.texto}</div>}
           </div>
           <div>
             {transferencia && v.transferencia.pendente ? (
@@ -138,10 +165,12 @@ function CartaoDaVenda({ v, agora, comissao, transferencia }: { v: Venda; agora:
         </div>
       </div>
     </Link>
+    {assumir && v.acoes.assumir.permitido && <BotaoAssumir rotulo={`Assumir ${v.codigo}`} ocupado={assumir.ocupado} aoAssumir={() => assumir.assumir(v.id)} />}
+    </div>
   );
 }
 
-function Lista({ titulo, rotulo, colunas, consulta, vazio, agora, comissao, paginacao, cabeca }: { titulo: string; rotulo: string; colunas: ColunaTabela<Venda>[]; consulta: UseQueryResult<ListaDeVendasDaApi>; vazio: string; agora: Date; comissao?: boolean; paginacao?: { pagina: number; aoIr: AoIrPagina }; cabeca?: ReactNode }) {
+function Lista({ titulo, rotulo, colunas, consulta, vazio, agora, comissao, paginacao, cabeca, assumir }: { assumir?: Assumir; titulo: string; rotulo: string; colunas: ColunaTabela<Venda>[]; consulta: UseQueryResult<ListaDeVendasDaApi>; vazio: string; agora: Date; comissao?: boolean; paginacao?: { pagina: number; aoIr: AoIrPagina }; cabeca?: ReactNode }) {
   const d = consulta.data;
   // O número só aparece com a lista inteira na tela (sem próxima página): é a contagem do que está listado, não um total calculado.
   const n = d && !d.proximo && !d.anterior ? d.resultados.length : null;
@@ -172,7 +201,7 @@ function Lista({ titulo, rotulo, colunas, consulta, vazio, agora, comissao, pagi
           </div>
           <div className="flex flex-col gap-3 md:hidden">
             {d.resultados.map((v) => (
-              <CartaoDaVenda key={v.id} v={v} agora={agora} comissao={comissao} />
+              <CartaoDaVenda key={v.id} v={v} agora={agora} comissao={comissao} assumir={assumir} />
             ))}
           </div>
           {paginacao && (d.proximo || d.anterior) && <Paginacao texto={`Mostrando ${d.resultados.length}`} anterior={d.anterior} proximo={d.proximo} {...paginacao} />}
@@ -200,6 +229,7 @@ export function ListaDeVendas() {
   const pendentes = useQuery({ queryKey: ["vendas", "pendentes"], queryFn: () => vendas.listar({ transferencia_pendente: true }) });
   const abertas = useQuery({ queryKey: ["vendas", "abertas", aba, cursorAbertas], queryFn: () => vendas.listar({ ...filtro, cursor: cursorAbertas ?? undefined }), placeholderData: (a) => a });
   const vendidas = useQuery({ queryKey: ["vendas", "vendidas", mesDoDia(hoje), cursorVendidas], queryFn: () => vendas.listar({ aba: "vendidas", mes: mesDoDia(hoje), cursor: cursorVendidas ?? undefined }), placeholderData: (a) => a });
+  const assumir = useAssumirVenda();
   const pend = pendentes.data?.resultados ?? [];
   const irPara = (a: Aba) => {
     paginaAbertas.voltarAoInicio();
@@ -227,10 +257,13 @@ export function ListaDeVendas() {
         </p>
       )}
 
+      <AvisoDeAssumir erro={assumir.erro} />
+
       <Lista
         titulo={aba === "perdidas" ? "Perdidas" : "Propostas abertas"}
         rotulo="Propostas"
-        colunas={colunasAbertas(agora)}
+        assumir={assumir}
+        colunas={colunasAbertas(agora, assumir)}
         consulta={abertas}
         agora={agora}
         paginacao={{ pagina: paginaAbertas.pagina, aoIr: paginaAbertas.aoIr }}
