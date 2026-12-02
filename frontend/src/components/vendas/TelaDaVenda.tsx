@@ -13,6 +13,7 @@ import { celular, dinheiro, km, mascaraCelular, placa, soDigitos } from "@/lib/f
 import { centavosDoCampo } from "@/lib/precos-veiculo";
 import { atualizarVendas, campoDoPct, comPorcento, dataDaProposta, FORMAS, linhasDoResumo, linkDoWhatsApp, pctDoCampo, pctTexto, tomDaVenda } from "@/lib/vendas";
 import { AssinaturaDaVenda, DocumentosDaVenda, Painel, TransferenciaDaVenda } from "./AssinaturaDaVenda";
+import { AvisoDeAssumir, useAssumirVenda } from "./AssumirVenda";
 import { PerderVenda, RespostaDoCliente } from "./DialogosDaVenda";
 
 // Referência: docs/telas/html/Venda-Desktop.dc.html e Venda-Mobile.dc.html (T-503; VEN-01 a VEN-04, VEN-10, VEN-13 a VEN-19).
@@ -127,6 +128,7 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
   const cliente = useQueryClient();
   const blocos = useBlocoVisivel();
   const nova = !venda;
+  const assumir = useAssumirVenda();
   const editavel = nova || venda.acoes.editar;
   const quitacao = venda?.origem === "quitacao_locacao";
 
@@ -295,6 +297,24 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
               </>
             )}
             {erro("cliente_id") && <p className="m-0 text-caption text-critical-ink">{erro("cliente_id")}</p>}
+            {venda?.origem_site && (
+              <Valores
+                linhas={[
+                  ...(venda.nome_no_site ? [{ rotulo: "Nome no site", valor: venda.nome_no_site }] : []),
+                  { rotulo: "Origem", valor: `Site · ${venda.origem_site.texto}` },
+                  { rotulo: "Vendedor", valor: venda.vendedor?.nome ?? "Sem vendedor" },
+                ]}
+              />
+            )}
+            {/* VEN-28: a venda do site sem vendedor. A API manda `acoes.assumir.permitido`; no 409 a tela mostra a mensagem e recarrega. */}
+            <AvisoDeAssumir erro={assumir.erro} />
+            {venda?.acoes.assumir.permitido && (
+              <div>
+                <Button variante="solido" disabled={assumir.ocupado} onClick={() => assumir.assumir(venda.id)}>
+                  Assumir
+                </Button>
+              </div>
+            )}
           </Painel>
 
           {!quitacao && (
