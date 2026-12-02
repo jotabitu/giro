@@ -70,6 +70,21 @@ location ~ ^/api/(veiculos/leitura-crlv|clientes/leitura-cnh)/$ {
     proxy_pass http://$giro_backend;
 }
 
+# Vitrine pública (T-483, ADR 0045, item 9): API de leitura e formulário de contato. Mesmos
+# cabeçalhos de encaminhamento (um IP só). Vale em todos os hosts; a empresa sai do Host.
+location /api/publico/vitrine/ {
+    limit_req zone=giro_vitrine burst=60 nodelay;
+    proxy_read_timeout 60s;
+    proxy_pass http://$giro_backend;
+}
+
+# Páginas da vitrine, renderizadas no servidor do Next. O destino é o mesmo do `/`; a location
+# existe só para a zona de limite. Sem cache de proxy: o Next manda `no-store`.
+location /vitrine {
+    limit_req zone=giro_vitrine burst=60 nodelay;
+    proxy_pass http://$giro_frontend;
+}
+
 location /api/ {
     proxy_read_timeout 60s;
     proxy_pass http://$giro_backend;

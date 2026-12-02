@@ -15,6 +15,11 @@ limit_req_zone $binary_remote_addr zone=giro_webhook:10m rate=120r/m;
 # Leitura de PDF (ADR 0026): cada chamada abre um processo filho no Django. A aplicação limita
 # 30 por hora por usuário e 200 por hora por empresa; a borda só segura rajada por IP.
 limit_req_zone $binary_remote_addr zone=giro_leitura:10m rate=20r/m;
+# Vitrine pública (T-483, ADR 0045, item 9): páginas em /vitrine (Next) e API em
+# /api/publico/vitrine/ (Django). Sem login, aberta a qualquer visitante e a robôs de buscador;
+# a borda só segura rajada por IP (10 por segundo, 60 de folga). Os limites finos por IP e por
+# empresa são da aplicação (comum/limites.py).
+limit_req_zone $binary_remote_addr zone=giro_vitrine:10m rate=10r/s;
 limit_req_status 429;
 
 # T-506: formato dos acessos lido pelo painel de monitoramento da VPS (rota, status, tempo,
