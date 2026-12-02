@@ -88,6 +88,10 @@ LIMITE_DO_NOME = 80
 # Categorias Unicode recusadas no nome (segurança, S3 de 01 dez 2026): controle (NUL, quebra de
 # linha), formato (inversão de direção, largura zero) e separadores de linha e de parágrafo.
 CATEGORIAS_FORA_DO_NOME = frozenset({"Cc", "Cf", "Zl", "Zp"})
+# Além das letras (e das marcas de acento, categoria M): espaço, apóstrofo (o reto e o tipográfico
+# dos teclados de celular), hífen e ponto (`VEN-27`, ponto T-483 seg · 5).
+SINAIS_DO_NOME = frozenset(" '’-.")
+PONTO_NO_MEIO = re.compile(r"\.(?! |$)")
 # O alfabeto dos códigos públicos (`ALFABETO_DO_CODIGO` está contido nele). Fora dele, o código
 # vira um valor que nunca existe e segue as mesmas consultas (segurança, S2 de 01 dez 2026).
 CODIGO_PUBLICO = re.compile(r"[a-z0-9]{1,20}")
@@ -641,13 +645,21 @@ def whatsapp_valido(texto: Any) -> str | None:
 
 def nome_limpo(bruto: Any) -> str | None:
     """O nome em NFC, com os espaços repetidos juntados, ou `None` (recusa "Digite seu nome.")
-    vazio, acima de 80 ou com caractere de controle, de formato ou separador de linha: o nome
-    vai ao título do aviso no sino de toda a equipe (segurança, S3 de 01 dez 2026)."""
+    vazio, acima de 80, com caractere de controle, de formato ou separador de linha (segurança,
+    S3 de 01 dez 2026) ou com algo além de letras de qualquer alfabeto (com ou sem acento),
+    espaço, apóstrofo, hífen e ponto (`VEN-27`, ponto T-483 seg · 5): nada de número, arroba,
+    barra ou link, que levariam um telefone ou um endereço para a equipe."""
     nome = unicodedata.normalize("NFC", str(bruto or ""))
     if any(unicodedata.category(c) in CATEGORIAS_FORA_DO_NOME for c in nome):
         return None
     nome = " ".join(nome.split())
     if not nome or len(nome) > LIMITE_DO_NOME:
+        return None
+    if not all(c in SINAIS_DO_NOME or unicodedata.category(c)[0] in "LM" for c in nome):
+        return None
+    # O ponto é o da abreviação ("J. Pereira"): fecha a palavra, e "www.exemplo.com" não passa
+    # (CA-483-18b).
+    if PONTO_NO_MEIO.search(nome):
         return None
     return nome
 

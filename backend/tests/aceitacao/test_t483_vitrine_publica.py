@@ -45,7 +45,7 @@ from seed.ator import como
 from .conftest import cliente as cliente_http
 from .test_t019_seed_completo import HOST, _api, seed  # noqa: F401 - fixture
 from .test_t127_seed import _seed_do_modulo, semeado  # noqa: F401 - fixtures
-from .test_t418_vitrine import _foto, _no_plano, _suporte, _usuario, _veiculo
+from .test_t418_vitrine import _foto, _no_plano, _suporte, _texto, _usuario, _veiculo
 
 BASE = "/api/publico/vitrine/"
 CABECALHO = f"{BASE}cabecalho/"
@@ -680,10 +680,7 @@ def test_ven_28_contato_vira_interessado(site, relogio, django_capture_on_commit
         "Mariana Costa",
         "Rodrigo Pinheiro",
     ]
-    assert {a.titulo for a in avisos} == {
-        "Novo contato pelo site: Carla Souza quer o Honda Biz 125 (PVE-1A07). "
-        "WhatsApp (85) 98888-1234."
-    }
+    assert {a.titulo for a in avisos} == {"Novo contato pelo site: Honda Biz 125 (PVE-1A07)."}
     assert {a.link for a in avisos} == {f"/vendas/{venda.pk}"}
     evento = EventoAuditoria.objects.get(acao="venda.criar_pelo_site")
     assert evento.ator_tipo == "sistema"
@@ -963,3 +960,231 @@ def test_ven_24_cabecalho_tem_limite_proprio(site, monkeypatch):
     assert _get(CABECALHO).status_code == 200
     assert _get(CABECALHO).status_code == 200
     assert _get(CABECALHO).status_code == 429
+
+
+# --- Decisões do dono sobre a revisão de segurança (01 dez 2026, #736) ---
+
+
+@pytest.mark.parametrize(
+    "nome", ["Carla Souza", "D'Ávila", "Ana-Maria", "J. Pereira", "Zoë Müller"]
+)
+def test_ven_27_nome_so_com_letras_aceitos(site, nome):
+    """CA-483-18b: letras de qualquer alfabeto, espaço, apóstrofo, hífen e ponto."""
+    assert _enviar(_contato(nome=nome)).status_code == 201
+    (venda,) = _do_site()
+    assert venda.nome_no_site == nome
+
+
+@pytest.mark.parametrize(
+    "nome",
+    [
+        "Carla 2",
+        "Ligue (11) 90000-0000",
+        "carla@exemplo.com",
+        "www.exemplo.com",
+        "Carla/Souza",
+    ],
+)
+def test_ven_27_nome_so_com_letras_recusados(site, nome):
+    """CA-483-18b: número, arroba, barra, parêntese e link são "Digite seu nome."."""
+    resposta = _enviar(_contato(nome=nome))
+    assert (resposta.status_code, resposta.json()["campos"]) == (
+        400,
+        {"nome": ["Digite seu nome."]},
+    )
+    assert not _do_site()
+
+
+def test_ven_28_aviso_sem_nome_nem_whatsapp(site, django_capture_on_commit_callbacks):
+    """CA-483-19 (ponto T-483 seg · 3): o aviso não leva o nome nem o WhatsApp do visitante."""
+    assert _enviar(_contato(), django_capture_on_commit_callbacks).status_code == 201
+    titulos = set(Notificacao.objects.filter(tipo="contato_site").values_list("titulo", flat=True))
+    assert titulos == {"Novo contato pelo site: Honda Biz 125 (PVE-1A07)."}
+
+
+def test_ven_28_perder_sem_assumir(site):
+    """CA-483-20b (ponto T-483 seg · 4): o vendedor assume antes de marcar como perdida; o gerente
+    marca sem assumir, e a venda fica perdida sem vendedor."""
+    assert _enviar(_contato()).status_code == 201
+    assert _enviar(_contato(veiculo=FAN)).status_code == 201
+    biz, fan = _do_site()
+    bruna, rodrigo = _api(site, "Bruna"), _api(site, "Rodrigo")
+    assert bruna.get(f"/api/vendas/{biz.pk}/").json()["acoes"]["perder"] is False
+    recusada = bruna.post(f"/api/vendas/{biz.pk}/perder/", {"motivo": "Desistiu"}, format="json")
+    assert recusada.status_code == 403
+    assert recusada.json()["codigo"] == "VEN-28"
+    assert recusada.json()["mensagem"] == "Assuma a venda antes de marcar como perdida."
+    biz.refresh_from_db()
+    assert (biz.status, biz.vendedor_id) == ("interessado", None)
+    assert bruna.post(f"/api/vendas/{biz.pk}/assumir/").status_code == 200
+    assert bruna.get(f"/api/vendas/{biz.pk}/").json()["acoes"]["perder"] is True
+    perdida = bruna.post(f"/api/vendas/{biz.pk}/perder/", {"motivo": "Desistiu"}, format="json")
+    assert perdida.status_code == 200, perdida.json()
+
+    assert rodrigo.get(f"/api/vendas/{fan.pk}/").json()["acoes"]["perder"] is True
+    pelo_gerente = rodrigo.post(
+        f"/api/vendas/{fan.pk}/perder/", {"motivo": "Não atende"}, format="json"
+    )
+    assert pelo_gerente.status_code == 200, pelo_gerente.json()
+    fan.refresh_from_db()
+    assert (fan.status, fan.vendedor_id) == ("perdida", None)
+    evento = EventoAuditoria.objects.filter(objeto_id=fan.pk, acao="venda.perder").get()
+    assert evento.ator_nome == "Rodrigo Pinheiro"
+
+
+def _vendas_da_carla(site: Any) -> tuple[Venda, Venda, Venda]:
+    """As duas vendas do site da Carla (PVE-1A07 em `interessado`, PVF-2B18 já `perdida`) e a do
+    interessado rápido do balcão com o mesmo celular (CA-483-20c)."""
+    assert _enviar(_contato()).status_code == 201
+    assert _enviar(_contato(veiculo=FAN)).status_code == 201
+    biz, fan = _do_site()
+    with como(_usuario("Rodrigo")):
+        vendas_services.perder(fan, "Comprou em outra loja", _usuario("Rodrigo"))
+    balcao = _api(site, "Bruna").post(
+        "/api/vendas/",
+        {
+            "veiculo_id": _veiculo("PVE-1A07").pk,
+            "acao": "interessado",
+            "interessado": {"nome": "Carla S.", "celular": "85988881234"},
+        },
+        format="json",
+    )
+    assert balcao.status_code == 201, balcao.json()
+    return biz, fan, Venda.objects.get(pk=balcao.json()["id"])
+
+
+def test_ven_28_apagar_dados_do_interessado(site):
+    """CA-483-20c (pontos T-483 seg · 1 e 2): o administrador apaga o nome e o celular de todas
+    as vendas sem cadastro com aquele celular; a em andamento vai para perdida."""
+    biz, fan, balcao = _vendas_da_carla(site)
+    mariana = _api(site, "Mariana")
+    acao = mariana.get(f"/api/vendas/{biz.pk}/").json()["acoes"]["apagar_dados_interessado"]
+    assert acao["permitido"] is True and acao["motivo"] is None
+    assert acao["janela"] == {
+        "titulo": "Apagar dados do interessado",
+        "texto": "O nome e o celular de Carla Souza saem destas vendas, sem volta:",
+        "vendas": [
+            {"id": biz.pk, "codigo": biz.codigo, "veiculo": "Honda Biz 125"},
+            {"id": fan.pk, "codigo": fan.codigo, "veiculo": "Honda CG 160 Fan"},
+            {"id": balcao.pk, "codigo": balcao.codigo, "veiculo": "Honda Biz 125"},
+        ],
+        "em_andamento": "A venda em andamento vai para perdida.",
+        "aviso": "Use só quando a pessoa pedir.",
+    }
+    na_lista = mariana.get("/api/vendas/").json()["resultados"]
+    item = next(v for v in na_lista if v["id"] == biz.pk)
+    assert item["acoes"]["apagar_dados_interessado"]["janela"] is None
+    rota = f"/api/vendas/{biz.pk}/apagar-dados-interessado/"
+    sem_motivo = mariana.post(rota, {"motivo": " "}, format="json")
+    assert sem_motivo.status_code == 400
+    assert sem_motivo.json()["campos"] == {"motivo": ["Informe o motivo."]}
+
+    feito = mariana.post(rota, {"motivo": "Pedido por telefone em 08 out"}, format="json")
+    assert feito.status_code == 200, feito.json()
+    assert feito.json()["mensagem"] == "Dados do interessado apagados em 3 vendas."
+    assert feito.json()["venda"]["acoes"]["apagar_dados_interessado"]["permitido"] is False
+    for venda in (biz, fan, balcao):
+        venda.refresh_from_db()
+        assert (venda.interessado_nome, venda.interessado_celular, venda.nome_no_site) == (
+            "Interessado anonimizado",
+            "",
+            "",
+        )
+    assert (biz.status, biz.motivo_perda) == ("perdida", "Dados apagados a pedido do titular")
+    assert (balcao.status, balcao.motivo_perda) == (
+        "perdida",
+        "Dados apagados a pedido do titular",
+    )
+    assert (fan.status, fan.motivo_perda) == ("perdida", "Comprou em outra loja")
+    assert biz.contato_site_em is not None and biz.veiculo.placa == "PVE1A07"
+    eventos = EventoAuditoria.objects.filter(acao="venda.anonimizar_interessado")
+    assert sorted(e.objeto_id or 0 for e in eventos) == sorted([biz.pk, fan.pk, balcao.pk])
+    for evento in eventos:
+        assert (evento.ator_nome, evento.motivo, evento.regra) == (
+            "Mariana Costa",
+            "Pedido por telefone em 08 out",
+            "AUD-06",
+        )
+        assert evento.ip
+        texto = json.dumps([evento.antes, evento.depois], ensure_ascii=False)
+        assert "Carla" not in texto and "98888" not in texto
+        assert evento.depois == {"nome": {"alterado": True}, "celular": {"alterado": True}}
+    assert EventoAuditoria.objects.filter(
+        acao="venda.perder", objeto_id=biz.pk, motivo="Dados apagados a pedido do titular"
+    ).exists()
+    resumo, detalhe = _texto("venda.anonimizar_interessado")
+    assert resumo == f"Apagou os dados do interessado da {balcao.codigo}"
+    assert detalhe == "Pedido por telefone em 08 out"
+
+    de_novo = mariana.post(rota, {"motivo": "Outra tela aberta"}, format="json")
+    assert de_novo.status_code == 409
+    assert (de_novo.json()["codigo"], de_novo.json()["mensagem"]) == (
+        "VEN-28",
+        "Os dados deste interessado já foram apagados.",
+    )
+
+
+def test_ven_28_apagar_dados_so_o_administrador(site):
+    """CA-483-20c: vendedor e gerente recebem 403; o suporte, 403 com o texto da regra; a venda
+    com cadastro não tem a ação."""
+    biz, _, _ = _vendas_da_carla(site)
+    rota = f"/api/vendas/{biz.pk}/apagar-dados-interessado/"
+    for nome in ("Bruna", "Rodrigo"):
+        api = _api(site, nome)
+        assert api.get(f"/api/vendas/{biz.pk}/").json()["acoes"]["apagar_dados_interessado"] == {
+            "permitido": False,
+            "motivo": None,
+            "janela": None,
+        }
+        assert api.post(rota, {"motivo": "Pedido"}, format="json").status_code == 403
+    suporte = _suporte().post(rota, {"motivo": "Pedido"}, format="json")
+    assert suporte.status_code == 403
+    assert suporte.json()["mensagem"] == "No modo suporte você não apaga dados do interessado."
+    lucas = Cliente.objects.get(nome="Lucas Ferreira")
+    assert _enviar(_contato(nome="Lucas F.", whatsapp=lucas.celular)).status_code == 201
+    do_lucas = Venda.objects.get(cliente=lucas, contato_site_em__isnull=False)
+    acao = _api(site, "Mariana").get(f"/api/vendas/{do_lucas.pk}/").json()["acoes"]
+    assert acao["apagar_dados_interessado"]["permitido"] is False
+    biz.refresh_from_db()
+    assert biz.interessado_nome == "Carla Souza"
+
+
+def test_aud_06_anonimizar_apaga_o_nome_no_site(site, django_capture_on_commit_callbacks):
+    """CA-483-20c (ponto T-483 seg · 2): a anonimização do cliente apaga o "Nome no site" das
+    vendas dele."""
+    from django_tenants.utils import schema_context
+
+    from apps.clientes import services as clientes_services
+    from apps.clientes import titular
+    from apps.contas.models import Usuario
+
+    with como(_usuario("Mariana")):
+        paula = clientes_services.cadastrar(
+            {
+                "tipo": "pf",
+                "nome": "Paula Souza",
+                "documento": "52998224725",
+                "celular": "85977770011",
+                "email": "paula@exemplo.test",
+            }
+        )
+    assert _enviar(_contato(nome="Paula S.", whatsapp="85977770011")).status_code == 201
+    venda = Venda.objects.get(cliente=paula)
+    assert venda.nome_no_site == "Paula S."
+    with como(_usuario("Rodrigo")):
+        vendas_services.perder(venda, "Desistiu", _usuario("Rodrigo"))
+    with schema_context("public"):
+        dono = Usuario.objects.create_user(
+            "dono-483@giro.test",
+            "senha-longa-2026",
+            nome="Ana Dono",
+            funcao_plataforma="dono",
+            status="ativo",
+        )
+    empresa = Empresa.objects.get(subdominio="motorapida")
+    pedido = titular.Pedido(dono=dono, motivo="Chamado 4801: pedido da titular")
+    with django_capture_on_commit_callbacks(execute=True):
+        titular.anonimizar(empresa, paula.pk, pedido, "Paula Souza")
+    connection.set_tenant(empresa)
+    venda.refresh_from_db()
+    assert venda.nome_no_site == ""

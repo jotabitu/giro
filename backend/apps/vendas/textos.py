@@ -171,6 +171,11 @@ def trocar_vendedor(evento: Any, _: dict[str, Any]) -> Texto:
     return Texto(f"Trocou o vendedor {_da(evento)}", detalhe)
 
 
+def anonimizar_interessado(evento: Any, _: dict[str, Any]) -> Texto:
+    """ "Apagou os dados do interessado da VEN-0005", com o motivo (`VEN-28`, `AUD-06`)."""
+    return Texto(f"Apagou os dados do interessado {_da(evento)}", evento.motivo or "")
+
+
 DO_FLUXO: dict[str, Callable[[Any, dict[str, Any]], Texto]] = {
     "venda.criar": criar,
     "venda.editar": editar,
@@ -192,6 +197,7 @@ DO_FLUXO: dict[str, Callable[[Any, dict[str, Any]], Texto]] = {
     "venda.criar_pelo_site": criar_pelo_site,
     "venda.assumir": assumir,
     "venda.trocar_vendedor": trocar_vendedor,
+    "venda.anonimizar_interessado": anonimizar_interessado,
 }
 
 

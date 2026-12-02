@@ -250,6 +250,43 @@ def _assumir(venda: Venda, usuario: Any) -> dict[str, Any]:
     return {"permitido": services.pode_assumir(venda, usuario), "motivo": None}
 
 
+TITULO_APAGAR_DADOS = "Apagar dados do interessado"
+EM_ANDAMENTO_VAI_PARA_PERDIDA = "A venda em andamento vai para perdida."
+USE_SO_A_PEDIDO = "Use só quando a pessoa pedir."
+
+
+def _apagar_dados(venda: Venda, usuario: Any, *, com_janela: bool = False) -> dict[str, Any]:
+    """ "Apagar dados do interessado" (`VEN-28`, `AUD-06`): só o administrador, na venda sem
+    cadastro com o celular guardado. No detalhe, com o botão, a `janela` da confirmação: o nome,
+    as vendas sem cadastro com o mesmo celular (todas as filiais) e a frase da venda em andamento
+    (sem nenhuma em andamento, `null`). Na lista, a `janela` vem `null`."""
+    permitido = services.pode_apagar_dados_interessado(venda, usuario)
+    janela = None
+    if permitido and com_janela:
+        vendas = services.vendas_do_interessado(venda.interessado_celular)
+        janela = {
+            "titulo": TITULO_APAGAR_DADOS,
+            "texto": (
+                f"O nome e o celular de {venda.interessado_nome} saem destas vendas, sem volta:"
+            ),
+            "vendas": [
+                {
+                    "id": v.pk,
+                    "codigo": v.codigo,
+                    "veiculo": f"{v.veiculo.marca} {v.veiculo.modelo}".strip(),
+                }
+                for v in vendas
+            ],
+            "em_andamento": (
+                EM_ANDAMENTO_VAI_PARA_PERDIDA
+                if any(v.status in EM_ANDAMENTO for v in vendas)
+                else None
+            ),
+            "aviso": USE_SO_A_PEDIDO,
+        }
+    return {"permitido": permitido, "motivo": None, "janela": janela}
+
+
 def _acoes(venda: Venda, usuario: Any) -> dict[str, Any]:
     mexe = services.pode_mexer(venda, usuario)
     edita = mexe and venda.contrato_id is None and venda.status in EDITAVEIS
@@ -274,6 +311,7 @@ def _acoes(venda: Venda, usuario: Any) -> dict[str, Any]:
         ),
         "reenviar_contrato": na_assinatura and venda.contrato_id is not None,
         "assumir": _assumir(venda, usuario),
+        "apagar_dados_interessado": _apagar_dados(venda, usuario),
     }
 
 
@@ -494,8 +532,10 @@ def detalhe(venda: Venda, usuario: Any) -> dict[str, Any]:
     """A venda inteira: o item da lista, o `calculo`, a `aprovacao` e, da fase 1b, o
     `contrato`, a `conta_entrada`, os `documentos` e os textos da etapa (ADR 0042, item 14)."""
     comissao = comissoes([venda]).get(venda.pk)
+    item = representacao(venda, usuario, comissao)
+    item["acoes"]["apagar_dados_interessado"] = _apagar_dados(venda, usuario, com_janela=True)
     return {
-        **representacao(venda, usuario, comissao),
+        **item,
         "calculo": _calculo(venda),
         "aprovacao": _aprovacao(venda),
         "contrato": _contrato(venda, usuario),
