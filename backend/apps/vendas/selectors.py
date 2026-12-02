@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from django.db.models import Count, QuerySet, Sum
+from django.db.models import Count, Q, QuerySet, Sum
 
 from apps.clientes import selectors as clientes_selectors
 from apps.clientes.models import StatusCliente
@@ -25,9 +25,10 @@ from apps.financeiro.models import (
 from apps.plataforma.models import Recurso
 from comum import relogio
 from comum.classificacao import mascarar_email, mascarar_nome, mascarar_telefone
+from comum.conexao import conexao
 from comum.dinheiro import formatar_reais
 from comum.documentos import placa_com_hifen
-from comum.empresa import tem_recurso
+from comum.empresa import STATUS_OPERANDO, tem_recurso
 from comum.permissoes import PERFIS_QUE_VEEM_TODAS, filiais_permitidas
 
 from . import calculo, resumo, services
@@ -55,12 +56,16 @@ def base() -> QuerySet[Venda]:
 
 
 def visiveis(usuario: Any) -> QuerySet[Venda]:
-    """As vendas das filiais da pessoa; o vendedor vê só as dele (`USR-08`); o vistoriador,
+    """As vendas das filiais da pessoa; o vendedor vê só as dele (`USR-08`) e as do site sem
+    vendedor (`VEN-28`); o vistoriador,
     nenhuma (a rota responde 403 antes)."""
     perfil = getattr(usuario, "perfil", "")
     qs = base().filter(filial_id__in=filiais_permitidas(usuario))
     if perfil == "vendedor":
-        qs = qs.filter(vendedor_id=usuario.pk)
+        # VEN-28 (ADR 0045, item 12): e as do site ainda sem vendedor, da filial dele.
+        qs = qs.filter(
+            Q(vendedor_id=usuario.pk) | Q(vendedor__isnull=True, contato_site_em__isnull=False)
+        )
     elif perfil not in (*PERFIS_QUE_VEEM_TODAS, "gerente"):
         qs = qs.none()
     return qs
@@ -223,7 +228,29 @@ def _aprovacao(venda: Venda) -> dict[str, Any] | None:
     }
 
 
-def _acoes(venda: Venda, usuario: Any) -> dict[str, bool]:
+def _origem_site(venda: Venda) -> dict[str, str] | None:
+    """ "Contato pelo site em 07 out, 10:15" (`VEN-28`), no fuso da filial."""
+    if venda.contato_site_em is None:
+        return None
+    return {"texto": f"Contato pelo site em {_dia_e_hora(venda.contato_site_em, venda)}"}
+
+
+def _nome_no_site(venda: Venda, usuario: Any) -> str | None:
+    """ "Nome no site: Carla S." só quando há cadastro com outro nome (`VEN-28`). O suporte vê
+    mascarado (`AUD-09`)."""
+    nome = venda.nome_no_site
+    if not nome or venda.cliente is None or nome == venda.cliente.nome:
+        return None
+    return mascarar_nome(nome) if _suporte(usuario) else nome
+
+
+def _assumir(venda: Venda, usuario: Any) -> dict[str, Any]:
+    """ "Assumir" (`VEN-28`): a venda do site ainda sem vendedor, para quem vende na filial dela.
+    Sem motivo quando não aparece: a tela só mostra o botão com `permitido`."""
+    return {"permitido": services.pode_assumir(venda, usuario), "motivo": None}
+
+
+def _acoes(venda: Venda, usuario: Any) -> dict[str, Any]:
     mexe = services.pode_mexer(venda, usuario)
     edita = mexe and venda.contrato_id is None and venda.status in EDITAVEIS
     na_assinatura = mexe and venda.status in services.NA_ASSINATURA
@@ -246,6 +273,7 @@ def _acoes(venda: Venda, usuario: Any) -> dict[str, bool]:
             and contratos_selectors.pode_copiar_link(_contrato_vigente(venda))
         ),
         "reenviar_contrato": na_assinatura and venda.contrato_id is not None,
+        "assumir": _assumir(venda, usuario),
     }
 
 
@@ -456,6 +484,8 @@ def representacao(
         "comissao_centavos": comissao_centavos,
         "transferencia": _transferencia(venda),
         "contrato_pdf_disponivel": _pdf_disponivel(venda, com_pdf),
+        "origem_site": _origem_site(venda),
+        "nome_no_site": _nome_no_site(venda, usuario),
         "acoes": _acoes(venda, usuario),
     }
 
@@ -603,14 +633,27 @@ def filial_exibida(configuracao: ConfiguracaoVitrine | None = None) -> Filial | 
     return matriz
 
 
-def vitrine_no_ar(configuracao: ConfiguracaoVitrine | None = None) -> bool:
-    """O estado efetivo: `publicada` e o recurso `vitrine` no plano (ADR 0044, item 3). Nada é
-    gravado na mudança de plano (`VEN-23`)."""
-    if not tem_recurso(RECURSO_VITRINE):
-        return False
+def empresa_operando() -> bool:
+    """A empresa do schema num estado que opera: `em_teste`, `ativa` ou `inadimplente` (ponto
+    T-483 · 1). Sem empresa (testes de unidade no schema de teste), opera."""
+    status = getattr(conexao().tenant, "status", None)
+    return status is None or status in STATUS_OPERANDO
+
+
+def vitrine_aberta(configuracao: ConfiguracaoVitrine | None = None) -> bool:
+    """O site abre (`VEN-24`, "Quando abre"; ADR 0045, item 3): o recurso `vitrine` no plano, a
+    empresa num estado que opera e "Site publicado" ligado. Lê a configuração sem criar a linha:
+    sem linha, fechada. Usada pelas rotas públicas, pela faixa do mostruário e pelo formulário."""
     if configuracao is None:
-        return ConfiguracaoVitrine.objects.filter(pk=1, publicada=True).exists()
-    return configuracao.publicada
+        configuracao = ConfiguracaoVitrine.objects.filter(pk=1).first()
+    publicada = configuracao is not None and configuracao.publicada
+    return tem_recurso(RECURSO_VITRINE) and empresa_operando() and publicada
+
+
+def vitrine_no_ar(configuracao: ConfiguracaoVitrine | None = None) -> bool:
+    """O estado efetivo da ADR 0044 (item 3), que passa a incluir o status da empresa (ADR 0045,
+    item 3): o mesmo que `vitrine_aberta`. Nada é gravado na mudança de plano (`VEN-23`)."""
+    return vitrine_aberta(configuracao)
 
 
 def veiculos_no_site() -> QuerySet[Any]:
@@ -623,6 +666,7 @@ def veiculos_no_site() -> QuerySet[Any]:
 
 
 def contatos_da_vitrine(desde: datetime) -> int:
-    """Contatos recebidos pelo formulário da vitrine desde `desde` (`VEN-22`, ponto T-418 · 9).
-    O interessado pela vitrine nasce na T-483; até lá, 0."""
-    return 0
+    """Contatos recebidos pelo formulário da vitrine desde `desde` (`VEN-22`, ponto T-418 · 9):
+    as vendas criadas por ele (`contato_site_em`, T-483). O repetido e o toque no WhatsApp não
+    criam venda e não contam (`VEN-28`)."""
+    return Venda.objects.filter(contato_site_em__gte=desde).count()

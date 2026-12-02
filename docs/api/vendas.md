@@ -619,6 +619,11 @@ Testes: `tests/aceitacao/test_t502_fluxo_de_venda.py`, `tests/aceitacao/test_t50
 | `vendas.vitrine` | T-418 (ADR 0044): `ligar_no_site`, `destacar`, `publicar`, `configurar`, `criar_selecao`, `link_do_veiculo`, `link_da_selecao`. |
 | `vendas.folheto` | T-418: o PDF de um ou de vários veículos à venda (`contratos.pdf.gerar`). |
 | `vendas.selectors.configuracao_vitrine()`, `filial_exibida()`, `veiculos_no_site()`, `contatos_da_vitrine(desde)` | T-418; lidos também pela T-483. |
+| `vendas.selectors.vitrine_aberta(configuracao=None)` | T-483 (ADR 0045, item 3): o recurso `vitrine`, a empresa num estado que opera e "Site publicado"; `vitrine_no_ar` passa a ser o mesmo. `contatos_da_vitrine` conta as vendas com `contato_site_em`. |
+| `vendas.vitrine_publica` | T-483: o site público (`docs/api/vitrine.md`): resolvedores com consultas fixas, montagem das páginas, `url_da_foto`, `receber_contato` e `recusar_apagar_ultima_foto` (assinante de `veiculos.foto_apagada`, 409 `VEN-25`). |
+| `vendas.services.criar_interessado_do_site`, `assumir`, `trocar_vendedor`, `pode_assumir` | T-483 (`VEN-28`): a venda do formulário, "Assumir" (409 `VEN-28` "Esta venda já foi assumida por <nome>."), a troca do vendedor e o "agir sem assumir" nas ações que editam. |
+
+T-483 (ADR 0045, itens 9 a 12): a venda ganha `contato_site_em` e `nome_no_site` (migration `vendas` 0005); a lista e o detalhe, `origem_site` (`{"texto": "Contato pelo site em 07 out, 10:15"}` ou nulo), `nome_no_site` (só quando difere do cadastro) e `acoes.assumir` (`{permitido, motivo}`). O vendedor vê também as vendas do site sem vendedor da filial dele. Rotas novas: `POST /api/vendas/{id}/assumir/` (administrador, gerente, vendedor; o suporte recebe 403 `PLT-07` "No modo suporte você não assume a venda.") e `PATCH /api/vendas/{id}/vendedor/` com `{"vendedor_id"}` (gerente e administrador; pessoa ativa que vende na filial, senão 400 no campo; a comissão `pendente` passa ao vendedor novo). Na auditoria: `venda.criar_pelo_site` (Sistema), `venda.assumir` e `venda.trocar_vendedor`.
 
 `financeiro` ganha `lancar_comissao(..., base_centavos=, pct=)`, `recalcular_comissao(origem, base_centavos=, valor_centavos=)` (só a `pendente`) e o tipo de conta `entrada`. `empresas.ConfiguracaoEmpresa` ganha `comissao_venda_pct` (3,00) e `juros_venda_mes_pct` (0,00).
 

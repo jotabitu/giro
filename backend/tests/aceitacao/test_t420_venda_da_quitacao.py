@@ -301,7 +301,10 @@ def test_ven_11_lista_de_vendas(cenario, quitada):  # noqa: F811
     assert venda["veiculo"]["placa"] == "SAK1D39"
     # T-502: as ações do fluxo de balcão ficam todas falsas na venda da quitação.
     assert venda["acoes"]["registrar_transferencia"] is True
-    assert not any(v for k, v in venda["acoes"].items() if k != "registrar_transferencia")
+    assert venda["acoes"]["assumir"]["permitido"] is False
+    assert not any(
+        v for k, v in venda["acoes"].items() if k not in ("registrar_transferencia", "assumir")
+    )
     detalhe = cenario.moto.api("Bruna").get(f"{VENDAS}{venda['id']}/")
     assert detalhe.status_code == 200
     assert detalhe.json()["acoes"]["registrar_transferencia"] is False

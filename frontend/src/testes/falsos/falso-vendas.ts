@@ -32,6 +32,8 @@ export const VENDA_DA_QUITACAO: Venda = {
   vendida_em: "2028-10-10T13:20:00Z",
   transferencia: { feita_em: null, registrada_por: null, pendente: true },
   contrato_pdf_disponivel: false,
+  origem_site: null,
+  nome_no_site: null,
   acoes: {
     editar: false,
     enviar: false,
@@ -44,6 +46,7 @@ export const VENDA_DA_QUITACAO: Venda = {
     cancelar_assinatura: false,
     copiar_link_contrato: false,
     reenviar_contrato: false,
+    assumir: { permitido: false, motivo: null },
   },
 };
 

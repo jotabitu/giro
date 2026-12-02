@@ -837,6 +837,24 @@ class FotoVeiculo(ModeloBase, ModeloAtivavel):
     apagada_por = models.ForeignKey(
         "contas.Usuario", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
+    # Variantes reduzidas e recodificadas do zero para a vitrine pública (ADR 0045, item 8):
+    # `cartao` 640 px e `grande` 1600 px no lado maior, JPEG sem metadado nenhum. Geradas pela
+    # tarefa `gerar_variantes_da_foto`; o original não muda.
+    variante_cartao = models.FileField(
+        storage=arquivos.armazenamento_privado,
+        upload_to=arquivos.caminho_privado,
+        max_length=200,
+        null=True,
+        blank=True,
+    )
+    variante_grande = models.FileField(
+        storage=arquivos.armazenamento_privado,
+        upload_to=arquivos.caminho_privado,
+        max_length=200,
+        null=True,
+        blank=True,
+    )
+    variantes_em = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = "foto do veículo"

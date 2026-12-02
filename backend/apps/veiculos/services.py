@@ -45,7 +45,7 @@ from comum.erros import (
 )
 from comum.eventos import publicar
 
-from . import exclusao, precos
+from . import exclusao, fotos, precos
 from .models import (
     CAMPOS_DA_VEI_09,
     COMO_PAGA_DO_PERIODO,
@@ -1448,10 +1448,10 @@ def _numero(veiculo: Veiculo, foto: FotoVeiculo) -> int:
 
 
 def _foto_ativa(veiculo: Veiculo, foto_id: int, travar_foto: bool = False) -> FotoVeiculo:
-    fotos = FotoVeiculo.ativos.filter(veiculo=veiculo, pk=foto_id)
+    achadas = FotoVeiculo.ativos.filter(veiculo=veiculo, pk=foto_id)
     if travar_foto:
-        fotos = fotos.select_for_update()
-    foto: FotoVeiculo | None = fotos.first()
+        achadas = achadas.select_for_update()
+    foto: FotoVeiculo | None = achadas.first()
     if foto is None:
         raise NaoEncontrado("nao_encontrado", "Foto não encontrada.")
     return foto
@@ -1511,6 +1511,7 @@ def enviar_foto(veiculo: Veiculo, arquivo: Any) -> FotoVeiculo:
             travado,
             {"foto_id": foto.pk, "numero": _numero(travado, foto), "capa": capa, "arquivo": nome},
         )
+        fotos.agendar([foto.pk])  # as variantes da vitrine pública, depois do commit (ADR 0045)
     return foto
 
 
@@ -1542,6 +1543,7 @@ def trocar_foto(veiculo: Veiculo, foto_id: int, arquivo: Any) -> FotoVeiculo:
                 "arquivo": nome,
             },
         )
+        fotos.agendar([nova.pk])  # a troca não publica `foto_apagada` (ADR 0045, item 8)
     return nova
 
 
@@ -1608,6 +1610,13 @@ def apagar_foto(veiculo: Veiculo, foto_id: int) -> FotoVeiculo:
                 "era_capa": era_capa,
                 "nova_capa_id": nova_capa.pk if nova_capa else None,
             },
+        )
+        # VEN-25 (ADR 0045, item 8): o assinante de `vendas` recusa (409) apagar a última foto do
+        # veículo no site; a exceção desfaz esta transação inteira.
+        publicar(
+            "veiculos.foto_apagada",
+            veiculo_id=travado.pk,
+            restantes=FotoVeiculo.ativos.filter(veiculo=travado).count(),
         )
     return foto
 

@@ -54,6 +54,11 @@ class TransferenciaSerializer(serializers.Serializer[Any]):
     pendente = serializers.BooleanField()
 
 
+class AcaoDaVendaSerializer(serializers.Serializer[Any]):
+    permitido = serializers.BooleanField()
+    motivo = serializers.CharField(allow_null=True)
+
+
 class AcoesDaVendaSerializer(serializers.Serializer[Any]):
     editar = serializers.BooleanField()
     enviar = serializers.BooleanField()
@@ -67,6 +72,12 @@ class AcoesDaVendaSerializer(serializers.Serializer[Any]):
     cancelar_assinatura = serializers.BooleanField()
     copiar_link_contrato = serializers.BooleanField()
     reenviar_contrato = serializers.BooleanField()
+    # T-483 (VEN-28): a venda do site sem vendedor.
+    assumir = AcaoDaVendaSerializer()
+
+
+class OrigemSiteSerializer(serializers.Serializer[Any]):
+    texto = serializers.CharField(help_text='"Contato pelo site em 07 out, 10:15" (VEN-28)')
 
 
 class VendaSerializer(serializers.Serializer[Any]):
@@ -103,6 +114,12 @@ class VendaSerializer(serializers.Serializer[Any]):
     transferencia = TransferenciaSerializer()
     contrato_pdf_disponivel = serializers.BooleanField(
         help_text="O contrato da venda tem PDF (o mesmo `contrato.pdf_disponivel` do detalhe)."
+    )
+    origem_site = OrigemSiteSerializer(
+        allow_null=True, help_text="VEN-28: a venda nasceu do formulário da vitrine"
+    )
+    nome_no_site = serializers.CharField(
+        allow_null=True, help_text="VEN-28: o nome digitado, só quando difere do cadastro"
     )
     acoes = AcoesDaVendaSerializer()
 
@@ -284,3 +301,11 @@ class VendaEnviadaSerializer(serializers.Serializer[Any]):
         )
     )
     venda = VendaDetalheSerializer()
+
+
+class TrocarVendedorSerializer(serializers.Serializer[Any]):
+    """VEN-28: o vendedor novo, ativo e da filial da venda (validado no serviço)."""
+
+    vendedor_id = serializers.IntegerField(
+        error_messages={"invalid": "Escolha uma pessoa ativa que vende nesta filial."}
+    )

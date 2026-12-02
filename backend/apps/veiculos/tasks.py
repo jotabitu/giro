@@ -53,3 +53,14 @@ def aut_18_veiculos_parados(schema_name: str) -> dict[str, int]:
 def aut_18_veiculos_parados_de_todas(**_: Any) -> int:
     """Chamada pelo Beat: uma tarefa por empresa que opera."""
     return para_cada_empresa(aut_18_veiculos_parados)
+
+
+@shared_task(name="gerar_variantes_da_foto")
+@tarefa_de_empresa
+def gerar_variantes_da_foto(schema_name: str, foto_id: int) -> bool:
+    """ADR 0045, item 8 (T-483): as variantes da foto da galeria para a vitrine pública, sem
+    metadados. Disparada depois do commit do envio, da troca, do "No site" e do destaque.
+    Idempotente: a foto que já tem as variantes não muda."""
+    from .fotos import gerar_da_foto
+
+    return gerar_da_foto(foto_id)

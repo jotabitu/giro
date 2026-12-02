@@ -208,9 +208,12 @@ def faixa(ctx: Contexto, aparecem: int, total: int) -> dict[str, Any]:
     configuracao = selectors.configuracao_vitrine()
     contatos = selectors.contatos_da_vitrine(relogio.agora() - timedelta(days=CONTATOS_DIAS))
     publicada = configuracao.publicada
+    # A chave mostra o que está gravado; o título, se o site abre de fato (com a empresa
+    # suspensa, "Vitrine fora do ar"; ADR 0045, item 3).
+    aberta = selectors.vitrine_aberta(configuracao)
     return {
         "publicada": publicada,
-        "titulo_faixa": "Vitrine publicada" if publicada else "Vitrine fora do ar",
+        "titulo_faixa": "Vitrine publicada" if aberta else "Vitrine fora do ar",
         "endereco": vitrine.endereco_da_vitrine(ctx.host),
         "url": vitrine.url_da_vitrine(ctx.host),
         "aparecem": aparecem,

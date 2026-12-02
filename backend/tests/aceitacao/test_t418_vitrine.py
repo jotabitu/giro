@@ -274,7 +274,7 @@ def test_ven_21_pdf_de_um_veiculo(seed):
     leitor = PdfReader(io.BytesIO(resposta.content))
     assert len(leitor.pages) == 1
     texto = leitor.pages[0].extract_text()
-    for trecho in ("Moto Rápida", "Honda Biz 125", "2023", "9.120 km", "vermelha", "1A07"):
+    for trecho in ("Moto Rápida", "Honda Biz 125", "2023", "9.120 km", "branca", "1A07"):
         assert trecho in texto, trecho
     assert "R$ 12.900,00" in texto
     assert "PVE-1A07" not in texto and "PVE1A07" not in texto  # só o final da placa
