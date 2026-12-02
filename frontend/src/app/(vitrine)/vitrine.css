@@ -98,6 +98,7 @@
 .vitrine .mini[aria-current="true"] { border-color: var(--solid); }
 .vitrine .mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .vitrine .fichas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border-radius: var(--radius-md); overflow: hidden; }
+.vitrine .fichas > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .vitrine .fichas > div { background: var(--surface); padding: var(--space-3) var(--space-4); font-size: 15px; }
 .vitrine .pv { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-6); align-items: start; }
 .vitrine .pv__lado { display: flex; flex-direction: column; gap: var(--space-4); }
