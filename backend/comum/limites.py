@@ -334,9 +334,16 @@ LIMITES_DA_PROPOSTA_PUBLICA = [PropostaPublicaPorIP, PropostaPublicaPorToken]
 
 
 class VitrinePaginaPorIP(_PorIP):
-    """As páginas da vitrine (vitrine, veículo, seleção, cabeçalho): 120 por minuto por IP."""
+    """As páginas da vitrine (vitrine, veículo, seleção): 120 por minuto por IP."""
 
     scope = "vitrine_pagina_ip"
+
+
+class VitrineCabecalhoPorIP(_PorIP):
+    """O cabeçalho da vitrine (a marca da "não encontrada" do Next, que o Next pede a mais em toda
+    visita): 120 por minuto por IP, num limite próprio para não gastar o das páginas."""
+
+    scope = "vitrine_cabecalho_ip"
 
 
 class VitrineFotoPorIP(_PorIP):

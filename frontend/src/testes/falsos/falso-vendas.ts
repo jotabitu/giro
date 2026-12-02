@@ -47,6 +47,7 @@ export const VENDA_DA_QUITACAO: Venda = {
     copiar_link_contrato: false,
     reenviar_contrato: false,
     assumir: { permitido: false, motivo: null },
+    apagar_dados_interessado: { permitido: false, motivo: null, janela: null },
   },
 };
 

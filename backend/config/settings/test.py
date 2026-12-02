@@ -31,6 +31,8 @@ CACHES = {
 }
 GIRO_REDES_PROXY = ["10.0.0.0/8"]
 GIRO_PROXIES_CONFIAVEIS = 1
+# O teste do piso de tempo do contato da vitrine liga o piso e troca o relógio (S4).
+GIRO_VITRINE_PISO_DO_CONTATO_MS = 0
 # T-029: os testes nunca falam com o Asaas de verdade, mesmo com a chave do sandbox no ambiente
 # (os testes do sandbox criam o cliente deles).
 GIRO_PROVEDOR_PAGAMENTOS = "falso"

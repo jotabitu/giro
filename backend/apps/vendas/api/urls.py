@@ -50,6 +50,11 @@ urlpatterns: list[URLPattern] = [
     # T-483 (VEN-28, ADR 0045, item 12): a venda do site sem vendedor.
     path("vendas/<int:pk>/assumir/", views.AssumirView.as_view(), name="venda-assumir"),
     path(
+        "vendas/<int:pk>/apagar-dados-interessado/",
+        views.ApagarDadosInteressadoView.as_view(),
+        name="venda-apagar-dados-interessado",
+    ),
+    path(
         "vendas/<int:pk>/vendedor/",
         views.VendedorDaVendaView.as_view(),
         name="venda-vendedor",

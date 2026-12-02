@@ -254,6 +254,7 @@ REST_FRAMEWORK = {
         "selecao_vitrine_usuario": "60/hour",
         # Site público da vitrine (T-483, ADR 0045, item 9).
         "vitrine_pagina_ip": "120/min",
+        "vitrine_cabecalho_ip": "120/min",
         "vitrine_foto_ip": "600/min",
         "vitrine_contato_ip_hora": "5/hour",
         "vitrine_contato_ip_dia": "20/day",
@@ -546,6 +547,10 @@ CACHES = {
 # X-Forwarded-For só vale quando REMOTE_ADDR está numa destas redes (CIDR). Vazio: nunca.
 GIRO_REDES_PROXY = env.list("GIRO_REDES_PROXY", default=[])
 GIRO_PROXIES_CONFIAVEIS = env.int("GIRO_PROXIES_CONFIAVEIS", default=1)
+
+# Piso de tempo de todo 201 do contato da vitrine (T-483; segurança, S4 de 01 dez 2026): o envio
+# verdadeiro, o repetido e o do robô respondem no mesmo tempo. Em milissegundos; 0 desliga.
+GIRO_VITRINE_PISO_DO_CONTATO_MS = env.int("GIRO_VITRINE_PISO_DO_CONTATO_MS", default=300)
 
 # --- Cifra de dados pessoais e segredos (ADR 0014). Nenhuma delas é a SECRET_KEY. ---
 # Chaves: "<id>:<base64 de 32 bytes>[,<id>:<chave>...]"; a de maior id cifra.

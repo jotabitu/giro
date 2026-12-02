@@ -59,6 +59,28 @@ class AcaoDaVendaSerializer(serializers.Serializer[Any]):
     motivo = serializers.CharField(allow_null=True)
 
 
+class VendaDoInteressadoSerializer(serializers.Serializer[Any]):
+    id = serializers.IntegerField()
+    codigo = serializers.CharField()
+    veiculo = serializers.CharField(help_text='"Honda Biz 125"')
+
+
+class JanelaApagarDadosSerializer(serializers.Serializer[Any]):
+    titulo = serializers.CharField()
+    texto = serializers.CharField(help_text="com o nome do interessado")
+    vendas = VendaDoInteressadoSerializer(many=True)
+    em_andamento = serializers.CharField(
+        allow_null=True, help_text="a frase da venda em andamento; null sem nenhuma"
+    )
+    aviso = serializers.CharField()
+
+
+class AcaoApagarDadosSerializer(AcaoDaVendaSerializer):
+    janela = JanelaApagarDadosSerializer(
+        allow_null=True, help_text="só no detalhe e com `permitido`; null na lista"
+    )
+
+
 class AcoesDaVendaSerializer(serializers.Serializer[Any]):
     editar = serializers.BooleanField()
     enviar = serializers.BooleanField()
@@ -74,6 +96,8 @@ class AcoesDaVendaSerializer(serializers.Serializer[Any]):
     reenviar_contrato = serializers.BooleanField()
     # T-483 (VEN-28): a venda do site sem vendedor.
     assumir = AcaoDaVendaSerializer()
+    # T-483 (VEN-28, AUD-06): "Apagar dados do interessado", do administrador.
+    apagar_dados_interessado = AcaoApagarDadosSerializer()
 
 
 class OrigemSiteSerializer(serializers.Serializer[Any]):
@@ -309,3 +333,12 @@ class TrocarVendedorSerializer(serializers.Serializer[Any]):
     vendedor_id = serializers.IntegerField(
         error_messages={"invalid": "Escolha uma pessoa ativa que vende nesta filial."}
     )
+
+
+class ApagarDadosInteressadoSerializer(serializers.Serializer[Any]):
+    motivo = serializers.CharField(required=False, allow_blank=True)
+
+
+class DadosApagadosSerializer(serializers.Serializer[Any]):
+    mensagem = serializers.CharField(help_text='"Dados do interessado apagados em 2 vendas."')
+    venda = VendaDetalheSerializer()

@@ -11,8 +11,10 @@ Serializers de lista fechada, próprios, sem herdar de nenhum outro: o teste con
 exato de chaves (`VEN-25`, "Nunca saem").
 """
 
+import time
 from typing import Any, NoReturn
 
+from django.conf import settings
 from django.http import Http404, HttpResponseRedirect
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -26,6 +28,7 @@ from apps.plataforma.models import Recurso
 from comum.erros import MuitasTentativas
 from comum.limites import (
     LIMITES_DO_CONTATO_DA_VITRINE,
+    VitrineCabecalhoPorIP,
     VitrineFotoPorIP,
     VitrinePaginaPorIP,
     permite_contato_da_empresa,
@@ -143,9 +146,15 @@ class ListaDaVitrineSerializer(serializers.Serializer[Any]):
     vazia = ListaVaziaSerializer(allow_null=True)
 
 
+class EmpresaDoCabecalhoSerializer(EmpresaDaVitrineSerializer):
+    rodape = serializers.CharField(
+        allow_null=True, help_text="razão social e CNPJ; null com a vitrine fechada"
+    )
+
+
 class CabecalhoDaVitrineSerializer(serializers.Serializer[Any]):
     aberta = serializers.BooleanField()
-    empresa = EmpresaDaVitrineSerializer()
+    empresa = EmpresaDoCabecalhoSerializer()
 
 
 class PaginaDaVitrineSerializer(serializers.Serializer[Any]):
@@ -235,6 +244,8 @@ class ViewDaVitrinePublica(APIView):
 
 
 class CabecalhoView(ViewDaVitrinePublica):
+    throttle_classes = [VitrineCabecalhoPorIP]
+
     @extend_schema(
         responses=CabecalhoDaVitrineSerializer,
         summary="Marca da empresa e se a vitrine abre (VEN-24, VEN-25)",
@@ -284,6 +295,25 @@ class FotoDaVitrineView(ViewDaVitrinePublica):
         return HttpResponseRedirect(vitrine_publica.url_da_foto(codigo, posicao, tamanho))
 
 
+def _relogio() -> float:
+    """O relógio do piso (monotônico); o teste troca esta função e a `_dormir`."""
+    return time.monotonic()
+
+
+def _dormir(segundos: float) -> None:
+    time.sleep(segundos)
+
+
+def _esperar_o_piso(inicio: float) -> None:
+    """Todo 201 do contato (verdadeiro, repetido e robô) sai depois do mesmo piso de tempo desde
+    o início do pedido, para o tempo não contar quem já é interessado nem que o robô foi pego
+    (ADR 0045, item 9; `VEN-27`; segurança, S4 de 01 dez 2026). O piso fica acima do envio
+    verdadeiro, que é o mais lento (60 a 70 ms na medida da segurança)."""
+    falta = settings.GIRO_VITRINE_PISO_DO_CONTATO_MS / 1000 - (_relogio() - inicio)
+    if falta > 0:
+        _dormir(falta)
+
+
 class ContatoDaVitrineView(ViewDaVitrinePublica):
     permission_classes = [AllowAny, VitrineAbertaOu404]
     throttle_classes = list[type[BaseThrottle]](LIMITES_DO_CONTATO_DA_VITRINE)
@@ -297,8 +327,10 @@ class ContatoDaVitrineView(ViewDaVitrinePublica):
         summary="Formulário de contato da vitrine: cria o interessado (VEN-27, VEN-28)",
     )
     def post(self, request: Request) -> Response:
+        inicio = _relogio()
         dados = request.data if isinstance(request.data, dict) else {}
         mensagem = vitrine_publica.receber_contato(dict(dados), permite_contato_da_empresa)
+        _esperar_o_piso(inicio)
         return Response({"mensagem": mensagem}, status=status.HTTP_201_CREATED)
 
 

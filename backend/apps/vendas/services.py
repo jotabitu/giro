@@ -1060,9 +1060,18 @@ def _perder(venda: Venda, motivo: str, *, regra: str, acao: str) -> None:
     financeiro.estornar_comissao(_origem(venda), motivo=f"Venda perdida: {motivo}"[:200])
 
 
+def _vendedor_sem_assumir(venda: Venda, usuario: Any) -> bool:
+    """`VEN-28` (ponto T-483 seg · 4): o vendedor não marca como perdida a venda do site sem
+    vendedor; gerente e administrador marcam as da filial sem assumir (`VEN-13`)."""
+    return _perfil(usuario) == "vendedor" and _do_site_sem_vendedor(venda)
+
+
 def pode_perder(venda: Venda, usuario: Any) -> bool:
-    """`VEN-19`: com a entrada paga, só o gerente ou o administrador marca como perdida."""
+    """`VEN-19`: com a entrada paga, só o gerente ou o administrador marca como perdida. A venda
+    do site sem vendedor, o vendedor só depois de assumir (`VEN-28`)."""
     if not pode_mexer(venda, usuario) or venda.status not in EM_ANDAMENTO:
+        return False
+    if _vendedor_sem_assumir(venda, usuario):
         return False
     return venda.entrada_paga_em is None or _perfil(usuario) in PERDEM_COM_ENTRADA_PAGA
 
@@ -1071,13 +1080,18 @@ def perder(venda: Venda, motivo: str, por: Any) -> Venda:
     """ "Marcar como perdida" (`VEN-13`), motivo obrigatório. O vendedor perde as próprias vendas;
     gerente e administrador, as da filial (decisão do dono de 18 nov 2026). Com a entrada paga,
     só o gerente ou o administrador (403 para o vendedor), e o valor vira um reembolso "a fazer"
-    (`VEN-19`, `DEV-02`)."""
+    (`VEN-19`, `DEV-02`). A venda do site sem vendedor, o vendedor só depois de assumir (403
+    `VEN-28`); a perda não assume a venda, como as outras ações."""
     _exigir_mexer(venda, por)
+    if _vendedor_sem_assumir(venda, por):
+        raise SemPermissao(*ASSUMA_ANTES_DE_PERDER)
     texto = (motivo or "").strip()
     if not texto:
         raise ErroDeValidacao({"motivo": ["Informe o motivo."]})
     with transaction.atomic():
         venda = _travar(venda)
+        if _vendedor_sem_assumir(venda, por):
+            raise SemPermissao(*ASSUMA_ANTES_DE_PERDER)
         if venda.entrada_paga_em is not None and _perfil(por) not in PERDEM_COM_ENTRADA_PAGA:
             raise SemPermissao("VEN-19", SO_GERENTE_PERDE)
         _perder(venda, texto, regra="VEN-13", acao="venda.perder")
@@ -1496,17 +1510,9 @@ def textos_da_aprovacao(venda: Venda, gerentes: list[str]) -> str | None:
 ORIGEM_DO_FORMULARIO = "Formulário do site"
 JA_ASSUMIDA = "Esta venda já foi assumida por {nome}."
 SUPORTE_NAO_ASSUME = ("PLT-07", "No modo suporte você não assume a venda.")
+ASSUMA_ANTES_DE_PERDER = ("VEN-28", "Assuma a venda antes de marcar como perdida.")
 TROCAM_VENDEDOR = frozenset({"administrador", "gerente"})
 VENDEDOR_INVALIDO = "Escolha uma pessoa ativa que vende nesta filial."
-
-
-def _telefone_texto(digitos: str) -> str:
-    """ "(85) 98888-1234"."""
-    if len(digitos) == 11:
-        return f"({digitos[:2]}) {digitos[2:7]}-{digitos[7:]}"
-    if len(digitos) == 10:
-        return f"({digitos[:2]}) {digitos[2:6]}-{digitos[6:]}"
-    return digitos
 
 
 def _veiculo_do_aviso(veiculo: Veiculo) -> str:
@@ -1526,12 +1532,12 @@ def destinatarios_do_contato(filial: Filial) -> list[int]:
     return list(dict.fromkeys(ids))
 
 
-def _avisar_contato(venda_id: int, nome: str, celular: str) -> None:
+def _avisar_contato(venda_id: int) -> None:
+    """ "Novo contato pelo site: Honda Biz 125 (PVE-1A07)." (`VEN-28`, ponto T-483 seg · 3): sem
+    o nome e o WhatsApp do visitante, que estão na venda. O push que chegou ao celular da equipe
+    não se apaga, e o nome é texto livre de qualquer pessoa na internet."""
     venda = Venda.objects.select_related("filial", "veiculo").get(pk=venda_id)
-    titulo = (
-        f"Novo contato pelo site: {nome} quer o {_veiculo_do_aviso(venda.veiculo)}. "
-        f"WhatsApp {_telefone_texto(celular)}."
-    )
+    titulo = f"Novo contato pelo site: {_veiculo_do_aviso(venda.veiculo)}."
     notificacoes.avisar(
         destinatarios_do_contato(venda.filial),
         tipo="contato_site",
@@ -1601,7 +1607,7 @@ def criar_interessado_do_site(
 
     def _depois() -> None:
         with tenant_context(empresa):
-            _avisar_contato(pk, nome, celular)
+            _avisar_contato(pk)
 
     transaction.on_commit(_depois)
     return venda
@@ -1704,3 +1710,88 @@ def trocar_vendedor(venda: Venda, vendedor_id: Any, por: Any) -> Venda:
         if estornadas:
             _lancar_comissao_pendente(venda)
     return venda
+
+
+# --- Apagar dados do interessado (VEN-28, AUD-06; pontos T-483 seg · 1 e 2) ---
+
+NOME_ANONIMIZADO = "Interessado anonimizado"
+MOTIVO_DA_EXCLUSAO = "Dados apagados a pedido do titular"
+JA_APAGADOS = ("VEN-28", "Os dados deste interessado já foram apagados.")
+SUPORTE_NAO_APAGA = ("PLT-07", "No modo suporte você não apaga dados do interessado.")
+APAGAM_DADOS = frozenset({"administrador"})
+
+
+def pode_apagar_dados_interessado(venda: Venda, usuario: Any) -> bool:
+    """O botão "Apagar dados do interessado": só o administrador (o suporte, não), na venda sem
+    cadastro que ainda tem o celular guardado, em qualquer estado."""
+    return (
+        _perfil(usuario) in APAGAM_DADOS
+        and not getattr(usuario, "e_suporte", False)
+        and venda.cliente_id is None
+        and bool(venda.interessado_celular)
+    )
+
+
+def vendas_do_interessado(celular: str) -> list[Venda]:
+    """Todas as vendas sem cadastro da empresa com o celular, de todas as filiais e de qualquer
+    origem e estado (o mesmo visitante pode ter pedido mais de um veículo), na ordem do código."""
+    if not celular:
+        return []
+    return list(
+        Venda.objects.filter(cliente__isnull=True, interessado_celular=celular)
+        .select_related("veiculo")
+        .order_by("pk")
+    )
+
+
+def mensagem_dos_dados_apagados(quantas: int) -> str:
+    return f"Dados do interessado apagados em {quantas} {'venda' if quantas == 1 else 'vendas'}."
+
+
+def apagar_dados_interessado(venda: Venda, motivo: str, por: Any) -> int:
+    """ "Apagar dados do interessado" (`VEN-28`, "Correção e exclusão a pedido do visitante";
+    `AUD-06`). Todas as vendas sem cadastro com o celular da venda ficam com o nome "Interessado
+    anonimizado", sem o celular e sem o nome digitado no site; a que está em andamento vai para
+    `perdida` com "Dados apagados a pedido do titular" (o pedido de aprovação pendente vai para
+    `cancelado`), e a perdida continua com o motivo de antes. Um evento
+    `venda.anonimizar_interessado` por venda, com os campos como "alterado", sem o valor de
+    antes. Devolve quantas vendas mudaram."""
+    if getattr(por, "e_suporte", False):
+        raise SemPermissao(*SUPORTE_NAO_APAGA)
+    if _perfil(por) not in APAGAM_DADOS:
+        raise SemPermissao("permissao", "Seu perfil não tem acesso a esta ação.")
+    texto = (motivo or "").strip()
+    if not texto:
+        raise ErroDeValidacao({"motivo": ["Informe o motivo."]})
+    with transaction.atomic():
+        atual = _travar(venda)
+        if atual.cliente_id is not None or not atual.interessado_celular:
+            raise Conflito(*JA_APAGADOS)
+        vendas = list(
+            Venda.objects.select_for_update(of=("self",))
+            .filter(cliente__isnull=True, interessado_celular=atual.interessado_celular)
+            .order_by("pk")
+        )
+        for alvo in vendas:
+            alvo.interessado_nome = NOME_ANONIMIZADO
+            alvo.interessado_celular = ""
+            alvo.nome_no_site = ""
+            alvo.save(
+                update_fields=[
+                    "interessado_nome",
+                    "interessado_celular",
+                    "nome_no_site",
+                    "atualizado_em",
+                ]
+            )
+            registrar_evento(
+                "venda.anonimizar_interessado",
+                Categoria.OPERACAO,
+                objeto=alvo,
+                depois={"nome": {"alterado": True}, "celular": {"alterado": True}},
+                motivo=texto,
+                regra="AUD-06",
+            )
+            if alvo.status in EM_ANDAMENTO:
+                _perder(alvo, MOTIVO_DA_EXCLUSAO, regra="VEN-28", acao="venda.perder")
+    return len(vendas)

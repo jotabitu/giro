@@ -40,7 +40,9 @@ from comum.rede import ip_do_cliente
 from .. import envio, selectors, services
 from ..models import OrigemVenda, StatusVenda, Venda
 from .serializers import (
+    ApagarDadosInteressadoSerializer,
     CriarVendaSerializer,
+    DadosApagadosSerializer,
     EditarVendaSerializer,
     ListaDeVendasSerializer,
     PedirAprovacaoSerializer,
@@ -272,6 +274,34 @@ class AssumirView(ViewDeAcao):
     def post(self, request: Request, pk: int) -> Response:
         venda = services.assumir(_venda(request, pk), request.user)
         return Response(_detalhe(venda, request))
+
+
+class ApagarDadosInteressadoView(ViewDeVendas):
+    """ "Apagar dados do interessado" (VEN-28, AUD-06; pontos T-483 seg · 1 e 2): só o
+    administrador; o suporte não usa a ação (PLT-07)."""
+
+    permission_classes = com_padrao(exige_perfil(*sorted(services.APAGAM_DADOS)))
+    suporte_proibido = True
+    mensagem_suporte_proibido = services.SUPORTE_NAO_APAGA
+
+    @extend_schema(
+        request=ApagarDadosInteressadoSerializer,
+        responses=DadosApagadosSerializer,
+        summary="Apagar o nome e o celular do interessado sem cadastro (VEN-28, AUD-06)",
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        entrada = ApagarDadosInteressadoSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        venda = _venda(request, pk)
+        quantas = services.apagar_dados_interessado(
+            venda, entrada.validated_data.get("motivo", ""), request.user
+        )
+        return Response(
+            {
+                "mensagem": services.mensagem_dos_dados_apagados(quantas),
+                "venda": _detalhe(venda, request),
+            }
+        )
 
 
 class VendedorDaVendaView(ViewDeVendas):

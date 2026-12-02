@@ -17,6 +17,7 @@ import hashlib
 import re
 import secrets
 import time
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import timedelta
@@ -84,6 +85,16 @@ MUITOS_CONTATOS = (
 )
 ULTIMA_FOTO = ("VEN-25", "Tire o veículo do site antes de apagar a última foto.")
 LIMITE_DO_NOME = 80
+# Categorias Unicode recusadas no nome (segurança, S3 de 01 dez 2026): controle (NUL, quebra de
+# linha), formato (inversão de direção, largura zero) e separadores de linha e de parágrafo.
+CATEGORIAS_FORA_DO_NOME = frozenset({"Cc", "Cf", "Zl", "Zp"})
+# Além das letras (e das marcas de acento, categoria M): espaço, apóstrofo (o reto e o tipográfico
+# dos teclados de celular), hífen e ponto (`VEN-27`, ponto T-483 seg · 5).
+SINAIS_DO_NOME = frozenset(" '’-.")
+PONTO_NO_MEIO = re.compile(r"\.(?! |$)")
+# O alfabeto dos códigos públicos (`ALFABETO_DO_CODIGO` está contido nele). Fora dele, o código
+# vira um valor que nunca existe e segue as mesmas consultas (segurança, S2 de 01 dez 2026).
+CODIGO_PUBLICO = re.compile(r"[a-z0-9]{1,20}")
 
 # Anti-robô (ADR 0045, item 9): a marca vale de 3 s a 24 h e é de uso único.
 IDADE_MINIMA_DA_MARCA = 3
@@ -408,6 +419,14 @@ def _metadados(
 # --- Os resolvedores (ADR 0045, item 4) ---
 
 
+def codigo_publico(codigo: Any) -> str:
+    """O código como chega no endereço ou no formulário, ou `""` (que nunca existe) fora do
+    alfabeto: o NUL, por exemplo, quebraria a consulta com um 500 fora do 404 único. Não há ramo
+    que sai mais cedo; quem chama faz as mesmas consultas com o `""`."""
+    texto = codigo if isinstance(codigo, str) else ""
+    return texto if CODIGO_PUBLICO.fullmatch(texto) else ""
+
+
 def _aberta(configuracao: ConfiguracaoVitrine | None) -> bool:
     return configuracao is not None and selectors.vitrine_aberta(configuracao)
 
@@ -418,7 +437,9 @@ def resolver_veiculo(codigo: str) -> tuple[Contexto, NoSite]:
     configuracao = _configuracao()
     aberta = _aberta(configuracao)
     linha: VeiculoNaVitrine | None = (
-        VeiculoNaVitrine.objects.select_related("veiculo").filter(codigo=codigo[:20]).first()
+        VeiculoNaVitrine.objects.select_related("veiculo")
+        .filter(codigo=codigo_publico(codigo))
+        .first()
     )
     veiculo_id = linha.veiculo_id if linha is not None else 0
     fotos = veiculos_selectors.fotos_da_galeria([veiculo_id]).get(veiculo_id, [])
@@ -439,7 +460,9 @@ def resolver_selecao(codigo: str) -> tuple[Contexto, list[NoSite]]:
     (`VEN-21`). Mesmas consultas em todo caso que não abre."""
     configuracao = _configuracao()
     aberta = _aberta(configuracao)
-    selecao: SelecaoVitrine | None = SelecaoVitrine.objects.filter(codigo=codigo[:20]).first()
+    selecao: SelecaoVitrine | None = SelecaoVitrine.objects.filter(
+        codigo=codigo_publico(codigo)
+    ).first()
     ids = list(
         ItemSelecaoVitrine.objects.filter(selecao_id=selecao.pk if selecao else 0)
         .order_by("ordem")
@@ -463,8 +486,14 @@ def resolver_vitrine() -> tuple[Contexto, list[NoSite]]:
 
 
 def cabecalho() -> dict[str, Any]:
-    """`GET /cabecalho/`: a marca e se `/vitrine` abre (para a "não encontrada")."""
-    return {"aberta": _aberta(_configuracao()), "empresa": empresa()}
+    """`GET /cabecalho/`: a marca e se `/vitrine` abre (para a "não encontrada"). O rodapé (razão
+    social e CNPJ) só vai com a vitrine aberta; fechada, `null`, para a rota não listar o CNPJ de
+    toda empresa do Giro (segurança, S5 de 01 dez 2026)."""
+    aberta = _aberta(_configuracao())
+    dados = empresa()
+    if not aberta:
+        dados["rodape"] = None
+    return {"aberta": aberta, "empresa": dados}
 
 
 def pagina_da_vitrine() -> dict[str, Any]:
@@ -614,11 +643,32 @@ def whatsapp_valido(texto: Any) -> str | None:
     return digitos if re.match(WHATSAPP_VALIDO, digitos) else None
 
 
+def nome_limpo(bruto: Any) -> str | None:
+    """O nome em NFC, com os espaços repetidos juntados, ou `None` (recusa "Digite seu nome.")
+    vazio, acima de 80, com caractere de controle, de formato ou separador de linha (segurança,
+    S3 de 01 dez 2026) ou com algo além de letras de qualquer alfabeto (com ou sem acento),
+    espaço, apóstrofo, hífen e ponto (`VEN-27`, ponto T-483 seg · 5): nada de número, arroba,
+    barra ou link, que levariam um telefone ou um endereço para a equipe."""
+    nome = unicodedata.normalize("NFC", str(bruto or ""))
+    if any(unicodedata.category(c) in CATEGORIAS_FORA_DO_NOME for c in nome):
+        return None
+    nome = " ".join(nome.split())
+    if not nome or len(nome) > LIMITE_DO_NOME:
+        return None
+    if not all(c in SINAIS_DO_NOME or unicodedata.category(c)[0] in "LM" for c in nome):
+        return None
+    # O ponto é o da abreviação ("J. Pereira"): fecha a palavra, e "www.exemplo.com" não passa
+    # (CA-483-18b).
+    if PONTO_NO_MEIO.search(nome):
+        return None
+    return nome
+
+
 def validar(dados: dict[str, Any]) -> Contato:
     """Os campos com as recusas da `VEN-27`; nada é gravado no 400."""
     erros: dict[str, list[str]] = {}
-    nome = str(dados.get("nome") or "").strip()
-    if not nome or len(nome) > LIMITE_DO_NOME:
+    nome = nome_limpo(dados.get("nome"))
+    if nome is None:
         erros["nome"] = [DIGITE_O_NOME]
     whatsapp = whatsapp_valido(dados.get("whatsapp"))
     if whatsapp is None:
@@ -631,7 +681,7 @@ def validar(dados: dict[str, Any]) -> Contato:
     if erros:
         raise ErroDeValidacao(erros)
     return Contato(
-        nome=nome,
+        nome=nome or "",
         whatsapp=whatsapp or "",
         veiculo=str(veiculo).strip(),
         autorizo=True,
@@ -675,7 +725,7 @@ def receber_contato(dados: dict[str, Any], permite_empresa: Any) -> str:
         configuracao = _configuracao()
         linha: VeiculoNaVitrine | None = (
             VeiculoNaVitrine.objects.select_related("veiculo")
-            .filter(codigo=contato.veiculo[:20])
+            .filter(codigo=codigo_publico(contato.veiculo))
             .first()
         )
         veiculo = veiculos_services.travar(linha.veiculo) if linha is not None else None

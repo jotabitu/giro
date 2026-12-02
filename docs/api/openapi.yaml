@@ -7269,6 +7269,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/VendaDetalhe'
           description: ''
+  /api/vendas/{id}/apagar-dados-interessado/:
+    post:
+      operationId: vendas_apagar_dados_interessado_create
+      description: |-
+        "Apagar dados do interessado" (VEN-28, AUD-06; pontos T-483 seg · 1 e 2): só o
+        administrador; o suporte não usa a ação (PLT-07).
+      summary: Apagar o nome e o celular do interessado sem cadastro (VEN-28, AUD-06)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vendas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApagarDadosInteressado'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApagarDadosInteressado'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApagarDadosInteressado'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DadosApagados'
+          description: ''
   /api/vendas/{id}/assinatura/:
     post:
       operationId: vendas_assinatura_create
@@ -8219,6 +8254,23 @@ components:
       required:
       - codigo
       - rotulo
+    AcaoApagarDados:
+      type: object
+      properties:
+        permitido:
+          type: boolean
+        motivo:
+          type: string
+          nullable: true
+        janela:
+          allOf:
+          - $ref: '#/components/schemas/JanelaApagarDados'
+          nullable: true
+          description: só no detalhe e com `permitido`; null na lista
+      required:
+      - janela
+      - motivo
+      - permitido
     AcaoDaImplantacao:
       type: object
       properties:
@@ -8734,7 +8786,10 @@ components:
           type: boolean
         assumir:
           $ref: '#/components/schemas/AcaoDaVenda'
+        apagar_dados_interessado:
+          $ref: '#/components/schemas/AcaoApagarDados'
       required:
+      - apagar_dados_interessado
       - assumir
       - cancelar
       - cancelar_assinatura
@@ -9181,6 +9236,11 @@ components:
           format: uri
       required:
       - nota
+    ApagarDadosInteressado:
+      type: object
+      properties:
+        motivo:
+          type: string
     AprovacaoDaVenda:
       type: object
       properties:
@@ -9616,7 +9676,7 @@ components:
         aberta:
           type: boolean
         empresa:
-          $ref: '#/components/schemas/EmpresaDaVitrine'
+          $ref: '#/components/schemas/EmpresaDoCabecalho'
       required:
       - aberta
       - empresa
@@ -12283,6 +12343,17 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
           nullable: true
+    DadosApagados:
+      type: object
+      properties:
+        mensagem:
+          type: string
+          description: '"Dados do interessado apagados em 2 vendas."'
+        venda:
+          $ref: '#/components/schemas/VendaDetalhe'
+      required:
+      - mensagem
+      - venda
     DadosDoCnpj:
       type: object
       properties:
@@ -13119,6 +13190,26 @@ components:
       - teste
       - uf
       - uso
+    EmpresaDoCabecalho:
+      type: object
+      properties:
+        nome_exibicao:
+          type: string
+        logo_url:
+          type: string
+          nullable: true
+        cor_marca:
+          type: string
+          nullable: true
+        rodape:
+          type: string
+          nullable: true
+          description: razão social e CNPJ; null com a vitrine fechada
+      required:
+      - cor_marca
+      - logo_url
+      - nome_exibicao
+      - rodape
     EmpresaDoEu:
       type: object
       properties:
@@ -16224,6 +16315,30 @@ components:
       - observacao
       - ok
       - rotulo
+    JanelaApagarDados:
+      type: object
+      properties:
+        titulo:
+          type: string
+        texto:
+          type: string
+          description: com o nome do interessado
+        vendas:
+          type: array
+          items:
+            $ref: '#/components/schemas/VendaDoInteressado'
+        em_andamento:
+          type: string
+          nullable: true
+          description: a frase da venda em andamento; null sem nenhuma
+        aviso:
+          type: string
+      required:
+      - aviso
+      - em_andamento
+      - texto
+      - titulo
+      - vendas
     Km:
       type: object
       properties:
@@ -24879,6 +24994,20 @@ components:
       - veiculo
       - vendedor
       - vendida_em
+    VendaDoInteressado:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        veiculo:
+          type: string
+          description: '"Honda Biz 125"'
+      required:
+      - codigo
+      - id
+      - veiculo
     VendaEnviada:
       type: object
       description: |-
