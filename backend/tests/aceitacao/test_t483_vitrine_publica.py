@@ -845,3 +845,121 @@ def test_ven_28_contato_conta_so_7_dias(site, relogio):
     from apps.vendas import selectors
 
     assert selectors.contatos_da_vitrine(relogio.agora - timedelta(days=7)) == 0
+
+
+# --- Revisão da segurança de 01 dez 2026 (docs/seguranca/2026-12-01-t483-vitrine-publica.md) ---
+
+
+def test_ven_24_nul_no_codigo_e_a_nao_encontrada(site):
+    """S2: o NUL no código do veículo, da seleção e da foto dá o 404 único (mesmo corpo,
+    cabeçalhos e consultas do código que não existe), e não 500."""
+    for nul, inexistente in (
+        (f"{BASE}veiculos/ab%00cd/", f"{BASE}veiculos/zzzzzzzz/"),
+        (f"{BASE}selecoes/ab%00/", f"{BASE}selecoes/naoexiste123/"),
+        (f"{BASE}veiculos/ab%00/fotos/1/cartao/", f"{BASE}veiculos/zzzzzzzz/fotos/1/cartao/"),
+        (f"{BASE}veiculos/{BIZ}%00/", f"{BASE}veiculos/zzzzzzzz/"),
+    ):
+        assert _resposta_e_consultas(nul) == _resposta_e_consultas(inexistente), nul
+        assert _resposta_e_consultas(nul)[:2] == (404, NAO_ENCONTRADA_ABERTA)
+
+
+def test_ven_27_nul_no_contato_nao_queima_a_marca(site):
+    """S2: o NUL no veículo responde o 409 da regra e, no nome, a recusa do campo; nenhum dos
+    dois grava o nonce, e a mesma marca passa no envio certo."""
+    marca = _marca()
+    veiculo = _enviar(_contato(marca=marca, veiculo=f"{BIZ}\x00"))
+    assert (veiculo.status_code, veiculo.json()["codigo"]) == (409, "VEN-27")
+    nome = _enviar(_contato(marca=marca, nome="Carla\x00"))
+    assert (nome.status_code, nome.json()["campos"]) == (400, {"nome": ["Digite seu nome."]})
+    assert not _do_site()
+    assert _enviar(_contato(marca=marca)).status_code == 201
+    assert len(_do_site()) == 1
+
+
+@pytest.mark.parametrize(
+    "nome",
+    [
+        "Carla‮ Souza",  # inverte a direção do texto (Cf)
+        "Carla\nLigue (11) 90000-0000",  # quebra de linha (Cc)
+        "Carla\tSouza",  # tabulação (Cc)
+        "Carla​Souza",  # largura zero (Cf)
+        "Carla Souza",  # separador de linha (Zl)
+        "Carla Souza",  # separador de parágrafo (Zp)
+        "   ",
+    ],
+)
+def test_ven_27_nome_sem_controle(site, nome):
+    """S3: caractere de controle, de formato ou separador de linha no nome é "Digite seu
+    nome.", e nada é gravado."""
+    resposta = _enviar(_contato(nome=nome))
+    assert (resposta.status_code, resposta.json()["campos"]) == (
+        400,
+        {"nome": ["Digite seu nome."]},
+    )
+    assert not _do_site()
+
+
+def test_ven_27_nome_normalizado(site):
+    """S3: o nome vai em NFC, com os espaços repetidos juntados; o limite de 80 vale depois."""
+    decomposto = "  José   da  Silva  "  # "e" + acento combinado, espaço duro
+    assert _enviar(_contato(nome=decomposto)).status_code == 201
+    (venda,) = _do_site()
+    assert venda.nome_no_site == venda.interessado_nome == "José da Silva"
+    assert vitrine_publica.nome_limpo("A" * 40 + "    " + "B" * 39) == "A" * 40 + " " + "B" * 39
+    assert vitrine_publica.nome_limpo("A" * 81) is None
+
+
+def test_ven_27_piso_de_tempo_em_todo_201(site, settings, monkeypatch):
+    """S4: o verdadeiro, o repetido e o robô terminam no mesmo piso desde o início do pedido;
+    a recusa não espera, e o pedido que já passou do piso não dorme. Relógio simulado."""
+    from apps.vendas.api import vitrine_publica as api
+
+    settings.GIRO_VITRINE_PISO_DO_CONTATO_MS = 300
+    tempos: list[float] = []
+    dormidas: list[float] = []
+    monkeypatch.setattr(api, "_relogio", lambda: tempos.pop(0))
+    monkeypatch.setattr(api, "_dormir", dormidas.append)
+
+    def enviar(dados: dict[str, Any], gasto: float) -> int:
+        tempos.extend([10.0, 10.0 + gasto])
+        return int(_enviar(dados).status_code)
+
+    assert enviar(_contato(), 0.07) == 201  # verdadeiro
+    assert enviar(_contato(), 0.03) == 201  # repetido
+    assert enviar(_contato(site="robo", veiculo=FAN), 0.02) == 201  # robô
+    assert len(_do_site()) == 1
+    assert [round(g + d, 6) for g, d in zip((0.07, 0.03, 0.02), dormidas, strict=True)] == [0.3] * 3
+    tempos.clear()
+    tempos.extend([10.0, 10.0])
+    assert _enviar({"marca": _marca()}).status_code == 400
+    assert len(dormidas) == 3  # a recusa não chega ao piso
+    tempos.clear()
+    assert enviar(_contato(veiculo=FAN, whatsapp="85977776666"), 0.5) == 201
+    assert len(dormidas) == 3  # já passou do piso
+
+
+def test_ven_25_rodape_so_com_a_vitrine_aberta(seed):
+    """S5: fechada, o cabeçalho manda a marca sem a razão social e o CNPJ."""
+    fechada = _ok(CABECALHO)
+    assert fechada["aberta"] is False
+    assert fechada["empresa"]["rodape"] is None
+    assert fechada["empresa"]["nome_exibicao"] == "Moto Rápida"
+    _no_plano("Completo")
+    connection.set_tenant(Empresa.objects.get(subdominio="motorapida"))
+    aberta = _ok(CABECALHO)
+    assert aberta["aberta"] is True
+    assert aberta["empresa"]["rodape"] == "Moto Rápida Locações Ltda · CNPJ 12.345.678/0001-95"
+
+
+def test_ven_24_cabecalho_tem_limite_proprio(site, monkeypatch):
+    """O cabeçalho (pedido pelo Next em toda visita, para a "não encontrada") não gasta o limite
+    das páginas, e tem o dele."""
+    taxas = VitrineContatoPorIPHora.THROTTLE_RATES
+    assert taxas["vitrine_cabecalho_ip"] == "120/min"
+    monkeypatch.setitem(taxas, "vitrine_pagina_ip", "1/min")
+    monkeypatch.setitem(taxas, "vitrine_cabecalho_ip", "2/min")
+    assert _get(BASE).status_code == 200
+    assert _get(BASE).status_code == 429
+    assert _get(CABECALHO).status_code == 200
+    assert _get(CABECALHO).status_code == 200
+    assert _get(CABECALHO).status_code == 429

@@ -9616,7 +9616,7 @@ components:
         aberta:
           type: boolean
         empresa:
-          $ref: '#/components/schemas/EmpresaDaVitrine'
+          $ref: '#/components/schemas/EmpresaDoCabecalho'
       required:
       - aberta
       - empresa
@@ -13119,6 +13119,26 @@ components:
       - teste
       - uf
       - uso
+    EmpresaDoCabecalho:
+      type: object
+      properties:
+        nome_exibicao:
+          type: string
+        logo_url:
+          type: string
+          nullable: true
+        cor_marca:
+          type: string
+          nullable: true
+        rodape:
+          type: string
+          nullable: true
+          description: razão social e CNPJ; null com a vitrine fechada
+      required:
+      - cor_marca
+      - logo_url
+      - nome_exibicao
+      - rodape
     EmpresaDoEu:
       type: object
       properties:
