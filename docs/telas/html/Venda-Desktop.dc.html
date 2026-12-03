@@ -2,6 +2,7 @@
 <!-- ajustada no repositório: 18/11/2026, T-503 -->
 <!-- ajustada no repositório: 01/12/2026, T-483 -->
 <!-- ajustada no repositório: 03/12/2026, T-483 -->
+<!-- ajustada no repositório: 03/12/2026, T-523 -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -93,6 +94,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 </header>
 <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
 <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
+<section class="wl-panel"><h2 class="h2" style="margin-bottom: 16px;">Modalidade</h2><div class="wl-choice" role="radiogroup" aria-label="Modalidade"><button type="button" class="wl-choice__item" role="radio" aria-checked="true" style="justify-content: center;"><span style="font-weight: 500;">Venda normal</span></button><a href="Locacao-Compra-Desktop.dc.html" class="wl-choice__item" role="radio" aria-checked="false" style="justify-content: center; text-decoration: none;"><span style="font-weight: 500;">Locação com intenção de compra</span></a></div></section>
 <section class="wl-panel"><h2 class="h2" style="margin-bottom: 16px;">Veículo e cliente</h2><div style="display: flex; flex-direction: column; gap: 10px;"><div style="display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 20px; background: var(--surface-sunken);"><div class="thumb" style="background: var(--surface);"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda CB 300F Twister</div><div class="lbl">2024 · 8.210 km · FIPE R$ 23.400</div></div><button class="wl-btn wl-btn--quiet wl-btn--sm">Trocar</button></div><div style="display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 20px; background: var(--surface-sunken);"><div class="thumb" style="background: var(--surface);"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Diego Martins</div><div class="lbl">CPF 456.789.123-00 · cliente desde 2025</div></div><button class="wl-btn wl-btn--quiet wl-btn--sm">Trocar</button></div><button class="wl-btn wl-btn--quiet wl-btn--sm" type="button" style="align-self: flex-start;">Cliente sem cadastro: só nome e celular</button></div></section>
 <section class="wl-panel"><h2 class="h2" style="margin-bottom: 16px;">Pagamento</h2><div class="wl-choice" role="radiogroup" aria-label="Forma de pagamento"><button type="button" class="wl-choice__item" role="radio" aria-checked="false"><span style="font-weight: 500;">À vista</span><small>Pix ou TED</small></button><button type="button" class="wl-choice__item" role="radio" aria-checked="true"><span style="font-weight: 500;">Entrada + parcelas</span><small>boleto ou Pix mensal</small></button></div><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-top: 16px;">
 <label class="wl-field"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="R$ 22.900,00" disabled></label>
@@ -111,7 +113,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 </aside>
 </div>
 <section class="wl-panel">
-<div class="wl-panel__head"><div><h2 class="wl-panel__title">Estados desta tela</h2><p class="wl-panel__sub" style="margin: 4px 0 0;">Referência dos casos da VEN-02, VEN-06, VEN-10, VEN-13 a VEN-16, VEN-18, VEN-28 e AUD-06. Na tela real, aparece um de cada vez. Preço final, saldo, parcelas, comissão e "precisa do gerente" vêm do simular; a tela só mostra.</p></div></div>
+<div class="wl-panel__head"><div><h2 class="wl-panel__title">Estados desta tela</h2><p class="wl-panel__sub" style="margin: 4px 0 0;">Referência dos casos da VEN-02, VEN-06, VEN-10, VEN-13 a VEN-16, VEN-18, VEN-28, VEN-29, LOC-18 e AUD-06. Na tela real, aparece um de cada vez. Preço final, saldo, parcelas, comissão e "precisa do gerente" vêm do simular; a tela só mostra.</p></div></div>
 <div style="display: flex; flex-direction: column; gap: 32px;">
 
 <div class="est"><h3>Interessado rápido: só nome e celular</h3>
@@ -305,7 +307,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <div class="wl-kv"><span>Vendedor</span><span>Bruna Alves</span></div>
 <button class="wl-btn wl-btn--quiet wl-btn--sm" type="button" style="align-self: flex-start;">Trocar vendedor</button>
 </div>
-<span class="lbl">Fica no painel "Veículo e cliente", logo abaixo da linha "Vendedor". Só para o gerente e o administrador das filiais da venda, na venda de balcão com vendedor, em Interessado, Proposta, Negociação ou Aguardando aprovação. Quem decide é a API (<span class="wl-mono">acoes.trocar_vendedor</span>, ainda fora do contrato); a tela só mostra. Não aparece na venda concluída, na perdida nem na venda da quitação de uma locação.</span></div>
+<span class="lbl">Fica no painel "Veículo e cliente", logo abaixo da linha "Vendedor". Só para o gerente e o administrador das filiais da venda, na venda de balcão com vendedor, em Interessado, Proposta, Negociação ou Aguardando aprovação. Quem decide é a API (<span class="wl-mono">acoes.trocar_vendedor</span>, ainda fora do contrato); a tela só mostra. Não aparece na venda concluída, na perdida nem na venda da locação com compra (VEN-29).</span></div>
 
 <div class="est"><h3>Trocar vendedor: venda que não veio do site</h3>
 <div class="cx">
@@ -370,12 +372,6 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <div class="wl-note wl-note--critical" role="alert">Esta venda não troca mais de vendedor.</div>
 </div>
 <span class="lbl">A venda foi concluída ou perdida com a tela aberta. A API recusa (409), a janela fecha e a tela recarrega, já sem o botão.</span></div>
-
-<div class="est"><h3>Trocar vendedor: venda da quitação</h3>
-<div class="cx">
-<div class="wl-note wl-note--critical" role="alert">A venda da quitação de uma locação não muda por aqui.</div>
-</div>
-<span class="lbl">Na venda da quitação o botão não aparece. Se o pedido chega à API, ela recusa (409).</span></div>
 
 <div class="est"><h3>Trocar vendedor: venda do site ainda sem vendedor</h3>
 <div class="cx">
@@ -480,6 +476,53 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <div class="cx"><div class="wl-note wl-note--critical" role="alert">Assuma a venda antes de marcar como perdida.</div></div>
 <span class="lbl">Se o pedido chega à API mesmo assim, ela recusa (403 <span class="wl-mono">VEN-28</span>); a venda continua em Interessado e sem vendedor.</span></div>
 
+<div class="est"><h3>Modalidade: "Locação com intenção de compra" abre a Nova locação</h3>
+<div class="cx">
+<div class="wl-seg" role="group" aria-label="Tipo de locação" style="display: flex;"><button aria-pressed="false" style="flex: 1;">Comum</button><button aria-pressed="true" style="flex: 1; padding: 0 8px;">Com intenção de compra</button></div>
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Lucas Ferreira</div><div class="lbl">Cliente que veio da Nova venda</div></div></div>
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Pop 110i</div><div class="lbl">TBC-5H21 · na lista de veículos, nenhum escolhido</div></div><span class="wl-badge wl-badge--sm wl-badge--success">Disponível</span></div>
+</div>
+<span class="lbl">Resumo do que a <a href="Locacao-Compra-Desktop.dc.html">Nova locação</a> recebe (LOC-16, VEN-29): o tipo já escolhido e só o cliente. Veículo, pagamento, desconto e troca ficam para trás, nenhum veículo vem escolhido e nenhuma venda é gravada. A lista mostra os veículos disponíveis com plano de compra.</span></div>
+
+<div class="est"><h3>Sem a seção "Modalidade"</h3>
+<div class="cx">
+<div style="font-weight: 600; font-size: 18px;">Veículo e cliente</div>
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda CB 300F Twister</div><div class="lbl">2024 · 8.210 km · FIPE R$ 23.400</div></div></div>
+</div>
+<span class="lbl">Com a locação com intenção de compra desligada (LOC-18), o passo 1 começa em "Veículo e cliente". A venda já salva (por exemplo a VEN-0177) também não tem a seção: ela é venda normal.</span></div>
+
+<div class="est"><h3>Venda da locação com compra: detalhe</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Pop 110i</div><div class="lbl">TBC-5H21 · VEN-0179 · LOC-2910</div></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px;"><span class="wl-badge wl-badge--sm wl-badge--info">Locação com compra</span><span class="wl-badge wl-badge--sm wl-badge--success">Vendida 07 out</span></div>
+<div class="wl-kv"><span>Cliente</span><span>Lucas Ferreira</span></div><div class="wl-kv"><span>Vendedor</span><span>Bruna Alves</span></div><div class="wl-kv"><span>Valor</span><span>R$ 15.900,00</span></div>
+<div class="acts"><a class="wl-btn" href="Locacao-Detalhe-Compra-Desktop.dc.html" style="text-decoration: none; justify-content: center;">Ver locação LOC-2910</a></div>
+</div>
+<span class="lbl">A venda segue a locação (VEN-29): sem etapas, proposta, desconto, assinatura, "Marcar como perdida", cancelamento nem "Trocar vendedor". Sem contrato de compra e venda, contas a receber e comissão de venda.</span></div>
+
+<div class="est"><h3>Venda da locação com compra: quitada</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Pop 110i</div><div class="lbl">TBC-5H21 · VEN-0179 · LOC-2910</div></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px;"><span class="wl-badge wl-badge--sm wl-badge--info">Locação com compra</span><span class="wl-badge wl-badge--sm wl-badge--success">Vendida 07 out</span><span class="wl-badge wl-badge--sm wl-badge--warning">Falta a transferência no Detran</span></div>
+<div class="wl-kv"><span>Cliente</span><span>Lucas Ferreira</span></div><div class="wl-kv"><span>Vendedor</span><span>Bruna Alves</span></div><div class="wl-kv"><span>Valor</span><span>R$ 15.900,00</span></div>
+<div class="acts"><a class="wl-btn" href="Locacao-Detalhe-Compra-Desktop.dc.html" style="text-decoration: none; justify-content: center;">Ver locação LOC-2910</a></div>
+</div>
+<span class="lbl">Na quitação não nasce outra venda. Esta continua com a data da retirada, o veículo vai para vendido e ela entra em "Transferências pendentes".</span></div>
+
+<div class="est"><h3>Venda da locação com compra: locação encerrada antes da quitação</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Pop 110i</div><div class="lbl">TBC-5H21 · VEN-0179 · LOC-2910</div></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px;"><span class="wl-badge wl-badge--sm wl-badge--info">Locação com compra</span><span class="wl-badge wl-badge--sm wl-badge--surface">Cancelada</span></div>
+<div class="wl-kv"><span>Cliente</span><span>Lucas Ferreira</span></div><div class="wl-kv"><span>Vendedor</span><span>Bruna Alves</span></div><div class="wl-kv"><span>Valor</span><span>R$ 15.900,00</span></div>
+<div class="wl-kv"><span>Motivo</span><span>Locação LOC-2910 encerrada antes da quitação</span></div>
+<div class="acts"><a class="wl-btn" href="Locacao-Detalhe-Compra-Desktop.dc.html" style="text-decoration: none; justify-content: center;">Ver locação LOC-2910</a></div>
+</div>
+<span class="lbl">A venda sai do mês dela, sem estorno nem reembolso de venda.</span></div>
+
+<div class="est"><h3>Venda da locação com compra: ação recusada</h3>
+<div class="cx"><div class="wl-note wl-note--critical" role="alert">Esta venda segue a locação LOC-2910. Mude pela locação.</div></div>
+<span class="lbl">A tela não mostra as ações. Se o pedido chega à API, ela recusa (409 <span class="wl-mono">VEN-29</span>).</span></div>
+
 <div class="est"><h3>Fase 2, sem desenho agora</h3>
 <span class="lbl">A troca (VEN-05) e o cancelamento da venda concluída (VEN-07) entram na fase 2. A caixa da troca fica marcada como fase 2 no passo 1 e não aparece até lá.</span></div>
 
@@ -488,7 +531,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":1440,"height":14200}}'>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":1440,"height":16600}}'>
 class Component extends DCLogic {
   renderVals() {
     var b = String(this.props.brand || '#c8f04a').replace('#', '');
