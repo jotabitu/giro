@@ -30,6 +30,9 @@ const BASE: Venda = {
   status: "aguardando_aprovacao",
   origem: "balcao",
   origem_rotulo: "Balcão",
+  tipo_contrato: "venda",
+  tipo_contrato_rotulo: "Venda",
+  motivo_cancelamento: null,
   descricao: "",
   cliente: { id: 1312, nome: "Diego Martins" },
   interessado: null,
@@ -211,7 +214,7 @@ describe("Vendas (lista)", () => {
   const lista = (resultados: Venda[]): ListaDeVendas => ({ proximo: null, anterior: null, resultados });
   const enviada: Venda = { ...BASE, id: 175, codigo: "VEN-0175", status: "proposta", comprador_nome: "Thiago Ramos", forma: "a_vista", forma_texto: "Pix à vista", situacao_texto: "Proposta enviada", preco_final_centavos: 1320000, veiculo: { id: 5, placa: "QYB5H60", modelo: "Honda Biz 125" } };
   const vendida: Venda = { ...BASE, id: 173, codigo: "VEN-0173", status: "vendida", comprador_nome: "Paulo Rocha", forma: "a_vista", forma_texto: "Pix à vista", situacao_texto: "Vendida 06 out", preco_final_centavos: 790000, comissao_centavos: 23700, acoes: NENHUMA };
-  const quitacao: Venda = { ...BASE, id: 18, codigo: "VEN-0178", status: "vendida", origem: "quitacao_locacao", origem_rotulo: "Quitação de locação", comprador_nome: "Lucas Ferreira", locacao: { id: 2901, codigo: "LOC-2901" }, forma: "", forma_texto: "", situacao_texto: "Quitação de locação", preco_final_centavos: 0, comissao_centavos: null, transferencia: { feita_em: null, registrada_por: null, pendente: true }, acoes: NENHUMA };
+  const quitacao: Venda = { ...BASE, id: 18, codigo: "VEN-0178", status: "vendida", origem: "locacao_compra", origem_rotulo: "Locação com compra", tipo_contrato: "locacao_compra", tipo_contrato_rotulo: "Locação com compra", comprador_nome: "Lucas Ferreira", locacao: { id: 2901, codigo: "LOC-2901" }, forma: "", forma_texto: "", situacao_texto: "Vendida 07 out", preco_final_centavos: 1590000, comissao_centavos: null, transferencia: { feita_em: null, registrada_por: null, pendente: true }, acoes: NENHUMA };
   const semear = (c: QueryClient) => {
     c.setQueryData(["vendas", "pendentes"], lista([quitacao]));
     c.setQueryData(["vendas", "abertas", "todas", null], lista([BASE, enviada]));
@@ -227,11 +230,11 @@ describe("Vendas (lista)", () => {
     expect(h).toContain('href="/vendas/nova"');
   });
 
-  it("test_ven_11_quitacao_com_rotulo_e_transferencia_pendente", () => {
+  it("test_ven_29_venda_da_locacao_com_rotulo_e_transferencia_pendente", () => {
     const h = html(<TelaVendas />, semear);
     const t = texto(h);
     expect(t).toContain("Transferências pendentes");
-    expect(t).toContain("Quitação de locação");
+    expect(t).toContain("Locação com compra");
     expect(t).toContain("Falta a transferência no Detran");
     expect(h).toContain('href="/locacoes/2901"');
   });

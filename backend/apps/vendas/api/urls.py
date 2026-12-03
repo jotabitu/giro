@@ -7,6 +7,7 @@ from . import fase_1c, views, vitrine, vitrine_publica
 urlpatterns: list[URLPattern] = [
     path("vendas/", views.VendasView.as_view(), name="vendas"),
     path("vendas/simular/", views.SimularView.as_view(), name="vendas-simular"),
+    path("vendas/modalidades/", views.ModalidadesView.as_view(), name="vendas-modalidades"),
     # T-418 (VEN-20 a VEN-23, ADR 0044): "Veículos à venda", o mostruário e a vitrine.
     path("vendas/mostruario/", vitrine.MostruarioView.as_view(), name="vendas-mostruario"),
     path(

@@ -141,7 +141,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
   const nova = !venda;
   const assumir = useAssumirVenda();
   const editavel = nova || venda.acoes.editar;
-  const quitacao = venda?.origem === "quitacao_locacao";
+  const quitacao = venda?.origem === "locacao_compra";
 
   const [veiculo, setVeiculo] = useState<Veiculo | null>(null);
   const [comprador, setComprador] = useState<Cliente | null>(venda?.cliente ? { id: venda.cliente.id, nome: venda.cliente.nome } : null);

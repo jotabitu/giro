@@ -722,3 +722,18 @@ class PedidoAprovacaoRefSerializer(serializers.Serializer[Any]):
 
 class CancelamentoPedidoSerializer(serializers.Serializer[Any]):
     pedido_aprovacao = PedidoAprovacaoRefSerializer()
+
+
+# --- Tipos da Nova locação (LOC-18, T-523) ---
+
+
+class TipoDaNovaLocacaoSerializer(serializers.Serializer[Any]):
+    valor = serializers.ChoiceField(choices=TipoLocacao.choices)
+    rotulo = serializers.CharField()
+
+
+class TiposDaNovaLocacaoSerializer(serializers.Serializer[Any]):
+    compra_ligada = serializers.BooleanField(
+        help_text="LOC-18: falso com a locação com intenção de compra desligada na empresa."
+    )
+    tipos = TipoDaNovaLocacaoSerializer(many=True)

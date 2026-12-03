@@ -5,6 +5,7 @@ from . import views
 urlpatterns = [
     path("locacoes/", views.LocacoesView.as_view()),
     path("locacoes/simular/", views.SimularLocacaoView.as_view()),
+    path("locacoes/tipos/", views.TiposDaNovaLocacaoView.as_view()),
     path("locacoes/<int:pk>/", views.LocacaoView.as_view()),
     path("locacoes/<int:pk>/confirmar/", views.ConfirmarLocacaoView.as_view()),
     path("locacoes/<int:pk>/historico/", views.HistoricoLocacaoView.as_view()),

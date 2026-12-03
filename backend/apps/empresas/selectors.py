@@ -53,6 +53,58 @@ def limite_dias_parado() -> int:
     return int(valor) if valor is not None else LIMITE_DIAS_PARADO_PADRAO
 
 
+# --- Regras de negócio (LOC-18, T-523) ---
+
+LOCACAO_COMPRA = "Locação com intenção de compra"
+SUBTITULO_DAS_REGRAS = "Ligue ou desligue partes do sistema na sua empresa."
+EXPLICACAO_DA_COMPRA = (
+    "O cliente paga um número fixo de parcelas e fica com o veículo ao quitar. Cada locação "
+    "desse tipo também aparece em Vendas."
+)
+DESLIGAR_A_COMPRA = {
+    "titulo": "Desligar a locação com intenção de compra?",
+    "texto": (
+        "A Nova locação deixa de oferecer a locação com intenção de compra, e os planos de "
+        "compra dos veículos ficam guardados. As locações desse tipo já confirmadas continuam "
+        "até o fim, com as parcelas, a quitação e a venda."
+    ),
+    "confirmar": "Desligar",
+    "cancelar": "Continuar ligada",
+}
+SUPORTE_NAO_MUDA_REGRAS = "No modo suporte você não muda as regras de negócio da empresa."
+
+
+def locacao_compra_ligada() -> bool:
+    """LOC-18: a locação com intenção de compra ligada. Sem a linha, ligada (como nasce)."""
+    valor = ConfiguracaoEmpresa.objects.values_list("locacao_compra_ligada", flat=True).first()
+    return True if valor is None else bool(valor)
+
+
+def texto_da_chave(ligada: bool) -> str:
+    """O resumo do cartão e o aviso ao mudar: "Locação com intenção de compra ligada"."""
+    return f"{LOCACAO_COMPRA} {'ligada' if ligada else 'desligada'}"
+
+
+def regras_de_negocio(usuario: Any) -> dict[str, Any]:
+    """`GET /api/regras-de-negocio/` (LOC-18): a tela "Regras de negócio". O suporte vê a chave
+    travada, com o aviso fixo do `PLT-07`."""
+    suporte = bool(getattr(usuario, "e_suporte", False))
+    return {
+        "subtitulo": SUBTITULO_DAS_REGRAS,
+        "pode_mudar": not suporte,
+        "aviso": SUPORTE_NAO_MUDA_REGRAS if suporte else None,
+        "regras": [
+            {
+                "chave": "locacao_compra",
+                "titulo": LOCACAO_COMPRA,
+                "explicacao": EXPLICACAO_DA_COMPRA,
+                "ligada": locacao_compra_ligada(),
+                "desligar": DESLIGAR_A_COMPRA,
+            }
+        ],
+    }
+
+
 # --- Ramo (PLT-12, ADR 0024, T-224) ---
 
 DESCRICOES_DAS_ATIVIDADES = {

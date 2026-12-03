@@ -129,9 +129,13 @@ def test_aud_ven_11_venda_e_veiculo_vendido_em_portugues(
 ) -> None:
     """A venda da quitação e o veículo vendido, pelo caminho real (o Sistema), e a transferência
     registrada pelo Rodrigo."""
-    assert _texto("venda.criar_da_quitacao") == (
-        "Criou a venda VEN-0001 da quitação",
-        "Quitação da LOC-2856",
+    assert _texto("venda.criar_da_locacao") == (
+        "Criou a venda VEN-0001 da locação com compra",
+        "Locação com compra da LOC-2856",
+    )
+    assert _texto("venda.quitacao_da_locacao") == (
+        "Registrou a quitação na VEN-0001",
+        "Locação com compra da LOC-2856",
     )
     assert _texto("veiculo.vendido") == ("Vendeu o veículo SAK-1D39", "Quitação da LOC-2856")
     assert _registrar(cenario, quitada["id"]).status_code == 200

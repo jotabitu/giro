@@ -26,6 +26,30 @@ def criar_da_quitacao(evento: Any, _: dict[str, Any]) -> Texto:
     return Texto(f"Criou a venda{_codigo(evento)} da quitação", str(descricao or evento.motivo))
 
 
+def _descricao(evento: Any) -> str:
+    depois = evento.depois or {}
+    descricao = depois.get("descricao") if isinstance(depois.get("descricao"), str) else ""
+    if not descricao and evento.objeto_id is not None:
+        achada = Venda.objects.filter(pk=evento.objeto_id).values_list("descricao", flat=True)
+        descricao = achada.first() or ""
+    return str(descricao or "")
+
+
+def criar_da_locacao(evento: Any, _: dict[str, Any]) -> Texto:
+    """VEN-29: "Criou a venda VEN-0179 da locação com compra", "Locação com compra da LOC-2910"."""
+    return Texto(f"Criou a venda{_codigo(evento)} da locação com compra", _descricao(evento))
+
+
+def quitacao_da_locacao(evento: Any, _: dict[str, Any]) -> Texto:
+    """VEN-29: "Registrou a quitação na VEN-0179", "Locação com compra da LOC-2910"."""
+    return Texto(f"Registrou a quitação na{_codigo(evento) or ' venda'}", _descricao(evento))
+
+
+def cancelar_da_locacao(evento: Any, _: dict[str, Any]) -> Texto:
+    """VEN-29: "Cancelou a VEN-0179", "Locação LOC-2910 encerrada antes da quitação"."""
+    return Texto(f"Cancelou a{_codigo(evento) or ' venda'}", str(evento.motivo or ""))
+
+
 def registrar_transferencia(evento: Any, _: dict[str, Any]) -> Texto:
     """ "Registrou a transferência no Detran da VEN-0003", "Feita em 13/11/2026"."""
     feita = (evento.depois or {}).get("transferencia_feita_em")
@@ -198,6 +222,10 @@ DO_FLUXO: dict[str, Callable[[Any, dict[str, Any]], Texto]] = {
     "venda.assumir": assumir,
     "venda.trocar_vendedor": trocar_vendedor,
     "venda.anonimizar_interessado": anonimizar_interessado,
+    # VEN-29 (T-523)
+    "venda.criar_da_locacao": criar_da_locacao,
+    "venda.quitacao_da_locacao": quitacao_da_locacao,
+    "venda.cancelar_da_locacao": cancelar_da_locacao,
 }
 
 

@@ -91,3 +91,39 @@ class EstoqueDaEmpresaSerializer(serializers.Serializer[Any]):
 
 class MudarEstoqueDaEmpresaSerializer(serializers.Serializer[Any]):
     limite_dias_parado = serializers.IntegerField(min_value=1, max_value=365)
+
+
+# --- Regras de negócio (LOC-18, T-523) ---
+
+
+class DialogoDeDesligarSerializer(serializers.Serializer[Any]):
+    titulo = serializers.CharField()
+    texto = serializers.CharField()
+    confirmar = serializers.CharField()
+    cancelar = serializers.CharField()
+
+
+class RegraDeNegocioSerializer(serializers.Serializer[Any]):
+    chave = serializers.ChoiceField(choices=[("locacao_compra", "Locação com intenção de compra")])
+    titulo = serializers.CharField()
+    explicacao = serializers.CharField()
+    ligada = serializers.BooleanField()
+    desligar = DialogoDeDesligarSerializer(
+        help_text="O diálogo de confirmação ao desligar. Ligar de novo não pede confirmação."
+    )
+
+
+class RegrasDeNegocioSerializer(serializers.Serializer[Any]):
+    subtitulo = serializers.CharField()
+    pode_mudar = serializers.BooleanField(help_text="Falso no modo suporte: a chave vem travada.")
+    aviso = serializers.CharField(
+        allow_null=True, help_text="No modo suporte, o aviso fixo acima da chave (PLT-07)."
+    )
+    regras = RegraDeNegocioSerializer(many=True)
+    mensagem = serializers.CharField(
+        required=False, help_text="Só na resposta do PATCH que mudou: o aviso de sucesso."
+    )
+
+
+class MudarRegrasDeNegocioSerializer(serializers.Serializer[Any]):
+    locacao_compra = serializers.BooleanField(help_text="Liga (true) ou desliga (false), LOC-18.")
