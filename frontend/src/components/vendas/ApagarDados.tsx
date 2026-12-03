@@ -67,7 +67,7 @@ export function ApagarDadosDoInteressado({ vendaId, janela, aoFechar, aoAvisar }
           <label className="wl-field__label" htmlFor={id}>
             Motivo
           </label>
-          <textarea id={id} data-autofocus className="wl-input h-auto min-h-[84px] resize-none pt-3" rows={3} maxLength={200} value={motivo} onChange={(e) => setMotivo(e.target.value)} aria-invalid={erroDoMotivo ? true : undefined} aria-describedby={erroDoMotivo ? `${id}-erro` : undefined} />
+          <textarea id={id} data-autofocus className="wl-input h-auto min-h-[84px] resize-none pt-3" rows={3} maxLength={200} value={motivo} onChange={(e) => { apagar.reset(); setMotivo(e.target.value); }} aria-invalid={erroDoMotivo ? true : undefined} aria-describedby={erroDoMotivo ? `${id}-erro` : undefined} />
           {erroDoMotivo && (
             <span id={`${id}-erro`} className="wl-field__hint">
               {erroDoMotivo}
