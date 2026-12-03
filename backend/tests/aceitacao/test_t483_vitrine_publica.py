@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import secrets
+import unicodedata
 from datetime import timedelta
 from typing import Any
 from urllib.parse import unquote
@@ -987,6 +988,48 @@ def test_ven_27_nome_so_com_letras_aceitos(site, nome):
 )
 def test_ven_27_nome_so_com_letras_recusados(site, nome):
     """CA-483-18b: número, arroba, barra, parêntese e link são "Digite seu nome."."""
+    resposta = _enviar(_contato(nome=nome))
+    assert (resposta.status_code, resposta.json()["campos"]) == (
+        400,
+        {"nome": ["Digite seu nome."]},
+    )
+    assert not _do_site()
+
+
+@pytest.mark.parametrize(
+    "nome",
+    ["Zoë", "Nguyễn Văn An", "Ştefan", "अनिल कुमार", "Иван Петров", "José Lima"],
+)
+def test_ven_27_nome_com_acento_aceito(site, nome):
+    """Segurança B1 (03 dez 2026): o nome real com acento, de qualquer alfabeto, segue aceito; o
+    acento digitado separado é juntado à letra (NFC)."""
+    assert _enviar(_contato(nome=nome)).status_code == 201
+    (venda,) = _do_site()
+    assert venda.nome_no_site == unicodedata.normalize("NFC", nome)
+
+
+@pytest.mark.parametrize(
+    "nome",
+    [
+        "ㅤㅤ ㅤ",  # preenchimento do coreano, invisível
+        "ᅟᅠ",
+        "Ana ﾠ",
+        "Ana️",  # seletor de variação
+        "A͏na",  # junção de grafemas
+        "Ana\U000e0100",
+        "a" + "́" * 60,  # acentos empilhados
+        "x̀́̂̃",  # 4 marcas sobre a mesma letra
+        "́Ana",  # marca fora de uma letra
+        "Ana ́",
+        ".",
+        "-",
+        "'",
+        ". . .",
+    ],
+)
+def test_ven_27_nome_invisivel_empilhado_ou_sem_letra_recusado(site, nome):
+    """Segurança B1 (03 dez 2026): letra ou marca invisível, marcas empilhadas e nome sem nenhuma
+    letra são "Digite seu nome." (`VEN-27`)."""
     resposta = _enviar(_contato(nome=nome))
     assert (resposta.status_code, resposta.json()["campos"]) == (
         400,
