@@ -1,6 +1,6 @@
 # API pública da vitrine (T-483)
 
-ADR 0045. Regras `VEN-24` a `VEN-28`. Host da empresa (`<subdomínio>.<DOMINIO_BASE>`), base `/api/publico/vitrine/`, sem login (`authentication_classes = []`), recurso de plano `vitrine` com `ModuloDoPlanoOu404`. Todas as respostas com `Cache-Control: no-store`. Quem chama os `GET` é o servidor do Next (ADR 0045, item 2); o `POST` de contato sai do navegador.
+ADR 0045. Regras `VEN-24` a `VEN-28`. Host da empresa (`<subdomínio>.<DOMINIO_BASE>`), base `/api/publico/vitrine/`, sem login (`authentication_classes = []`), recurso de plano `vitrine` declarado e conferido dentro de `vitrine_aberta()`, não pelo `ModuloDoPlanoOu404` (ADR 0045, item 3). Todas as respostas com `Cache-Control: no-store`. Quem chama os `GET` é o servidor do Next (ADR 0045, item 2); o `POST` de contato sai do navegador.
 
 Valores de exemplo: seed Moto Rápida, caso "Site da vitrine em 07 out", no Completo.
 

@@ -55,6 +55,7 @@ vitrine_aberta() = tem_recurso("vitrine")
                    and configuracao.publicada
 ```
 
+- **O plano é conferido aqui, não na permissão.** As rotas públicas não barram pelo `ModuloDoPlanoOu404`: ele levantaria `Http404` antes do resolvedor (item 4), com o corpo padrão do Django e menos consultas, e a empresa sem o recurso seria distinguível da que tem. O `tem_recurso("vitrine")` fica dentro de `vitrine_aberta()`, e o plano fechado responde o mesmo 404 do item 4, com `aberta: false`. O `recurso_do_plano = vitrine` segue declarado nas views, para o `test_plt_12_rotas_por_recurso`. (Backend no #731, confirmado pela Segurança em `docs/seguranca/2026-12-01-t483-vitrine-publica.md`.)
 - Lê a configuração sem criar a linha (como a leitura sem o Completo da 0044, item 7): sem linha, fechada.
 - A empresa `cancelada` nem chega à view (`EmpresaCanceladaMiddleware` responde 403 a tudo); o Next trata qualquer resposta que não seja 200 nem o 404 da vitrine como "fechada" (item 4). A `/entrar` já conta a quem abre que a assinatura foi cancelada, então isso não cria oráculo novo.
 - **O estado efetivo da 0044 (item 3) passa a incluir o status da empresa** na faixa do mostruário: com a empresa suspensa, a faixa diz "Vitrine fora do ar". É a mesma regra (`VEN-24`, "Quando abre") vista de dentro.
@@ -69,7 +70,7 @@ vitrine_aberta() = tem_recurso("vitrine")
 
 ### 5. API pública só de leitura, sem dado pessoal
 
-Rotas no `urls.py` das empresas (nunca no `urls_publico.py`), sob `/api/publico/vitrine/`, todas com `authentication_classes = []`, `AllowAny`, `ModuloDoPlanoOu404` com `recurso_do_plano = vitrine` e o resolvedor do item 4. O contrato completo, com os payloads, está em `docs/api/vitrine.md`.
+Rotas no `urls.py` das empresas (nunca no `urls_publico.py`), sob `/api/publico/vitrine/`, todas com `authentication_classes = []`, `AllowAny`, `recurso_do_plano = vitrine` declarado (o plano é conferido em `vitrine_aberta()`, item 3, não pelo `ModuloDoPlanoOu404`) e o resolvedor do item 4. O contrato completo, com os payloads, está em `docs/api/vitrine.md`.
 
 | Rota | O quê | Limite (item 9) |
 | --- | --- | --- |
@@ -84,7 +85,7 @@ Rotas no `urls.py` das empresas (nunca no `urls_publico.py`), sob `/api/publico/
 - **Serializers de lista fechada**, próprios, que não herdam nenhum outro. O veículo público tem: `codigo`, `caminho`, `titulo` ("Honda Biz 125"), `ano_modelo`, `anos` ("2023/2023"), `km` (nulo com "Mostrar km e revisões" desligado), `cor`, `combustivel`, `placa_final` ("…1A07", os 4 últimos), `revisoes` (texto ou nulo), `preco` ("R$ 12.900,00"), `tipo`, `destaque`, `linha_de_dados`, `rotulo_quero`, `fotos` (endereços da rota de foto), `whatsapp` (link `wa.me` pronto). **Nunca:** `id`, placa inteira, chassi, Renavam, compra, custo, despesas, margem, FIPE, dias em estoque, filial do veículo, código sequencial, nada de cliente ou locação (`VEN-25`, "Nunca saem"; `CA-483-11`). Um teste por rota confere o conjunto exato de chaves.
 - **Revisões** (`VEN-25`): `Count` das `OrdemServico` `concluida` do veículo desde o cadastro dele, sem as canceladas, numa consulta agrupada para todos os veículos da página. Sai só o número, já em texto.
 - **Ordem e filtro** (ponto T-483 · 2): a ordem `em_estoque` da `VEI-18`, a mesma do mostruário; o filtro "Todos", "Motos", "Carros" vem na resposta só quando há os dois tipos, e é aplicado na página sobre a lista que já veio (é um filtro de exibição da lista inteira, sem nova chamada nem cálculo: os textos "1 de 3 veículos" de cada opção vêm prontos).
-- **Número de consultas fixo**: a vitrine com 100 veículos no site faz o mesmo número de consultas que com 2 (teste com `django_assert_max_num_queries`), e o tempo da API fica abaixo de 300 ms no p95 com 100 veículos (o Backend mede e escreve no PR).
+- **Número de consultas fixo**: a vitrine com 100 veículos no site faz o mesmo número de consultas que com 2 (teste com `django_assert_max_num_queries`), e o tempo da API fica abaixo de 300 ms no p95 com 100 veículos. A medida do p95 ficou pendente por decisão do dono e tem que ser feita antes de ligar em produção (Segurança, I3; a página do veículo também cresce com a frota, porque o `formulario` lista os veículos do site).
 - **Textos livres** (etiqueta, título, texto de apoio) saem como texto puro; o React escapa no corpo e a API de metadados do Next escapa no `<title>` e nas `meta` (segurança ponto 6, `CA-483-07`). Proibido `dangerouslySetInnerHTML` no grupo `(vitrine)`; um teste de lint confere.
 
 ### 6. Cache e invalidação: nenhum
@@ -158,7 +159,7 @@ A galeria é privada (ADR 0036) e o original não muda ("Baixar" da ficha entreg
 **Ordem no serviço** (`vendas.vitrine_publica.receber_contato`), numa transação:
 
 1. Limites por IP e por número (DRF, antes da view; toda tentativa conta, também recusa e repetido).
-2. Validação dos campos (`VEN-27`: nome até 80; WhatsApp com DDD e 9 dígitos, a mesma validação do WhatsApp da vitrine; veículo; autorização marcada). Nada gravado no 400.
+2. Validação dos campos (`VEN-27`: nome até 80, só com os caracteres que a regra admite, que recusa número, símbolo e caractere de controle ou invisível; WhatsApp com DDD e 9 dígitos, a mesma validação do WhatsApp da vitrine; veículo; autorização marcada). Nada gravado no 400.
 3. Marca e isca. Robô: sucesso falso.
 4. Limite por empresa.
 5. Trava da linha do veículo (`veiculos.services.travar`), `vitrine_aberta()`, veículo `a_venda` e `no_site`. Se não: 409 `VEN-27` (a vitrine fechada já parou no 404 da permissão, antes do passo 1).
@@ -185,6 +186,7 @@ A galeria é privada (ADR 0036) e o original não muda ("Baixar" da ficha entreg
 - **O que se grava:** o evento de auditoria da criação da venda leva, no `detalhe`, a origem "Formulário do site", o texto exato da autorização que estava na tela e o hash sha256 dele; o ator Sistema já leva o IP e o aparelho do pedido. O evento **não** copia o nome nem o celular: só a referência à venda e ao cliente (quando há). Assim a anonimização do titular (`AUD-06`) não esbarra num evento imutável.
 - Repetido e robô não gravam nada, nem consentimento.
 - Os dados do visitante ficam na venda (ou no cliente já existente) e seguem as regras de qualquer cliente; nada se apaga sozinho por tempo (`VEN-28`).
+- **Exclusão a pedido do visitante** (`VEN-28`, "Correção e exclusão a pedido do visitante"; `AUD-06`): na venda sem cadastro, o administrador apaga o nome e o celular pela ação "Apagar dados do interessado", que vale **pelo celular**, para todas as vendas sem cadastro da empresa com aquele número, e não só para a venda aberta. Quem, o que se apaga, o que acontece com a venda em andamento e a auditoria estão na regra; esta ADR não os repete. Com cliente, vale a anonimização do cadastro (`AUD-06`), que apaga também o `nome_no_site`. É por isso que o evento de criação acima não copia o nome nem o celular.
 
 ### 10. Auditoria (`AUD-01`)
 
@@ -197,16 +199,17 @@ Repetido, robô, recusa e limite não gravam evento.
 
 ### 11. Aviso à equipe (`VEN-28`, ponto T-483 · 10)
 
-- `notificacoes.avisar(destinatarios, tipo="contato_site", titulo="Novo contato pelo site: Carla Souza quer o Honda Biz 125 (PVE-1A07). WhatsApp (85) 98888-1234.", link="/vendas/<id>", chave="contato-site-<id>")`, no `on_commit`, dentro de `tenant_context` da empresa (como a T-420).
+- `notificacoes.avisar(destinatarios, tipo="contato_site", titulo="Novo contato pelo site: Honda Biz 125 (PVE-1A07).", link="/vendas/<id>", chave="contato-site-<id>")`, no `on_commit`, dentro de `tenant_context` da empresa (como a T-420).
 - Destinatários, sem repetir: os vendedores ativos da filial do veículo (`vendas.metas.vendedores`), os gerentes ativos dela (`filiais.selectors.gerentes`) e os administradores ativos (`contas.selectors.administradores`).
 - **Canais:** só o sino agora (Produto, item 13, caso 3). O push entra com o contrato de notificações, sem mudar a regra nem esta chamada. Sem e-mail.
-- O nome no título é o digitado (`nome_no_site`); o celular, formatado.
+- O título não leva o nome nem o WhatsApp do visitante (`VEN-28`, "Aviso"): o push que chegou ao celular da equipe não se apaga, e a exclusão a pedido (item 9) não alcançaria o aviso. O nome e o WhatsApp ficam na venda, que o aviso abre.
 
 ### 12. A venda sem vendedor: ver e assumir (`VEN-28`, ponto T-483 · 9)
 
 - **Quem vê:** a lista e o detalhe de vendas do vendedor passam a incluir, além das dele, as vendas da filial dele com `vendedor` nulo e `contato_site_em` preenchido (`vendas.selectors`, o filtro de `perfil == "vendedor"`). Gerente e administrador já veem pelo escopo de filial.
 - **`POST /api/vendas/{id}/assumir/`** (administrador, gerente e vendedor, no escopo de filial; `vendas_comissoes`): trava a venda (`select_for_update`); com `vendedor` nulo, grava quem pediu e o evento `venda.assumir`; com vendedor, 409 `VEN-28` "Esta venda já foi assumida por Bruna Alves." (Produto, item 13, caso 6), e a tela recarrega. O suporte não assume (403 `PLT-07`, mensagem padrão do suporte): não é pessoa da empresa.
-- **Agir sem assumir:** a primeira ação que edita a venda (salvar proposta, pedir aprovação) feita por administrador, gerente ou vendedor numa venda sem vendedor grava quem agiu como vendedor, com o mesmo evento, antes da ação. Assim nenhuma venda chega a `vendida` sem vendedor, e a comissão (`FIN-09`) segue a regra de sempre.
+- **Agir sem assumir:** a primeira ação que edita a venda (salvar proposta, pedir aprovação) feita por administrador, gerente ou vendedor numa venda sem vendedor grava quem agiu como vendedor, com o mesmo evento, antes da ação. Assim nenhuma venda chega a `vendida` sem vendedor, e a comissão (`FIN-09`) segue a regra de sempre. As ações que assumem são as da `VEN-28` ("Marcar como perdida sem assumir").
+- **Perder sem assumir:** marcar como perdida não assume a venda; quem pode marcar a venda do site sem vendedor está na `VEN-13` e na `VEN-28` (o vendedor só depois de assumir).
 - **Trocar o vendedor depois:** pela edição do vendedor que o gerente e o administrador já têm na venda; se a rota não existir, o Backend a cria em `PATCH /api/vendas/{id}/vendedor/` (gerente e administrador, escopo de filial, vendedor ativo da filial).
 - **Na tela** (`Vendas` e a venda): a origem "Site" com "Contato pelo site em 07 out, 10:15", o "Nome no site" quando diferente do cadastro, e o botão "Assumir" quando a API manda `acoes.assumir.permitido`.
 
