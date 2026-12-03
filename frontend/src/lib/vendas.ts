@@ -94,8 +94,8 @@ export function linhasDoResumo(c: Pick<CalculoDaVenda, "preco_tabela_centavos" |
 }
 
 /** "VEN-0177 · Bruna": o código e o primeiro nome de quem vende. */
-export const codigoEVendedor = (v: Pick<Venda, "codigo" | "vendedor" | "locacao">): string =>
-  [v.locacao ? `${v.codigo} · ${v.locacao.codigo}` : v.codigo, v.vendedor && !v.locacao ? v.vendedor.nome.split(" ")[0] : null].filter(Boolean).join(" · ");
+export const codigoEVendedor = (v: Pick<Venda, "codigo" | "vendedor" | "locacao"> & { origem_site?: Venda["origem_site"] }): string =>
+  [v.locacao ? `${v.codigo} · ${v.locacao.codigo}` : v.codigo, v.vendedor && !v.locacao ? v.vendedor.nome.split(" ")[0] : v.origem_site ? "sem vendedor" : null].filter(Boolean).join(" · ");
 
 /** "Enviada em 07 out" / "Vence em 14 out" (VEN-13): só as datas da API; a frase com o e-mail entra com a 1c. */
 export const dataDaProposta = (iso: string | null | undefined): string | null => (iso ? dataCurta(iso) : null);

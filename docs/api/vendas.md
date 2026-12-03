@@ -20,7 +20,8 @@ Duas origens de venda: a **de balcão** (o fluxo da `VEN-01` à `VEN-19`) e a **
 | Ver a lista e o detalhe | sim | sim (filiais dele) | só as dele (`USR-08`) | — | sim |
 | Simular, criar, editar, enviar, registrar resposta, pedir aprovação | sim | sim (filiais dele) | só as dele | — | — |
 | Preparar e cancelar a assinatura, copiar o link e reenviar o contrato | sim | sim (filiais dele) | só as dele | — | — |
-| Marcar como perdida | sim | sim (filiais dele) | só as dele (decisão do dono de 18 nov 2026); com a entrada paga, não (`VEN-19`) | — | — |
+| Marcar como perdida | sim | sim (filiais dele) | só as dele (decisão do dono de 18 nov 2026); com a entrada paga, não (`VEN-19`); a venda do site sem vendedor, só depois de assumir (`VEN-28`) | — | — |
+| Apagar dados do interessado (`VEN-28`, `AUD-06`) | sim | — | — | — | — |
 | Ver o PDF do contrato | sim | sim (filiais dele) | só as dele | — | sim |
 | Decidir o desconto (`APR-01`, rotas de `aprovacoes`) | sim | sim (filiais dele) | — | — | — |
 | Registrar a transferência no Detran | sim | sim (filiais dele) | — | — | — |
@@ -101,7 +102,7 @@ VEN-0177: tabela R$ 22.900,00, 8% → desconto R$ 1.832,00, final R$ 21.068,00; 
 - `proposta_vence_em`: na `proposta`, a data em que ela vence sem resposta (último envio + 7 dias corridos, no fuso da filial, `VEN-13`); nos outros estados, nula.
 - `comissao_centavos`: a comissão viva da venda (não estornada), ou nula.
 - `contrato_pdf_disponivel` (`VEN-15`): o contrato da venda tem PDF (o assinado ou o gerado), o mesmo `contrato.pdf_disponivel` do detalhe. Na lista, o botão "Contrato" da vendida aparece só com ele; sem contrato, `false`.
-- `acoes`: o que a pessoa pode fazer agora. `editar`, `enviar` e `pedir_aprovacao` só em `interessado`, `proposta` e `negociacao`, sem contrato; `registrar_resposta` só em `proposta`; `perder` nos estados em andamento (com a entrada paga, só gerente e administrador); `preparar_assinatura` em `proposta` e `negociacao` sem contrato; `cancelar_assinatura` com o contrato não assinado e a entrada não paga; `copiar_link_contrato` com o contrato enviado (ou gerado com o PDF pronto) e não assinado; `reenviar_contrato` com contrato; `registrar_transferencia` na `vendida` sem transferência, para administrador e gerente.
+- `acoes`: o que a pessoa pode fazer agora. `editar`, `enviar` e `pedir_aprovacao` só em `interessado`, `proposta` e `negociacao`, sem contrato; `registrar_resposta` só em `proposta`; `perder` nos estados em andamento (com a entrada paga, só gerente e administrador); `preparar_assinatura` em `proposta` e `negociacao` sem contrato; `cancelar_assinatura` com o contrato não assinado e a entrada não paga; `copiar_link_contrato` com o contrato enviado (ou gerado com o PDF pronto) e não assinado; `reenviar_contrato` com contrato; `registrar_transferencia` na `vendida` sem transferência, para administrador e gerente. Na venda do site sem vendedor, `perder` é `false` para o vendedor até ele assumir (`VEN-28`, ponto T-483 seg · 4). `assumir: {"permitido", "motivo"}` (`VEN-28`). `apagar_dados_interessado: {"permitido", "motivo", "janela"}` (`VEN-28`, `AUD-06`): `permitido` só para o administrador (o suporte, não), na venda sem cadastro que ainda tem o celular; `janela` só no detalhe e com `permitido` (na lista, `null`), ver "POST /api/vendas/{id}/apagar-dados-interessado/".
 
 ### Detalhe
 
@@ -215,6 +216,39 @@ Sem corpo. `interessado` → `proposta` (pede o cliente com CPF, a forma e o des
 ### POST /api/vendas/{id}/perder/
 
 `{ "motivo": "Comprou em outra loja" }` (obrigatório, até 200; 400 "Informe o motivo."). De qualquer estado em andamento para `perdida`; cancela o pedido de desconto pendente (o pedido vai para `cancelado`) e estorna a comissão pendente (`FIN-09`). O vendedor perde as próprias vendas; gerente e administrador, as da filial. 200: o detalhe. Fora dos estados em andamento: 409 `transicao_venda`.
+
+A venda do site sem vendedor (`VEN-28`, ponto T-483 seg · 4): o vendedor recebe 403 `{"codigo": "VEN-28", "mensagem": "Assuma a venda antes de marcar como perdida."}`, e a venda não muda; depois de assumir, perde como nas dele. O gerente e o administrador perdem sem assumir, e a venda fica perdida sem vendedor (o evento grava quem marcou).
+
+### POST /api/vendas/{id}/apagar-dados-interessado/
+
+"Apagar dados do interessado" (`VEN-28`, "Correção e exclusão a pedido do visitante"; `AUD-06`; pontos T-483 seg · 1 e 2). Só o administrador; outros perfis, 403; suporte, 403 `PLT-07` "No modo suporte você não apaga dados do interessado.".
+
+A janela vem do detalhe, em `acoes.apagar_dados_interessado.janela` (a tela só mostra):
+
+```json
+{
+  "permitido": true,
+  "motivo": null,
+  "janela": {
+    "titulo": "Apagar dados do interessado",
+    "texto": "O nome e o celular de Carla Souza saem destas vendas, sem volta:",
+    "vendas": [
+      {"id": 5, "codigo": "VEN-0005", "veiculo": "Honda Biz 125"},
+      {"id": 6, "codigo": "VEN-0006", "veiculo": "Honda CG 160 Fan"}
+    ],
+    "em_andamento": "A venda em andamento vai para perdida.",
+    "aviso": "Use só quando a pessoa pedir."
+  }
+}
+```
+
+- `vendas`: todas as vendas sem cadastro da empresa com o celular da venda aberta, de todas as filiais, do site ou do balcão, em qualquer estado, na ordem do código. `em_andamento` é `null` quando nenhuma está em andamento. Os botões são "Apagar dados" e "Cancelar".
+- Pedido: `{ "motivo": "Pedido por telefone em 08 out" }` (obrigatório; 400 `motivo` "Informe o motivo.").
+- 200: `{"mensagem": "Dados do interessado apagados em 3 vendas.", "venda": <detalhe>}` (com 1, "em 1 venda").
+- Todas aquelas vendas ficam com o nome "Interessado anonimizado", sem celular e sem o nome digitado no site. A em andamento vai para `perdida` com o motivo "Dados apagados a pedido do titular" (o pedido de aprovação pendente vai para `cancelado`, `VEN-13`), com o evento `venda.perder`; a perdida continua com o motivo de antes. Veículo, datas, origem, filial e vendedor ficam.
+- Auditoria: um `venda.anonimizar_interessado` por venda, com o administrador, o IP, o motivo e a regra `AUD-06`, `depois: {"nome": {"alterado": true}, "celular": {"alterado": true}}`, sem o valor de antes.
+- A venda que já não tem o celular (outro administrador apagou antes): 409 `{"codigo": "VEN-28", "mensagem": "Os dados deste interessado já foram apagados."}`. O mesmo 409 vale para a venda com cadastro (que segue a anonimização do cliente, `AUD-06`, e não mostra o botão).
+- A anonimização do cliente (`AUD-06`, `clientes.titular.anonimizar`) apaga também o `nome_no_site` das vendas dele.
 
 Na etapa "Assinatura" (ADR 0042, item 6a, padrão A), a perda (marcada, vencida pela `AUT-19` ou pela `VEN-10`) também:
 - cancela o contrato: o não assinado e o **assinado** (`contratos.services.cancelar_assinado`; o PDF assinado e a prova da assinatura ficam guardados), com o motivo "Venda perdida: <motivo>". O contrato continua ligado à venda e aparece como "Cancelado · venda perdida";

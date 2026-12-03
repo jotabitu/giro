@@ -22,7 +22,7 @@ function html(el: ReactElement, semear?: (c: QueryClient) => void) {
   return renderToStaticMarkup(<QueryClientProvider client={c}>{el}</QueryClientProvider>);
 }
 
-const NENHUMA = { editar: false, enviar: false, registrar_resposta: false, pedir_aprovacao: false, perder: false, cancelar: false, registrar_transferencia: false, preparar_assinatura: false, cancelar_assinatura: false, copiar_link_contrato: false, reenviar_contrato: false, assumir: { permitido: false, motivo: null } };
+const NENHUMA = { editar: false, enviar: false, registrar_resposta: false, pedir_aprovacao: false, perder: false, cancelar: false, registrar_transferencia: false, preparar_assinatura: false, cancelar_assinatura: false, copiar_link_contrato: false, reenviar_contrato: false, assumir: { permitido: false, motivo: null }, apagar_dados_interessado: { permitido: false, motivo: null, janela: null } };
 
 const PROPOSTA: VendaDetalhe = {
   id: 177,

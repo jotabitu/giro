@@ -6,14 +6,14 @@ Valores de exemplo: seed Moto Rápida, caso "Site da vitrine em 07 out", no Comp
 
 ## A "não encontrada" (todas as rotas)
 
-Qualquer caso que não abre (código que não existe, formato inválido, veículo fora do site, fora de `a_venda`, vitrine fora do ar, sem o Completo, empresa que não opera, foto inexistente ou sem variante):
+Qualquer caso que não abre (código que não existe, formato inválido, inclusive com caractere fora do alfabeto como o NUL, veículo fora do site, fora de `a_venda`, vitrine fora do ar, sem o Completo, empresa que não opera, foto inexistente ou sem variante):
 
 ```
 404
 {"codigo": "nao_encontrada", "aberta": true}
 ```
 
-`aberta` diz só se `/vitrine` abre. Mesmo corpo, mesmos cabeçalhos, mesmas consultas (ADR 0045, item 4). A empresa `cancelada` recebe o 403 `empresa_cancelada` do middleware, como em qualquer rota; o Next mostra a "não encontrada" sem logo.
+`aberta` diz só se `/vitrine` abre. Mesmo corpo, mesmos cabeçalhos, mesmas consultas (ADR 0045, item 4). Código fora do alfabeto dos códigos públicos (`[a-z0-9]`, até 20) é trocado por um valor que nunca existe e segue as mesmas consultas (segurança, S2 de 01 dez 2026). A empresa `cancelada` recebe o 403 `empresa_cancelada` do middleware, como em qualquer rota; o Next mostra a "não encontrada" sem logo.
 
 ## Blocos comuns
 
@@ -96,7 +96,7 @@ Na página do veículo, `escolhido` é o código dele. O "Quero esta moto" do de
 
 ## `GET /cabecalho/`
 
-200 `{"aberta": true, "empresa": {...}}`. Sempre 200 para empresa que não está cancelada (com `aberta: false` fechada). Limite `vitrine_pagina_ip`.
+200 `{"aberta": true, "empresa": {...}}`. Sempre 200 para empresa que não está cancelada (com `aberta: false` fechada). Com a vitrine fechada, `empresa.rodape` vem `null` (só o nome de exibição, o logo e a cor, como `/api/marca/`): a razão social e o CNPJ só saem com o site no ar (segurança, S5 de 01 dez 2026). Limite próprio, `vitrine_cabecalho_ip` (120 por minuto por IP), fora do `vitrine_pagina_ip`: o Next pede o cabeçalho a mais em toda visita, para a "não encontrada".
 
 ## `GET /`
 
@@ -176,15 +176,17 @@ Só os escolhidos que continuam `a_venda` e no site, na ordem da seleção. Sem 
 | Resposta | Quando |
 | --- | --- |
 | 201 `{"mensagem": "Recebemos seu contato. A Moto Rápida vai chamar você no WhatsApp."}` | criou a venda; também no repetido e no robô (isca, menos de 3 s, nonce repetido), com o mesmo corpo |
-| 400 `{"codigo": "validacao", "campos": {...}}` | `nome`: "Digite seu nome." (também acima de 80); `whatsapp`: "Digite o WhatsApp com DDD, só números."; `veiculo`: "Escolha o veículo."; `autorizo`: "Marque a autorização para enviarmos seu contato."; `marca`: "A página ficou aberta muito tempo. Atualize e envie de novo." |
+| 400 `{"codigo": "validacao", "campos": {...}}` | `nome`: "Digite seu nome." (também acima de 80, com caractere de controle, de formato ou separador de linha, categorias Unicode `Cc`, `Cf`, `Zl` e `Zp`, e com algo além de letras de qualquer alfabeto, com ou sem acento, espaço, apóstrofo, hífen e ponto; o ponto só fecha uma abreviação, seguido de espaço ou no fim, como em "J. Pereira", e "www.exemplo.com" é recusado; `VEN-27`, ponto T-483 seg · 5; o nome vai em NFC, com os espaços repetidos juntados); `whatsapp`: "Digite o WhatsApp com DDD, só números."; `veiculo`: "Escolha o veículo."; `autorizo`: "Marque a autorização para enviarmos seu contato."; `marca`: "A página ficou aberta muito tempo. Atualize e envie de novo." |
 | 409 `{"codigo": "VEN-27", "mensagem": "Este veículo não está mais à venda. Escolha outro ou fale pelo WhatsApp."}` | o veículo saiu do site ou de `a_venda` |
 | 429 `{"codigo": "muitas_requisicoes", "mensagem": "Recebemos muitos contatos deste aparelho agora. Tente de novo mais tarde ou fale pelo WhatsApp."}` | limites por IP (5/h, 20/dia), por número (3/dia, chave em hash) ou por empresa (100/h, só envios que passaram no anti-robô) |
 | 404 | vitrine fechada (a "não encontrada") |
 
-Nada é gravado em 400, 409, 429, 404, repetido ou robô. O 201 de verdade cria a venda `interessado` (`contato_site_em`, `nome_no_site`, sem vendedor), o evento `venda.criar_pelo_site` com o texto da autorização e avisa no sino (ADR 0045, itens 9 a 11).
+Nada é gravado em 400, 409, 429, 404, repetido ou robô. Todo 201 (verdadeiro, repetido e robô) sai depois do mesmo piso de tempo desde o início do pedido (`GIRO_VITRINE_PISO_DO_CONTATO_MS`, 300 ms), para o tempo não contar qual dos casos foi (segurança, S4 de 01 dez 2026). O 201 de verdade cria a venda `interessado` (`contato_site_em`, `nome_no_site`, sem vendedor), o evento `venda.criar_pelo_site` com o texto da autorização e avisa no sino com "Novo contato pelo site: Honda Biz 125 (PVE-1A07).", sem o nome nem o WhatsApp do visitante (`VEN-28`, ponto T-483 seg · 3; ADR 0045, itens 9 a 11).
 
 ## Rotas internas novas (com login, `docs/api/vendas.md`)
 
 - `POST /api/vendas/{id}/assumir/` (administrador, gerente, vendedor; escopo de filial): 200 com a venda; 409 `VEN-28` "Esta venda já foi assumida por Bruna Alves."; suporte 403 `PLT-07`.
 - Venda no detalhe e na lista ganha `origem_site: {"texto": "Contato pelo site em 07 out, 10:15"} | null`, `nome_no_site: "Carla S." | null` (só quando diferente do cadastro) e `acoes.assumir: {permitido, motivo}`.
+- `POST /api/vendas/{id}/perder/`: na venda do site sem vendedor, o vendedor recebe 403 `VEN-28` "Assuma a venda antes de marcar como perdida." (ponto T-483 seg · 4).
+- `POST /api/vendas/{id}/apagar-dados-interessado/` (administrador) e `acoes.apagar_dados_interessado: {permitido, motivo, janela}` (pontos T-483 seg · 1 e 2), em `docs/api/vendas.md`.
 - `PATCH /api/vendas/{id}/vendedor/` (gerente e administrador) só se a troca de vendedor ainda não existir.

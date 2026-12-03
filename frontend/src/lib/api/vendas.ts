@@ -54,6 +54,11 @@ export const vendasApi = {
     return http.post(`/api/vendas/${id}/perder/`, { motivo });
   },
 
+  /** VEN-28: quem assume a venda do site sem vendedor vira o vendedor. 409 `VEN-28` quando outra pessoa assumiu antes. */
+  assumir(id: number): Promise<VendaDetalhe> {
+    return http.post(`/api/vendas/${id}/assumir/`, {});
+  },
+
   /** "Preparar assinatura" (VEN-15): o contrato de compra e venda e a conta da entrada, na mesma transação. */
   prepararAssinatura(id: number): Promise<VendaDetalhe> {
     return http.post(`/api/vendas/${id}/assinatura/`, {});
