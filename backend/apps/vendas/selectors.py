@@ -448,8 +448,14 @@ def _documentos(venda: Venda, usuario: Any) -> dict[str, Any] | None:
 
 
 def _texto_de_perder(venda: Venda, usuario: Any) -> str | None:
-    """O diálogo "Marcar como perdida" (VEN-19)."""
-    if venda.status not in EM_ANDAMENTO or not services.pode_mexer(venda, usuario):
+    """O diálogo "Marcar como perdida" (VEN-19). Nulo para quem não marca; a exceção é o vendedor
+    com a entrada paga, que lê por que não marca. A venda do site sem vendedor, o vendedor só
+    marca depois de assumir (`VEN-28`): até lá, nulo."""
+    if (
+        venda.status not in EM_ANDAMENTO
+        or not services.pode_mexer(venda, usuario)
+        or services.vendedor_sem_assumir(venda, usuario)
+    ):
         return None
     if venda.entrada_paga_em is None:
         return "A venda sai das abertas e o veículo fica livre para outra proposta."
