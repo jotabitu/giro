@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- ajustada no repositório: 18/11/2026, T-503 -->
 <!-- ajustada no repositório: 01/12/2026, T-483 -->
+<!-- ajustada no repositório: 03/12/2026, T-483 -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -76,7 +77,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px 28px; background: var(--canvas); border-top: 1px solid var(--line); display: flex; gap: 8px;"><button class="wl-btn wl-btn--solid" style="flex: 1; justify-content: center;">Pedir aprovação do gerente</button></div>
 </div>
 <section style="display: flex; flex-direction: column; gap: 28px; padding: 24px 16px 40px; border-top: 1px solid var(--line); background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
-<div><h2 class="h2">Estados desta tela</h2><p class="sub" style="margin-top: 4px;">Referência dos casos da VEN-02, VEN-06, VEN-10, VEN-13 a VEN-16, VEN-18 e VEN-28. Na tela real, aparece um de cada vez. Preço final, saldo, parcelas, comissão e "precisa do gerente" vêm do simular; a tela só mostra.</p></div>
+<div><h2 class="h2">Estados desta tela</h2><p class="sub" style="margin-top: 4px;">Referência dos casos da VEN-02, VEN-06, VEN-10, VEN-13 a VEN-16, VEN-18, VEN-28 e AUD-06. Na tela real, aparece um de cada vez. Preço final, saldo, parcelas, comissão e "precisa do gerente" vêm do simular; a tela só mostra.</p></div>
 
 <div class="est"><h3>Interessado rápido: só nome e celular</h3>
 <div class="cx">
@@ -260,11 +261,90 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <div class="est"><h3>Assumir: a venda já foi assumida por outra pessoa</h3>
 <div class="cx"><div class="wl-note wl-note--critical" role="alert">Esta venda já foi assumida por Bruna Alves.</div></div>
 <span class="sub">A API recusa (409 <span class="wl-mono">VEN-28</span>), a tela recarrega e passa a mostrar o vendedor, sem o botão.</span></div>
+<div class="est"><h3>Venda do site sem cadastro: "Apagar dados do interessado" (administrador)</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125 2023</div><div class="sub">Sem preço e sem proposta</div></div></div>
+<div class="wl-kv"><span>Cliente</span><span>Carla Souza</span></div>
+<div class="wl-kv"><span>Celular</span><span>(85) 98888-1234</span></div>
+<div class="wl-kv"><span>Origem</span><span>Site · Contato pelo site em 07 out, 10:15</span></div>
+<div class="wl-kv"><span>Vendedor</span><span>Sem vendedor</span></div>
+<div class="acts"><button class="wl-btn wl-btn--quiet">Marcar como perdida</button><button class="wl-btn wl-btn--quiet">Apagar dados do interessado</button><button class="wl-btn wl-btn--solid">Assumir</button></div>
+</div>
+<span class="sub">O botão aparece só para o administrador, só na venda sem cadastro (sem cliente) que ainda tem o celular guardado, em qualquer estado, do site ou do interessado rápido do balcão. Não aparece para o vendedor, o gerente e os outros perfis, nem na venda com cliente, que segue a anonimização do cadastro. Vem da API (<span class="wl-mono">acoes.apagar_dados_interessado</span>, com <span class="wl-mono">permitido</span> e a <span class="wl-mono">janela</span>); a tela só mostra. O exemplo mostra o administrador numa venda sem vendedor; "Marcar como perdida" aparece para ele sem assumir.</span></div>
+
+<div class="est"><h3>Apagar dados do interessado: janela de confirmação</h3>
+<div class="dlg" role="dialog" aria-label="Apagar dados do interessado">
+<h4>Apagar dados do interessado</h4>
+<p>O nome e o celular de Carla Souza saem destas vendas, sem volta:</p>
+<ul class="pend"><li>VEN-0005 (Honda Biz 125)</li><li>VEN-0006 (Honda CG 160 Fan)</li></ul>
+<p>A venda em andamento vai para perdida. Use só quando a pessoa pedir.</p>
+<label class="wl-field"><span class="wl-field__label">Motivo</span><textarea class="wl-input ta" rows="3">Pedido por telefone em 08 out</textarea></label>
+<div class="acts"><button class="wl-btn wl-btn--quiet">Cancelar</button><button class="wl-btn wl-btn--solid">Apagar dados</button></div>
+</div>
+<span class="sub">O nome, a lista com o código e o veículo de cada venda e a frase da venda em andamento vêm da API. A lista traz todas as vendas sem cadastro da empresa com o mesmo celular, de todas as filiais.</span></div>
+
+<div class="est"><h3>Apagar dados do interessado: motivo em branco</h3>
+<div class="dlg" role="dialog" aria-label="Apagar dados do interessado">
+<h4>Apagar dados do interessado</h4>
+<p>O nome e o celular de Carla Souza saem destas vendas, sem volta:</p>
+<ul class="pend"><li>VEN-0005 (Honda Biz 125)</li><li>VEN-0006 (Honda CG 160 Fan)</li></ul>
+<p>A venda em andamento vai para perdida. Use só quando a pessoa pedir.</p>
+<label class="wl-field wl-field--error"><span class="wl-field__label">Motivo</span><textarea class="wl-input ta" rows="3"></textarea><span class="wl-field__hint">Informe o motivo.</span></label>
+<div class="acts"><button class="wl-btn wl-btn--quiet">Cancelar</button><button class="wl-btn wl-btn--solid">Apagar dados</button></div>
+</div>
+<span class="sub">Sem o motivo, nada muda e a janela continua aberta.</span></div>
+
+<div class="est"><h3>Apagar dados do interessado: sem venda em andamento</h3>
+<div class="dlg" role="dialog" aria-label="Apagar dados do interessado">
+<h4>Apagar dados do interessado</h4>
+<p>O nome e o celular de Carla Souza saem destas vendas, sem volta:</p>
+<ul class="pend"><li>VEN-0006 (Honda CG 160 Fan)</li></ul>
+<p>Use só quando a pessoa pedir.</p>
+<label class="wl-field"><span class="wl-field__label">Motivo</span><textarea class="wl-input ta" rows="3"></textarea></label>
+<div class="acts"><button class="wl-btn wl-btn--quiet">Cancelar</button><button class="wl-btn wl-btn--solid">Apagar dados</button></div>
+</div>
+<span class="sub">Quando todas as vendas já estão perdidas, a frase "A venda em andamento vai para perdida." não aparece.</span></div>
+
+<div class="est"><h3>Dados apagados: feito</h3>
+<div class="cx"><div class="wl-note wl-note--info" role="status">Dados do interessado apagados em 2 vendas.</div></div>
+<span class="sub">A tela mostra o aviso e recarrega a venda. Com uma venda só, "Dados do interessado apagados em 1 venda."</span></div>
+
+<div class="est"><h3>Venda depois de apagar os dados</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125 2023</div><div class="sub">Sem preço e sem proposta</div></div><span class="wl-badge wl-badge--sm">Perdida</span></div>
+<div class="wl-kv"><span>Cliente</span><span>Interessado anonimizado</span></div>
+<div class="wl-kv"><span>Origem</span><span>Site · Contato pelo site em 07 out, 10:15</span></div>
+<div class="wl-kv"><span>Vendedor</span><span>Sem vendedor</span></div>
+<div class="wl-kv"><span>Motivo</span><span>Dados apagados a pedido do titular</span></div>
+</div>
+<span class="sub">O nome vira "Interessado anonimizado" e o celular some, então a linha "Celular" não aparece. O veículo, as datas, a origem, a filial e o vendedor ficam. A venda que estava em andamento vai para perdida, com esse motivo; a que já era perdida continua com o motivo de antes. O botão "Apagar dados do interessado" some.</span></div>
+
+<div class="est"><h3>Apagar dados: os dados já foram apagados</h3>
+<div class="cx"><div class="wl-note wl-note--critical" role="alert">Os dados deste interessado já foram apagados.</div></div>
+<span class="sub">Outro administrador apagou antes. A API recusa (409 <span class="wl-mono">VEN-28</span>) e a tela recarrega, já sem o botão.</span></div>
+
+<div class="est"><h3>Apagar dados: modo suporte</h3>
+<div class="cx"><div class="wl-note wl-note--critical" role="alert">No modo suporte você não apaga dados do interessado.</div></div>
+<span class="sub">O pedido é da locadora, que é a responsável pelo dado. A API recusa (403).</span></div>
+
+<div class="est"><h3>Venda do site sem vendedor: o vendedor não marca como perdida</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125 2023</div><div class="sub">Sem preço e sem proposta</div></div></div>
+<div class="wl-kv"><span>Cliente</span><span>Carla Souza</span></div>
+<div class="wl-kv"><span>Vendedor</span><span>Sem vendedor</span></div>
+<div class="acts"><button class="wl-btn wl-btn--solid">Assumir</button></div>
+</div>
+<span class="sub">Para o vendedor, o "Marcar como perdida" não aparece enquanto ninguém assumiu a venda. Depois de assumir, ele marca com motivo, como nas vendas dele. O gerente e o administrador marcam as da filial sem assumir.</span></div>
+
+<div class="est"><h3>Marcar como perdida sem assumir: recusa para o vendedor</h3>
+<div class="cx"><div class="wl-note wl-note--critical" role="alert">Assuma a venda antes de marcar como perdida.</div></div>
+<span class="sub">Se o pedido chega à API mesmo assim, ela recusa (403 <span class="wl-mono">VEN-28</span>); a venda continua em Interessado e sem vendedor.</span></div>
+
 <div class="est"><h3>Fase 2, sem desenho agora</h3>
 <span class="lbl">A troca (VEN-05) e o cancelamento da venda concluída (VEN-07) entram na fase 2. A caixa da troca fica marcada como fase 2 no passo 1 e não aparece até lá.</span></div>
 </section>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":390,"height":9000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":390,"height":13600}}'>
 class Component extends DCLogic {
   renderVals() {
     var b = String(this.props.brand || '#c8f04a').replace('#', '');
