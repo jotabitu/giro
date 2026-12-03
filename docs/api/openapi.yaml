@@ -5651,7 +5651,8 @@ paths:
   /api/publico/vitrine/selecoes/{codigo}/:
     get:
       operationId: publico_vitrine_selecoes_retrieve
-      summary: A página da seleção de vários veículos (VEN-21, VEN-24)
+      summary: 'A seleção: veículos, contagem e contato, sem formulário (VEN-21, VEN-24,
+        VEN-25)'
       parameters:
       - in: path
         name: codigo
@@ -7622,8 +7623,9 @@ paths:
   /api/vendas/{id}/vendedor/:
     patch:
       operationId: vendas_vendedor_partial_update
-      description: 'Trocar o vendedor (VEN-28): gerente e administrador, no escopo
-        de filial.'
+      description: |-
+        Trocar o vendedor (VEN-28): gerente e administrador, no escopo de filial; o suporte não
+        troca (ponto T-483 qa · 4).
       summary: Trocar o vendedor da venda (VEN-28)
       parameters:
       - in: path
@@ -7651,7 +7653,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VendaDetalhe'
+                $ref: '#/components/schemas/VendedorTrocado'
           description: ''
   /api/vendas/metas/:
     get:
@@ -8381,6 +8383,23 @@ components:
         * `ver_proposta` - ver_proposta
         * `ver_locacao` - ver_locacao
         * `nova_locacao` - nova_locacao
+    AcaoTrocarVendedor:
+      type: object
+      properties:
+        permitido:
+          type: boolean
+        motivo:
+          type: string
+          nullable: true
+        janela:
+          allOf:
+          - $ref: '#/components/schemas/JanelaTrocarVendedor'
+          nullable: true
+          description: só no detalhe e com `permitido`; null na lista
+      required:
+      - janela
+      - motivo
+      - permitido
     AcaoVendaEnum:
       enum:
       - interessado
@@ -8788,6 +8807,8 @@ components:
           $ref: '#/components/schemas/AcaoDaVenda'
         apagar_dados_interessado:
           $ref: '#/components/schemas/AcaoApagarDados'
+        trocar_vendedor:
+          $ref: '#/components/schemas/AcaoTrocarVendedor'
       required:
       - apagar_dados_interessado
       - assumir
@@ -8802,6 +8823,7 @@ components:
       - reenviar_contrato
       - registrar_resposta
       - registrar_transferencia
+      - trocar_vendedor
     AcoesDaVendaDaCompra:
       type: object
       properties:
@@ -16339,6 +16361,25 @@ components:
       - texto
       - titulo
       - vendas
+    JanelaTrocarVendedor:
+      type: object
+      properties:
+        titulo:
+          type: string
+        texto:
+          type: string
+          description: a frase antes de escolher (sem nome)
+        pessoas:
+          type: array
+          items:
+            $ref: '#/components/schemas/PessoaDaTroca'
+        botao:
+          type: string
+      required:
+      - botao
+      - pessoas
+      - texto
+      - titulo
     Km:
       type: object
       properties:
@@ -18877,6 +18918,10 @@ components:
           $ref: '#/components/schemas/EmpresaDaVitrine'
         titulo:
           type: string
+        contagem:
+          type: string
+          nullable: true
+          description: '"Moto Rápida · 2 motos"; null sem nenhum veículo (VEN-25)'
         whatsapp:
           $ref: '#/components/schemas/WhatsappDaVitrine'
         veiculos:
@@ -18887,9 +18932,15 @@ components:
           allOf:
           - $ref: '#/components/schemas/SelecaoVazia'
           nullable: true
+        contato:
+          allOf:
+          - $ref: '#/components/schemas/ContatoDaVitrine'
+          nullable: true
         metadados:
           $ref: '#/components/schemas/MetadadosDaVitrine'
       required:
+      - contagem
+      - contato
       - empresa
       - metadados
       - titulo
@@ -20312,6 +20363,25 @@ components:
       - perfil
       - resumo
       - usuario_id
+    PessoaDaTroca:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+        texto:
+          type: string
+          description: '"Carlos Lima passa a ser o vendedor desta venda e recebe a
+            comissão dela."'
+        atual:
+          type: boolean
+          description: 'o vendedor de agora: o botão fica desligado'
+      required:
+      - atual
+      - id
+      - nome
+      - texto
     Pessoas:
       type: object
       properties:
@@ -25043,6 +25113,17 @@ components:
       - soma_centavos
       - ticket_centavos
       - vendas
+    VendedorTrocado:
+      type: object
+      properties:
+        mensagem:
+          type: string
+          description: '"Vendedor trocado para Mariana Costa."'
+        venda:
+          $ref: '#/components/schemas/VendaDetalhe'
+      required:
+      - mensagem
+      - venda
     VendidasDoMes:
       type: object
       properties:

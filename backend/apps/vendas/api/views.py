@@ -55,6 +55,7 @@ from .serializers import (
     VendaDetalheSerializer,
     VendaEnviadaSerializer,
     VendaSerializer,
+    VendedorTrocadoSerializer,
 )
 
 # O vistoriador não vê vendas; o financeiro só lê (`vendas.md`, "Quem pode").
@@ -305,13 +306,16 @@ class ApagarDadosInteressadoView(ViewDeVendas):
 
 
 class VendedorDaVendaView(ViewDeVendas):
-    """Trocar o vendedor (VEN-28): gerente e administrador, no escopo de filial."""
+    """Trocar o vendedor (VEN-28): gerente e administrador, no escopo de filial; o suporte não
+    troca (ponto T-483 qa · 4)."""
 
     permission_classes = REGISTRAM
+    suporte_proibido = True
+    mensagem_suporte_proibido = services.SUPORTE_NAO_TROCA
 
     @extend_schema(
         request=TrocarVendedorSerializer,
-        responses=VendaDetalheSerializer,
+        responses=VendedorTrocadoSerializer,
         summary="Trocar o vendedor da venda (VEN-28)",
     )
     def patch(self, request: Request, pk: int) -> Response:
@@ -320,7 +324,9 @@ class VendedorDaVendaView(ViewDeVendas):
         venda = services.trocar_vendedor(
             _venda(request, pk), entrada.validated_data["vendedor_id"], request.user
         )
-        return Response(_detalhe(venda, request))
+        return Response(
+            {"mensagem": services.mensagem_da_troca(venda), "venda": _detalhe(venda, request)}
+        )
 
 
 class AssinaturaView(ViewDeAcao):

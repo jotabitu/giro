@@ -185,9 +185,13 @@ class SelecaoVaziaSerializer(serializers.Serializer[Any]):
 class PaginaDaSelecaoSerializer(serializers.Serializer[Any]):
     empresa = EmpresaDaVitrineSerializer()
     titulo = serializers.CharField()
+    contagem = serializers.CharField(
+        allow_null=True, help_text='"Moto Rápida · 2 motos"; null sem nenhum veículo (VEN-25)'
+    )
     whatsapp = WhatsappDaVitrineSerializer()
     veiculos = VeiculoDaVitrineSerializer(many=True)
     vazia = SelecaoVaziaSerializer(allow_null=True)
+    contato = ContatoDaVitrineSerializer(allow_null=True)
     metadados = MetadadosDaVitrineSerializer()
 
 
@@ -275,7 +279,7 @@ class VeiculoDaVitrineView(ViewDaVitrinePublica):
 class SelecaoDaVitrineView(ViewDaVitrinePublica):
     @extend_schema(
         responses={200: PaginaDaSelecaoSerializer, 404: NAO_ENCONTRADA},
-        summary="A página da seleção de vários veículos (VEN-21, VEN-24)",
+        summary="A seleção: veículos, contagem e contato, sem formulário (VEN-21, VEN-24, VEN-25)",
     )
     def get(self, request: Request, codigo: str) -> Response:
         return Response(PaginaDaSelecaoSerializer(vitrine_publica.pagina_da_selecao(codigo)).data)
