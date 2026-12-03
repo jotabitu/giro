@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CascaDaVitrine } from "@/components/vitrine/CascaDaVitrine";
+import { BlocoDeContato } from "@/components/vitrine/Blocos";
 import { BotaoWhatsapp } from "@/components/vitrine/BotaoWhatsapp";
 import { CartaoDoVeiculo } from "@/components/vitrine/CartaoDoVeiculo";
 import { METADADOS_NAO_ENCONTRADA, metadadosDaPagina } from "@/lib/vitrine/metadados";
@@ -25,7 +26,7 @@ export default async function PaginaDaSelecao({ params }: Props) {
       <section className="bloco">
         <div className="selhead">
           <h1>{p.titulo}</h1>
-          <div className="lbl">{p.empresa.nome_exibicao}</div>
+          {p.contagem && <div className="lbl">{p.contagem}</div>}
         </div>
         <div className="acoes">
           <BotaoWhatsapp whatsapp={p.whatsapp} />
@@ -48,6 +49,8 @@ export default async function PaginaDaSelecao({ params }: Props) {
           </div>
         )}
       </section>
+      {/* VEN-25: o bloco "Venha ver de perto" da filial, sem formulário (quem abre recebeu o link de um vendedor, VEN-21). */}
+      <BlocoDeContato contato={p.contato} />
     </CascaDaVitrine>
   );
 }

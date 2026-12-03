@@ -14,6 +14,7 @@ import { centavosDoCampo } from "@/lib/precos-veiculo";
 import { atualizarVendas, campoDoPct, comPorcento, dataDaProposta, FORMAS, linhasDoResumo, linkDoWhatsApp, pctDoCampo, pctTexto, tomDaVenda } from "@/lib/vendas";
 import { ApagarDadosDoInteressado, type AvisoDosDados } from "./ApagarDados";
 import { AssinaturaDaVenda, DocumentosDaVenda, Painel, TransferenciaDaVenda } from "./AssinaturaDaVenda";
+import { TrocarVendedor } from "./TrocarVendedor";
 import { AvisoDeAssumir, useAssumirVenda } from "./AssumirVenda";
 import { PerderVenda, RespostaDoCliente, SAI_DAS_ABERTAS } from "./DialogosDaVenda";
 
@@ -148,10 +149,12 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
   const [interessado, setInteressado] = useState({ nome: venda?.interessado?.nome ?? "", celular: venda?.interessado?.celular ? celular(venda.interessado.celular) : "" });
   const [form, setForm] = useState<Formulario>(() => formularioDaVenda(venda));
   const [escolhendo, setEscolhendo] = useState<"veiculo" | "cliente" | null>(null);
-  const [dialogo, setDialogo] = useState<"resposta" | "perder" | "apagar" | null>(null);
+  const [dialogo, setDialogo] = useState<"resposta" | "perder" | "apagar" | "trocar" | null>(null);
   // VEN-28, AUD-06: sem cadastro e sem celular, os dados do interessado foram apagados.
   const anonimizada = !!venda && !venda.cliente && !!venda.interessado && !venda.interessado.celular;
   const janelaDosDados = venda?.acoes.apagar_dados_interessado.permitido ? venda.acoes.apagar_dados_interessado.janela : null;
+  // VEN-28: "Trocar vendedor" só com `acoes.trocar_vendedor.permitido`; a janela vem no detalhe.
+  const janelaDaTroca = venda?.acoes.trocar_vendedor.permitido ? venda.acoes.trocar_vendedor.janela : null;
 
   // `?veiculo=`: a venda começa com o veículo da ficha.
   const inicial = useQuery({ queryKey: ["veiculo", veiculoInicial], queryFn: () => veiculos.obter(veiculoInicial ?? 0), enabled: nova && !!veiculoInicial, retry: false });
@@ -322,6 +325,14 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
                 ]}
               />
             )}
+            {venda && !venda.origem_site && janelaDaTroca && <Valores linhas={[{ rotulo: "Vendedor", valor: venda.vendedor?.nome ?? "Sem vendedor" }]} />}
+            {janelaDaTroca && (
+              <div>
+                <Button compacto variante="quieto" disabled={ocupado} onClick={() => setDialogo("trocar")}>
+                  Trocar vendedor
+                </Button>
+              </div>
+            )}
             {/* VEN-28: a venda do site sem vendedor. A API manda `acoes.assumir.permitido`; no 409 a tela mostra a mensagem e recarrega. */}
             <AvisoDeAssumir erro={assumir.erro} />
             {venda?.acoes.assumir.permitido && (
@@ -443,6 +454,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
       )}
       {venda && dialogo === "resposta" && <RespostaDoCliente venda={venda} aoFechar={() => setDialogo(null)} />}
       {venda && dialogo === "perder" && <PerderVenda venda={venda} aoFechar={() => setDialogo(null)} />}
+      {venda && dialogo === "trocar" && janelaDaTroca && <TrocarVendedor vendaId={venda.id} janela={janelaDaTroca} aoFechar={() => setDialogo(null)} aoAvisar={(a) => aoAvisarDosDados?.(a)} />}
       {venda && dialogo === "apagar" && janelaDosDados && (
         <ApagarDadosDoInteressado vendaId={venda.id} janela={janelaDosDados} aoFechar={() => setDialogo(null)} aoAvisar={(a) => aoAvisarDosDados?.(a)} />
       )}
