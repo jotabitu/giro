@@ -81,6 +81,28 @@ class AcaoApagarDadosSerializer(AcaoDaVendaSerializer):
     )
 
 
+class PessoaDaTrocaSerializer(serializers.Serializer[Any]):
+    id = serializers.IntegerField()
+    nome = serializers.CharField()
+    texto = serializers.CharField(
+        help_text='"Carlos Lima passa a ser o vendedor desta venda e recebe a comissão dela."'
+    )
+    atual = serializers.BooleanField(help_text="o vendedor de agora: o botão fica desligado")
+
+
+class JanelaTrocarVendedorSerializer(serializers.Serializer[Any]):
+    titulo = serializers.CharField()
+    texto = serializers.CharField(help_text="a frase antes de escolher (sem nome)")
+    pessoas = PessoaDaTrocaSerializer(many=True)
+    botao = serializers.CharField()
+
+
+class AcaoTrocarVendedorSerializer(AcaoDaVendaSerializer):
+    janela = JanelaTrocarVendedorSerializer(
+        allow_null=True, help_text="só no detalhe e com `permitido`; null na lista"
+    )
+
+
 class AcoesDaVendaSerializer(serializers.Serializer[Any]):
     editar = serializers.BooleanField()
     enviar = serializers.BooleanField()
@@ -98,6 +120,8 @@ class AcoesDaVendaSerializer(serializers.Serializer[Any]):
     assumir = AcaoDaVendaSerializer()
     # T-483 (VEN-28, AUD-06): "Apagar dados do interessado", do administrador.
     apagar_dados_interessado = AcaoApagarDadosSerializer()
+    # T-483 (VEN-28): "Trocar vendedor", do gerente e do administrador.
+    trocar_vendedor = AcaoTrocarVendedorSerializer()
 
 
 class OrigemSiteSerializer(serializers.Serializer[Any]):
@@ -341,4 +365,9 @@ class ApagarDadosInteressadoSerializer(serializers.Serializer[Any]):
 
 class DadosApagadosSerializer(serializers.Serializer[Any]):
     mensagem = serializers.CharField(help_text='"Dados do interessado apagados em 2 vendas."')
+    venda = VendaDetalheSerializer()
+
+
+class VendedorTrocadoSerializer(serializers.Serializer[Any]):
+    mensagem = serializers.CharField(help_text='"Vendedor trocado para Mariana Costa."')
     venda = VendaDetalheSerializer()

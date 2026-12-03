@@ -892,12 +892,60 @@ def test_ven_28_trocar_vendedor(site):
         f"/api/vendas/{venda.pk}/vendedor/", {"vendedor_id": mariana.pk}, format="json"
     )
     assert pelo_rodrigo.status_code == 200, pelo_rodrigo.json()
-    assert pelo_rodrigo.json()["vendedor"]["nome"] == "Mariana Costa"
+    assert pelo_rodrigo.json()["mensagem"] == "Vendedor trocado para Mariana Costa."
+    assert pelo_rodrigo.json()["venda"]["vendedor"]["nome"] == "Mariana Costa"
     joao = _usuario("João")
     errado = _api(site, "Rodrigo").patch(
         f"/api/vendas/{venda.pk}/vendedor/", {"vendedor_id": joao.pk}, format="json"
     )
     assert errado.status_code == 400
+
+
+def test_ven_28_site_sem_vendedor_nao_troca(site):
+    """Ponto T-483 qa · 3 (A): sem vendedor, só "Assumir"; a troca é recusada (409 VEN-28)."""
+    assert _enviar(_contato()).status_code == 201
+    (venda,) = _do_site()
+    detalhe = _api(site, "Rodrigo").get(f"/api/vendas/{venda.pk}/").json()
+    assert detalhe["acoes"]["assumir"]["permitido"] is True
+    assert detalhe["acoes"]["trocar_vendedor"] == {
+        "permitido": False,
+        "motivo": None,
+        "janela": None,
+    }
+    resposta = _api(site, "Rodrigo").patch(
+        f"/api/vendas/{venda.pk}/vendedor/", {"vendedor_id": _usuario("Bruna").pk}, format="json"
+    )
+    assert resposta.status_code == 409
+    assert (resposta.json()["codigo"], resposta.json()["mensagem"]) == (
+        "VEN-28",
+        "Esta venda ainda não tem vendedor. Toque em Assumir.",
+    )
+    venda.refresh_from_db()
+    assert venda.vendedor_id is None
+    assert _api(site, "Rodrigo").post(f"/api/vendas/{venda.pk}/assumir/").status_code == 200
+    depois = _api(site, "Rodrigo").get(f"/api/vendas/{venda.pk}/").json()
+    assert depois["acoes"]["trocar_vendedor"]["permitido"] is True
+
+
+def test_ven_28_suporte_nao_troca_vendedor(site):
+    """Ponto T-483 qa · 4 (A): nem com "ver e editar"; a ação não aparece e a API recusa."""
+    assert _enviar(_contato()).status_code == 201
+    (venda,) = _do_site()
+    assert _api(site, "Bruna").post(f"/api/vendas/{venda.pk}/assumir/").status_code == 200
+    suporte = _suporte()
+    detalhe = suporte.get(f"/api/vendas/{venda.pk}/")
+    assert detalhe.status_code == 200
+    assert detalhe.json()["acoes"]["trocar_vendedor"]["permitido"] is False
+    resposta = suporte.patch(
+        f"/api/vendas/{venda.pk}/vendedor/", {"vendedor_id": _usuario("Rodrigo").pk}, format="json"
+    )
+    assert resposta.status_code == 403
+    assert (resposta.json()["codigo"], resposta.json()["mensagem"]) == (
+        "PLT-07",
+        "No modo suporte você não troca o vendedor.",
+    )
+    venda.refresh_from_db()
+    assert venda.vendedor is not None and venda.vendedor.nome == "Bruna Alves"
 
 
 def test_ven_28_conta_no_funil_como_balcao(site):

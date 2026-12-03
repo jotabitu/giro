@@ -1513,6 +1513,9 @@ SUPORTE_NAO_ASSUME = ("PLT-07", "No modo suporte você não assume a venda.")
 ASSUMA_ANTES_DE_PERDER = ("VEN-28", "Assuma a venda antes de marcar como perdida.")
 TROCAM_VENDEDOR = frozenset({"administrador", "gerente"})
 VENDEDOR_INVALIDO = "Escolha uma pessoa ativa que vende nesta filial."
+SUPORTE_NAO_TROCA = ("PLT-07", "No modo suporte você não troca o vendedor.")
+SEM_VENDEDOR_ASSUMA = ("VEN-28", "Esta venda ainda não tem vendedor. Toque em Assumir.")
+NAO_TROCA_MAIS = ("transicao_venda", "Esta venda não troca mais de vendedor.")
 
 
 def _veiculo_do_aviso(veiculo: Veiculo) -> str:
@@ -1687,10 +1690,44 @@ def _quem_vende_na_filial(filial_id: int, vendedor_id: Any) -> Any:
     raise ErroDeValidacao({"vendedor_id": [VENDEDOR_INVALIDO]})
 
 
+def pode_trocar_vendedor(venda: Venda, usuario: Any) -> bool:
+    """O botão "Trocar vendedor" (`VEN-28`, "Trocar o vendedor"): o gerente e o administrador da
+    filial, fora do modo suporte, na venda de balcão em andamento que já tem vendedor (a do site
+    sem vendedor mostra só "Assumir", ponto T-483 qa · 3)."""
+    return (
+        _perfil(usuario) in TROCAM_VENDEDOR
+        and not getattr(usuario, "e_suporte", False)
+        and venda.origem == OrigemVenda.BALCAO
+        and venda.status in EM_ANDAMENTO
+        and venda.vendedor_id is not None
+        and venda.filial_id in filiais_permitidas(usuario)
+    )
+
+
+def quem_pode_vender(venda: Venda) -> list[Any]:
+    """A lista da janela: pessoas ativas da filial da venda com o perfil vendedor, gerente ou
+    administrador (o administrador em todas, `USR-07`), pelo nome. A mesma que a troca aceita."""
+    return [p for p in contas_selectors.pessoas_da_filial(venda.filial_id) if p.perfil in CRIAM]
+
+
+def frase_da_troca(nome: str | None) -> str:
+    """A frase da janela (ponto T-483 qa · 2): com o nome escolhido, ou antes de escolher."""
+    quem = nome or "Quem você escolher"
+    return f"{quem} passa a ser o vendedor desta venda e recebe a comissão dela."
+
+
+def mensagem_da_troca(venda: Venda) -> str:
+    nome = venda.vendedor.nome if venda.vendedor is not None else ""
+    return f"Vendedor trocado para {nome}."
+
+
 def trocar_vendedor(venda: Venda, vendedor_id: Any, por: Any) -> Venda:
     """`PATCH /api/vendas/{id}/vendedor/` (`VEN-28`): o gerente e o administrador trocam o vendedor
     da venda de balcão ainda em andamento, por uma pessoa ativa que vende na filial dela. A
-    comissão `pendente` (do pedido de desconto) passa para o vendedor novo (`FIN-09`)."""
+    comissão `pendente` (do pedido de desconto) passa para o vendedor novo (`FIN-09`). O suporte
+    não troca (403 `PLT-07`); a venda do site sem vendedor se assume antes (409 `VEN-28`)."""
+    if getattr(por, "e_suporte", False):
+        raise SemPermissao(*SUPORTE_NAO_TROCA)
     if _perfil(por) not in TROCAM_VENDEDOR:
         raise SemPermissao("permissao", "Seu perfil não tem acesso a esta ação.")
     _exigir_mexer(venda, por)
@@ -1701,7 +1738,9 @@ def trocar_vendedor(venda: Venda, vendedor_id: Any, por: Any) -> Venda:
             .get(pk=venda.pk)
         )
         if venda.status not in EM_ANDAMENTO:
-            raise Conflito("transicao_venda", "Esta venda não troca mais de vendedor.")
+            raise Conflito(*NAO_TROCA_MAIS)
+        if venda.vendedor_id is None:
+            raise Conflito(*SEM_VENDEDOR_ASSUMA)
         novo = _quem_vende_na_filial(venda.filial_id, vendedor_id)
         if venda.vendedor_id == novo.pk:
             return venda

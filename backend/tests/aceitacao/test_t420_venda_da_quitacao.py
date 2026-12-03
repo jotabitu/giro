@@ -303,7 +303,8 @@ def test_ven_11_lista_de_vendas(cenario, quitada):  # noqa: F811
     assert venda["acoes"]["registrar_transferencia"] is True
     assert venda["acoes"]["assumir"]["permitido"] is False
     assert venda["acoes"]["apagar_dados_interessado"]["permitido"] is False  # VEN-28
-    objetos = ("registrar_transferencia", "assumir", "apagar_dados_interessado")
+    assert venda["acoes"]["trocar_vendedor"]["permitido"] is False  # VEN-28
+    objetos = ("registrar_transferencia", "assumir", "apagar_dados_interessado", "trocar_vendedor")
     assert not any(v for k, v in venda["acoes"].items() if k not in objetos)
     detalhe = cenario.moto.api("Bruna").get(f"{VENDAS}{venda['id']}/")
     assert detalhe.status_code == 200

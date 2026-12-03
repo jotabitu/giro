@@ -287,6 +287,34 @@ def _apagar_dados(venda: Venda, usuario: Any, *, com_janela: bool = False) -> di
     return {"permitido": permitido, "motivo": None, "janela": janela}
 
 
+TITULO_TROCAR_VENDEDOR = "Trocar vendedor"
+
+
+def _trocar_vendedor(venda: Venda, usuario: Any, *, com_janela: bool = False) -> dict[str, Any]:
+    """ "Trocar vendedor" (`VEN-28`, "Trocar o vendedor"): o gerente e o administrador, na venda
+    de balcão em andamento que já tem vendedor. No detalhe, com o botão, a `janela`: a frase sem
+    nome e as pessoas que podem receber a venda (vendedor, gerente e administrador ativos da
+    filial), cada uma com a sua frase e `atual` no vendedor de agora. Na lista, `null`."""
+    permitido = services.pode_trocar_vendedor(venda, usuario)
+    janela = None
+    if permitido and com_janela:
+        janela = {
+            "titulo": TITULO_TROCAR_VENDEDOR,
+            "texto": services.frase_da_troca(None),
+            "pessoas": [
+                {
+                    "id": p.pk,
+                    "nome": p.nome,
+                    "texto": services.frase_da_troca(p.nome),
+                    "atual": p.pk == venda.vendedor_id,
+                }
+                for p in services.quem_pode_vender(venda)
+            ],
+            "botao": TITULO_TROCAR_VENDEDOR,
+        }
+    return {"permitido": permitido, "motivo": None, "janela": janela}
+
+
 def _acoes(venda: Venda, usuario: Any) -> dict[str, Any]:
     mexe = services.pode_mexer(venda, usuario)
     edita = mexe and venda.contrato_id is None and venda.status in EDITAVEIS
@@ -312,6 +340,7 @@ def _acoes(venda: Venda, usuario: Any) -> dict[str, Any]:
         "reenviar_contrato": na_assinatura and venda.contrato_id is not None,
         "assumir": _assumir(venda, usuario),
         "apagar_dados_interessado": _apagar_dados(venda, usuario),
+        "trocar_vendedor": _trocar_vendedor(venda, usuario),
     }
 
 
@@ -540,6 +569,7 @@ def detalhe(venda: Venda, usuario: Any) -> dict[str, Any]:
     comissao = comissoes([venda]).get(venda.pk)
     item = representacao(venda, usuario, comissao)
     item["acoes"]["apagar_dados_interessado"] = _apagar_dados(venda, usuario, com_janela=True)
+    item["acoes"]["trocar_vendedor"] = _trocar_vendedor(venda, usuario, com_janela=True)
     return {
         **item,
         "calculo": _calculo(venda),

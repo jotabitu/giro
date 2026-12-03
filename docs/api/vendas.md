@@ -22,6 +22,7 @@ Duas origens de venda: a **de balcão** (o fluxo da `VEN-01` à `VEN-19`) e a **
 | Preparar e cancelar a assinatura, copiar o link e reenviar o contrato | sim | sim (filiais dele) | só as dele | — | — |
 | Marcar como perdida | sim | sim (filiais dele) | só as dele (decisão do dono de 18 nov 2026); com a entrada paga, não (`VEN-19`); a venda do site sem vendedor, só depois de assumir (`VEN-28`) | — | — |
 | Apagar dados do interessado (`VEN-28`, `AUD-06`) | sim | — | — | — | — |
+| Trocar o vendedor (`VEN-28`) | sim | sim (filiais dele) | — | — | — |
 | Ver o PDF do contrato | sim | sim (filiais dele) | só as dele | — | sim |
 | Decidir o desconto (`APR-01`, rotas de `aprovacoes`) | sim | sim (filiais dele) | — | — | — |
 | Registrar a transferência no Detran | sim | sim (filiais dele) | — | — | — |
@@ -102,7 +103,7 @@ VEN-0177: tabela R$ 22.900,00, 8% → desconto R$ 1.832,00, final R$ 21.068,00; 
 - `proposta_vence_em`: na `proposta`, a data em que ela vence sem resposta (último envio + 7 dias corridos, no fuso da filial, `VEN-13`); nos outros estados, nula.
 - `comissao_centavos`: a comissão viva da venda (não estornada), ou nula.
 - `contrato_pdf_disponivel` (`VEN-15`): o contrato da venda tem PDF (o assinado ou o gerado), o mesmo `contrato.pdf_disponivel` do detalhe. Na lista, o botão "Contrato" da vendida aparece só com ele; sem contrato, `false`.
-- `acoes`: o que a pessoa pode fazer agora. `editar`, `enviar` e `pedir_aprovacao` só em `interessado`, `proposta` e `negociacao`, sem contrato; `registrar_resposta` só em `proposta`; `perder` nos estados em andamento (com a entrada paga, só gerente e administrador); `preparar_assinatura` em `proposta` e `negociacao` sem contrato; `cancelar_assinatura` com o contrato não assinado e a entrada não paga; `copiar_link_contrato` com o contrato enviado (ou gerado com o PDF pronto) e não assinado; `reenviar_contrato` com contrato; `registrar_transferencia` na `vendida` sem transferência, para administrador e gerente. Na venda do site sem vendedor, `perder` é `false` para o vendedor até ele assumir (`VEN-28`, ponto T-483 seg · 4). `assumir: {"permitido", "motivo"}` (`VEN-28`). `apagar_dados_interessado: {"permitido", "motivo", "janela"}` (`VEN-28`, `AUD-06`): `permitido` só para o administrador (o suporte, não), na venda sem cadastro que ainda tem o celular; `janela` só no detalhe e com `permitido` (na lista, `null`), ver "POST /api/vendas/{id}/apagar-dados-interessado/".
+- `acoes`: o que a pessoa pode fazer agora. `editar`, `enviar` e `pedir_aprovacao` só em `interessado`, `proposta` e `negociacao`, sem contrato; `registrar_resposta` só em `proposta`; `perder` nos estados em andamento (com a entrada paga, só gerente e administrador); `preparar_assinatura` em `proposta` e `negociacao` sem contrato; `cancelar_assinatura` com o contrato não assinado e a entrada não paga; `copiar_link_contrato` com o contrato enviado (ou gerado com o PDF pronto) e não assinado; `reenviar_contrato` com contrato; `registrar_transferencia` na `vendida` sem transferência, para administrador e gerente. Na venda do site sem vendedor, `perder` é `false` para o vendedor até ele assumir (`VEN-28`, ponto T-483 seg · 4). `assumir: {"permitido", "motivo"}` (`VEN-28`). `apagar_dados_interessado: {"permitido", "motivo", "janela"}` (`VEN-28`, `AUD-06`): `permitido` só para o administrador (o suporte, não), na venda sem cadastro que ainda tem o celular; `janela` só no detalhe e com `permitido` (na lista, `null`), ver "POST /api/vendas/{id}/apagar-dados-interessado/". `trocar_vendedor: {"permitido", "motivo", "janela"}` (`VEN-28`, "Trocar o vendedor"): `permitido` só para o gerente e o administrador da filial (o suporte, não), na venda de balcão em andamento que já tem vendedor; `motivo` sempre `null` (sem `permitido`, o botão não aparece); `janela` só no detalhe e com `permitido` (na lista, `null`), ver "PATCH /api/vendas/{id}/vendedor/".
 
 ### Detalhe
 
@@ -249,6 +250,45 @@ A janela vem do detalhe, em `acoes.apagar_dados_interessado.janela` (a tela só 
 - Auditoria: um `venda.anonimizar_interessado` por venda, com o administrador, o IP, o motivo e a regra `AUD-06`, `depois: {"nome": {"alterado": true}, "celular": {"alterado": true}}`, sem o valor de antes.
 - A venda que já não tem o celular (outro administrador apagou antes): 409 `{"codigo": "VEN-28", "mensagem": "Os dados deste interessado já foram apagados."}`. O mesmo 409 vale para a venda com cadastro (que segue a anonimização do cliente, `AUD-06`, e não mostra o botão).
 - A anonimização do cliente (`AUD-06`, `clientes.titular.anonimizar`) apaga também o `nome_no_site` das vendas dele.
+
+### PATCH /api/vendas/{id}/vendedor/
+
+"Trocar vendedor" (`VEN-28`, "Trocar o vendedor"; pontos T-483 qa · 2, 3 e 4, padrão A; tela `Venda`, painel "Veículo e cliente"). Gerente e administrador, nas vendas das filiais deles; o vendedor não troca nem vê a ação. Vale para toda venda de balcão em andamento (`interessado`, `proposta`, `negociacao`, `aguardando_aprovacao`), do site ou não, que já tem vendedor.
+
+A janela vem do detalhe, em `acoes.trocar_vendedor.janela` (a tela só mostra; nenhum texto é montado na tela):
+
+```json
+{
+  "permitido": true,
+  "motivo": null,
+  "janela": {
+    "titulo": "Trocar vendedor",
+    "texto": "Quem você escolher passa a ser o vendedor desta venda e recebe a comissão dela.",
+    "pessoas": [
+      {"id": 3, "nome": "Bruna Alves", "texto": "Bruna Alves passa a ser o vendedor desta venda e recebe a comissão dela.", "atual": true},
+      {"id": 1, "nome": "Mariana Costa", "texto": "Mariana Costa passa a ser o vendedor desta venda e recebe a comissão dela.", "atual": false},
+      {"id": 2, "nome": "Rodrigo Pinheiro", "texto": "Rodrigo Pinheiro passa a ser o vendedor desta venda e recebe a comissão dela.", "atual": false}
+    ],
+    "botao": "Trocar vendedor"
+  }
+}
+```
+
+- `pessoas`: quem pode ser vendedor da venda, por nome: pessoa ativa da filial da venda com o perfil vendedor, gerente ou administrador (o administrador vale em todas as filiais, `USR-07`). Inativa ou com convite pendente não entra. A janela abre na pessoa com `atual: true` (o vendedor de agora), com o `texto` da janela; escolhida outra pessoa, a frase passa a ser o `texto` dela. Com a `atual` escolhida, o botão "Trocar vendedor" da janela fica desligado.
+- Pedido: `{"vendedor_id": 1}`.
+- 200: `{"mensagem": "Vendedor trocado para Mariana Costa.", "venda": <detalhe>}`. A tela mostra a mensagem e recarrega a venda. Escolher o vendedor atual não muda nada (200, sem evento).
+- Muda o vendedor, com o evento `venda.trocar_vendedor` (`antes: {"vendedor": "Bruna Alves"}`, `depois: {"vendedor": "Mariana Costa"}`, regra `VEN-28`). A comissão `pendente` do pedido de desconto passa ao vendedor novo (estornada a do anterior, lançada a do novo, `FIN-09`); a da venda concluída é de quem for o vendedor quando ela virar `vendida`.
+- Recusas (a tela só mostra a `mensagem`):
+
+| Caso | Resposta |
+| --- | --- |
+| Pessoa fora da lista (inativa, outra filial, outro perfil, id que não existe) | 400 `{"campos": {"vendedor_id": ["Escolha uma pessoa ativa que vende nesta filial."]}}` |
+| Venda fora de andamento (`vendida`, `perdida`, `cancelada`) | 409 `{"codigo": "transicao_venda", "mensagem": "Esta venda não troca mais de vendedor."}` |
+| Venda da quitação | 409 `{"codigo": "VEN-11", "mensagem": "A venda da quitação de uma locação não muda por aqui."}` |
+| Venda do site ainda sem vendedor | 409 `{"codigo": "VEN-28", "mensagem": "Esta venda ainda não tem vendedor. Toque em Assumir."}` |
+| Filial de fora | 403 `{"codigo": "USR-07", "mensagem": "Você não tem acesso a esta filial"}` |
+| Outro perfil (vendedor, financeiro, vistoriador) | 403 `{"mensagem": "Seu perfil não tem acesso a esta ação."}` |
+| Modo suporte (mesmo com "ver e editar") | 403 `{"codigo": "PLT-07", "mensagem": "No modo suporte você não troca o vendedor."}` |
 
 Na etapa "Assinatura" (ADR 0042, item 6a, padrão A), a perda (marcada, vencida pela `AUT-19` ou pela `VEN-10`) também:
 - cancela o contrato: o não assinado e o **assinado** (`contratos.services.cancelar_assinado`; o PDF assinado e a prova da assinatura ficam guardados), com o motivo "Venda perdida: <motivo>". O contrato continua ligado à venda e aparece como "Cancelado · venda perdida";
@@ -657,7 +697,7 @@ Testes: `tests/aceitacao/test_t502_fluxo_de_venda.py`, `tests/aceitacao/test_t50
 | `vendas.vitrine_publica` | T-483: o site público (`docs/api/vitrine.md`): resolvedores com consultas fixas, montagem das páginas, `url_da_foto`, `receber_contato` e `recusar_apagar_ultima_foto` (assinante de `veiculos.foto_apagada`, 409 `VEN-25`). |
 | `vendas.services.criar_interessado_do_site`, `assumir`, `trocar_vendedor`, `pode_assumir` | T-483 (`VEN-28`): a venda do formulário, "Assumir" (409 `VEN-28` "Esta venda já foi assumida por <nome>."), a troca do vendedor e o "agir sem assumir" nas ações que editam. |
 
-T-483 (ADR 0045, itens 9 a 12): a venda ganha `contato_site_em` e `nome_no_site` (migration `vendas` 0005); a lista e o detalhe, `origem_site` (`{"texto": "Contato pelo site em 07 out, 10:15"}` ou nulo), `nome_no_site` (só quando difere do cadastro) e `acoes.assumir` (`{permitido, motivo}`). O vendedor vê também as vendas do site sem vendedor da filial dele. Rotas novas: `POST /api/vendas/{id}/assumir/` (administrador, gerente, vendedor; o suporte recebe 403 `PLT-07` "No modo suporte você não assume a venda.") e `PATCH /api/vendas/{id}/vendedor/` com `{"vendedor_id"}` (gerente e administrador; pessoa ativa que vende na filial, senão 400 no campo; a comissão `pendente` passa ao vendedor novo). Na auditoria: `venda.criar_pelo_site` (Sistema), `venda.assumir` e `venda.trocar_vendedor`.
+T-483 (ADR 0045, itens 9 a 12): a venda ganha `contato_site_em` e `nome_no_site` (migration `vendas` 0005); a lista e o detalhe, `origem_site` (`{"texto": "Contato pelo site em 07 out, 10:15"}` ou nulo), `nome_no_site` (só quando difere do cadastro) e `acoes.assumir` (`{permitido, motivo}`). O vendedor vê também as vendas do site sem vendedor da filial dele. Rotas novas: `POST /api/vendas/{id}/assumir/` (administrador, gerente, vendedor; o suporte recebe 403 `PLT-07` "No modo suporte você não assume a venda.") e `PATCH /api/vendas/{id}/vendedor/` com `{"vendedor_id"}` (gerente e administrador; pessoa ativa que vende na filial, senão 400 no campo; a comissão `pendente` passa ao vendedor novo). Depois, na conferência do QA (pontos T-483 qa · 2, 3 e 4, padrão A): `acoes.trocar_vendedor` com a `janela` e a resposta `{"mensagem", "venda"}` (ver "PATCH /api/vendas/{id}/vendedor/"); a venda do site sem vendedor recusa a troca (409 `VEN-28`) e o suporte também (403 `PLT-07`). Na auditoria: `venda.criar_pelo_site` (Sistema), `venda.assumir` e `venda.trocar_vendedor`.
 
 `financeiro` ganha `lancar_comissao(..., base_centavos=, pct=)`, `recalcular_comissao(origem, base_centavos=, valor_centavos=)` (só a `pendente`) e o tipo de conta `entrada`. `empresas.ConfiguracaoEmpresa` ganha `comissao_venda_pct` (3,00) e `juros_venda_mes_pct` (0,00).
 
