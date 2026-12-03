@@ -58,7 +58,11 @@ export function BlocoDeContato({ contato, formulario, children }: { contato: Con
             <div className="filial">
               <strong>{contato.filial}</strong>
               <span>{contato.endereco}</span>
-              <span>{[contato.horario, contato.telefone].filter(Boolean).join(" · ")}</span>
+              <span>
+                {contato.horario}
+                {contato.horario && contato.telefone ? " · " : ""}
+                {contato.telefone && <span className="whitespace-nowrap">{contato.telefone}</span>}
+              </span>
             </div>
             {children}
           </div>

@@ -22,7 +22,7 @@ export default async function PaginaDaSelecao({ params }: Props) {
   const { codigo } = await params;
   const p = dadosOuNaoEncontrada(await lerSelecao(codigo));
   return (
-    <CascaDaVitrine empresa={p.empresa}>
+    <CascaDaVitrine empresa={p.empresa} whatsapp={p.whatsapp}>
       <section className="bloco">
         <div className="selhead">
           <h1>{p.titulo}</h1>
