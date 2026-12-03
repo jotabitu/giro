@@ -12,9 +12,10 @@ import { campoDoErro, mensagemDoErro } from "@/lib/erros";
 import { celular, dinheiro, km, mascaraCelular, placa, soDigitos } from "@/lib/formatos";
 import { centavosDoCampo } from "@/lib/precos-veiculo";
 import { atualizarVendas, campoDoPct, comPorcento, dataDaProposta, FORMAS, linhasDoResumo, linkDoWhatsApp, pctDoCampo, pctTexto, tomDaVenda } from "@/lib/vendas";
+import { ApagarDadosDoInteressado, type AvisoDosDados } from "./ApagarDados";
 import { AssinaturaDaVenda, DocumentosDaVenda, Painel, TransferenciaDaVenda } from "./AssinaturaDaVenda";
 import { AvisoDeAssumir, useAssumirVenda } from "./AssumirVenda";
-import { PerderVenda, RespostaDoCliente } from "./DialogosDaVenda";
+import { PerderVenda, RespostaDoCliente, SAI_DAS_ABERTAS } from "./DialogosDaVenda";
 
 // Referência: docs/telas/html/Venda-Desktop.dc.html e Venda-Mobile.dc.html (T-503; VEN-01 a VEN-04, VEN-10, VEN-13 a VEN-19).
 // Fase 1a da T-502: o passo 1 · Negócio (simular, criar, editar, enviar, pedir aprovação, registrar resposta, marcar como
@@ -103,6 +104,8 @@ function Passos({ atual }: { atual: number }) {
 
 /** A venda: `id` abre a que existe; sem `id`, a Nova venda. */
 export function TelaDaVenda({ id, veiculoInicial }: { id?: number; veiculoInicial?: number }) {
+  // O aviso de "Apagar dados do interessado" fica aqui: a venda recarrega e o formulário remonta.
+  const [aviso, setAviso] = useState<(AvisoDosDados & { vendaId: number }) | null>(null);
   const venda = useQuery({ queryKey: ["venda", id], queryFn: () => vendas.obter(id ?? 0), enabled: !!id, retry: false });
   if (id) {
     if (venda.isPending)
@@ -118,12 +121,19 @@ export function TelaDaVenda({ id, veiculoInicial }: { id?: number; veiculoInicia
         </p>
       );
     const v = venda.data;
-    return <FormularioDaVenda key={`${v.id}-${v.status}-${v.ultimo_contato_em ?? ""}`} venda={v} />;
+    return (
+      <FormularioDaVenda
+        key={`${v.id}-${v.status}-${v.ultimo_contato_em ?? ""}-${v.interessado?.celular ?? ""}`}
+        venda={v}
+        avisoDosDados={aviso?.vendaId === v.id ? aviso : null}
+        aoAvisarDosDados={(a) => setAviso({ ...a, vendaId: v.id })}
+      />
+    );
   }
   return <FormularioDaVenda veiculoInicial={veiculoInicial} />;
 }
 
-export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDetalhe; veiculoInicial?: number }) {
+export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvisarDosDados }: { venda?: VendaDetalhe; veiculoInicial?: number; avisoDosDados?: AvisoDosDados | null; aoAvisarDosDados?: (a: AvisoDosDados) => void }) {
   const router = useRouter();
   const cliente = useQueryClient();
   const blocos = useBlocoVisivel();
@@ -138,7 +148,10 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
   const [interessado, setInteressado] = useState({ nome: venda?.interessado?.nome ?? "", celular: venda?.interessado?.celular ? celular(venda.interessado.celular) : "" });
   const [form, setForm] = useState<Formulario>(() => formularioDaVenda(venda));
   const [escolhendo, setEscolhendo] = useState<"veiculo" | "cliente" | null>(null);
-  const [dialogo, setDialogo] = useState<"resposta" | "perder" | null>(null);
+  const [dialogo, setDialogo] = useState<"resposta" | "perder" | "apagar" | null>(null);
+  // VEN-28, AUD-06: sem cadastro e sem celular, os dados do interessado foram apagados.
+  const anonimizada = !!venda && !venda.cliente && !!venda.interessado && !venda.interessado.celular;
+  const janelaDosDados = venda?.acoes.apagar_dados_interessado.permitido ? venda.acoes.apagar_dados_interessado.janela : null;
 
   // `?veiculo=`: a venda começa com o veículo da ficha.
   const inicial = useQuery({ queryKey: ["veiculo", veiculoInicial], queryFn: () => veiculos.obter(veiculoInicial ?? 0), enabled: nova && !!veiculoInicial, retry: false });
@@ -225,6 +238,7 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
         </Aviso>
       )}
       {aprovacao?.texto && <Aviso tom={aprovacao.situacao === "recusado" ? "critico" : "info"}>{aprovacao.texto}</Aviso>}
+      {avisoDosDados && <Aviso tom={avisoDosDados.tom}>{avisoDosDados.texto}</Aviso>}
       {venda?.status === "perdida" && venda.motivo_perda && <Aviso tom="info">Motivo da perda: {venda.motivo_perda}</Aviso>}
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -246,7 +260,9 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
             )}
             {erro("veiculo_id") && <p className="m-0 text-caption text-critical-ink">{erro("veiculo_id")}</p>}
 
-            {semCadastro ? (
+            {anonimizada ? (
+              <Valores linhas={[{ rotulo: "Cliente", valor: venda.comprador_nome }]} />
+            ) : semCadastro ? (
               <div className="flex flex-col gap-3 rounded-lg bg-surface-sunken p-3">
                 <div className="grid gap-3 md:grid-cols-2">
                   <TextField cheio rotulo="Nome" value={interessado.nome} disabled={!editavel} onChange={(e) => setInteressado((i) => ({ ...i, nome: e.target.value }))} erro={erro("interessado")} />
@@ -378,9 +394,10 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
               aoExecutar={(a) => executar.mutate(a)}
               aoResponder={() => setDialogo("resposta")}
               aoPerder={() => setDialogo("perder")}
+              aoApagarDados={janelaDosDados ? () => setDialogo("apagar") : undefined}
             />
             {/* VEN-19: o vendedor não marca como perdida a venda com a entrada paga; a API manda o porquê. */}
-            {venda && !venda.acoes.perder && venda.perder_texto && <p className="m-0 text-caption text-ink-muted">{venda.perder_texto}</p>}
+            {venda && !venda.acoes.perder && venda.perder_texto && venda.perder_texto !== SAI_DAS_ABERTAS && <p className="m-0 text-caption text-ink-muted">{venda.perder_texto}</p>}
             {!quitacao && passoDaVenda(venda) < 2 && venda?.status !== "perdida" && <p className="m-0 text-caption text-ink-muted">{NOTA_DA_CONCLUSAO}</p>}
           </Painel>
         </aside>
@@ -426,12 +443,15 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
       )}
       {venda && dialogo === "resposta" && <RespostaDoCliente venda={venda} aoFechar={() => setDialogo(null)} />}
       {venda && dialogo === "perder" && <PerderVenda venda={venda} aoFechar={() => setDialogo(null)} />}
+      {venda && dialogo === "apagar" && janelaDosDados && (
+        <ApagarDadosDoInteressado vendaId={venda.id} janela={janelaDosDados} aoFechar={() => setDialogo(null)} aoAvisar={(a) => aoAvisarDosDados?.(a)} />
+      )}
     </div>
   );
 }
 
 /** Os botões vêm de `acoes` (a API diz o que a pessoa pode fazer agora) e do `precisa_aprovacao` do simular (VEN-02). */
-function BotoesDaVenda({ venda, semCadastro, precisaGerente, ocupado, blocoRef, aoExecutar, aoResponder, aoPerder }: { venda?: VendaDetalhe; semCadastro: boolean; precisaGerente: boolean; ocupado: boolean; blocoRef?: (el: Element | null) => void; aoExecutar: (a: Acao) => void; aoResponder: () => void; aoPerder: () => void }) {
+function BotoesDaVenda({ venda, semCadastro, precisaGerente, ocupado, blocoRef, aoExecutar, aoResponder, aoPerder, aoApagarDados }: { venda?: VendaDetalhe; semCadastro: boolean; precisaGerente: boolean; ocupado: boolean; blocoRef?: (el: Element | null) => void; aoExecutar: (a: Acao) => void; aoResponder: () => void; aoPerder: () => void; aoApagarDados?: () => void }) {
   const principal = (rotulo: string, a: Acao) => (
     <Button variante="solido" disabled={ocupado} onClick={() => aoExecutar(a)}>
       {rotulo}
@@ -479,6 +499,12 @@ function BotoesDaVenda({ venda, semCadastro, precisaGerente, ocupado, blocoRef, 
     botoes.push(
       <Button key="perder" variante="quieto" disabled={ocupado} onClick={aoPerder}>
         Marcar como perdida
+      </Button>,
+    );
+  if (aoApagarDados)
+    botoes.push(
+      <Button key="apagar" variante="quieto" disabled={ocupado} onClick={aoApagarDados}>
+        Apagar dados do interessado
       </Button>,
     );
   if (venda.status === "aguardando_aprovacao" && venda.aprovacao?.pedido_id)

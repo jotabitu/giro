@@ -3,7 +3,7 @@
 // Fase 1b: assinatura (contrato e entrada), link e reenvio do contrato, PDF e transferência no Detran.
 import { chamarArquivo, http } from "./http";
 import type { LinkDoContrato } from "./tipos-locacoes";
-import type { CartaoDoMostruario, ConfiguracaoDaVitrine, EdicaoDaVenda, EdicaoDaVitrine, FaixaDaVitrine, Mostruario, SelecaoDaVitrine, FiltroDeVendas, ListaDeVendas, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
+import type { CartaoDoMostruario, DadosApagados, ConfiguracaoDaVitrine, EdicaoDaVenda, EdicaoDaVitrine, FaixaDaVitrine, Mostruario, SelecaoDaVitrine, FiltroDeVendas, ListaDeVendas, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
 
 export const vendasApi = {
   listar(f: FiltroDeVendas = {}): Promise<ListaDeVendas> {
@@ -52,6 +52,11 @@ export const vendasApi = {
   /** O motivo é obrigatório (VEN-13). */
   perder(id: number, motivo: string): Promise<VendaDetalhe> {
     return http.post(`/api/vendas/${id}/perder/`, { motivo });
+  },
+
+  /** VEN-28, AUD-06: só o administrador. 409 `VEN-28` quando os dados já foram apagados; 403 `PLT-07` no suporte. */
+  apagarDadosDoInteressado(id: number, motivo: string): Promise<DadosApagados> {
+    return http.post(`/api/vendas/${id}/apagar-dados-interessado/`, { motivo });
   },
 
   /** VEN-28: quem assume a venda do site sem vendedor vira o vendedor. 409 `VEN-28` quando outra pessoa assumiu antes. */

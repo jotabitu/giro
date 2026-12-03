@@ -215,3 +215,17 @@ describe("contato e formulário", () => {
     expect(texto(sem)).toContain("Quero ser chamado");
   });
 });
+
+describe("T-483 · rodapé com a vitrine fechada (VEN-25)", () => {
+  it("test_ven_25_rodape_null_nao_mostra_razao_social_nem_cnpj", () => {
+    const h = renderToStaticMarkup(
+      <CascaDaVitrine empresa={{ ...EMPRESA, rodape: null }} semNavegacao>
+        <p>Página não encontrada</p>
+      </CascaDaVitrine>,
+    );
+    expect(h).not.toContain("CNPJ");
+    expect(h).not.toContain("Ltda");
+    expect(h).not.toContain("null");
+    expect(h).toContain('aria-label="Tecnologia Giro"');
+  });
+});

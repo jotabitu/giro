@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import { MARCA_PADRAO, hexValido, variaveisDaMarca } from "@/design-system";
-import type { EmpresaDaVitrine, WhatsappDaVitrine } from "@/lib/vitrine/tipos";
+import type { CabecalhoDaVitrine, WhatsappDaVitrine } from "@/lib/vitrine/tipos";
 import { BotaoWhatsapp } from "./BotaoWhatsapp";
 
 /** Cor da empresa nos tokens do white label (--brand, --on-brand, --brand-soft); cor ausente ou inválida cai na padrão. */
@@ -46,7 +46,8 @@ export function MarcaDaEmpresa({ empresa }: { empresa: { nome_exibicao: string; 
   );
 }
 
-export function RodapeDoSite({ rodape }: { rodape?: string }) {
+/** Com a vitrine fechada e na "não encontrada", a API manda `rodape` null: sem razão social nem CNPJ. */
+export function RodapeDoSite({ rodape }: { rodape?: string | null }) {
   return (
     <footer className="rod">
       <span>{rodape}</span>
@@ -61,7 +62,7 @@ export function RodapeDoSite({ rodape }: { rodape?: string }) {
 }
 
 /** Cabeçalho, marca e rodapé das páginas do site. A cor, o logo e o nome são da empresa; nada é da marca Giro, fora o rodapé. */
-export function CascaDaVitrine({ empresa, whatsapp, semNavegacao, children }: { empresa: EmpresaDaVitrine; whatsapp?: WhatsappDaVitrine; semNavegacao?: boolean; children: ReactNode }) {
+export function CascaDaVitrine({ empresa, whatsapp, semNavegacao, children }: { empresa: CabecalhoDaVitrine["empresa"]; whatsapp?: WhatsappDaVitrine; semNavegacao?: boolean; children: ReactNode }) {
   return (
     <div className="vitrine" style={estiloDaMarca(empresa.cor_marca)}>
       <div className="site">
