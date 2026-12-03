@@ -143,5 +143,11 @@ Sinais (não são estados, são calculados): `pagamento_atrasado` (alguma parcel
     - as locações já em `aguardando_retirada` ou `ativa` seguem até o fim sem mudança: retirada, parcelas, régua, encerramento, quitação, venda (`VEN-29`) e transferência; a seção "Modalidade" da Nova venda não aparece (`VEN-29`); a ficha e a lista continuam mostrando o tipo e o andamento;
     - o modelo de contrato do tipo continua publicado em Contratos.
   - **Ligar de novo:** volta tudo como estava, com os planos de compra guardados, sem perder nada; não pede confirmação.
+  - **Textos da tela** (perguntas do design-system no #753, T-523; respondidas pelo produto pelo padrão das telas de Configurações):
+    - **Cartão:** em Configurações, logo depois de "O que a empresa faz" (as duas dizem o que a empresa usa).
+    - **Subtítulo da tela:** "Ligue ou desligue partes do sistema na sua empresa."
+    - **Ao mudar:** "Locação com intenção de compra ligada." ou "Locação com intenção de compra desligada.", como os avisos de sucesso das outras telas (ex.: "Vendedor trocado para Carlos Lima.", `VEN-28`).
+    - **Perfil sem acesso** (o gerente que abre `/admin/regras-de-negocio` direto): o 403 de sempre de Configurações, "Seu perfil não tem acesso a esta página" (`docs/api/configuracoes.md`).
+    - **Suporte Giro:** a chave aparece travada, com o texto do 403 `PLT-07` como aviso fixo acima dela: "No modo suporte você não muda as regras de negócio da empresa."
 
 **Lista de locações** (`Locacoes`): filtros Todas, Precisam de ação (atraso de devolução, parcela atrasada, aguardando assinatura, cancelamento pendente, pendência da retirada à mão, `LOC-17`), Devolvem hoje, Encerradas. O botão de cada linha muda: Cobrar, Receber devolução ou Abrir.
