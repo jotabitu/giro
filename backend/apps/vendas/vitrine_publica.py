@@ -91,6 +91,17 @@ CATEGORIAS_FORA_DO_NOME = frozenset({"Cc", "Cf", "Zl", "Zp"})
 # Além das letras (e das marcas de acento, categoria M): espaço, apóstrofo (o reto e o tipográfico
 # dos teclados de celular), hífen e ponto (`VEN-27`, ponto T-483 seg · 5).
 SINAIS_DO_NOME = frozenset(" '’-.")
+# Letras e marcas que não aparecem na tela (segurança, B1 de 03 dez 2026): os preenchimentos do
+# coreano (categoria Lo), a junção de grafemas, os seletores de variação e as vogais invisíveis do
+# khmer (categoria Mn). São o "caractere invisível" da `VEN-27`.
+INVISIVEIS_NO_NOME = frozenset(
+    {0x115F, 0x1160, 0x3164, 0xFFA0, 0x034F, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180F}
+    | set(range(0xFE00, 0xFE10))
+    | set(range(0xE0100, 0xE01F0))
+)
+# Marcas (acentos, sinais de vogal) seguidas sobre uma letra, depois do NFC: "Nguyễn" e o hindi
+# usam até 2; acima de 3, as marcas empilhadas cobrem as linhas vizinhas (segurança, B1).
+MARCAS_POR_LETRA = 3
 PONTO_NO_MEIO = re.compile(r"\.(?! |$)")
 # O alfabeto dos códigos públicos (`ALFABETO_DO_CODIGO` está contido nele). Fora dele, o código
 # vira um valor que nunca existe e segue as mesmas consultas (segurança, S2 de 01 dez 2026).
@@ -643,19 +654,44 @@ def whatsapp_valido(texto: Any) -> str | None:
     return digitos if re.match(WHATSAPP_VALIDO, digitos) else None
 
 
+def _so_letras_e_sinais(nome: str) -> bool:
+    """Letras, sinais da `VEN-27` e marcas só sobre uma letra (até `MARCAS_POR_LETRA`
+    seguidas), com ao menos uma letra."""
+    tem_letra = False
+    marcas: int | None = None  # None: o caractere anterior não é letra nem marca
+    for c in nome:
+        tipo = unicodedata.category(c)[0]
+        if tipo == "L":
+            tem_letra, marcas = True, 0
+        elif tipo == "M":
+            if marcas is None or marcas >= MARCAS_POR_LETRA:
+                return False
+            marcas += 1
+        elif c in SINAIS_DO_NOME:
+            marcas = None
+        else:
+            return False
+    return tem_letra
+
+
 def nome_limpo(bruto: Any) -> str | None:
     """O nome em NFC, com os espaços repetidos juntados, ou `None` (recusa "Digite seu nome.")
     vazio, acima de 80, com caractere de controle, de formato ou separador de linha (segurança,
     S3 de 01 dez 2026) ou com algo além de letras de qualquer alfabeto (com ou sem acento),
     espaço, apóstrofo, hífen e ponto (`VEN-27`, ponto T-483 seg · 5): nada de número, arroba,
-    barra ou link, que levariam um telefone ou um endereço para a equipe."""
+    barra ou link, que levariam um telefone ou um endereço para a equipe. Também recusa a letra
+    ou a marca invisível, a marca fora de uma letra, mais de 3 marcas seguidas e o nome sem
+    nenhuma letra, como "." (segurança, B1 de 03 dez 2026)."""
     nome = unicodedata.normalize("NFC", str(bruto or ""))
-    if any(unicodedata.category(c) in CATEGORIAS_FORA_DO_NOME for c in nome):
+    if any(
+        unicodedata.category(c) in CATEGORIAS_FORA_DO_NOME or ord(c) in INVISIVEIS_NO_NOME
+        for c in nome
+    ):
         return None
     nome = " ".join(nome.split())
     if not nome or len(nome) > LIMITE_DO_NOME:
         return None
-    if not all(c in SINAIS_DO_NOME or unicodedata.category(c)[0] in "LM" for c in nome):
+    if not _so_letras_e_sinais(nome):
         return None
     # O ponto é o da abreviação ("J. Pereira"): fecha a palavra, e "www.exemplo.com" não passa
     # (CA-483-18b).
