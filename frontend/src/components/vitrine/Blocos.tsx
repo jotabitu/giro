@@ -47,8 +47,8 @@ export function DestaqueDoTopo({ destaque }: { destaque: DestaqueDaVitrine }) {
   );
 }
 
-/** "Venha ver de perto": a filial exibida e o formulário. O texto da filial vem do cadastro dela. */
-export function BlocoDeContato({ contato, formulario, children }: { contato: ContatoDaVitrine | null; formulario: FormularioDaVitrine; children?: ReactNode }) {
+/** "Venha ver de perto": a filial exibida e o formulário. O texto da filial vem do cadastro dela. A seleção (VEN-25) não tem formulário. */
+export function BlocoDeContato({ contato, formulario, children }: { contato: ContatoDaVitrine | null; formulario?: FormularioDaVitrine; children?: ReactNode }) {
   return (
     <section id="contato" className="bloco">
       <div className="venha">
@@ -63,7 +63,7 @@ export function BlocoDeContato({ contato, formulario, children }: { contato: Con
             {children}
           </div>
         )}
-        <FormularioDeContato formulario={formulario} />
+        {formulario && <FormularioDeContato formulario={formulario} />}
       </div>
     </section>
   );
