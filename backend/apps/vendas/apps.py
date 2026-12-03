@@ -16,7 +16,7 @@ class VendasConfig(AppConfig):
         contrato.registrar()
         # ADR 0042, item 1: o veículo com venda aberta não volta para a frota (VEN-10).
         veiculos_services.registrar_trava_do_estoque(services.trava_do_estoque)
-        # Textos da auditoria (VEN-11, T-420; VEN-13, T-502)
+        # Textos da auditoria (VEN-11, T-420, que ficam para os eventos antigos; VEN-13, T-502)
         registrar_formatador("venda.criar_da_quitacao", textos.criar_da_quitacao)
         registrar_formatador("venda.registrar_transferencia", textos.registrar_transferencia)
         for acao, funcao in textos.DO_FLUXO.items():

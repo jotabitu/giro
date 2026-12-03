@@ -1,7 +1,8 @@
 """Regras das vendas: o único lugar que cria venda e muda o status dela (ADR 0009).
 
-- Venda da quitação da locação com intenção de compra (`VEN-11`, `LOC-16`, ADR 0037, itens 4 a
-  6): igual à da T-420.
+- Venda da locação com intenção de compra (`VEN-29`, T-523): nasce na retirada, recebe a
+  quitação (o resto da `VEN-11`, `LOC-16`, ADR 0037, itens 4 a 6) e é cancelada com a locação
+  encerrada antes do fim. Não passa pelo fluxo de balcão (409 `VEN-29`).
 - Venda de balcão, fase 1a da T-502 (ADR 0042, itens 2, 5, 9 e 11): `simular`, `criar`,
   `editar`, `enviar_proposta` (só o estado e a data; o e-mail é da 1c), `registrar_resposta`,
   `pedir_desconto`, `aplicar_decisao_desconto`, `perder` e `vencer_propostas` (`AUT-19`).
@@ -17,6 +18,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django_tenants.utils import tenant_context
 
 from apps.clientes import selectors as clientes_selectors
@@ -73,8 +75,12 @@ logger = logging.getLogger(__name__)
 REGRA = "VEN-11"
 # Quem registra a transferência no Detran (`vendas.md`, "Quem pode").
 REGISTRAM_TRANSFERENCIA = frozenset({"administrador", "gerente"})
-NAO_CANCELA = "A venda da quitação de uma locação não se cancela."
 TRANSFERENCIA_JA_REGISTRADA = "A transferência desta venda já foi registrada."
+REGRA_DA_LOCACAO = "VEN-29"
+# VEN-29: os textos da venda da locação com intenção de compra.
+SEGUE_A_LOCACAO = "Esta venda segue a locação {codigo}. Mude pela locação."
+ENCERRADA_ANTES = "Locação {codigo} encerrada antes da quitação"
+TRANSFERENCIA_DEPOIS_DA_QUITACAO = "A transferência sai depois da quitação da {codigo}."
 
 
 def _data_local(filial: Filial, momento: datetime) -> date:
@@ -82,16 +88,20 @@ def _data_local(filial: Filial, momento: datetime) -> date:
 
 
 def data_da_quitacao(venda: Venda) -> date:
-    """A data da quitação no fuso da filial (a venda da quitação nasce com `vendida_em`)."""
-    if venda.vendida_em is None:
+    """O dia de onde a transferência conta, no fuso da filial: a quitação da locação, na venda
+    da locação (`VEN-29`); o dia da venda, na de balcão (`VEN-17`)."""
+    momento = venda.vendida_em
+    if venda.origem == OrigemVenda.LOCACAO_COMPRA and venda.locacao_quitada_em is not None:
+        momento = venda.locacao_quitada_em
+    if momento is None:
         raise ValueError(f"{venda.codigo} sem vendida_em.")
-    return _data_local(venda.filial, venda.vendida_em)
+    return _data_local(venda.filial, momento)
 
 
 def _titulo_do_aviso(venda: Venda) -> str:
     """O texto da `LOC-16` (CA-420-11), com a placa com hífen e a data no fuso da filial."""
     quitada = data_da_quitacao(venda).strftime("%d/%m/%Y")
-    codigo = venda.descricao.removeprefix("Quitação da ")
+    codigo = venda.locacao.codigo if venda.locacao is not None else ""
     return (
         f"Fazer a transferência no Detran: {placa_com_hifen(venda.veiculo.placa)} para "
         f"{nome_do_comprador(venda)}. {codigo} quitada em {quitada}."
@@ -134,7 +144,62 @@ def _perder_interessados(veiculo_id: int, exceto: int) -> None:
         _perder(outra, "veículo vendido", regra="VEN-10", acao="venda.perdida")
 
 
-def criar_venda_da_quitacao(
+def descricao_da_locacao(codigo: str) -> str:
+    """`VEN-29`: a descrição da venda da locação ("Locação com compra da LOC-2910")."""
+    return f"{OrigemVenda.LOCACAO_COMPRA.label} da {codigo}"
+
+
+def segue_a_locacao(venda: Venda) -> Conflito:
+    """`VEN-29`: a venda da locação não muda pela tela de vendas (409)."""
+    codigo = venda.locacao.codigo if venda.locacao is not None else ""
+    return Conflito(REGRA_DA_LOCACAO, SEGUE_A_LOCACAO.format(codigo=codigo))
+
+
+def criar_venda_da_locacao(
+    *,
+    locacao_id: int,
+    codigo: str,
+    filial_id: int,
+    cliente_id: int,
+    veiculo_id: int,
+    vendedor_id: int | None,
+    valor_venda_centavos: int | None,
+    retirada_em: datetime,
+) -> Venda:
+    """`VEN-29`: a venda da locação com intenção de compra, que nasce na retirada já `vendida`,
+    com a data da retirada e o valor de venda do veículo gravado na locação na confirmação.
+
+    Idempotente pela locação (única): a segunda chamada devolve a venda que já existe. Sem
+    contas a receber, sem contrato de compra e venda e sem comissão de venda (`FIN-09`: fica a
+    da locação). O veículo continua `alugado` até a quitação. O ator é o Sistema."""
+    with transaction.atomic():
+        existente: Venda | None = Venda.objects.filter(locacao_id=locacao_id).first()
+        if existente is not None:
+            return existente
+        with usar_ator(ATOR_SISTEMA):
+            venda = Venda(
+                filial_id=filial_id,
+                cliente_id=cliente_id,
+                veiculo_id=veiculo_id,
+                vendedor_id=vendedor_id,
+                preco_tabela_centavos=valor_venda_centavos,
+                preco_final_centavos=valor_venda_centavos or 0,
+                status=StatusVenda.VENDIDA,
+                vendida_em=retirada_em,
+                ultimo_contato_em=retirada_em,
+                origem=OrigemVenda.LOCACAO_COMPRA,
+                locacao_id=locacao_id,
+                descricao=descricao_da_locacao(codigo),
+            )
+            with auditar(
+                venda, "venda.criar_da_locacao", Categoria.OPERACAO, regra=REGRA_DA_LOCACAO
+            ):
+                venda.save()
+        painel.renovar()  # o vendido do mês, a meta e o ticket
+    return venda
+
+
+def registrar_quitacao_da_locacao(
     *,
     locacao_id: int,
     codigo: str,
@@ -143,57 +208,103 @@ def criar_venda_da_quitacao(
     veiculo_id: int,
     vendedor_id: int | None,
     quitada_em: datetime,
+    valor_venda_centavos: int | None = None,
+    retirada_em: datetime | None = None,
 ) -> Venda:
-    """`VEN-11`: a venda `vendida` de R$ 0,00 da quitação, na transação da quitação.
-
-    Idempotente pela locação (única): a segunda chamada devolve a venda que já existe, sem
-    passar o veículo de novo nem avisar outra vez. Sem contas a receber, sem contrato de compra
-    e venda e sem comissão (`FIN-09`). O veículo vai de `alugado` para `vendido` pelo serviço de
-    `veiculos`, com a origem na venda (`VEN-06`). O ator é o Sistema."""
+    """`VEN-29` (o resto da `VEN-11`): a quitação não cria venda nova. Na venda da locação, grava
+    a quitação, passa o veículo de `alugado` para `vendido` (`VEN-06`), leva os interessados do
+    veículo a `perdida` (`VEN-10`) e avisa os gerentes e administradores da transferência no
+    Detran depois do commit. A venda que faltar (locação retirada antes da `VEN-29` e não
+    migrada) nasce aqui, com a data da retirada. Idempotente pela data da quitação."""
     with transaction.atomic():
-        existente: Venda | None = Venda.objects.filter(locacao_id=locacao_id).first()
-        if existente is not None:
-            return existente
-        descricao = f"Quitação da {codigo}"
+        venda = criar_venda_da_locacao(
+            locacao_id=locacao_id,
+            codigo=codigo,
+            filial_id=filial_id,
+            cliente_id=cliente_id,
+            veiculo_id=veiculo_id,
+            vendedor_id=vendedor_id,
+            valor_venda_centavos=valor_venda_centavos,
+            retirada_em=retirada_em or quitada_em,
+        )
+        travada: Venda = Venda.objects.select_for_update(of=("self",)).get(pk=venda.pk)
+        venda = travada
+        if venda.locacao_quitada_em is not None:
+            return venda
         with usar_ator(ATOR_SISTEMA):
-            venda = Venda(
-                filial_id=filial_id,
-                cliente_id=cliente_id,
-                veiculo_id=veiculo_id,
-                vendedor_id=vendedor_id,
-                preco_final_centavos=0,
-                status=StatusVenda.VENDIDA,
-                vendida_em=quitada_em,
-                origem=OrigemVenda.QUITACAO_LOCACAO,
-                locacao_id=locacao_id,
-                descricao=descricao,
-            )
-            with auditar(venda, "venda.criar_da_quitacao", Categoria.OPERACAO, regra=REGRA):
-                venda.save()
+            with auditar(
+                venda, "venda.quitacao_da_locacao", Categoria.OPERACAO, regra=REGRA_DA_LOCACAO
+            ):
+                venda.locacao_quitada_em = quitada_em
+                venda.save(update_fields=["locacao_quitada_em", "atualizado_em"])
             veiculo = Veiculo.objects.get(pk=veiculo_id)
             veiculos_services.transicionar(
                 veiculo,
                 StatusVeiculo.VENDIDO,
                 origem=veiculos_services.OrigemDaMudanca("venda", venda.pk, venda.codigo),
-                motivo=descricao,
+                motivo=f"Quitação da {codigo}",
             )
             _perder_interessados(veiculo_id, venda.pk)
         # Na empresa da quitação, mesmo que o commit chegue com a conexão em outro schema: a
         # tarefa do Pix (`AUT-05`) volta ao public ao terminar (T-420).
         empresa = conexao().tenant
+        venda_id = venda.pk
 
         def _depois() -> None:
             with tenant_context(empresa):
-                _avisar_gerentes(venda.pk)
+                _avisar_gerentes(venda_id)
 
         transaction.on_commit(_depois)
         painel.renovar()  # a pendência da transferência no Início, na hora
     return venda
 
 
+def cancelar_venda_da_locacao(locacao_id: int, codigo: str) -> Venda | None:
+    """`VEN-29`: a locação encerrada antes do fim leva a venda dela a `cancelada`, com o motivo
+    "Locação LOC-x encerrada antes da quitação", sem os efeitos da `VEN-07` (não há parcela de
+    venda nem comissão de venda, e o veículo segue o caminho da devolução). Sai do mês dela.
+    Idempotente: a venda já cancelada, a quitada e a locação sem venda não mudam."""
+    with transaction.atomic():
+        venda: Venda | None = (
+            Venda.objects.select_for_update(of=("self",))
+            .filter(locacao_id=locacao_id, origem=OrigemVenda.LOCACAO_COMPRA)
+            .first()
+        )
+        if (
+            venda is None
+            or venda.status != StatusVenda.VENDIDA
+            or venda.locacao_quitada_em is not None
+        ):
+            return venda
+        motivo = ENCERRADA_ANTES.format(codigo=codigo)
+        with usar_ator(ATOR_SISTEMA):
+            venda.cancelada_em = relogio.agora()
+            venda.motivo_cancelamento = motivo
+            estados.transicionar(
+                venda,
+                StatusVenda.CANCELADA,
+                motivo=motivo,
+                acao="venda.cancelar_da_locacao",
+                regra=REGRA_DA_LOCACAO,
+                mais_campos=("cancelada_em", "motivo_cancelamento"),
+            )
+        painel.renovar()
+    return venda
+
+
 def transferencia_pendente(venda: Venda) -> bool:
-    """`VEN-11`, `VEN-17`: a venda `vendida` (das duas origens) sem a transferência no Detran."""
+    """`VEN-11`, `VEN-17`, `VEN-29`: a venda `vendida` sem a transferência no Detran. A da
+    locação, só depois da quitação: até lá o veículo é da locadora."""
+    if venda.origem == OrigemVenda.LOCACAO_COMPRA and venda.locacao_quitada_em is None:
+        return False
     return venda.status == StatusVenda.VENDIDA and venda.transferencia_feita_em is None
+
+
+def q_transferencia_pendente() -> Q:
+    """A mesma conta de `transferencia_pendente`, para filtrar no banco."""
+    return Q(status=StatusVenda.VENDIDA, transferencia_feita_em__isnull=True) & (
+        Q(origem=OrigemVenda.BALCAO) | Q(locacao_quitada_em__isnull=False)
+    )
 
 
 def pode_registrar_transferencia(venda: Venda, usuario: Any) -> bool:
@@ -217,14 +328,19 @@ def registrar_transferencia(venda: Venda, feita_em: date, usuario: Any) -> Venda
         raise SemPermissao("USR-07", "Você não tem acesso a esta filial")
     with transaction.atomic():
         venda = (
-            Venda.objects.select_for_update(of=("self",)).select_related("filial").get(pk=venda.pk)
+            Venda.objects.select_for_update(of=("self",))
+            .select_related("filial", "locacao")
+            .get(pk=venda.pk)
         )
-        da_quitacao = venda.origem == OrigemVenda.QUITACAO_LOCACAO
+        da_quitacao = venda.origem == OrigemVenda.LOCACAO_COMPRA
         regra = REGRA if da_quitacao else "VEN-17"
         if venda.transferencia_feita_em is not None:
             raise Conflito(regra, TRANSFERENCIA_JA_REGISTRADA)
         if venda.status != StatusVenda.VENDIDA:
             raise Conflito(regra, "A transferência sai depois de a venda ser concluída.")
+        if da_quitacao and venda.locacao_quitada_em is None:
+            codigo = venda.locacao.codigo if venda.locacao is not None else ""
+            raise Conflito(REGRA_DA_LOCACAO, TRANSFERENCIA_DEPOIS_DA_QUITACAO.format(codigo=codigo))
         if feita_em > _data_local(venda.filial, relogio.agora()):
             raise ErroDeValidacao({"feita_em": ["A data não pode ser depois de hoje."]})
         if feita_em < data_da_quitacao(venda):
@@ -246,9 +362,9 @@ def registrar_transferencia(venda: Venda, feita_em: date, usuario: Any) -> Venda
 
 def cancelar(venda: Venda, motivo: str, usuario: Any) -> Venda:
     """`VEN-07`. O cancelamento da venda de balcão é da fase 2 (ADR 0042, item 10); a venda da
-    quitação nunca se cancela (409 `VEN-11`)."""
-    if venda.origem == OrigemVenda.QUITACAO_LOCACAO:
-        raise Conflito(REGRA, NAO_CANCELA)
+    locação segue a locação (409 `VEN-29`)."""
+    if venda.origem == OrigemVenda.LOCACAO_COMPRA:
+        raise segue_a_locacao(venda)
     raise Conflito("VEN-07", "O cancelamento de venda ainda não está disponível.")
 
 
@@ -320,7 +436,7 @@ def _exigir_quem_vende(usuario: Any) -> None:
 
 def pode_mexer(venda: Venda, usuario: Any) -> bool:
     """O vendedor só nas dele (`USR-08`); gerente e administrador nas da filial (`USR-07`). A
-    venda da quitação não passa pelo fluxo (`VEN-11`)."""
+    venda da locação não passa pelo fluxo (`VEN-29`)."""
     perfil = _perfil(usuario)
     return (
         perfil in CRIAM
@@ -342,7 +458,7 @@ def _do_site_sem_vendedor(venda: Venda) -> bool:
 def _exigir_mexer(venda: Venda, usuario: Any) -> None:
     _exigir_quem_vende(usuario)
     if venda.origem != OrigemVenda.BALCAO:
-        raise Conflito(REGRA, "A venda da quitação de uma locação não muda por aqui.")
+        raise segue_a_locacao(venda)  # VEN-29
     if venda.filial_id not in filiais_permitidas(usuario):
         raise SemPermissao("USR-07", "Você não tem acesso a esta filial")
     if (
@@ -1448,8 +1564,30 @@ SITUACAO = {
 }
 
 
+PERIODICIDADE_NO_PLURAL = {
+    "diaria": "diárias",
+    "semanal": "semanais",
+    "quinzenal": "quinzenais",
+    "mensal": "mensais",
+}
+CANCELADA_COM_A_LOCACAO = "Cancelada · locação encerrada antes da quitação"  # VEN-29
+
+
+def _plano_da_locacao(venda: Venda) -> str:
+    """`VEN-29` (#754): o resumo do plano da locação abaixo do valor, "entrada + 104× semanais"
+    (sem entrada, "104× semanais")."""
+    locacao = venda.locacao
+    if locacao is None or not locacao.compra_parcelas:
+        return ""
+    plural = PERIODICIDADE_NO_PLURAL.get(locacao.periodicidade, "")
+    texto = f"{locacao.compra_parcelas}× {plural}".strip()
+    return f"entrada + {texto}" if locacao.compra_entrada_centavos else texto
+
+
 def forma_texto(venda: Venda) -> str:
-    """ "Pix à vista", "entrada + 12×" (ADR 0042, item 14)."""
+    """ "Pix à vista", "entrada + 12×" (ADR 0042, item 14); na venda da locação, o plano dela."""
+    if venda.origem == OrigemVenda.LOCACAO_COMPRA:
+        return _plano_da_locacao(venda)
     if venda.forma == FormaVenda.A_VISTA:
         return "Pix à vista"
     if venda.forma == FormaVenda.ENTRADA_PARCELAS and venda.num_parcelas:
@@ -1461,12 +1599,12 @@ def situacao_texto(venda: Venda) -> str:
     """A situação da lista (`VEN-19`): "Vendida 06 out", "Perdida · proposta vencida" e, na
     etapa "Assinatura" (a venda ainda em `proposta` ou `negociacao`), "Aguardando assinatura" e
     "Aguardando entrada"."""
-    if venda.origem == OrigemVenda.QUITACAO_LOCACAO:
-        return OrigemVenda.QUITACAO_LOCACAO.label
     if venda.status == StatusVenda.VENDIDA and venda.vendida_em is not None:
         return f"Vendida {aprovacoes.dia_curto(_data_local(venda.filial, venda.vendida_em))}"
     if venda.status == StatusVenda.PERDIDA and venda.motivo_perda:
         return f"Perdida · {venda.motivo_perda}"
+    if venda.status == StatusVenda.CANCELADA and venda.origem == OrigemVenda.LOCACAO_COMPRA:
+        return CANCELADA_COM_A_LOCACAO
     if venda.status in NA_ASSINATURA and venda.contrato_id is not None:
         if venda.contrato_assinado_em is None:
             return "Aguardando assinatura"

@@ -237,7 +237,7 @@ describe("T-420 nova locação com intenção de compra", () => {
 describe("T-420 vendas: a venda da quitação", () => {
   beforeAll(() => entrarComo("rodrigo@motorapida.com.br"));
 
-  it("test_ven_11_lista_com_transferencia_pendente_e_o_rotulo_quitacao_de_locacao", async () => {
+  it("test_ven_29_lista_com_transferencia_pendente_e_o_rotulo_locacao_com_compra", async () => {
     const cache = new QueryClient();
     cache.setQueryData(["vendas", "pendentes"], await vendas.listar({ transferencia_pendente: true }));
     // T-503: a lista virou propostas abertas e vendidas do mês; a quitação aparece nas vendidas.
@@ -248,7 +248,7 @@ describe("T-420 vendas: a venda da quitação", () => {
       </QueryClientProvider>,
     );
     const t = texto(html);
-    for (const trecho of ["Vendas", "Transferências pendentes", "1 no Detran", "Lucas Ferreira", "VEN-0178 · LOC-2901", "Honda CG 160 Fan", "RTA-2C55", "Quitação de locação", "Falta a transferência no Detran", "Abrir locação", "R$ 0,00"]) {
+    for (const trecho of ["Vendas", "Transferências pendentes", "1 no Detran", "Lucas Ferreira", "VEN-0178 · LOC-2901", "Honda CG 160 Fan", "RTA-2C55", "Locação com compra", "Falta a transferência no Detran", "Abrir locação", "R$ 15.900,00"]) {
       expect(t, trecho).toContain(trecho);
     }
     expect(html).toContain('href="/locacoes/2901"');

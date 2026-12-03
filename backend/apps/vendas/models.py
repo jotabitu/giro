@@ -2,8 +2,8 @@
 
 A tabela nasceu inteira na T-420; a T-502 acrescenta os campos do fluxo da venda de balcão:
 interessado sem cadastro, desconto e aprovação, as datas do funil e o último contato. A venda da
-quitação (`VEN-11`) fica igual. Muda só por `vendas.services`; o status, só por
-`comum.estados.transicionar`.
+locação com intenção de compra (`VEN-29`, T-523) toma o lugar da venda da quitação (`VEN-11`).
+Muda só por `vendas.services`; o status, só por `comum.estados.transicionar`.
 """
 
 from decimal import Decimal
@@ -51,10 +51,21 @@ class SituacaoAprovacao(models.TextChoices):
 
 
 class OrigemVenda(models.TextChoices):
-    """`VEN-11`: só a `balcao` entra em funil, conversão, meta e comissão."""
+    """De onde a venda vem. `locacao_compra` é a venda da locação com intenção de compra
+    (`VEN-29`, T-523), que nasce na retirada e segue a locação; antes era a `quitacao_locacao`
+    de R$ 0,00 da `VEN-11`, migrada para ela. As duas contam em vendido, meta e ticket; só a
+    `balcao` tem comissão de venda e passa pelo fluxo."""
 
     BALCAO = "balcao", "Balcão"
-    QUITACAO_LOCACAO = "quitacao_locacao", "Quitação de locação"
+    LOCACAO_COMPRA = "locacao_compra", "Locação com compra"
+
+
+class TipoContrato(models.TextChoices):
+    """A etiqueta do tipo de contrato da lista (`VEN-29`): outra coisa que a origem (balcão ou
+    site, `VEN-28`). Não é guardada: sai da `origem`."""
+
+    VENDA = "venda", "Venda"
+    LOCACAO_COMPRA = "locacao_compra", "Locação com compra"
 
 
 S = StatusVenda
@@ -146,6 +157,9 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
         related_name="+",
     )
     descricao = models.CharField(max_length=120, blank=True, default="")
+    # VEN-29: a quitação da locação, gravada pelo assinante de `locacoes.locacao_quitada`. A
+    # transferência no Detran da venda da locação só fica pendente depois dela.
+    locacao_quitada_em = models.DateTimeField(null=True, blank=True)
     transferencia_feita_em = models.DateField(null=True, blank=True)
     transferencia_registrada_por = models.ForeignKey(
         "contas.Usuario", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
@@ -199,18 +213,14 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
         indexes = [
             models.Index(fields=["filial", "status"], name="venda_filial_status"),
             models.Index(fields=["vendedor", "status"], name="venda_vendedor_status"),
-            # As duas origens (VEN-17); a quitação é sempre `vendida`.
+            # As duas origens (VEN-17, VEN-29).
             models.Index(
                 fields=["filial"],
                 condition=models.Q(status="vendida", transferencia_feita_em__isnull=True),
                 name="venda_transferencia_pendente",
             ),
-            # Ticket, meta e funil (VEN-08, VEN-09, VEN-12) só leem a venda de balcão.
-            models.Index(
-                fields=["filial", "vendida_em"],
-                condition=models.Q(origem="balcao"),
-                name="venda_balcao_vendida_em",
-            ),
+            # Ticket, meta e o vendido do funil (VEN-08, VEN-09, VEN-12, VEN-29).
+            models.Index(fields=["filial", "vendida_em"], name="venda_filial_vendida_em"),
             models.Index(
                 fields=["filial", "criado_em"],
                 condition=models.Q(origem="balcao"),
@@ -235,10 +245,11 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
                 condition=models.Q(status__in=["proposta", "negociacao", "aguardando_aprovacao"]),
                 name="uma_venda_aberta_por_veiculo",
             ),
+            # VEN-29: a venda da locação nasce `vendida` e só vai para `cancelada`.
             models.CheckConstraint(
-                condition=~models.Q(origem="quitacao_locacao")
-                | models.Q(locacao__isnull=False, preco_final_centavos=0, status="vendida"),
-                name="venda_quitacao_campos",
+                condition=~models.Q(origem="locacao_compra")
+                | models.Q(locacao__isnull=False, status__in=["vendida", "cancelada"]),
+                name="venda_locacao_compra_campos",
             ),
             models.CheckConstraint(
                 condition=~models.Q(origem="balcao") | models.Q(locacao__isnull=True),

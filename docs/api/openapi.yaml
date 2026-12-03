@@ -4268,6 +4268,22 @@ paths:
               schema:
                 $ref: '#/components/schemas/SimulacaoLocacao'
           description: ''
+  /api/locacoes/tipos/:
+    get:
+      operationId: locacoes_tipos_retrieve
+      description: 'LOC-18: os tipos que a Nova locação oferece, para quem cria locação.'
+      summary: Tipos da Nova locação (LOC-18)
+      tags:
+      - locacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TiposDaNovaLocacao'
+          description: ''
   /api/marca/:
     get:
       operationId: marca_retrieve
@@ -5830,6 +5846,52 @@ paths:
               schema:
                 $ref: '#/components/schemas/Recebimentos'
           description: ''
+  /api/regras-de-negocio/:
+    get:
+      operationId: regras_de_negocio_retrieve
+      description: |-
+        A tela "Regras de negócio" (`/admin/regras-de-negocio`, LOC-18). Só o administrador; o
+        suporte lê e nunca muda (403 `PLT-07`, mesmo com "ver e editar").
+      summary: Regras de negócio da empresa (LOC-18)
+      tags:
+      - regras-de-negocio
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegrasDeNegocio'
+          description: ''
+    patch:
+      operationId: regras_de_negocio_partial_update
+      description: |-
+        A tela "Regras de negócio" (`/admin/regras-de-negocio`, LOC-18). Só o administrador; o
+        suporte lê e nunca muda (403 `PLT-07`, mesmo com "ver e editar").
+      summary: Ligar ou desligar a locação com intenção de compra (LOC-18)
+      tags:
+      - regras-de-negocio
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMudarRegrasDeNegocio'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMudarRegrasDeNegocio'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMudarRegrasDeNegocio'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegrasDeNegocio'
+          description: ''
   /api/suporte/:
     get:
       operationId: suporte_retrieve
@@ -7157,7 +7219,7 @@ paths:
           type: string
           enum:
           - balcao
-          - quitacao_locacao
+          - locacao_compra
       - in: query
         name: status
         schema:
@@ -7706,6 +7768,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/QuadroDeMetas'
+          description: ''
+  /api/vendas/modalidades/:
+    get:
+      operationId: vendas_modalidades_retrieve
+      description: 'VEN-29: a seção "Modalidade" da Nova venda (só leitura; nada é
+        gravado na escolha).'
+      summary: Seção "Modalidade" da Nova venda
+      tags:
+      - vendas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Modalidades'
           description: ''
   /api/vendas/mostruario/:
     get:
@@ -10204,6 +10283,7 @@ components:
       enum:
       - marca
       - ramo
+      - regras_negocio
       - filiais
       - usuarios
       - extras
@@ -10218,6 +10298,7 @@ components:
       description: |-
         * `marca` - marca
         * `ramo` - ramo
+        * `regras_negocio` - regras_negocio
         * `filiais` - filiais
         * `usuarios` - usuarios
         * `extras` - extras
@@ -12797,6 +12878,22 @@ components:
       required:
       - linhas
       - subtitulo
+    DialogoDeDesligar:
+      type: object
+      properties:
+        titulo:
+          type: string
+        texto:
+          type: string
+        confirmar:
+          type: string
+        cancelar:
+          type: string
+      required:
+      - cancelar
+      - confirmar
+      - texto
+      - titulo
     DicasDaLeitura:
       type: object
       properties:
@@ -17997,6 +18094,25 @@ components:
       required:
       - pode_escolher_todas
       - resultados
+    Modalidades:
+      type: object
+      properties:
+        mostrar:
+          type: boolean
+          description: 'Falso com a LOC-18 desligada: a seção não aparece.'
+        titulo:
+          type: string
+        padrao:
+          type: string
+        opcoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcaoDeModalidade'
+      required:
+      - mostrar
+      - opcoes
+      - padrao
+      - titulo
     ModeloDaImportacao:
       type: object
       properties:
@@ -18704,6 +18820,33 @@ components:
       - itens
       - plano
       - titulo
+    OpcaoDeModalidade:
+      type: object
+      properties:
+        valor:
+          $ref: '#/components/schemas/OpcaoDeModalidadeValorEnum'
+        rotulo:
+          type: string
+        ajuda:
+          type: string
+        destino:
+          type: string
+          nullable: true
+          description: Para onde a escolha leva; a tela acrescenta `&cliente=<id>`.
+            Nulo na venda.
+      required:
+      - ajuda
+      - destino
+      - rotulo
+      - valor
+    OpcaoDeModalidadeValorEnum:
+      enum:
+      - venda
+      - locacao_compra
+      type: string
+      description: |-
+        * `venda` - Venda normal
+        * `locacao_compra` - Locação com intenção de compra
     OpcaoDoFormulario:
       type: object
       properties:
@@ -18865,11 +19008,11 @@ components:
     OrigemVendaEnum:
       enum:
       - balcao
-      - quitacao_locacao
+      - locacao_compra
       type: string
       description: |-
         * `balcao` - Balcão
-        * `quitacao_locacao` - Quitação de locação
+        * `locacao_compra` - Locação com compra
     PagamentoLocacao:
       type: object
       properties:
@@ -19701,6 +19844,12 @@ components:
           type: integer
           maximum: 365
           minimum: 1
+    PatchedMudarRegrasDeNegocio:
+      type: object
+      properties:
+        locacao_compra:
+          type: boolean
+          description: Liga (true) ou desliga (false), LOC-18.
     PatchedPedidoDeDadosFiscais:
       type: object
       description: Parcial. `endereco` vem inteiro (nulo é recusado); o CNPJ não muda
@@ -21840,6 +21989,57 @@ components:
           maxLength: 200
       required:
       - motivo
+    RegraDeNegocio:
+      type: object
+      properties:
+        chave:
+          $ref: '#/components/schemas/RegraDeNegocioChaveEnum'
+        titulo:
+          type: string
+        explicacao:
+          type: string
+        ligada:
+          type: boolean
+        desligar:
+          allOf:
+          - $ref: '#/components/schemas/DialogoDeDesligar'
+          description: O diálogo de confirmação ao desligar. Ligar de novo não pede
+            confirmação.
+      required:
+      - chave
+      - desligar
+      - explicacao
+      - ligada
+      - titulo
+    RegraDeNegocioChaveEnum:
+      enum:
+      - locacao_compra
+      type: string
+      description: '* `locacao_compra` - Locação com intenção de compra'
+    RegrasDeNegocio:
+      type: object
+      properties:
+        subtitulo:
+          type: string
+        pode_mudar:
+          type: boolean
+          description: 'Falso no modo suporte: a chave vem travada.'
+        aviso:
+          type: string
+          nullable: true
+          description: No modo suporte, o aviso fixo acima da chave (PLT-07).
+        regras:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegraDeNegocio'
+        mensagem:
+          type: string
+          description: 'Só na resposta do PATCH que mudou: o aviso de sucesso.'
+      required:
+      - aviso
+      - pode_mudar
+      - regras
+      - subtitulo
     RegrasDoVeiculo:
       type: object
       properties:
@@ -23252,6 +23452,24 @@ components:
       description: |-
         * `pf` - Pessoa física
         * `pj` - Pessoa jurídica
+    TipoContratoEnum:
+      enum:
+      - venda
+      - locacao_compra
+      type: string
+      description: |-
+        * `venda` - Venda
+        * `locacao_compra` - Locação com compra
+    TipoDaNovaLocacao:
+      type: object
+      properties:
+        valor:
+          $ref: '#/components/schemas/TipoLocacaoEnum'
+        rotulo:
+          type: string
+      required:
+      - rotulo
+      - valor
     TipoDoRamo:
       type: object
       properties:
@@ -23378,6 +23596,20 @@ components:
       description: |-
         * `moto` - Moto
         * `carro` - Carro
+    TiposDaNovaLocacao:
+      type: object
+      properties:
+        compra_ligada:
+          type: boolean
+          description: 'LOC-18: falso com a locação com intenção de compra desligada
+            na empresa.'
+        tipos:
+          type: array
+          items:
+            $ref: '#/components/schemas/TipoDaNovaLocacao'
+      required:
+      - compra_ligada
+      - tipos
     Token:
       type: object
       properties:
@@ -24773,6 +25005,21 @@ components:
           $ref: '#/components/schemas/OrigemVendaEnum'
         origem_rotulo:
           type: string
+        tipo_contrato:
+          allOf:
+          - $ref: '#/components/schemas/TipoContratoEnum'
+          description: |-
+            VEN-29: a etiqueta do tipo de contrato, outra coisa que a origem.
+
+            * `venda` - Venda
+            * `locacao_compra` - Locação com compra
+        tipo_contrato_rotulo:
+          type: string
+          description: '"Venda" ou "Locação com compra".'
+        motivo_cancelamento:
+          type: string
+          nullable: true
+          description: 'Na cancelada (VEN-29: a locação encerrada antes do fim).'
         descricao:
           type: string
         cliente:
@@ -24869,6 +25116,7 @@ components:
       - id
       - interessado
       - locacao
+      - motivo_cancelamento
       - motivo_perda
       - nome_no_site
       - origem
@@ -24880,6 +25128,8 @@ components:
       - proposta_vence_em
       - situacao_texto
       - status
+      - tipo_contrato
+      - tipo_contrato_rotulo
       - transferencia
       - ultimo_contato_em
       - valor
@@ -24918,6 +25168,21 @@ components:
           $ref: '#/components/schemas/OrigemVendaEnum'
         origem_rotulo:
           type: string
+        tipo_contrato:
+          allOf:
+          - $ref: '#/components/schemas/TipoContratoEnum'
+          description: |-
+            VEN-29: a etiqueta do tipo de contrato, outra coisa que a origem.
+
+            * `venda` - Venda
+            * `locacao_compra` - Locação com compra
+        tipo_contrato_rotulo:
+          type: string
+          description: '"Venda" ou "Locação com compra".'
+        motivo_cancelamento:
+          type: string
+          nullable: true
+          description: 'Na cancelada (VEN-29: a locação encerrada antes do fim).'
         descricao:
           type: string
         cliente:
@@ -25046,6 +25311,7 @@ components:
       - id
       - interessado
       - locacao
+      - motivo_cancelamento
       - motivo_perda
       - nome_no_site
       - origem
@@ -25058,6 +25324,8 @@ components:
       - proposta_vence_em
       - situacao_texto
       - status
+      - tipo_contrato
+      - tipo_contrato_rotulo
       - transferencia
       - ultimo_contato_em
       - valor

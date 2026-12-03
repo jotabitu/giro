@@ -578,8 +578,26 @@ def _preencher(locacao: Locacao, dados: dict[str, Any], montagem: Montagem) -> N
     locacao.usado_em = relogio.agora()
 
 
+COMPRA_DESLIGADA = (
+    "A locação com intenção de compra está desligada em Configurações › Regras de negócio."
+)
+
+
+def compra_ligada() -> bool:
+    """LOC-18: a empresa oferece a locação com intenção de compra."""
+    return empresas_selectors.locacao_compra_ligada()
+
+
+def exigir_compra_ligada(tipo: str | None) -> None:
+    """LOC-18: com a chave desligada, criar, editar ou confirmar uma locação com intenção de
+    compra é recusado (409), também o rascunho que já existia. As abertas seguem."""
+    if tipo == COMPRA and not compra_ligada():
+        raise Conflito("LOC-18", COMPRA_DESLIGADA)
+
+
 def criar_rascunho(dados: dict[str, Any], filial: Filial, vendedor: Any) -> Locacao:
     """O código já sai reservado (LOC-2856). Rascunho não ocupa o veículo."""
+    exigir_compra_ligada(dados.get("tipo"))
     montagem = montar(dados, filial)
     locacao = Locacao(filial=filial, vendedor=vendedor)
     _preencher(locacao, dados, montagem)
@@ -606,6 +624,7 @@ def editar_rascunho(locacao: Locacao, dados: dict[str, Any]) -> Locacao:
         if travada.status != S.RASCUNHO:
             raise transicao_invalida(travada.status, S.RASCUNHO)
         completos = {**_formulario(travada), **dados}
+        exigir_compra_ligada(completos.get("tipo"))
         if "plano_veiculo_id" in dados and "parcelamento_mensal" not in dados:
             completos["parcelamento_mensal"] = None  # VEI-12: o "como paga" do plano novo
         montagem = montar(completos, travada.filial, exceto=travada.pk)
@@ -748,6 +767,7 @@ def confirmar(locacao: Locacao, usuario: Any, primeiro_vencimento: date | None =
             raise inicio_vencido(travada.inicio, travada.filial)
         # LOC-16 (CA-420-03): sem o modelo da compra publicado, antes de tudo o mais.
         compra = e_compra(travada)
+        exigir_compra_ligada(travada.tipo)  # LOC-18
         if compra and contratos_selectors.modelo_publicado(Finalidade.LOCACAO_COMPRA) is None:
             raise sem_modelo_da_compra()
         if travada.veiculo_id is not None:
@@ -1023,7 +1043,28 @@ def _retirar(travada: Locacao, motivo: str, *, a_mao: bool = False, por_motivo: 
         financeiro.vencer_na_retirada(_origem(travada), dia)
     financeiro.liberar_contas_da_retirada(_origem(travada), dia)
     if e_compra(travada):
+        # VEN-29 (T-523): a locação com intenção de compra é uma venda, que nasce aqui.
+        publicar(
+            "locacoes.compra_retirada",
+            locacao_id=travada.pk,
+            codigo=travada.codigo,
+            filial_id=travada.filial_id,
+            cliente_id=travada.cliente_id,
+            veiculo_id=travada.veiculo_id,
+            vendedor_id=travada.vendedor_id,
+            valor_venda_centavos=valor_de_venda(travada),
+            retirada_em=agora,
+        )
         quitar_se_pago(travada.pk)  # LOC-16: todas as parcelas pagas antes da retirada
+
+
+def valor_de_venda(locacao: Locacao) -> int | None:
+    """VEN-29: o valor de venda do veículo gravado na locação na confirmação (VEI-16). As
+    locações de antes do plano do veículo não o têm: vale o valor de venda do veículo."""
+    if locacao.compra_valor_venda_centavos is not None:
+        return int(locacao.compra_valor_venda_centavos)
+    valor = locacao.veiculo.valor_venda_centavos if locacao.veiculo_id else None
+    return int(valor) if valor is not None else None
 
 
 def vistoria_saida_pendente() -> Conflito:
@@ -2272,6 +2313,13 @@ def _aplicar_cancelamento(
         transaction.on_commit(lambda: publicar("locacoes.locacao_cancelada", **dados_do_evento))
         return
     locacao.encerramento_antecipado_aprovado_em = relogio.agora()
+    if e_compra(locacao):
+        # VEN-29: encerrada antes do fim, a venda da locação vai para `cancelada`.
+        publicar(
+            "locacoes.compra_encerrada_antes_do_fim",
+            locacao_id=locacao.pk,
+            codigo=locacao.codigo,
+        )
     with auditar(
         locacao, acao_encerramento, Categoria.OPERACAO, motivo=motivo, regra=regra_encerramento
     ):
@@ -2720,6 +2768,8 @@ def quitar_se_pago(locacao_id: int) -> bool:
                 veiculo_id=travada.veiculo_id,
                 vendedor_id=travada.vendedor_id,
                 quitada_em=agora,
+                valor_venda_centavos=valor_de_venda(travada),
+                retirada_em=travada.retirada_em,
             )
     return True
 

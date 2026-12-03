@@ -2,8 +2,9 @@
 propostas para retornar (`VEN-08`, `VEN-09`, `VEN-12`, `VEN-16`, `VEN-19`; ADR 0042, item 13;
 T-502, fase 1c).
 
-Sempre a venda de balcão (`origem = "balcao"`: a da quitação, `VEN-11`, fica fora), nas filiais
-do escopo (todas, para quem vê todas, `USR-07`), com as datas no fuso `America/Sao_Paulo`. O
+A venda de balcão e a da locação com intenção de compra (`VEN-29`, que nasce `vendida` na
+retirada e conta em vendido, Interessados, meta e ticket, ponto T-523 · 6), nas filiais do
+escopo (todas, para quem vê todas, `USR-07`), com as datas no fuso `America/Sao_Paulo`. O
 vendedor vê só os números dele (`USR-08`). A API calcula; a tela só mostra.
 """
 
@@ -49,11 +50,26 @@ def vendedor_id(usuario: Any) -> int | None:
     return usuario.pk if getattr(usuario, "perfil", "") == "vendedor" else None
 
 
-def do_balcao(filiais: Any, vendedor: int | None = None) -> QuerySet[Venda]:
-    qs = Venda.objects.filter(filial_id__in=list(filiais), origem=OrigemVenda.BALCAO)
+def que_contam(filiais: Any, vendedor: int | None = None) -> QuerySet[Venda]:
+    """As vendas dos números: as duas origens (`VEN-29`). A da locação nunca está aberta, então
+    só pesa em Interessados, vendido, meta e ticket."""
+    qs = Venda.objects.filter(filial_id__in=list(filiais))
     if vendedor is not None:
         qs = qs.filter(vendedor_id=vendedor)
     return qs
+
+
+def q_criadas(inicio: datetime, fim: datetime | None = None) -> Q:
+    """`VEN-08`, Interessados = vendas criadas no período. A venda da locação com intenção de
+    compra conta pela data em que nasce, a retirada (`vendida_em`): a migrada da T-523 tem o
+    `criado_em` do dia da migração (ponto T-523 · 6, opção A, decidido pelo dono em 03 dez
+    2026). Isolada aqui para a regra mudar num lugar só."""
+    balcao = Q(origem=OrigemVenda.BALCAO, criado_em__gte=inicio)
+    locacao = Q(origem=OrigemVenda.LOCACAO_COMPRA, vendida_em__gte=inicio)
+    if fim is not None:
+        balcao &= Q(criado_em__lt=fim)
+        locacao &= Q(vendida_em__lt=fim)
+    return balcao | locacao
 
 
 def limites_do_mes(mes: date) -> tuple[datetime, datetime]:
@@ -88,8 +104,8 @@ def funil(filiais: Any, mes: date, vendedor: int | None = None) -> dict[str, int
     negociação = primeira entrada em `negociacao` ou `aguardando_aprovacao` no mês; vendido =
     `vendida` no mês e ainda `vendida`."""
     inicio, fim = limites_do_mes(mes)
-    totais = do_balcao(filiais, vendedor).aggregate(
-        interessados=Count("id", filter=Q(criado_em__gte=inicio, criado_em__lt=fim)),
+    totais = que_contam(filiais, vendedor).aggregate(
+        interessados=Count("id", filter=q_criadas(inicio, fim)),
         proposta=Count("id", filter=Q(entrou_proposta_em__gte=inicio, entrou_proposta_em__lt=fim)),
         negociacao=Count(
             "id", filter=Q(entrou_negociacao_em__gte=inicio, entrou_negociacao_em__lt=fim)
@@ -106,8 +122,8 @@ def conversao(filiais: Any, vendedor: int | None = None) -> dict[str, Any]:
     """`VEN-08`: vendidas ÷ criadas nos últimos 30 dias, inteiro para baixo (4 ÷ 12 = 33%).
     Sem venda criada na janela, `pct` nulo."""
     desde = relogio.agora() - JANELA_DA_CONVERSAO
-    totais = do_balcao(filiais, vendedor).aggregate(
-        criadas=Count("id", filter=Q(criado_em__gte=desde)),
+    totais = que_contam(filiais, vendedor).aggregate(
+        criadas=Count("id", filter=q_criadas(desde)),
         vendidas=Count("id", filter=Q(status=StatusVenda.VENDIDA, vendida_em__gte=desde)),
     )
     criadas, vendidas = int(totais["criadas"] or 0), int(totais["vendidas"] or 0)
@@ -122,7 +138,7 @@ def em_negociacao(filiais: Any, vendedor: int | None = None) -> dict[str, int]:
     """Soma do preço final e número das vendas `proposta`, `negociacao` e
     `aguardando_aprovacao` (`VEN-19`: R$ 56.068,00 em 3 propostas abertas)."""
     totais = (
-        do_balcao(filiais, vendedor)
+        que_contam(filiais, vendedor)
         .filter(status__in=ABERTAS)
         .aggregate(
             quantidade=Count("id"),
@@ -182,7 +198,7 @@ def para_retornar(
 ) -> list[dict[str, Any]]:
     """`VEN-16`: as vendas abertas da mais antiga para a mais recente pelo último contato."""
     abertas = (
-        do_balcao(filiais, vendedor)
+        que_contam(filiais, vendedor)
         .filter(status__in=EM_ANDAMENTO)
         .select_related("filial", "cliente", "veiculo")
         .order_by("ultimo_contato_em", "id")[:PARA_RETORNAR]
@@ -211,7 +227,7 @@ def para_retornar(
 def transferencias_pendentes(filiais: Any) -> int:
     """`VEN-11`, `VEN-17`: vendidas sem a transferência no Detran registrada (as duas origens)."""
     return Venda.objects.filter(
-        filial_id__in=list(filiais), status=StatusVenda.VENDIDA, transferencia_feita_em__isnull=True
+        services.q_transferencia_pendente(), filial_id__in=list(filiais)
     ).count()
 
 

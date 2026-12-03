@@ -1,10 +1,10 @@
 # Vendas
 
-**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 30 nov 2026 (T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Vitrine, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16)
+**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 03 dez 2026 (T-523: a locação com intenção de compra é uma venda, `VEN-29`, e a seção "Modalidade" da Nova venda; antes, 30 nov 2026, T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, VEN-29, LOC-18, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Vitrine, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16), `docs/qa/criterios/T-523.md`
 
 Convenções gerais em `docs/api/README.md`. Modelo: item 17 (`Venda`) em `docs/decisoes/modelo-de-dados.md` e item 3 da ADR 0042.
 
-Duas origens de venda: a **de balcão** (o fluxo da `VEN-01` à `VEN-19`) e a **da quitação** da locação com intenção de compra (`VEN-11`, abaixo). As rotas marcadas **a seguir** estão no desenho (ADR 0042) e entram na fase 2 da T-502; até lá não existem.
+Duas origens de venda: a **de balcão** (o fluxo da `VEN-01` à `VEN-19`) e a **da locação com intenção de compra** (`VEN-29`, T-523, abaixo; antes era a venda de R$ 0,00 da quitação, `VEN-11`). As rotas marcadas **a seguir** estão no desenho (ADR 0042) e entram na fase 2 da T-502; até lá não existem.
 
 | Fase | O que entra |
 | --- | --- |
@@ -69,7 +69,8 @@ VEN-0177: tabela R$ 22.900,00, 8% → desconto R$ 1.832,00, final R$ 21.068,00; 
 ```json
 {
   "id": 177, "codigo": "VEN-0177", "status": "aguardando_aprovacao", "origem": "balcao",
-  "origem_rotulo": "Balcão", "descricao": "",
+  "origem_rotulo": "Balcão", "tipo_contrato": "venda", "tipo_contrato_rotulo": "Venda",
+  "motivo_cancelamento": null, "descricao": "",
   "cliente": { "id": 1312, "nome": "Diego Martins" },
   "interessado": null,
   "comprador_nome": "Diego Martins",
@@ -99,7 +100,8 @@ VEN-0177: tabela R$ 22.900,00, 8% → desconto R$ 1.832,00, final R$ 21.068,00; 
 
 - `cliente` é nulo no interessado sem cadastro (`VEN-14`); aí vem `interessado: { "nome", "celular" }` (celular só dígitos). `comprador_nome` é um ou outro, para a lista.
 - `comprador_celular` (fase 1c, `VEN-16`): o celular do "Chamar no WhatsApp", só dígitos, do cliente com cadastro ou do interessado; vazio sem celular. O suporte vê mascarado (`AUD-09`).
-- `forma_texto`: "Pix à vista", "entrada + 12×" ou vazio. `situacao_texto` (`VEN-19`): "Interessado", "Proposta enviada", "Em negociação", "Aguardando gerente", "Aguardando assinatura" e "Aguardando entrada" (na etapa "Assinatura"), "Vendida 06 out", "Perdida · proposta vencida" (com o motivo da perda); na quitação, "Quitação de locação".
+- `forma_texto`: "Pix à vista", "entrada + 12×" ou vazio. `situacao_texto` (`VEN-19`): "Interessado", "Proposta enviada", "Em negociação", "Aguardando gerente", "Aguardando assinatura" e "Aguardando entrada" (na etapa "Assinatura"), "Vendida 06 out", "Perdida · proposta vencida" (com o motivo da perda); na venda da locação cancelada, "Cancelada · locação encerrada antes da quitação". Na venda da locação, `forma_texto` é o resumo do plano: "entrada + 104× semanais" (sem entrada, "104× semanais"; "diárias", "semanais", "quinzenais", "mensais").
+- `tipo_contrato` e `tipo_contrato_rotulo` (`VEN-29`): a etiqueta da lista, `venda` "Venda" (a venda de balcão, também a do site) ou `locacao_compra` "Locação com compra". Outra coisa que a origem (balcão ou site, `origem_site`). `motivo_cancelamento`: o motivo da `cancelada`, ou nulo.
 - `proposta_vence_em`: na `proposta`, a data em que ela vence sem resposta (último envio + 7 dias corridos, no fuso da filial, `VEN-13`); nos outros estados, nula.
 - `comissao_centavos`: a comissão viva da venda (não estornada), ou nula.
 - `contrato_pdf_disponivel` (`VEN-15`): o contrato da venda tem PDF (o assinado ou o gerado), o mesmo `contrato.pdf_disponivel` do detalhe. Na lista, o botão "Contrato" da vendida aparece só com ele; sem contrato, `false`.
@@ -284,7 +286,7 @@ A janela vem do detalhe, em `acoes.trocar_vendedor.janela` (a tela só mostra; n
 | --- | --- |
 | Pessoa fora da lista (inativa, outra filial, outro perfil, id que não existe) | 400 `{"campos": {"vendedor_id": ["Escolha uma pessoa ativa que vende nesta filial."]}}` |
 | Venda fora de andamento (`vendida`, `perdida`, `cancelada`) | 409 `{"codigo": "transicao_venda", "mensagem": "Esta venda não troca mais de vendedor."}` |
-| Venda da quitação | 409 `{"codigo": "VEN-11", "mensagem": "A venda da quitação de uma locação não muda por aqui."}` |
+| Venda da locação com intenção de compra | 409 `{"codigo": "VEN-29", "mensagem": "Esta venda segue a locação LOC-2910. Mude pela locação."}` |
 | Venda do site ainda sem vendedor | 409 `{"codigo": "VEN-28", "mensagem": "Esta venda ainda não tem vendedor. Toque em Assumir."}` |
 | Filial de fora | 403 `{"codigo": "USR-07", "mensagem": "Você não tem acesso a esta filial"}` |
 | Outro perfil (vendedor, financeiro, vistoriador) | 403 `{"mensagem": "Seu perfil não tem acesso a esta ação."}` |
@@ -340,7 +342,7 @@ Se o veículo não estiver mais `a_venda` (a trava da `VEN-10` impede), a venda 
 
 Perfis: administrador e gerente da filial (recurso `vendas_comissoes`). `{ "feita_em": "2026-10-15" }` (não depois de hoje, não antes da venda). Para as duas origens; a da quitação também continua pela rota da locação.
 - 200: o detalhe, com `transferencia.pendente = false`.
-- 409 `VEN-17` (`VEN-11` na quitação) "A transferência desta venda já foi registrada."; 409 "A transferência sai depois de a venda ser concluída." fora de `vendida`; 400 em `feita_em`; 403 para os outros perfis.
+- 409 `VEN-17` (`VEN-11` na venda da locação) "A transferência desta venda já foi registrada."; 409 "A transferência sai depois de a venda ser concluída." fora de `vendida`; na venda da locação antes da quitação, 409 `VEN-29` "A transferência sai depois da quitação da LOC-2910."; 400 em `feita_em`; 403 para os outros perfis.
 
 ### Rotas a seguir
 
@@ -379,7 +381,7 @@ A página pública `/proposta` lê o token do fragmento e o manda no corpo: `{ "
 
 ### GET /api/vendas/resumo/?filial=&mes= (fase 1c)
 
-Os números da tela `Vendas` e do início do vendedor (`VEN-08`, `VEN-09`, `VEN-12`, `VEN-16`, `VEN-19`; ADR 0042, item 13). Administrador, gerente, vendedor (só os números dele, `USR-08`) e financeiro. Filiais do `X-Filial` (`USR-07`); `?filial=` escolhe uma delas; `?mes=AAAA-MM` (padrão: o mês de hoje; fora do formato, 400 em `mes`). Sempre a venda de balcão (a da quitação fica fora), com as datas em `America/Sao_Paulo`.
+Os números da tela `Vendas` e do início do vendedor (`VEN-08`, `VEN-09`, `VEN-12`, `VEN-16`, `VEN-19`; ADR 0042, item 13). Administrador, gerente, vendedor (só os números dele, `USR-08`) e financeiro. Filiais do `X-Filial` (`USR-07`); `?filial=` escolhe uma delas; `?mes=AAAA-MM` (padrão: o mês de hoje; fora do formato, 400 em `mes`). A venda de balcão e a da locação com intenção de compra (`VEN-29`: no mês da retirada, em Interessados, vendido, meta e ticket; ponto T-523 · 6, opção A: outubro do exemplo fica 13, 6, 3, 5 e conversão 5 ÷ 13 = 38%), com as datas em `America/Sao_Paulo`.
 ```json
 {
   "mes": "2026-10-01", "subtitulo": "Vendas de outubro · Filial Centro",
@@ -406,7 +408,7 @@ Os números da tela `Vendas` e do início do vendedor (`VEN-08`, `VEN-09`, `VEN-
 ```
 - `funil` (`VEN-08`): interessados = criadas no mês (também as que nasceram em `proposta`); proposta = primeira entrada em `proposta` no mês; negociação = primeira entrada em `negociacao` ou `aguardando_aprovacao` no mês; vendido = `vendida` no mês e ainda `vendida`.
 - `conversao`: vendidas ÷ criadas nos últimos 30 dias, inteiro para baixo; `pct` nulo sem venda criada.
-- `vendido` (`VEN-12`): número, soma dos preços finais e ticket médio (`ROUND_HALF_UP`) das vendas que viraram `vendida` no mês e continuam `vendida`; `vazio`: "Sem vendas em outubro.". É a mesma leitura do bloco "Ticket médio do mês" do início (`painel.md`, T-487), que agora conta as vendas de balcão concluídas.
+- `vendido` (`VEN-12`): número, soma dos preços finais e ticket médio (`ROUND_HALF_UP`) das vendas que viraram `vendida` no mês e continuam `vendida`; `vazio`: "Sem vendas em outubro.". É a mesma leitura do bloco "Ticket médio do mês" do início (`painel.md`, T-487), que agora conta as vendas concluídas das duas origens.
 - `em_negociacao`: soma do preço final e número das vendas `proposta`, `negociacao` e `aguardando_aprovacao` (`VEN-19`: R$ 56.068,00 em 3 propostas abertas).
 - `meta` (`VEN-09`): a do vendedor (a dele nas filiais) ou a das filiais (a soma das metas dos vendedores); `pct` inteiro para baixo; `faltam_dias` = dias corridos até o fim do mês, só no mês corrente (nulo nos outros); sem meta, `valor_centavos` e `pct` nulos e `texto` "Sem meta em outubro.".
 - `transferencias_pendentes`: vendidas sem a transferência no Detran registrada (as duas origens).
@@ -438,34 +440,59 @@ Tarefa `aut_19_vencer_propostas` (o Beat chama `aut_19_vencer_propostas_de_todas
 
 Com venda aberta (`proposta`, `negociacao`, `aguardando_aprovacao`), "Voltar para a frota" e "Baixar" o veículo respondem 409 `{ "codigo": "VEN-10", "mensagem": "Este veículo tem uma venda em andamento (VEN-0177).", "detalhes": { "venda_id": 177 } }` (trava registrada por `vendas` em `veiculos.services.registrar_trava_do_estoque`).
 
-## A venda da quitação
+## A venda da locação com intenção de compra (`VEN-29`, T-523)
 
 ```json
 {
-  "id": 18, "codigo": "VEN-0178", "status": "vendida", "origem": "quitacao_locacao",
-  "origem_rotulo": "Quitação de locação",
-  "descricao": "Quitação da LOC-2901",
+  "id": 179, "codigo": "VEN-0179", "status": "vendida", "origem": "locacao_compra",
+  "origem_rotulo": "Locação com compra",
+  "tipo_contrato": "locacao_compra", "tipo_contrato_rotulo": "Locação com compra",
+  "motivo_cancelamento": null,
+  "descricao": "Locação com compra da LOC-2910",
   "cliente": { "id": 1310, "nome": "Lucas Ferreira" },
-  "veiculo": { "id": 640, "placa": "RTA2C55", "modelo": "Honda CG 160 Fan" },
+  "veiculo": { "id": 655, "placa": "TBC5H21", "modelo": "Honda Pop 110i" },
   "filial": { "id": 1, "nome": "Filial Centro" },
   "vendedor": { "id": 3, "nome": "Bruna Alves" },
-  "locacao": { "id": 2901, "codigo": "LOC-2901" },
-  "preco_final_centavos": 0,
-  "vendida_em": "2028-10-10T13:20:00Z",
-  "transferencia": { "feita_em": null, "registrada_por": null, "pendente": true }
+  "locacao": { "id": 2910, "codigo": "LOC-2910" },
+  "valor": 1590000, "preco_final_centavos": 1590000,
+  "forma": "", "forma_texto": "entrada + 104× semanais",
+  "situacao_texto": "Vendida 07 out",
+  "vendida_em": "2026-10-07T13:00:00Z",
+  "comissao_centavos": null,
+  "transferencia": { "feita_em": null, "registrada_por": null, "pendente": false }
 }
 ```
 
-Com os outros campos do item da lista: `forma` e `forma_texto` vazios, `situacao_texto` "Quitação de locação", `calculo` nulo, `acoes.registrar_transferencia` como abaixo e as outras ações `false`.
+Com os outros campos do item da lista: `calculo` nulo e todas as `acoes` `false` (`trocar_vendedor.permitido` também); `registrar_transferencia` só na ficha da locação, depois da quitação.
 
-- Nasce pelo assinante de `locacoes.locacao_quitada`, na transação da quitação (`vendas.services.criar_venda_da_quitacao`, ADR 0037, item 4): já `vendida`, R$ 0,00, cliente, veículo e filial da locação, vendedor da locação, `vendida_em` = `quitada_em`. Sem contas a receber, sem contrato de compra e venda e sem comissão (`FIN-09`). Auditoria `venda.criar_da_quitacao`, ator Sistema, regra `VEN-11`.
-- Na mesma transação, o veículo vai de `alugado` para `vendido` por `veiculos.services.transicionar`, com a origem na venda e o motivo "Quitação da LOC-2901" (`VEN-06`).
-- O cancelamento responde 409 `{ "codigo": "VEN-11", "mensagem": "A venda da quitação de uma locação não se cancela." }`.
-- Fica fora de funil, conversão, meta e comissão (`VEN-08`, `VEN-09`, `FIN-09`): toda conta dessas filtra `origem = "balcao"`.
+- **Nasce na retirada.** `locacoes` publica `locacoes.compra_retirada` na retirada (`LOC-17`) da locação com intenção de compra, e o assinante cria a venda na mesma transação (`vendas.services.criar_venda_da_locacao`, idempotente pela `locacao` única): já `vendida`, `vendida_em` = a retirada, o valor de venda gravado na locação na confirmação (`compra_valor_venda_centavos`; na locação de antes do plano do veículo, o valor de venda do veículo), cliente, veículo, filial e vendedor da locação. Sem contas a receber, sem contrato de compra e venda e sem comissão de venda (`FIN-09`: fica a da locação). O veículo continua `alugado`. Auditoria `venda.criar_da_locacao`, ator Sistema, regra `VEN-29`. Antes da retirada não há venda; a cancelada antes da retirada (`LOC-12`) nunca tem.
+- **Conta como venda** no mês da retirada: o vendido do funil, a meta, o ticket médio e "Vendidas em <mês>" (`?aba=vendidas&mes=`), e também Interessados, pela data da retirada (ponto T-523 · 6, opção A; `vendas.resumo.q_criadas`). Nunca está em "Propostas abertas" nem em "Em negociação".
+- **A venda segue a locação.** Editar, enviar, pedir desconto, preparar ou cancelar a assinatura, copiar o link, reenviar o contrato, marcar como perdida, cancelar (`VEN-07`), assumir e trocar o vendedor: 409 `{ "codigo": "VEN-29", "mensagem": "Esta venda segue a locação LOC-2910. Mude pela locação." }`.
+- **Quitação.** O assinante de `locacoes.locacao_quitada` (`registrar_quitacao_da_locacao`) não cria outra venda: grava `locacao_quitada_em` na venda (auditoria `venda.quitacao_da_locacao`), passa o veículo de `alugado` para `vendido` (motivo "Quitação da LOC-2910", `VEN-06`), leva os interessados do veículo a `perdida` (`VEN-10`) e manda o aviso da transferência. Só a partir daí a transferência fica pendente. A locação que chegar à quitação sem venda (retirada antes da regra e não migrada) ganha a dela ali, com a data da retirada do evento.
+- **Encerrada antes do fim** (`APR-02` aprovado ou encerramento por atraso): `locacoes` publica `locacoes.compra_encerrada_antes_do_fim` na aprovação do encerramento, e a venda vai para `cancelada` com `motivo_cancelamento` "Locação LOC-2910 encerrada antes da quitação" (auditoria `venda.cancelar_da_locacao`, Sistema), sem os efeitos da `VEN-07`. Sai do mês dela.
+- **As que já existiam** (migration `vendas` 0006): a venda de R$ 0,00 da `VEN-11` passa a `locacao_compra`, com o valor, `vendida_em` = a retirada e `locacao_quitada_em` = a quitação; a locação retirada sem venda ganha a dela (`vendida`, ou `cancelada` se o encerramento antes do fim já foi aprovado). Sem evento de auditoria (migração não chama serviço). Idempotente.
+
+### GET /api/vendas/modalidades/
+
+A seção "Modalidade" da Nova venda (`VEN-29`, pontos T-523 · 4 e 5). Perfis: administrador, gerente e vendedor (recurso `vendas_comissoes`). Só leitura: nada é gravado na escolha.
+
+```json
+{
+  "mostrar": true,
+  "titulo": "Modalidade",
+  "padrao": "venda",
+  "opcoes": [
+    { "valor": "venda", "rotulo": "Venda normal", "ajuda": "Proposta, assinatura e pagamento da venda.", "destino": null },
+    { "valor": "locacao_compra", "rotulo": "Locação com intenção de compra", "ajuda": "O cliente paga as parcelas e fica com o veículo ao quitar. Abre a Nova locação.", "destino": "/locacoes/nova?tipo=intencao_compra" }
+  ]
+}
+```
+
+Com a locação com intenção de compra desligada (`LOC-18`) ou sem o módulo de locação no plano: `"mostrar": false` e `"opcoes": []` (a seção não aparece). A tela acrescenta `&cliente=<id>` ao `destino` quando o cliente já foi escolhido; o veículo, o pagamento, o desconto e a troca ficam para trás. A seção só aparece na Nova venda, antes de salvar.
 
 ## A tarefa da transferência
 
-Não há entidade de tarefa: a pendência é a venda `vendida` com `transferencia.feita_em` nula (ADR 0037, item 6), das duas origens: a da quitação (`VEN-11`) e a de balcão concluída (`VEN-17`, desde a 1b). `?transferencia_pendente=true` e `transferencia.pendente` seguem a mesma regra.
+Não há entidade de tarefa: a pendência é a venda `vendida` com `transferencia.feita_em` nula (ADR 0037, item 6), das duas origens: a da locação com intenção de compra depois da quitação (`VEN-29`, `locacao_quitada_em` preenchida) e a de balcão concluída (`VEN-17`, desde a 1b). `?transferencia_pendente=true` e `transferencia.pendente` seguem a mesma regra.
 
 **Aviso da venda de balcão** (`VEN-17`; texto proposto pelo arquiteto, ADR 0042, item 7, para o Produto confirmar). Na conclusão, depois do commit, aos mesmos destinatários da quitação, no sino e por e-mail:
 ```
@@ -476,7 +503,7 @@ urgente: false
 chave: "venda-transferencia-{venda_id}"
 ```
 
-**Aviso da quitação.** Ao nascer a venda da quitação, depois do commit, os gerentes ativos da filial (`FIL-02`) e os administradores ativos da empresa, sem repetir pessoa (`vendas.services.destinatarios_da_transferencia`; decisão do dono em 12 nov 2026), recebem no sino e por e-mail:
+**Aviso da quitação.** Na quitação da locação (`VEN-29`), depois do commit, os gerentes ativos da filial (`FIL-02`) e os administradores ativos da empresa, sem repetir pessoa (`vendas.services.destinatarios_da_transferencia`; decisão do dono em 12 nov 2026), recebem no sino e por e-mail:
 ```
 tipo: "transferencia_quitacao"
 titulo: "Fazer a transferência no Detran: RTA-2C55 para Lucas Ferreira. LOC-2901 quitada em 10/10/2028."
@@ -497,7 +524,7 @@ Perfis: administrador e gerente da filial. Sob a locação, para abrir em qualqu
 Corpo: `{ "feita_em": "2028-10-15" }` (não depois de hoje, não antes de `quitada_em`).
 - 200: o detalhe da locação, com `compra.venda.transferencia = { "feita_em", "registrada_por": { "id", "nome" }, "pendente": false }`.
 - Auditoria `venda.registrar_transferencia` e uma linha no histórico do veículo.
-- 409 `VEN-11` "A transferência desta venda já foi registrada."; 404 se a locação não tem venda da quitação; 400 em `feita_em`; 403 para os outros perfis e para o suporte em "só ver".
+- 409 `VEN-11` "A transferência desta venda já foi registrada."; 409 `VEN-29` antes da quitação; 404 se a locação não tem venda; 400 em `feita_em`; 403 para os outros perfis e para o suporte em "só ver".
 
 ## Veículos à venda: mostruário e vitrine (T-418, ADR 0044)
 
@@ -657,7 +684,10 @@ Sem corpo. 200 com o mostruário inteiro (o destaque anterior e o novo mudam, e 
 | `venda.copiar_link_proposta` | S-15 | Copiou o link da proposta da VEN-0177 | o vencimento do link (fase 1c) |
 | `venda.proposta_aberta` | VEN-15 | Proposta da VEN-0177 aberta pelo link | ator Sistema, IP truncado (fase 1c) |
 | `meta_venda.definir`, `meta_venda.tirar` | VEN-09 | texto genérico | o valor de antes e o de depois (fase 1c) |
-| `venda.criar_da_quitacao` | VEN-11 | Criou a venda VEN-0001 da quitação | Quitação da LOC-2856 |
+| `venda.criar_da_quitacao` | VEN-11 | Criou a venda VEN-0001 da quitação | Quitação da LOC-2856 (só os eventos de antes da T-523) |
+| `venda.criar_da_locacao` | VEN-29 | Criou a venda VEN-0179 da locação com compra | Locação com compra da LOC-2910 |
+| `venda.quitacao_da_locacao` | VEN-29 | Registrou a quitação na VEN-0179 | Locação com compra da LOC-2910 |
+| `venda.cancelar_da_locacao` | VEN-29 | Cancelou a VEN-0179 | Locação LOC-2910 encerrada antes da quitação |
 | `venda.registrar_transferencia` | VEN-11 | Registrou a transferência no Detran da VEN-0001 | Feita em 13/11/2026 |
 | `vitrine.ligar`, `vitrine.desligar` | VEN-22 | Ligou a vitrine; Desligou a vitrine | (T-418) |
 | `vitrine.colocar_no_site`, `vitrine.tirar_do_site` | VEN-22 | Colocou PVE-1A07 no site; Tirou PVE-1A07 do site | "e tirou o destaque", quando era o destacado |
@@ -667,25 +697,27 @@ Sem corpo. 200 com o mostruário inteiro (o destaque anterior e o novo mudam, e 
 
 `interessado_nome` e `interessado_celular` vão mascarados (`CAMPOS_AUDITORIA`).
 
-Testes: `tests/aceitacao/test_t502_fluxo_de_venda.py`, `tests/aceitacao/test_t502b_assinatura_e_vendida.py`, `tests/aceitacao/test_t502_fase_1c.py`, `tests/aceitacao/test_t502c_resumo_com_venda_concluida.py`, `apps/vendas/tests/test_calculo.py` e `tests/aceitacao/test_t420_venda_da_quitacao.py`.
+Testes: `tests/aceitacao/test_t502_fluxo_de_venda.py`, `tests/aceitacao/test_t502b_assinatura_e_vendida.py`, `tests/aceitacao/test_t502_fase_1c.py`, `tests/aceitacao/test_t502c_resumo_com_venda_concluida.py`, `apps/vendas/tests/test_calculo.py` e `tests/aceitacao/test_t420_venda_da_quitacao.py` e `tests/aceitacao/test_t523_venda_da_locacao.py`.
 
 ## Interface interna
 
 | Item | Uso |
 | --- | --- |
-| `vendas.eventos.locacao_quitada` | assinante de `locacoes.locacao_quitada`: `criar_venda_da_quitacao`. |
+| `vendas.eventos.compra_retirada` | assinante de `locacoes.compra_retirada` (`VEN-29`): `criar_venda_da_locacao`. |
+| `vendas.eventos.locacao_quitada` | assinante de `locacoes.locacao_quitada`: `registrar_quitacao_da_locacao` (`VEN-29`). |
+| `vendas.eventos.compra_encerrada_antes_do_fim` | assinante de `locacoes.compra_encerrada_antes_do_fim`: `cancelar_venda_da_locacao` (`VEN-29`). |
 | `vendas.eventos.decisao_do_pedido` | assinante de `aprovacoes.pedido_decidido` (`APR-01`, origem `venda`): `aplicar_decisao_desconto`. |
 | `vendas.eventos.contrato_assinado` | assinante de `contratos.contrato_assinado` (origem `venda`, `tipo = contrato`): `registrar_contrato_assinado` e `concluir_se_pronto`. |
 | `vendas.eventos.entrada_paga` | assinante de `financeiro.parcela_paga` (origem `venda`, `tipo = entrada`): `registrar_entrada_paga` e `concluir_se_pronto`. |
 | `vendas.contrato` | os valores dos marcadores da venda; registra o montador em `contratos.origens` no `ready()` (a prévia do modelo com `venda_id`). |
 | `vendas.services.trava_do_estoque(veiculo)` | registrada em `veiculos.services.registrar_trava_do_estoque` no `ready()` (`VEN-10`). |
 | `vendas.calculo` | módulo puro: `calcular(Entrada)`, `vencimentos(dia, n)`, `LIMITE_DESCONTO_PCT`. |
-| `vendas.services.criar_venda_da_quitacao(...)` | idempotente pela `locacao` única. |
+| `vendas.services.criar_venda_da_locacao(...)`, `registrar_quitacao_da_locacao(...)`, `cancelar_venda_da_locacao(locacao_id, codigo)` | `VEN-29`; idempotentes pela `locacao` única. |
 | `vendas.services.registrar_transferencia(venda, feita_em, usuario)` | a rota da locação. |
 | `vendas.selectors.venda_da_locacao(locacao_id)` | bloco `compra.venda` do detalhe da locação (ADR 0015). |
 | `vendas.selectors.transferencias_pendentes(filiais)` | painel (`relatorios`). |
 | `vendas.selectors.vendas_do_veiculo(veiculo_id)` | histórico do veículo (ADR 0015); o interessado sem cadastro não entra. |
-| `vendas.selectors.vendidas_entre(filiais, inicio, fim, vendedor_id=None)` | `VEN-12`: número e soma das vendas de balcão concluídas; lida pelo ticket médio do início (`relatorios`) e pelo resumo. |
+| `vendas.selectors.vendidas_entre(filiais, inicio, fim, vendedor_id=None)` | `VEN-12`: número e soma das vendas concluídas (as duas origens, `VEN-29`); lida pelo ticket médio do início (`relatorios`) e pelo resumo. |
 | `vendas.resumo` | fase 1c: `resumo(usuario, filiais, mes, onde)`, `vendidas_do_mes`, `funil`, `conversao`, `em_negociacao`, `meta`, `para_retornar`, `ticket`; lido pelo início do vendedor e pelo contador `propostas` (`relatorios`). |
 | `vendas.envio` | fase 1c: o PDF (`pdf_da_proposta`, `gravar_pdf`), o e-mail depois do commit (`agendar_envio`, tarefa `vendas_enviar_proposta`), o texto do envio e o link público (`gerar_link`, `consultar`). |
 | `vendas.metas` | fase 1c: `definir_metas(filial, mes, pedidas, por)`, `quadro(filial, mes)`, `soma(filiais, mes, vendedor_id)`. |
