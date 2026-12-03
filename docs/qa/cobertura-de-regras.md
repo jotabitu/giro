@@ -163,6 +163,11 @@ Os cinco da fase 2 são os casos da tabela de referência (VEN-0177, comissão, 
 | VEN-08 | 2 | — | 0 | fase 2 · Vendas inteiras são fase 2 (regras, "Mudanças em 25 out 2026"; `apps/vendas` é só README) |
 | VEN-09 | 2 | — | 0 | fase 2 · Vendas inteiras são fase 2 (regras, "Mudanças em 25 out 2026"; `apps/vendas` é só README) |
 | VEN-10 | 2 | — | 0 | fase 2 · Vendas inteiras são fase 2 (regras, "Mudanças em 25 out 2026"; `apps/vendas` é só README) |
+| VEN-24 | 2 | `test_ven_24_no_profissional_nada_abre`<br>`test_ven_24_no_completo_as_paginas_abrem` | 9 | coberta · T-483, `tests/aceitacao/test_t483_vitrine_publica.py`, conferida em 03 dez 2026 |
+| VEN-25 | 2 | `test_ven_25_vitrine_do_seed`<br>`test_ven_25_nunca_saem` | 14 | coberta · T-483, `tests/aceitacao/test_t483_vitrine_publica.py`, conferida em 03 dez 2026 |
+| VEN-26 | 2 | `test_ven_26_mensagens_do_whatsapp` | 1 | coberta · T-483, `tests/aceitacao/test_t483_vitrine_publica.py`, conferida em 03 dez 2026 |
+| VEN-27 | 2 | `test_ven_27_formulario_da_vitrine`<br>`test_ven_27_recusas_no_campo` | 15 | coberta · T-483, `tests/aceitacao/test_t483_vitrine_publica.py`, conferida em 03 dez 2026 |
+| VEN-28 | 2 | `test_ven_28_contato_vira_interessado`<br>`test_ven_28_repetido_nao_cria_nem_avisa` | 15 | coberta · T-483, `tests/aceitacao/test_t483_vitrine_publica.py`, conferida em 03 dez 2026 |
 | FIN-01 | 1 | `test_fin_01_ca_017_01_estados_pela_data`<br>`test_fin_01_ca_017_03_em_aberto_dos_clientes`<br>+6 testes | 8 | coberta |
 | FIN-02 | 1 | `test_fin_02_ca_017_02_faixas_de_atraso` | 1 | coberta |
 | FIN-03 | 1 | `test_fin_03_juros_pro_rata_com_um_arredondamento_so`<br>`test_dev_01_fin_03_ca_016_13_parcela_com_multa_e_juros`<br>+6 testes | 8 | coberta |

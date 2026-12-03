@@ -246,3 +246,6 @@ Favicon: o ícone do Giro aparece em todas as abas do navegador, inclusive no si
 - Sem cache nenhum (`no-store`): "na hora" sem ganchos de invalidação. Cache só com ADR nova.
 - Venda do site: `origem` continua `balcao` (funil, meta e ticket leem só `balcao`); o "Site" é `contato_site_em`. Sem cadastro, nome e celular ficam na venda (`VEN-14` como está). Consentimento vai no evento, sem nome nem telefone (`AUD-06`).
 - Fotos públicas: variantes em `FotoVeiculo` geradas só por Celery; rota pública pela posição (nunca o `pk`), 302 para URL de 120 s.
+
+### [2026-12-03] Data simulada não vale para `criado_em` (conferência da T-483)
+- `criado_em` é `auto_now_add` (relógio real): com `GIRO_DATA_REFERENCIA`, o que se cria pela tela fica fora das contagens por mês de criação (o funil de outubro mostra 0 interessados). Só em desenvolvimento.
