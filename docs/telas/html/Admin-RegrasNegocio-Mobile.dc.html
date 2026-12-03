@@ -57,6 +57,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 </helmet>
 <div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; position: relative; width: 390px; height: 844px; box-sizing: border-box; padding: 16px 16px 112px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
 <header style="display: flex; align-items: center; gap: 12px; padding-top: 8px;"><a href="Config-Mobile.dc.html" aria-label="Voltar" class="wl-icon-btn wl-icon-btn--sm" style="width: 44px; height: 44px; flex: none;"><svg class="wl-i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></svg></a><div style="flex: 1; min-width: 0;"><div style="font-size: 13px; color: var(--ink-muted);">Configurações</div><div style="font-size: 22px; line-height: 28px; font-weight: 600;">Regras de negócio</div></div></header>
+<p style="margin: 0; color: var(--ink-muted); font-size: 15px;">Ligue ou desligue partes do sistema na sua empresa.</p>
 <section class="card"><div style="display: flex; align-items: flex-start; gap: 16px;"><div style="flex: 1; min-width: 0;"><div style="font-weight: 600; font-size: 16px;">Locação com intenção de compra</div><div style="font-size: 14px; line-height: 20px; color: var(--ink-muted); margin-top: 4px;">O cliente paga um número fixo de parcelas e fica com o veículo ao quitar. Cada locação desse tipo também aparece em Vendas.</div></div><button type="button" class="wl-toggle" role="switch" aria-checked="true" aria-label="Locação com intenção de compra"></button></div></section>
 <nav aria-label="Navegação principal" style="position: absolute; left: 16px; right: 16px; bottom: 20px; display: flex; align-items: center; justify-content: space-between; padding: 8px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-pop);">
 <a href="Dashboard-Mobile.dc.html" aria-label="Início" style="display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--ink);"><svg class="wl-i" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="2"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="2"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="2"></rect></svg></a>
@@ -76,6 +77,11 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 </div>
 <span class="sub">"Continuar ligada" fecha sem mudar nada.</span></div>
 
+<div class="est"><h3>Depois de mudar a chave</h3>
+<div class="wl-note wl-note--info" role="status">Locação com intenção de compra desligada.</div>
+<div class="wl-note wl-note--info" role="status">Locação com intenção de compra ligada.</div>
+<span class="sub">Aparece um por vez, acima da chave, depois de desligar (com a confirmação) ou de ligar. O texto vem da API.</span></div>
+
 <div class="est"><h3>Desligada</h3>
 <div class="card"><div style="display: flex; align-items: flex-start; gap: 16px;"><div style="flex: 1; min-width: 0;"><div style="font-weight: 600; font-size: 16px;">Locação com intenção de compra</div><div style="font-size: 14px; line-height: 20px; color: var(--ink-muted); margin-top: 4px;">O cliente paga um número fixo de parcelas e fica com o veículo ao quitar. Cada locação desse tipo também aparece em Vendas.</div></div><button type="button" class="wl-toggle" role="switch" aria-checked="false" aria-label="Locação com intenção de compra"></button></div></div>
 <span class="sub">A Nova locação não oferece o tipo, a Nova venda perde a seção "Modalidade" e o bloco "Locação com compra" e o "Recebe pela moto" somem do veículo. Os planos de compra ficam guardados. Ligar de novo não pede confirmação.</span></div>
@@ -86,7 +92,8 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <span class="sub">Vale com "ver e editar" e com "só ver". Se o pedido chega à API, ela recusa (403 <span class="wl-mono">PLT-07</span>).</span></div>
 
 <div class="est"><h3>Quem não é administrador</h3>
-<span class="sub">O gerente e os outros perfis não têm o cartão em Configurações, e a API recusa a tela (403).</span></div>
+<span class="sub">O gerente e os outros perfis não têm o cartão em Configurações. Quem abre o endereço direto vê a recusa abaixo (403).</span>
+<div class="wl-note wl-note--critical" role="alert">Seu perfil não tem acesso a esta página</div></div>
 
 <div class="est"><h3>Nova locação recusada com a chave desligada</h3>
 <div class="wl-note wl-note--critical" role="alert">A locação com intenção de compra está desligada em Configurações › Regras de negócio.</div>
