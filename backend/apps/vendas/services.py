@@ -1060,7 +1060,7 @@ def _perder(venda: Venda, motivo: str, *, regra: str, acao: str) -> None:
     financeiro.estornar_comissao(_origem(venda), motivo=f"Venda perdida: {motivo}"[:200])
 
 
-def _vendedor_sem_assumir(venda: Venda, usuario: Any) -> bool:
+def vendedor_sem_assumir(venda: Venda, usuario: Any) -> bool:
     """`VEN-28` (ponto T-483 seg · 4): o vendedor não marca como perdida a venda do site sem
     vendedor; gerente e administrador marcam as da filial sem assumir (`VEN-13`)."""
     return _perfil(usuario) == "vendedor" and _do_site_sem_vendedor(venda)
@@ -1071,7 +1071,7 @@ def pode_perder(venda: Venda, usuario: Any) -> bool:
     do site sem vendedor, o vendedor só depois de assumir (`VEN-28`)."""
     if not pode_mexer(venda, usuario) or venda.status not in EM_ANDAMENTO:
         return False
-    if _vendedor_sem_assumir(venda, usuario):
+    if vendedor_sem_assumir(venda, usuario):
         return False
     return venda.entrada_paga_em is None or _perfil(usuario) in PERDEM_COM_ENTRADA_PAGA
 
@@ -1083,14 +1083,14 @@ def perder(venda: Venda, motivo: str, por: Any) -> Venda:
     (`VEN-19`, `DEV-02`). A venda do site sem vendedor, o vendedor só depois de assumir (403
     `VEN-28`); a perda não assume a venda, como as outras ações."""
     _exigir_mexer(venda, por)
-    if _vendedor_sem_assumir(venda, por):
+    if vendedor_sem_assumir(venda, por):
         raise SemPermissao(*ASSUMA_ANTES_DE_PERDER)
     texto = (motivo or "").strip()
     if not texto:
         raise ErroDeValidacao({"motivo": ["Informe o motivo."]})
     with transaction.atomic():
         venda = _travar(venda)
-        if _vendedor_sem_assumir(venda, por):
+        if vendedor_sem_assumir(venda, por):
             raise SemPermissao(*ASSUMA_ANTES_DE_PERDER)
         if venda.entrada_paga_em is not None and _perfil(por) not in PERDEM_COM_ENTRADA_PAGA:
             raise SemPermissao("VEN-19", SO_GERENTE_PERDE)

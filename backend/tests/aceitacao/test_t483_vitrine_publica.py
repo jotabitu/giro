@@ -1009,7 +1009,9 @@ def test_ven_28_perder_sem_assumir(site):
     assert _enviar(_contato(veiculo=FAN)).status_code == 201
     biz, fan = _do_site()
     bruna, rodrigo = _api(site, "Bruna"), _api(site, "Rodrigo")
-    assert bruna.get(f"/api/vendas/{biz.pk}/").json()["acoes"]["perder"] is False
+    sem_assumir = bruna.get(f"/api/vendas/{biz.pk}/").json()
+    assert sem_assumir["acoes"]["perder"] is False
+    assert sem_assumir["perder_texto"] is None
     recusada = bruna.post(f"/api/vendas/{biz.pk}/perder/", {"motivo": "Desistiu"}, format="json")
     assert recusada.status_code == 403
     assert recusada.json()["codigo"] == "VEN-28"
@@ -1017,11 +1019,17 @@ def test_ven_28_perder_sem_assumir(site):
     biz.refresh_from_db()
     assert (biz.status, biz.vendedor_id) == ("interessado", None)
     assert bruna.post(f"/api/vendas/{biz.pk}/assumir/").status_code == 200
-    assert bruna.get(f"/api/vendas/{biz.pk}/").json()["acoes"]["perder"] is True
+    assumida = bruna.get(f"/api/vendas/{biz.pk}/").json()
+    assert assumida["acoes"]["perder"] is True
+    assert assumida["perder_texto"] == (
+        "A venda sai das abertas e o veículo fica livre para outra proposta."
+    )
     perdida = bruna.post(f"/api/vendas/{biz.pk}/perder/", {"motivo": "Desistiu"}, format="json")
     assert perdida.status_code == 200, perdida.json()
 
-    assert rodrigo.get(f"/api/vendas/{fan.pk}/").json()["acoes"]["perder"] is True
+    do_gerente = rodrigo.get(f"/api/vendas/{fan.pk}/").json()
+    assert do_gerente["acoes"]["perder"] is True
+    assert do_gerente["perder_texto"] is not None
     pelo_gerente = rodrigo.post(
         f"/api/vendas/{fan.pk}/perder/", {"motivo": "Não atende"}, format="json"
     )
