@@ -186,7 +186,7 @@ describe("contato e formulário", () => {
   const t = texto(h);
 
   it("test_ven_27_bloco_venha_ver_de_perto_com_a_filial_exibida", () => {
-    for (const esperado of ["Venha ver de perto", "Filial Centro", CONTATO.endereco, "Seg a sáb, 08:00 às 18:00 · (85) 99999-0000"]) expect(t).toContain(esperado);
+    for (const esperado of ["Venha ver de perto", "Filial Centro", CONTATO.endereco, "Seg a sáb, 08:00 às 18:00 · ", "(85) 99999-0000"]) expect(t).toContain(esperado);
   });
 
   it("test_ven_27_formulario_com_os_textos_da_api_e_autorizacao_desmarcada", () => {

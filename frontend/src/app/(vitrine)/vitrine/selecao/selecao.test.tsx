@@ -38,6 +38,14 @@ describe("Site público · página da seleção (VEN-25)", () => {
     expect(h).not.toContain('id="formulario"');
   });
 
+  it("test_ven_25_cabecalho_tem_o_whatsapp_da_api_e_o_telefone_nao_quebra", async () => {
+    const h = await pagina({});
+    expect(h.match(/Falar no WhatsApp/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(h).toContain("https://wa.me/5585999990000");
+    expect(h).toContain('<span class="whitespace-nowrap">(85) 3212-3344</span>');
+    expect(texto(await pagina({}))).toContain("(85) 3212-3344");
+  });
+
   it("test_ven_25_contagem_null_nao_mostra_a_linha", async () => {
     const h = await pagina({ contagem: null, veiculos: [], vazia: { texto: "Estes veículos não estão mais à venda.", botao: "Ver veículos à venda", caminho: "/vitrine" } });
     expect(texto(h)).toContain("Estes veículos não estão mais à venda.");
