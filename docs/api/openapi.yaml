@@ -5651,7 +5651,8 @@ paths:
   /api/publico/vitrine/selecoes/{codigo}/:
     get:
       operationId: publico_vitrine_selecoes_retrieve
-      summary: A página da seleção de vários veículos (VEN-21, VEN-24)
+      summary: 'A seleção: veículos, contagem e contato, sem formulário (VEN-21, VEN-24,
+        VEN-25)'
       parameters:
       - in: path
         name: codigo
@@ -18877,6 +18878,10 @@ components:
           $ref: '#/components/schemas/EmpresaDaVitrine'
         titulo:
           type: string
+        contagem:
+          type: string
+          nullable: true
+          description: '"Moto Rápida · 2 motos"; null sem nenhum veículo (VEN-25)'
         whatsapp:
           $ref: '#/components/schemas/WhatsappDaVitrine'
         veiculos:
@@ -18887,9 +18892,15 @@ components:
           allOf:
           - $ref: '#/components/schemas/SelecaoVazia'
           nullable: true
+        contato:
+          allOf:
+          - $ref: '#/components/schemas/ContatoDaVitrine'
+          nullable: true
         metadados:
           $ref: '#/components/schemas/MetadadosDaVitrine'
       required:
+      - contagem
+      - contato
       - empresa
       - metadados
       - titulo

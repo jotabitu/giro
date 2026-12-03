@@ -585,14 +585,24 @@ def pagina_do_veiculo(codigo: str) -> dict[str, Any]:
 
 
 def pagina_da_selecao(codigo: str) -> dict[str, Any]:
+    """A seleção (`VEN-21`, `VEN-24`) com a contagem e o "Venha ver de perto", sem o formulário
+    (`VEN-25`, "Página da seleção", ponto T-483 qa · 1, opção C). Sem nenhum veículo, sem a
+    contagem."""
     ctx, itens = resolver_selecao(codigo)
     titulo = f"{TITULO_DA_SELECAO} · {ctx.nome}"
+    total = len(itens)
+    contagem = None
+    if itens:
+        tipos = {i.veiculo.tipo_veiculo for i in itens}
+        contagem = f"{ctx.nome} · {total} {_nome_do_tipo(tipos, total)}"
     return {
         "empresa": empresa(ctx.host),
         "titulo": TITULO_DA_SELECAO,
+        "contagem": contagem,
         "whatsapp": whatsapp_geral(ctx),
         "veiculos": [veiculo_publico(i, ctx) for i in itens],
         "vazia": None if itens else dict(SELECAO_VAZIA),
+        "contato": contato(ctx),
         "metadados": _metadados(
             titulo=titulo,
             descricao=titulo,

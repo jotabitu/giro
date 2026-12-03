@@ -500,6 +500,7 @@ def test_ven_24_selecao(site):
     caminho = f"{BASE}selecoes/{selecao.codigo}/"
     pagina = _ok(caminho)
     assert [v["codigo"] for v in pagina["veiculos"]] == [BIZ, FAN]
+    assert set(pagina["veiculos"][0]) == CHAVES_DO_VEICULO
     assert pagina["metadados"]["titulo"] == "Veículos escolhidos para você · Moto Rápida"
     assert (pagina["metadados"]["indexar"], pagina["metadados"]["og_imagem"]) == (False, None)
     _tirar("PVF-2B18")
@@ -509,10 +510,97 @@ def test_ven_24_selecao(site):
     assert vazia["veiculos"] == [] and vazia["vazia"]["texto"] == (
         "Estes veículos não estão mais à venda."
     )
+    assert vazia["contagem"] is None
+    assert vazia["contato"]["filial"] == "Filial Centro"
     _por("PVE-1A07")
     assert [v["codigo"] for v in _ok(caminho)["veiculos"]] == [BIZ]
     nao = _get(f"{BASE}selecoes/naoexiste123/")
     assert (nao.status_code, nao.json()) == (404, NAO_ENCONTRADA_ABERTA)
+
+
+CHAVES_DA_SELECAO = {
+    "empresa",
+    "titulo",
+    "contagem",
+    "whatsapp",
+    "veiculos",
+    "vazia",
+    "contato",
+    "metadados",
+}
+
+
+def test_ven_25_pagina_da_selecao(site):
+    """CA-483-15, ponto T-483 qa · 1 (opção C): a contagem e o "Venha ver de perto" da filial
+    exibida, sem o formulário; lista fechada de chaves."""
+    selecao = vitrine.criar_selecao(
+        [_veiculo("PVE-1A07"), _veiculo("PVF-2B18")], _usuario("Bruna")
+    ).selecao
+    caminho = f"{BASE}selecoes/{selecao.codigo}/"
+    pagina = _ok(caminho)
+    assert set(pagina) == CHAVES_DA_SELECAO
+    assert "formulario" not in pagina
+    assert pagina["contagem"] == "Moto Rápida · 2 motos"
+    assert set(pagina["contato"]) == {"titulo", "filial", "endereco", "horario", "telefone"}
+    assert pagina["contato"] == _ok(BASE)["contato"]
+    assert (pagina["contato"]["titulo"], pagina["contato"]["filial"]) == (
+        "Venha ver de perto",
+        "Filial Centro",
+    )
+    assert pagina["contato"]["telefone"] == "(85) 3212-3344"
+    assert _sem_ids(pagina)
+    _tirar("PVF-2B18")
+    assert _ok(caminho)["contagem"] == "Moto Rápida · 1 moto"
+
+
+def test_ven_25_contagem_da_selecao_com_moto_e_carro(site):
+    pvg = _veiculo("PVG-3C29")
+    Veiculo.objects.filter(pk=pvg.pk).update(tipo_veiculo="carro")
+    _foto("PVG-3C29")
+    _por("PVG-3C29")
+    selecao = vitrine.criar_selecao(
+        [_veiculo("PVE-1A07"), _veiculo("PVF-2B18"), _veiculo("PVG-3C29")], _usuario("Bruna")
+    ).selecao
+    assert _ok(f"{BASE}selecoes/{selecao.codigo}/")["contagem"] == "Moto Rápida · 3 veículos"
+
+
+def test_ven_25_selecao_consultas_fixas(site):
+    """ADR 0045, item 5: a seleção com mais veículos faz as mesmas consultas, e a que não abre
+    (código que não existe, vitrine fechada) dá o mesmo 404 com as mesmas consultas."""
+    for placa in (
+        "PVG-3C29",
+        *[
+            v.placa
+            for v in Veiculo.objects.filter(status="a_venda").exclude(
+                placa__in=["PVE1A07", "PVF2B18", "PVG3C29"]
+            )[:2]
+        ],
+    ):
+        _foto(placa)
+        _por(placa)
+    for foto in veiculos_fotos.sem_variante():
+        veiculos_fotos.gerar_variantes(foto)
+    no_site = list(VeiculoNaVitrine.objects.filter(no_site=True).select_related("veiculo"))
+    assert len(no_site) == 5
+    bruna = _usuario("Bruna")
+    dois = vitrine.criar_selecao([n.veiculo for n in no_site[:2]], bruna).selecao
+    cinco = vitrine.criar_selecao([n.veiculo for n in no_site], bruna).selecao
+    _ok(f"{BASE}selecoes/{dois.codigo}/")  # a marca da empresa entra no cache
+    with CaptureQueriesContext(connection) as com_dois:
+        _ok(f"{BASE}selecoes/{dois.codigo}/")
+    with CaptureQueriesContext(connection) as com_cinco:
+        pagina = _ok(f"{BASE}selecoes/{cinco.codigo}/")
+    assert pagina["contagem"] == "Moto Rápida · 5 motos"
+    sql = [[q["sql"][:120] for q in c.captured_queries] for c in (com_dois, com_cinco)]
+    assert len(com_cinco) == len(com_dois), "\n".join([*sql[0], "----", *sql[1]])
+
+    inexistente = _resposta_e_consultas(f"{BASE}selecoes/naoexiste123/")
+    with como(_usuario("Mariana")):
+        vitrine.publicar(False)
+    fechada = _resposta_e_consultas(f"{BASE}selecoes/{dois.codigo}/")
+    assert inexistente[:2] == (404, NAO_ENCONTRADA_ABERTA)
+    assert fechada[:2] == (404, NAO_ENCONTRADA_FECHADA)
+    assert fechada[3] == inexistente[3]
 
 
 # --- VEN-26: WhatsApp ---

@@ -36,11 +36,11 @@ Qualquer caso que não abre (código que não existe, formato inválido, inclusi
   "filial": "Filial Centro",
   "endereco": "<endereço da Filial Centro no seed>",
   "horario": "<horário da Filial Centro no seed, FIL-01>",
-  "telefone": "(85) 99999-0000"
+  "telefone": "(85) 3212-3344"
 }
 ```
 
-(endereço e horário vêm do cadastro da filial, `FIL-01`.)
+(endereço, horário e telefone vêm do cadastro da filial, `FIL-01`; sem telefone na filial, o WhatsApp da vitrine. O `(85) 99999-0000` do seed é só o WhatsApp da vitrine, `VEN-22`.)
 
 `whatsapp` (link pronto, `VEN-26`): `{"rotulo": "Falar no WhatsApp", "link": "https://wa.me/5585999990000?text=..."}`. A mensagem já vem codificada; a página não monta link.
 
@@ -87,7 +87,7 @@ Qualquer caso que não abre (código que não existe, formato inválido, inclusi
   ],
   "escolhido": null,
   "autorizacao": "Autorizo a Moto Rápida a usar meu nome e WhatsApp para falar comigo sobre este veículo.",
-  "aviso": "Seus dados ficam só com a Moto Rápida, para este atendimento. Para pedir a correção ou a exclusão, fale com a loja pelo telefone (85) 99999-0000.",
+  "aviso": "Seus dados ficam só com a Moto Rápida, para este atendimento. Para pedir a correção ou a exclusão, fale com a loja pelo telefone (85) 3212-3344.",
   "botao": "Quero ser chamado"
 }
 ```
@@ -154,14 +154,18 @@ Com o `slug` diferente de `veiculo.caminho`, a página responde 308 para o `cami
 {
   "empresa": {...},
   "titulo": "Veículos escolhidos para você",
+  "contagem": "Moto Rápida · 2 motos",
   "whatsapp": {...},
   "veiculos": [ {...}, {...} ],
   "vazia": null,
+  "contato": {...},
   "metadados": {"titulo": "Veículos escolhidos para você · Moto Rápida", "og_imagem": null, "indexar": false, "...": "..."}
 }
 ```
 
-Só os escolhidos que continuam `a_venda` e no site, na ordem da seleção. Sem nenhum: `veiculos: []`, `vazia: {"texto": "Estes veículos não estão mais à venda.", "botao": "Ver veículos à venda", "caminho": "/vitrine"}`. Seleção que não existe: a "não encontrada".
+Só os escolhidos que continuam `a_venda` e no site, na ordem da seleção. Sem nenhum: `veiculos: []`, `contagem: null`, `vazia: {"texto": "Estes veículos não estão mais à venda.", "botao": "Ver veículos à venda", "caminho": "/vitrine"}`.
+
+`contagem` (`VEN-25`, "Página da seleção", ponto T-483 qa · 1, opção C): o nome de exibição e a contagem dos que aparecem, como a do destaque: "Moto Rápida · 2 motos"; com 1, "Moto Rápida · 1 moto"; com motos e carros, "Moto Rápida · 3 veículos". Texto pronto; a página não conta. `contato`: o mesmo objeto da vitrine (bloco "Venha ver de perto" da filial exibida; `null` só sem filial). A seleção **não** tem `formulario`: quem abre recebeu o link de um vendedor (`VEN-21`). Lista fechada de chaves: `empresa`, `titulo`, `contagem`, `whatsapp`, `veiculos`, `vazia`, `contato`, `metadados`. Seleção que não existe: a "não encontrada".
 
 ## `GET /veiculos/{codigo}/fotos/{posicao}/{tamanho}/`
 
