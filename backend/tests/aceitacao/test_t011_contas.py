@@ -1651,6 +1651,8 @@ def test_plt_07_lista_de_rotas_que_o_suporte_le():
         "api/configuracoes/estoque/",
         # T-262: o suporte lê o ramo e nunca troca (PUT proibido). T-257: catálogo de modelos.
         "api/ramo/",
+        # T-523 (LOC-18): o suporte vê as regras de negócio e nunca muda (PATCH 403 PLT-07).
+        "api/regras-de-negocio/",
         "api/veiculos/modelos/",
         # T-202: o andamento do assistente, só os passos (plataforma.md).
         "api/implantacao/",

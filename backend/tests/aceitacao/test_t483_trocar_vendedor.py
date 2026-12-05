@@ -143,7 +143,8 @@ def test_ven_28_trocar_vendedor_recusas(cenario):
 
 
 def test_ven_28_ven_29_venda_da_locacao_nao_troca_vendedor(cenario, quitada):
-    venda = Venda.objects.get()
+    venda = Venda.objects.select_related("locacao").get()
+    assert venda.locacao is not None
     assert _detalhe(cenario, venda.pk)["acoes"]["trocar_vendedor"]["permitido"] is False
     resposta = _trocar(cenario, venda.pk, cenario.pessoas["Mariana"].pk)
     assert resposta.status_code == 409
