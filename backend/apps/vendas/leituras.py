@@ -1,7 +1,7 @@
 """O que `vendas` fornece aos apps de baixo (ADR 0015, ADR 0037), no `ready()`.
 
-- `locacoes.Locacao`: bloco `compra_venda` (o `compra.venda` do detalhe da locação quitada, sem
-  as `acoes`, que `locacoes` monta).
+- `locacoes.Locacao`: bloco `compra_venda` (o `compra.venda` do detalhe da locação, desde a
+  retirada, VEN-29; sem as `acoes`, que `locacoes` monta).
 - `veiculos.Veiculo:ficha`: bloco `vendas` (`{ "itens": [...] }`), as vendas do veículo com a
   transferência no Detran (CA-420-16).
 - `veiculos.Veiculo` e `clientes.Cliente`: o contador de histórico `historico_venda` (VEI-22,

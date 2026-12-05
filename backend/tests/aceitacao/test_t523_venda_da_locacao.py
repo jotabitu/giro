@@ -32,6 +32,7 @@ from .test_t015_locacoes import LISTA, Cenario
 from .test_t015_locacoes import cenario as cenario
 from .test_t181_configuracoes import moto_rapida as moto_rapida
 from .test_t420_locacao_com_compra import (
+    _compra,
     _confirmada,
     _corpo,
     _criar_plano,
@@ -96,6 +97,29 @@ def test_ven_29_retirada_cria_a_venda_vendida(compra: Cenario, plano: dict[str, 
     assert Veiculo.objects.get(pk=locacao.veiculo_id).status == "alugado"
     evento = EventoAuditoria.objects.get(acao="venda.criar_da_locacao")
     assert (evento.ator_tipo, evento.regra, evento.objeto_id) == ("sistema", "VEN-29", venda.pk)
+
+
+def test_ven_29_ficha_da_locacao_mostra_a_venda_desde_a_retirada(
+    compra: Cenario, plano: dict[str, Any]
+) -> None:
+    """CA-523-05: a ficha da locação ativa mostra "Venda VEN-x" desde a retirada (`compra.venda`
+    no detalhe), sem a transferência pendente nem o botão antes da quitação; o andamento segue o
+    das parcelas. Antes da retirada, não há venda."""
+    confirmada = _confirmada(compra, plano["id"])
+    assert _compra(compra, confirmada, "Rodrigo")["venda"] is None
+    ativa = _retirada(confirmada)
+    bloco = _compra(compra, ativa, "Rodrigo")
+    venda = _venda(ativa)
+    assert (bloco["venda"]["id"], bloco["venda"]["codigo"]) == (venda.pk, venda.codigo)
+    assert bloco["venda"]["transferencia"] == {
+        "feita_em": None,
+        "registrada_por": None,
+        "pendente": False,
+    }
+    assert bloco["venda"]["acoes"] == {"registrar_transferencia": False}
+    assert bloco["quitada_em"] is None
+    assert bloco["andamento"] == "Parcela 1 de 24 · faltam 23 para a transferência"
+    assert _compra(compra, ativa, "Bruna")["venda"]["codigo"] == venda.codigo
 
 
 def test_ven_29_sem_comissao_de_venda(ativa: Locacao) -> None:
