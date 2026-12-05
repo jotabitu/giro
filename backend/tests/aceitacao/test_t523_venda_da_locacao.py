@@ -563,3 +563,41 @@ def test_loc_18_desligada_tira_da_nova_locacao_o_veiculo_so_com_compra(
     empresas_services.mudar_locacao_compra(True)
     assert _aparece(compra, so_compra, "intencao_compra")
     assert _aparece(compra, compra.sak, "intencao_compra")
+
+
+# --- `empresas` no padrão de GIRO_MODULOS_ATIVOS (decisão do dono de 05 dez 2026, CA-523-10) ---
+
+
+def _administracao(cenario: Cenario, quem: str) -> list[str]:
+    eu = cenario.moto.api(quem).get("/api/auth/eu/").json()
+    return next(
+        (
+            [i["chave"] for i in g["itens"]]
+            for g in eu["navegacao"]["menu_completo"]
+            if g["grupo"] == "Administração"
+        ),
+        [],
+    )
+
+
+def test_loc_18_empresas_no_padrao_dos_modulos(cenario: Cenario) -> None:
+    """Com a lista padrão (sem sobrescrever), o administrador vê em Configurações os cartões
+    Empresa e marca, O que a empresa faz e Regras de negócio, e o item "Empresa e marca" do menu;
+    as rotas de `empresas` respondem. O gerente não tem nada disso (403 em Configurações)."""
+    from config.settings import base
+
+    assert "empresas" in base.GIRO_MODULOS_ATIVOS
+    mariana = cenario.moto.api("Mariana")
+    configuracoes = mariana.get("/api/configuracoes/")
+    assert configuracoes.status_code == 200, configuracoes.json()
+    chaves = [c["chave"] for c in configuracoes.json()["cartoes"]]
+    assert chaves[:3] == ["marca", "ramo", "regras_negocio"]
+    assert "marca" in _administracao(cenario, "Mariana")
+    for rota in ("/api/marca/", "/api/ramo/", REGRAS):
+        resposta = mariana.get(rota)
+        assert resposta.status_code == 200, (rota, resposta.json())
+
+    rodrigo = cenario.moto.api("Rodrigo")
+    assert rodrigo.get("/api/configuracoes/").status_code == 403
+    assert "marca" not in _administracao(cenario, "Rodrigo")
+    assert rodrigo.get(REGRAS).status_code == 403

@@ -75,7 +75,7 @@ Ordem fixa: `marca`, `ramo`, `filiais`, `usuarios`, `extras`, `modelos_contrato`
 
 | `chave` | `titulo` | Vem quando o app está ativo | `resumo` |
 | --- | --- | --- | --- |
-| `marca` | Empresa e marca | `empresas` (fora do padrão até a T-153 e a T-154; o item `config` do menu tem chave própria, `configuracoes`) | "Logo, cor, nome e endereço do sistema" (fixo) |
+| `marca` | Empresa e marca | `empresas` (no padrão desde 05 dez 2026, T-523; o item `config` do menu tem chave própria, `configuracoes`) | "Logo, cor, nome e endereço do sistema" (fixo) |
 | `ramo` | O que a empresa faz | `empresas` (como o `marca`); não vem para o token de suporte, porque a tela só serve para trocar o ramo, e escrita com token de suporte é 403 `PLT-07` (T-259) | O ramo guardado (`PLT-12`): "{atividades} · {tipos}". Atividades: `aluga` "Locação", `vende` "Venda", `ambos` "Locação e venda". Tipos: `motos` "motos", `carros` "carros", `ambos` "motos e carros". Seed Moto Rápida: "Locação e venda · motos". Empresa que ainda não passou pelo passo 7 tem o padrão do modelo (`ambos` e `motos`, ADR 0024), e o texto é o mesmo. A referência da T-253 mostra o texto fixo "Locação, venda e tipos de veículo"; vale o da API. |
 | `filiais` | Filiais | `filiais` | Filiais ativas. Uma: "1 filial · {nome a mostrar}, {cidade}", com o nome curto da filial, ou o nome quando ela não tem (`FIL-01`, T-201; Moto Rápida: "1 filial · Centro, Fortaleza", CA-FIL-01). Mais de uma, em até 3 cidades: "{n} filiais · {cidades}" ("2 filiais · Fortaleza e Caucaia"); em 4 cidades ou mais: "{n} filiais em {c} cidades". |
 | `usuarios` | Usuários e perfis | `contas` | Uso do plano (`usuarios` de `GET /api/assinatura/`: `ativo` e `convite_pendente`, `PLT-03`): "{usado} de {limite} usuários"; plano sem limite: "{usado} usuários". Com convites pendentes, acrescenta " · 1 convite" ou " · {n} convites". |
@@ -152,7 +152,7 @@ O frontend liga `chave` → rota (referência em `docs/telas/README.md`, "Rotas 
 
 `acao.destino`: `nova_locacao` → `/locacoes/nova`; `implantacao` → `/implantacao/{acao.passo}` (a rota da casca, T-335; `importar` é `/implantacao/importar`, que também cai nesse formato).
 
-O item `config` do menu depende de `configuracoes` em `GIRO_MODULOS_ATIVOS` (`contas.md`), uma chave própria que a T-181 acrescentou ao padrão do backend. `empresas` continua fora do padrão até a T-153 e a T-154 entregarem a tela Empresa e marca: ele liga o item `marca` do menu e o cartão `marca`. `GET /api/configuracoes/` responde sempre, como o painel, sem depender de `configuracoes` (decisão do arquiteto na T-181). Pela ADR 0024 (T-192), `configuracoes` é do núcleo: entra em todos os planos, como a administração, sem recurso.
+O item `config` do menu depende de `configuracoes` em `GIRO_MODULOS_ATIVOS` (`contas.md`), uma chave própria que a T-181 acrescentou ao padrão do backend. `empresas` entrou no padrão em 05 dez 2026 (decisão do dono, T-523): ele liga o item `marca` do menu e os cartões `marca`, `ramo` e `regras_negocio`. `GET /api/configuracoes/` responde sempre, como o painel, sem depender de `configuracoes` (decisão do arquiteto na T-181). Pela ADR 0024 (T-192), `configuracoes` é do núcleo: entra em todos os planos, como a administração, sem recurso.
 
 ## Casos para teste (seed Moto Rápida)
 
