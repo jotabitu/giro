@@ -400,6 +400,7 @@ class CartaoDeConfiguracoesSerializer(serializers.Serializer[Any]):
         choices=[
             "marca",
             "ramo",
+            "regras_negocio",
             "filiais",
             "usuarios",
             "extras",

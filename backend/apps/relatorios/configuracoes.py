@@ -16,6 +16,7 @@ CIDADES_NO_RESUMO = 3  # com 4 cidades ou mais, só a contagem
 TITULOS = {
     "marca": "Empresa e marca",
     "ramo": "O que a empresa faz",
+    "regras_negocio": "Regras de negócio",  # LOC-18 (T-523), logo depois do ramo (#754)
     "filiais": "Filiais",
     "usuarios": "Usuários e perfis",
     "extras": "Extras",  # LOC-02, T-522 · 2: era "Tabelas de preço"
@@ -169,6 +170,7 @@ class Fontes:
     """O que os selectors contaram. Um campo `None` é de cartão que não vem."""
 
     ramo: str | None = None  # o resumo já montado por `empresas`
+    regras_negocio: str | None = None  # LOC-18: "Locação com intenção de compra ligada"
     filiais: dict[str, Any] | None = None
     usuarios: tuple[int, int | None, int] | None = None  # usado, limite, convites
     extras: int | None = None  # extras ativos
@@ -182,6 +184,8 @@ def cartoes(visiveis: list[str], fontes: Fontes) -> list[dict[str, str]]:
     resumos: dict[str, str] = dict(FIXOS)
     if fontes.ramo is not None:
         resumos["ramo"] = fontes.ramo
+    if fontes.regras_negocio is not None:
+        resumos["regras_negocio"] = fontes.regras_negocio
     if fontes.filiais is not None:
         resumos["filiais"] = resumo_filiais(**fontes.filiais)
     if fontes.usuarios is not None:

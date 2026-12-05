@@ -1358,3 +1358,17 @@ def locacao_aberta(veiculo: Any) -> Locacao | None:
     """A locação `aguardando_retirada`, `ativa` ou `devolucao_atrasada` do veículo (no máximo
     uma, LOC-03). Lida pela movimentação ao criar e ao iniciar (MOV-03, ADR 0028)."""
     return Locacao.objects.filter(veiculo=veiculo, status__in=ABERTAS).order_by("-id").first()
+
+
+def tipos_da_nova_locacao() -> dict[str, Any]:
+    """`GET /api/locacoes/tipos/` (LOC-18): os tipos que a Nova locação oferece. Com a locação
+    com intenção de compra desligada, só a comum; a tela também esconde o plano de compra e o
+    veículo que só tem ele."""
+    ligada = services.compra_ligada()
+    tipos = [TipoLocacao.COMUM]
+    if ligada:
+        tipos.append(TipoLocacao.INTENCAO_COMPRA)
+    return {
+        "compra_ligada": ligada,
+        "tipos": [{"valor": t.value, "rotulo": t.label} for t in tipos],
+    }

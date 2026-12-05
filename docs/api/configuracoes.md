@@ -1,6 +1,6 @@
 # Configurações: o resumo da Administração
 
-**Dono:** arquiteto · **Versão:** 30 nov 2026 (T-522 B2: cartão "Extras" no lugar de "Tabelas de preço" e sem o passo Preços, ADR 0043; T-259, cartão do ramo; T-201; T-173) · **App:** `relatorios` (schema da empresa; só leitura, nível 13 da ADR 0011) · **Regras:** FIL-01, USR-05, USR-08, PLT-03, PLT-07, PLT-12, IMP-01, IMP-04, IMP-05 · **ADRs:** 0005 (a API decide), 0011 (limites entre apps) · **Telas:** Config e Admin-Ramo (desktop e celular)
+**Dono:** arquiteto · **Versão:** 03 dez 2026 (T-523: cartão "Regras de negócio", `LOC-18`); 30 nov 2026 (T-522 B2: cartão "Extras" no lugar de "Tabelas de preço" e sem o passo Preços, ADR 0043; T-259, cartão do ramo; T-201; T-173) · **App:** `relatorios` (schema da empresa; só leitura, nível 13 da ADR 0011) · **Regras:** FIL-01, USR-05, USR-08, PLT-03, PLT-07, PLT-12, IMP-01, IMP-04, IMP-05 · **ADRs:** 0005 (a API decide), 0011 (limites entre apps) · **Telas:** Config e Admin-Ramo (desktop e celular)
 
 Convenções gerais em `docs/api/README.md`. A tela `Configurações` (`/admin/configuracoes`, chave `config` do menu) é uma lista de cartões, cada um com um título, uma linha de resumo e o link para a tela da área, mais a faixa da implantação no desktop. Ela **não edita nada**: cada área tem a sua tela e o seu contrato. Este contrato traz só a leitura que monta os cartões.
 
@@ -10,6 +10,7 @@ Convenções gerais em `docs/api/README.md`. A tela `Configurações` (`/admin/c
 | --- | --- | --- | --- |
 | Empresa e marca | `Admin-Marca` | `empresas.md` (T-153, T-154) | texto fixo |
 | O que a empresa faz | `Admin-Ramo` (T-253) | `empresas.md` (`GET` e `PUT /api/ramo/`, T-224) | `empresas` (o ramo guardado) |
+| Regras de negócio (T-523) | "Regras de negócio" (`/admin/regras-de-negocio`) | `empresas.md` (`GET` e `PATCH /api/regras-de-negocio/`, `LOC-18`) | `empresas` (a chave): "Locação com intenção de compra ligada" ou "... desligada" |
 | Filiais | `Filiais` | `filiais.md` (T-168) | `filiais` |
 | Usuários e perfis | `Admin-Usuarios` | `contas.md` (T-169) | `plataforma` (uso do plano) e `contas` (convites) |
 | Extras (era "Tabelas de preço", T-522 · 2) | "Extras" (F2 da T-522) | `veiculos.md` (`/api/extras/`, `LOC-02`) | `veiculos` |
@@ -42,6 +43,7 @@ Perfis: quem tem `pode.administracao` (administrador). Os outros perfis: 403 `{ 
   "cartoes": [
     { "chave": "marca", "titulo": "Empresa e marca", "resumo": "Logo, cor, nome e endereço do sistema" },
     { "chave": "ramo", "titulo": "O que a empresa faz", "resumo": "Locação e venda · motos" },
+    { "chave": "regras_negocio", "titulo": "Regras de negócio", "resumo": "Locação com intenção de compra ligada" },
     { "chave": "filiais", "titulo": "Filiais", "resumo": "1 filial · Centro, Fortaleza" },
     { "chave": "usuarios", "titulo": "Usuários e perfis", "resumo": "5 de 10 usuários" },
     { "chave": "extras", "titulo": "Extras", "resumo": "Nenhum extra cadastrado" },
@@ -136,6 +138,7 @@ O frontend liga `chave` → rota (referência em `docs/telas/README.md`, "Rotas 
 | --- | --- |
 | `marca` | `/admin/marca` |
 | `ramo` | `/admin/ramo` (T-253, T-259) |
+| `regras_negocio` | `/admin/regras-de-negocio` (T-523, `LOC-18`; o suporte também vê) |
 | `filiais` | `/admin/filiais` |
 | `usuarios` | `/admin/usuarios` |
 | `extras` | a tela "Extras" da Administração (rota da F2 da T-522; até lá, `/admin/precos`) |

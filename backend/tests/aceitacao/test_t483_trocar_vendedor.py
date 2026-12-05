@@ -142,9 +142,12 @@ def test_ven_28_trocar_vendedor_recusas(cenario):
     assert Venda.objects.get(pk=venda_id).vendedor == cenario.pessoas["Bruna"]
 
 
-def test_ven_28_quitacao_nao_troca_vendedor(cenario, quitada):
-    venda = Venda.objects.get()
+def test_ven_28_ven_29_venda_da_locacao_nao_troca_vendedor(cenario, quitada):
+    venda = Venda.objects.select_related("locacao").get()
+    assert venda.locacao is not None
     assert _detalhe(cenario, venda.pk)["acoes"]["trocar_vendedor"]["permitido"] is False
     resposta = _trocar(cenario, venda.pk, cenario.pessoas["Mariana"].pk)
     assert resposta.status_code == 409
-    assert resposta.json()["mensagem"] == "A venda da quitação de uma locação não muda por aqui."
+    assert resposta.json()["mensagem"] == (
+        f"Esta venda segue a locação {venda.locacao.codigo}. Mude pela locação."
+    )

@@ -48,6 +48,7 @@ from .serializers import (
     SimulacaoLocacaoSerializer,
     SimulacaoRenovacaoSerializer,
     SimularCancelamentoSerializer,
+    TiposDaNovaLocacaoSerializer,
 )
 
 CRIAM: list[type[BasePermission]] = com_padrao(exige_perfil("administrador", "gerente", "vendedor"))
@@ -108,6 +109,16 @@ def _detalhe(request: Request, pk: int, codigo: int = status.HTTP_200_OK) -> Res
     if getattr(request.user, "perfil", "") == "vistoriador":
         dados = selectors.sem_valores(dados)
     return Response(LocacaoDetalheSerializer(dados).data, status=codigo)
+
+
+class TiposDaNovaLocacaoView(ViewDeLocacao):
+    """LOC-18: os tipos que a Nova locação oferece, para quem cria locação."""
+
+    permission_classes = CRIAM
+
+    @extend_schema(responses=TiposDaNovaLocacaoSerializer, summary="Tipos da Nova locação (LOC-18)")
+    def get(self, request: Request) -> Response:
+        return Response(TiposDaNovaLocacaoSerializer(selectors.tipos_da_nova_locacao()).data)
 
 
 class LocacoesView(ViewDeLocacao):

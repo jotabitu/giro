@@ -9,7 +9,7 @@ from rest_framework import serializers
 from apps.contratos.api.serializers import ContratoResumoSerializer
 from apps.financeiro.models import StatusConta
 
-from ..models import FormaVenda, OrigemVenda, SituacaoAprovacao, StatusVenda
+from ..models import FormaVenda, OrigemVenda, SituacaoAprovacao, StatusVenda, TipoContrato
 from ..services import Acao
 
 PCT = {"max_digits": 5, "decimal_places": 2, "min_value": Decimal("0")}
@@ -136,6 +136,14 @@ class VendaSerializer(serializers.Serializer[Any]):
     status = serializers.ChoiceField(choices=StatusVenda.choices)
     origem = serializers.ChoiceField(choices=OrigemVenda.choices)
     origem_rotulo = serializers.CharField()
+    tipo_contrato = serializers.ChoiceField(
+        choices=TipoContrato.choices,
+        help_text="VEN-29: a etiqueta do tipo de contrato, outra coisa que a origem.",
+    )
+    tipo_contrato_rotulo = serializers.CharField(help_text='"Venda" ou "Locação com compra".')
+    motivo_cancelamento = serializers.CharField(
+        allow_null=True, help_text="Na cancelada (VEN-29: a locação encerrada antes do fim)."
+    )
     descricao = serializers.CharField()
     cliente = RefDaVendaSerializer(allow_null=True)
     interessado = InteressadoSerializer(allow_null=True)
@@ -371,3 +379,27 @@ class DadosApagadosSerializer(serializers.Serializer[Any]):
 class VendedorTrocadoSerializer(serializers.Serializer[Any]):
     mensagem = serializers.CharField(help_text='"Vendedor trocado para Mariana Costa."')
     venda = VendaDetalheSerializer()
+
+
+# --- Seção "Modalidade" da Nova venda (VEN-29, T-523) ---
+
+
+class OpcaoDeModalidadeSerializer(serializers.Serializer[Any]):
+    valor = serializers.ChoiceField(
+        choices=[("venda", "Venda normal"), ("locacao_compra", "Locação com intenção de compra")]
+    )
+    rotulo = serializers.CharField()
+    ajuda = serializers.CharField()
+    destino = serializers.CharField(
+        allow_null=True,
+        help_text="Para onde a escolha leva; a tela acrescenta `&cliente=<id>`. Nulo na venda.",
+    )
+
+
+class ModalidadesSerializer(serializers.Serializer[Any]):
+    mostrar = serializers.BooleanField(
+        help_text="Falso com a LOC-18 desligada: a seção não aparece."
+    )
+    titulo = serializers.CharField()
+    padrao = serializers.CharField()
+    opcoes = OpcaoDeModalidadeSerializer(many=True)

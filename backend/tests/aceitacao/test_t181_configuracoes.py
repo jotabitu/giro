@@ -46,6 +46,12 @@ SEED = [
         "resumo": "Logo, cor, nome e endereço do sistema",
     },
     {"chave": "ramo", "titulo": "O que a empresa faz", "resumo": "Locação e venda · motos"},
+    # LOC-18 (T-523): logo depois do ramo; o suporte também vê.
+    {
+        "chave": "regras_negocio",
+        "titulo": "Regras de negócio",
+        "resumo": "Locação com intenção de compra ligada",
+    },
     {"chave": "filiais", "titulo": "Filiais", "resumo": "1 filial · Filial Centro, Fortaleza"},
     {"chave": "usuarios", "titulo": "Usuários e perfis", "resumo": "5 de 10 usuários"},
     {"chave": "extras", "titulo": "Extras", "resumo": "Nenhum extra cadastrado"},
@@ -100,6 +106,7 @@ def test_usr_05_configuracoes_so_cartoes_de_apps_ativos(moto_rapida, settings):
     assert _chaves(_get(moto_rapida)) == [
         "marca",
         "ramo",
+        "regras_negocio",
         "filiais",
         "usuarios",
         "extras",
@@ -110,7 +117,7 @@ def test_usr_05_configuracoes_so_cartoes_de_apps_ativos(moto_rapida, settings):
     # Sem `empresas` (a tela Empresa e marca é da T-154): o cartão `marca` não vem, e o item
     # `config` do menu continua, pela chave própria `configuracoes`.
     settings.GIRO_MODULOS_ATIVOS = [m for m in TODOS_OS_MODULOS if m != "empresas"]
-    assert not {"marca", "ramo"} & set(_chaves(_get(moto_rapida)))
+    assert not {"marca", "ramo", "regras_negocio"} & set(_chaves(_get(moto_rapida)))
     eu = moto_rapida.moto.api("Mariana").get("/api/auth/eu/").json()
     administracao = next(
         [i["chave"] for i in g["itens"]]

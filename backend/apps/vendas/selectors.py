@@ -13,6 +13,7 @@ from apps.clientes import selectors as clientes_selectors
 from apps.clientes.models import StatusCliente
 from apps.contratos import selectors as contratos_selectors
 from apps.contratos.models import Contrato, StatusContrato
+from apps.empresas import selectors as empresas_selectors
 from apps.filiais import selectors as filiais_selectors
 from apps.filiais.models import Filial
 from apps.financeiro.models import (
@@ -32,7 +33,14 @@ from comum.empresa import STATUS_OPERANDO, tem_recurso
 from comum.permissoes import PERFIS_QUE_VEEM_TODAS, filiais_permitidas
 
 from . import calculo, resumo, services
-from .models import EM_ANDAMENTO, ConfiguracaoVitrine, OrigemVenda, StatusVenda, Venda
+from .models import (
+    EM_ANDAMENTO,
+    ConfiguracaoVitrine,
+    OrigemVenda,
+    StatusVenda,
+    TipoContrato,
+    Venda,
+)
 
 RECURSO_VITRINE = Recurso.VITRINE  # só no Completo (ADR 0044, item 2)
 
@@ -90,8 +98,8 @@ def filtrar(usuario: Any, parametros: Any) -> QuerySet[Venda]:
     if origem := parametros.get("origem"):
         qs = qs.filter(origem=origem)
     if parametros.get("transferencia_pendente") == "true":
-        # VEN-11 e VEN-17: as duas origens, como o índice `venda_transferencia_pendente`.
-        qs = qs.filter(status=StatusVenda.VENDIDA, transferencia_feita_em__isnull=True)
+        # VEN-11, VEN-17 e VEN-29: a da locação só depois da quitação.
+        qs = qs.filter(services.q_transferencia_pendente())
     for campo in ("veiculo", "cliente", "filial"):
         valor = parametros.get(campo)
         if valor and str(valor).isdigit():
@@ -527,6 +535,10 @@ def representacao(
         "status": venda.status,
         "origem": venda.origem,
         "origem_rotulo": OrigemVenda(venda.origem).label,
+        # VEN-29: a etiqueta do tipo de contrato, outra coisa que a origem (balcão ou site).
+        "tipo_contrato": tipo_contrato(venda),
+        "tipo_contrato_rotulo": TipoContrato(tipo_contrato(venda)).label,
+        "motivo_cancelamento": venda.motivo_cancelamento or None,
         "descricao": venda.descricao,
         "cliente": _cliente(venda),
         "interessado": _interessado(venda, usuario),
@@ -585,6 +597,13 @@ def detalhe(venda: Venda, usuario: Any) -> dict[str, Any]:
 # --- Interface interna (`vendas.md`) ---
 
 
+def tipo_contrato(venda: Venda) -> str:
+    """VEN-29: "Locação com compra" na venda da locação; "Venda" em todas as outras."""
+    if venda.origem == OrigemVenda.LOCACAO_COMPRA:
+        return TipoContrato.LOCACAO_COMPRA
+    return TipoContrato.VENDA
+
+
 def venda_da_quitacao(locacao_id: int) -> Venda | None:
     return base().filter(locacao_id=locacao_id).first()
 
@@ -600,7 +619,7 @@ def venda_da_locacao(locacao_id: int) -> dict[str, Any] | None:
 def _pendencia_da_transferencia(venda: Venda) -> dict[str, Any]:
     rotulo = f"Transferência no Detran · {placa_com_hifen(venda.veiculo.placa)}"
     dia = f"{services.data_da_quitacao(venda):%d/%m/%Y}"
-    if venda.origem == OrigemVenda.QUITACAO_LOCACAO:
+    if venda.origem == OrigemVenda.LOCACAO_COMPRA:  # VEN-29: registra-se na ficha da locação
         return {
             "tipo": "transferencia_quitacao",
             "locacao_id": venda.locacao_id,
@@ -628,11 +647,7 @@ def transferencias_pendentes(filiais: Iterable[int]) -> list[dict[str, Any]]:
     """As vendas `vendida` sem transferência das filiais (a da quitação, `VEN-11`, e a de
     balcão, `VEN-17`), para as `pendencias.itens` do painel (`painel.md`, lido por
     `relatorios`). A mais antiga primeiro."""
-    pendentes = base().filter(
-        filial_id__in=list(filiais),
-        status=StatusVenda.VENDIDA,
-        transferencia_feita_em__isnull=True,
-    )
+    pendentes = base().filter(services.q_transferencia_pendente(), filial_id__in=list(filiais))
     return [_pendencia_da_transferencia(v) for v in pendentes.order_by("vendida_em", "id")]
 
 
@@ -670,13 +685,12 @@ def vendidas_entre(
     filiais: Iterable[int], inicio: Any, fim: Any, vendedor_id: int | None = None
 ) -> tuple[int, int]:
     """VEN-12: (número, soma dos preços finais) das vendas das filiais que viraram `vendida`
-    entre `inicio` (inclusive) e `fim` (exclusive) e continuam `vendida`. A venda da quitação
-    (VEN-11, R$ 0,00) fica fora, como no funil e na meta. Com `vendedor_id`, só as dele (USR-08,
-    o resumo das vendas da T-502)."""
+    entre `inicio` (inclusive) e `fim` (exclusive) e continuam `vendida`, das duas origens: a
+    venda da locação com intenção de compra conta no mês da retirada (VEN-29). Com
+    `vendedor_id`, só as dele (USR-08, o resumo das vendas da T-502)."""
     vendas = Venda.objects.filter(
         filial_id__in=list(filiais),
         status="vendida",
-        origem=OrigemVenda.BALCAO,
         vendida_em__gte=inicio,
         vendida_em__lt=fim,
     )
@@ -746,3 +760,34 @@ def contatos_da_vitrine(desde: datetime) -> int:
     as vendas criadas por ele (`contato_site_em`, T-483). O repetido e o toque no WhatsApp não
     criam venda e não contam (`VEN-28`)."""
     return Venda.objects.filter(contato_site_em__gte=desde).count()
+
+
+# --- Seção "Modalidade" da Nova venda (VEN-29, T-523) ---
+
+MODALIDADE_VENDA = {
+    "valor": "venda",
+    "rotulo": "Venda normal",
+    "ajuda": "Proposta, assinatura e pagamento da venda.",
+    "destino": None,
+}
+MODALIDADE_LOCACAO_COMPRA = {
+    "valor": "locacao_compra",
+    "rotulo": "Locação com intenção de compra",
+    "ajuda": "O cliente paga as parcelas e fica com o veículo ao quitar. Abre a Nova locação.",
+    # A tela acrescenta `&cliente=<id>` quando o cliente já foi escolhido (ponto T-523 · 5).
+    "destino": "/locacoes/nova?tipo=intencao_compra",
+}
+
+
+def modalidades() -> dict[str, Any]:
+    """`GET /api/vendas/modalidades/` (VEN-29): a seção "Modalidade" da Nova venda. Vem só com a
+    locação com intenção de compra ligada (LOC-18) e o módulo de locação no plano; sem ela, a
+    seção não aparece. A escolha não grava nada: "Locação com intenção de compra" leva à Nova
+    locação com o tipo já escolhido."""
+    mostrar = empresas_selectors.locacao_compra_ligada() and tem_recurso(Recurso.LOCACOES_VISTORIA)
+    return {
+        "mostrar": mostrar,
+        "titulo": "Modalidade",
+        "padrao": MODALIDADE_VENDA["valor"],
+        "opcoes": [MODALIDADE_VENDA, MODALIDADE_LOCACAO_COMPRA] if mostrar else [],
+    }

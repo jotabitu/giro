@@ -45,6 +45,7 @@ from .serializers import (
     DadosApagadosSerializer,
     EditarVendaSerializer,
     ListaDeVendasSerializer,
+    ModalidadesSerializer,
     PedirAprovacaoSerializer,
     PerderSerializer,
     RespostaSerializer,
@@ -169,6 +170,14 @@ class SimularView(ViewDeAcao):
         conta, limite = services.simular(dict(entrada.validated_data), request.user)
         dados = {**asdict(conta), "limite_desconto_pct": limite}
         return Response(SimulacaoSerializer(dados).data)
+
+
+class ModalidadesView(ViewDeAcao):
+    """VEN-29: a seção "Modalidade" da Nova venda (só leitura; nada é gravado na escolha)."""
+
+    @extend_schema(responses=ModalidadesSerializer, summary='Seção "Modalidade" da Nova venda')
+    def get(self, request: Request) -> Response:
+        return Response(ModalidadesSerializer(selectors.modalidades()).data)
 
 
 class VendaView(ViewDeVendas):

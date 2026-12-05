@@ -1,4 +1,4 @@
-// Vendas sem backend: a venda da quitação (VEN-11, docs/api/vendas.md). Só ./api-falsa.ts importa este arquivo.
+// Vendas sem backend: a venda da locação com intenção de compra, já quitada (VEN-29, docs/api/vendas.md). Só ./api-falsa.ts importa este arquivo.
 import { ErroApi } from "@/lib/api/tipos";
 import type { FiltroDeVendas, ListaDeVendas, Venda } from "@/lib/api/tipos-vendas";
 import { pausa, perfilAtualFalso } from "./falso";
@@ -7,9 +7,12 @@ export const VENDA_DA_QUITACAO: Venda = {
   id: 18,
   codigo: "VEN-0178",
   status: "vendida",
-  origem: "quitacao_locacao",
-  origem_rotulo: "Quitação de locação",
-  descricao: "Quitação da LOC-2901",
+  origem: "locacao_compra",
+  origem_rotulo: "Locação com compra",
+  tipo_contrato: "locacao_compra",
+  tipo_contrato_rotulo: "Locação com compra",
+  motivo_cancelamento: null,
+  descricao: "Locação com compra da LOC-2901",
   cliente: { id: 1206, nome: "Lucas Ferreira" },
   veiculo: { id: 640, placa: "RTA2C55", modelo: "Honda CG 160 Fan" },
   filial: { id: 1, nome: "Filial Centro" },
@@ -18,11 +21,11 @@ export const VENDA_DA_QUITACAO: Venda = {
   interessado: null,
   comprador_nome: "Lucas Ferreira",
   comprador_celular: "85988771203",
-  valor: 0,
-  preco_final_centavos: 0,
+  valor: 1590000,
+  preco_final_centavos: 1590000,
   forma: "",
-  forma_texto: "",
-  situacao_texto: "Quitação de locação",
+  forma_texto: "entrada + 104× semanais",
+  situacao_texto: "Vendida 07 out",
   motivo_perda: null,
   proposta_enviada_em: null,
   proposta_vence_em: null,

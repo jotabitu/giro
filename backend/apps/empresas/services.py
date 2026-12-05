@@ -50,6 +50,28 @@ def definir_exige_2fa_todos(valor: bool) -> ConfiguracaoEmpresa:
     return configuracao
 
 
+# --- Regras de negócio (LOC-18, T-523) ---
+
+
+def mudar_locacao_compra(ligada: bool) -> ConfiguracaoEmpresa:
+    """LOC-18: liga ou desliga a locação com intenção de compra na empresa. O perfil e o suporte
+    são conferidos na view. Desligar não mexe nas locações abertas, nos planos de compra nem no
+    modelo de contrato; só a Nova locação e a confirmação passam a recusar o tipo. A mesma
+    posição não grava evento; a mudança grava `empresa.mudar_locacao_compra` com o antes e o
+    depois (AUD-01)."""
+    with transaction.atomic():
+        criar_configuracao_padrao()
+        configuracao = ConfiguracaoEmpresa.objects.select_for_update().get(unica=1)
+        if configuracao.locacao_compra_ligada == ligada:
+            return configuracao
+        with auditar(
+            configuracao, "empresa.mudar_locacao_compra", Categoria.CONFIGURACOES, regra="LOC-18"
+        ):
+            configuracao.locacao_compra_ligada = ligada
+            configuracao.save(update_fields=["locacao_compra_ligada", "atualizado_em"])
+    return configuracao
+
+
 # --- Estoque à venda (VEI-19, T-486) ---
 
 LIMITE_DIAS_PARADO_MINIMO = 1

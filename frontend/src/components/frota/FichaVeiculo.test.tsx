@@ -345,8 +345,8 @@ describe("ficha do veículo vendido (VEN-11, LOC-16, T-420)", () => {
     id: 1,
     codigo: "VEN-0001",
     status: "vendida",
-    origem: "quitacao_locacao",
-    origem_rotulo: "Quitação de locação",
+    origem: "locacao_compra",
+    origem_rotulo: "Locação com compra",
     descricao: "Quitação da LOC-2876",
     cliente: { id: 9, nome: "Paula Tavares" },
     vendida_em: "2026-11-13T12:37:00Z",
@@ -358,7 +358,7 @@ describe("ficha do veículo vendido (VEN-11, LOC-16, T-420)", () => {
     const t = await comVendas({ itens: [venda] });
     expect(t).toContain("Venda");
     expect(t).toContain("VEN-0001");
-    expect(t).toContain("Quitação de locação");
+    expect(t).toContain("Locação com compra");
     expect(t).toContain("Transferência no Detran feita em 13/11/2026 · Rodrigo Pinheiro");
   });
 
