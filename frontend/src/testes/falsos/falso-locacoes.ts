@@ -14,6 +14,7 @@ import type {
   EntradaDaLocacao,
   ExtraDeLocacao,
   SimulacaoDaLocacao,
+  TiposDaNovaLocacao,
   FiltroLocacoes,
   FormaDevolucaoCancelamento,
   HistoricoDaLocacao,
@@ -764,6 +765,11 @@ async function semente(id: number, e: EntradaDaLocacao, status: StatusLocacao, a
 }
 
 export const locacoesFalso = {
+  async tipos(): Promise<TiposDaNovaLocacao> {
+    await pausa(100);
+    return { compra_ligada: true, tipos: [{ valor: "comum", rotulo: "Comum" }, { valor: "intencao_compra", rotulo: "Com intenção de compra" }] };
+  },
+
   async extras(): Promise<{ resultados: ExtraDeLocacao[] }> {
     await pausa(100);
     return { resultados: EXTRAS.filter((x) => x.ativo) };

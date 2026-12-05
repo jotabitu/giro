@@ -15,6 +15,7 @@ import { atualizarVendas, campoDoPct, comPorcento, dataDaProposta, FORMAS, linha
 import { ApagarDadosDoInteressado, type AvisoDosDados } from "./ApagarDados";
 import { AssinaturaDaVenda, DocumentosDaVenda, Painel, TransferenciaDaVenda } from "./AssinaturaDaVenda";
 import { TrocarVendedor } from "./TrocarVendedor";
+import { DetalheDaVendaDaLocacao } from "./VendaDaLocacao";
 import { AvisoDeAssumir, useAssumirVenda } from "./AssumirVenda";
 import { PerderVenda, RespostaDoCliente, SAI_DAS_ABERTAS } from "./DialogosDaVenda";
 
@@ -53,6 +54,32 @@ export function formularioDaVenda(v?: VendaDetalhe): Formulario {
     parcelas: forma === "entrada_parcelas" && c?.num_parcelas ? String(c.num_parcelas) : "",
   };
 }
+
+/**
+ * VEN-29: a seção "Modalidade" da Nova venda, como a API manda (some com a LOC-18 desligada). A opção com `destino` abre a
+ * Nova locação levando só o cliente; nada é gravado na escolha.
+ */
+function Modalidade({ clienteId }: { clienteId: number | null }) {
+  const router = useRouter();
+  const consulta = useQuery({ queryKey: ["vendas-modalidades"], queryFn: () => vendas.modalidades(), retry: false });
+  const m = consulta.data;
+  if (!m?.mostrar) return null;
+  return (
+    <Painel titulo={m.titulo}>
+      <Escolha
+        rotulo={m.titulo}
+        opcoes={m.opcoes.map((o) => ({ valor: o.valor, titulo: o.rotulo, apoio: o.ajuda }))}
+        valor={m.padrao}
+        aoMudar={(valor) => {
+          const destino = m.opcoes.find((o) => o.valor === valor)?.destino;
+          if (destino) router.push(destinoDaModalidade(destino, clienteId));
+        }}
+      />
+    </Painel>
+  );
+}
+
+export const destinoDaModalidade = (destino: string, clienteId: number | null) => (clienteId ? `${destino}${destino.includes("?") ? "&" : "?"}cliente=${clienteId}` : destino);
 
 /** O que se digitou, no formato da API. Nenhuma conta: entrada em centavos e desconto com 2 casas. */
 export function propostaDoFormulario(f: Formulario): PropostaDaVenda {
@@ -122,6 +149,8 @@ export function TelaDaVenda({ id, veiculoInicial }: { id?: number; veiculoInicia
         </p>
       );
     const v = venda.data;
+    // VEN-29: a venda da locação com compra segue a locação; não tem etapas nem ações.
+    if (v.tipo_contrato === "locacao_compra") return <DetalheDaVendaDaLocacao venda={v} />;
     return (
       <FormularioDaVenda
         key={`${v.id}-${v.status}-${v.ultimo_contato_em ?? ""}-${v.interessado?.celular ?? ""}`}
@@ -141,7 +170,6 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
   const nova = !venda;
   const assumir = useAssumirVenda();
   const editavel = nova || venda.acoes.editar;
-  const quitacao = venda?.origem === "locacao_compra";
 
   const [veiculo, setVeiculo] = useState<Veiculo | null>(null);
   const [comprador, setComprador] = useState<Cliente | null>(venda?.cliente ? { id: venda.cliente.id, nome: venda.cliente.nome } : null);
@@ -164,7 +192,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
 
   const veiculoId = venda?.veiculo.id ?? veiculo?.id;
   const proposta = useMemo(() => propostaDoFormulario(form), [form]);
-  const corpo = editavel && !quitacao && veiculoId ? JSON.stringify({ ...proposta, ...(venda ? { venda_id: venda.id } : { veiculo_id: veiculoId }) }) : null;
+  const corpo = editavel && veiculoId ? JSON.stringify({ ...proposta, ...(venda ? { venda_id: venda.id } : { veiculo_id: veiculoId }) }) : null;
   const corpoAtrasado = useAtraso(corpo);
   const simulacao = useQuery({
     queryKey: ["venda-simulacao", corpoAtrasado],
@@ -173,7 +201,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
     placeholderData: (a) => a,
     retry: false,
   });
-  const calculo = editavel && !quitacao ? (simulacao.data ?? venda?.calculo ?? null) : (venda?.calculo ?? null);
+  const calculo = editavel ? (simulacao.data ?? venda?.calculo ?? null) : (venda?.calculo ?? null);
   const precisaGerente = !!calculo?.precisa_aprovacao;
   const dicaDoDesconto = `Acima de ${pctTexto(calculo?.limite_desconto_pct ?? "5")} precisa do gerente`;
 
@@ -227,25 +255,16 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
             {venda && <StatusBadge tom={tomDaVenda(venda.status)}>{venda.situacao_texto}</StatusBadge>}
           </div>
         </div>
-        {!quitacao && <Passos atual={passoDaVenda(venda)} />}
+        <Passos atual={passoDaVenda(venda)} />
       </header>
 
-      {quitacao && venda && (
-        <Aviso tom="info">
-          {venda.descricao}.{" "}
-          {venda.locacao && (
-            <Link href={`/locacoes/${venda.locacao.id}`} className="underline">
-              Abrir locação
-            </Link>
-          )}
-        </Aviso>
-      )}
       {aprovacao?.texto && <Aviso tom={aprovacao.situacao === "recusado" ? "critico" : "info"}>{aprovacao.texto}</Aviso>}
       {avisoDosDados && <Aviso tom={avisoDosDados.tom}>{avisoDosDados.texto}</Aviso>}
       {venda?.status === "perdida" && venda.motivo_perda && <Aviso tom="info">Motivo da perda: {venda.motivo_perda}</Aviso>}
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-col gap-6 lg:flex-[999_1_560px]">
+          {nova && <Modalidade clienteId={semCadastro ? null : (comprador?.id ?? null)} />}
           <Painel titulo="Veículo e cliente">
             {nova ? (
               <Cartao
@@ -344,35 +363,33 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
             )}
           </Painel>
 
-          {!quitacao && (
-            <Painel titulo="Pagamento">
-              <Escolha rotulo="Forma de pagamento" opcoes={FORMAS} valor={form.forma} aoMudar={(f) => definir({ forma: f as FormaDaVenda })} desabilitado={!editavel} />
-              {erro("forma") && <p className="m-0 text-caption text-critical-ink">{erro("forma")}</p>}
-              <div className="grid gap-3 md:grid-cols-2">
-                <TextField cheio rotulo="Preço de tabela" value={calculo ? dinheiro(calculo.preco_tabela_centavos) : ""} readOnly disabled />
-                <TextField
-                  cheio
-                  rotulo="Desconto"
-                  inputMode="decimal"
-                  value={form.desconto}
-                  disabled={!editavel}
-                  onChange={(e) => definir({ desconto: e.target.value })}
-                  onFocus={() => definir({ desconto: form.desconto.replace("%", "") })}
-                  onBlur={() => definir({ desconto: comPorcento(form.desconto) })}
-                  dica={editavel ? dicaDoDesconto : undefined}
-                  // Acima do limite (a API diz em `precisa_aprovacao`), a dica fica crítica, como na referência.
-                  erro={erro("desconto_pct") ?? (editavel && precisaGerente ? dicaDoDesconto : undefined)}
-                />
-                {form.forma === "entrada_parcelas" && (
-                  <>
-                    <CampoDeDinheiro prefixo cheio rotulo="Entrada" placeholder="R$ 0,00" value={form.entrada} disabled={!editavel} onChange={(e) => definir({ entrada: e.target.value })} erro={erro("entrada_centavos")} />
-                    <TextField cheio rotulo="Parcelas" inputMode="numeric" value={form.parcelas} disabled={!editavel} onChange={(e) => definir({ parcelas: soDigitos(e.target.value).slice(0, 2) })} dica="De 2 a 24" erro={erro("num_parcelas")} />
-                  </>
-                )}
-              </div>
-            </Painel>
-          )}
-          {venda && !quitacao && (
+          <Painel titulo="Pagamento">
+            <Escolha rotulo="Forma de pagamento" opcoes={FORMAS} valor={form.forma} aoMudar={(f) => definir({ forma: f as FormaDaVenda })} desabilitado={!editavel} />
+            {erro("forma") && <p className="m-0 text-caption text-critical-ink">{erro("forma")}</p>}
+            <div className="grid gap-3 md:grid-cols-2">
+              <TextField cheio rotulo="Preço de tabela" value={calculo ? dinheiro(calculo.preco_tabela_centavos) : ""} readOnly disabled />
+              <TextField
+                cheio
+                rotulo="Desconto"
+                inputMode="decimal"
+                value={form.desconto}
+                disabled={!editavel}
+                onChange={(e) => definir({ desconto: e.target.value })}
+                onFocus={() => definir({ desconto: form.desconto.replace("%", "") })}
+                onBlur={() => definir({ desconto: comPorcento(form.desconto) })}
+                dica={editavel ? dicaDoDesconto : undefined}
+                // Acima do limite (a API diz em `precisa_aprovacao`), a dica fica crítica, como na referência.
+                erro={erro("desconto_pct") ?? (editavel && precisaGerente ? dicaDoDesconto : undefined)}
+              />
+              {form.forma === "entrada_parcelas" && (
+                <>
+                  <CampoDeDinheiro prefixo cheio rotulo="Entrada" placeholder="R$ 0,00" value={form.entrada} disabled={!editavel} onChange={(e) => definir({ entrada: e.target.value })} erro={erro("entrada_centavos")} />
+                  <TextField cheio rotulo="Parcelas" inputMode="numeric" value={form.parcelas} disabled={!editavel} onChange={(e) => definir({ parcelas: soDigitos(e.target.value).slice(0, 2) })} dica="De 2 a 24" erro={erro("num_parcelas")} />
+                </>
+              )}
+            </div>
+          </Painel>
+          {venda && (
             <>
               <DocumentosDaVenda venda={venda} />
               <AssinaturaDaVenda venda={venda} />
@@ -383,7 +400,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
 
         <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-6 lg:flex-[1_1_340px]">
           <Painel titulo="Resumo">
-            {calculo ? <Valores linhas={linhasDoResumo(calculo)} /> : <p className="m-0 text-body text-ink-muted">{quitacao ? "Venda de R$ 0,00 da quitação da locação." : "Escolha o veículo para ver o preço."}</p>}
+            {calculo ? <Valores linhas={linhasDoResumo(calculo)} /> : <p className="m-0 text-body text-ink-muted">Escolha o veículo para ver o preço.</p>}
             {venda && (enviadaEm || venceEm) && (
               <Valores
                 linhas={[
@@ -409,7 +426,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
             />
             {/* VEN-19: o vendedor não marca como perdida a venda com a entrada paga; a API manda o porquê. */}
             {venda && !venda.acoes.perder && venda.perder_texto && venda.perder_texto !== SAI_DAS_ABERTAS && <p className="m-0 text-caption text-ink-muted">{venda.perder_texto}</p>}
-            {!quitacao && passoDaVenda(venda) < 2 && venda?.status !== "perdida" && <p className="m-0 text-caption text-ink-muted">{NOTA_DA_CONCLUSAO}</p>}
+            {passoDaVenda(venda) < 2 && venda?.status !== "perdida" && <p className="m-0 text-caption text-ink-muted">{NOTA_DA_CONCLUSAO}</p>}
           </Painel>
         </aside>
       </div>

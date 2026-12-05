@@ -64,3 +64,6 @@ export type FaixaDaVitrine = S["Faixa"];
 export type ConfiguracaoDaVitrine = S["ConfiguracaoVitrine"];
 export type EdicaoDaVitrine = S["PatchedConfigurarVitrine"];
 export type SelecaoDaVitrine = S["SelecaoCriada"];
+
+/** VEN-29: a seção "Modalidade" da Nova venda. */
+export type ModalidadesDaVenda = S["Modalidades"];

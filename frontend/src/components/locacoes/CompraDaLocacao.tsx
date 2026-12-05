@@ -56,6 +56,23 @@ export function AndamentoDaCompra({ l }: { l: LocacaoCompleta }) {
   );
 }
 
+/** VEN-29: a linha "Venda" da ficha, desde a retirada. */
+function LinhaDaVenda({ venda }: { venda: NonNullable<NonNullable<LocacaoCompleta["compra"]>["venda"]> }) {
+  return (
+    <p className="m-0 flex flex-wrap items-center justify-between gap-2 text-body">
+      <span className="text-ink-muted">Venda</span>
+      <span className="flex flex-wrap items-center gap-2">
+        <Link href={`/vendas/${venda.id}`} className="font-medium text-ink">
+          Venda <span className="wl-mono">{venda.codigo}</span>
+        </Link>
+        <StatusBadge tom="info" compacto>
+          Locação com compra
+        </StatusBadge>
+      </span>
+    </p>
+  );
+}
+
 /** "Transferência no Detran" da locação quitada (VEN-11): pendente com a data e "Transferência feita", ou feita. */
 export function TransferenciaDaCompra({ l, aoConcluir }: { l: LocacaoCompleta; aoConcluir: (m: string) => void }) {
   const cliente = useQueryClient();
@@ -70,6 +87,13 @@ export function TransferenciaDaCompra({ l, aoConcluir }: { l: LocacaoCompleta; a
     },
   });
   if (!l.compra || !venda) return null;
+  // Antes da quitação a venda já existe (VEN-29), mas não há transferência a fazer.
+  if (!l.compra.quitada_em)
+    return (
+      <section className="wl-panel" aria-label="Venda">
+        <LinhaDaVenda venda={venda} />
+      </section>
+    );
   const t = venda.transferencia;
   return (
     <Panel
@@ -111,13 +135,9 @@ export function TransferenciaDaCompra({ l, aoConcluir }: { l: LocacaoCompleta; a
           {t.registrada_por ? ` · ${t.registrada_por.nome}` : ""}
         </p>
       )}
-      <p className="m-0 mt-3 text-caption text-ink-muted">
-        Venda{" "}
-        <Link href="/vendas" className="wl-mono text-ink">
-          {venda.codigo}
-        </Link>{" "}
-        · Quitação de locação
-      </p>
+      <div className="mt-4">
+        <LinhaDaVenda venda={venda} />
+      </div>
     </Panel>
   );
 }

@@ -113,7 +113,7 @@ describe("T-420 ficha da locação com intenção de compra, gerente", () => {
       expect(t).toContain("Fazer a transferência no Detran: RTA-2C55 para Lucas Ferreira. LOC-2901 quitada em 10/10/2028.");
       expect(t).toContain("Transferência feita");
       expect(t).toContain("VEN-0178");
-      expect(t).toContain("Quitação de locação");
+      expect(t).toContain("Locação com compra");
       expect(t).not.toContain("Encerrar por atraso");
     }
   });
@@ -197,6 +197,7 @@ describe("T-420 nova locação com intenção de compra", () => {
     vi.setSystemTime(AGORA);
     const corpo = corpoDaLocacao({ ...valoresIniciais(1206, 504, AGORA), tipo: "intencao_compra" })!;
     const cache = new QueryClient();
+    cache.setQueryData(["locacao-tipos"], await locacoes.tipos());
     cache.setQueryData(["cliente", 1206], await clientes.obter(1206));
     cache.setQueryData(["veiculo", 504], await veiculos.obter(504));
     cache.setQueryData(["extras"], await locacoes.extras());
@@ -260,5 +261,26 @@ describe("T-420 vendas: a venda da quitação", () => {
   it("test_ven_11_vistoriador_nao_ve_vendas", async () => {
     await entrarComo("joao@motorapida.com.br");
     expect((await falha(vendas.listar())).status).toBe(403);
+  });
+});
+
+describe("T-523 ficha: a venda existe desde a retirada", () => {
+  beforeAll(() => entrarComo("rodrigo@motorapida.com.br"));
+
+  it("test_ven_29_antes_da_quitacao_mostra_a_venda_sem_a_transferencia", async () => {
+    const l = await locacoes.obter(2870);
+    const venda = { id: 164, codigo: "VEN-0164", transferencia: { feita_em: null, registrada_por: null, pendente: false }, acoes: { registrar_transferencia: false } };
+    const cache = new QueryClient();
+    cache.setQueryData(["locacao", 2870], { ...l, compra: { ...l.compra!, venda } });
+    cache.setQueryData(["locacao", 2870, "historico"], await locacoes.historico(2870));
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={cache}>
+        <DetalheDaLocacao id={2870} />
+      </QueryClientProvider>,
+    );
+    expect(texto(html)).toContain("VEN-0164");
+    expect(texto(html)).toContain("Locação com compra");
+    expect(texto(html)).not.toContain("Transferência no Detran");
+    expect(html).toContain('href="/vendas/164"');
   });
 });

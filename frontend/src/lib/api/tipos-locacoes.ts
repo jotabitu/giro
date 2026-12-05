@@ -81,3 +81,6 @@ export type EntradaDaLocacao = Omit<S["LocacaoEntrada"], "periodicidade" | "form
 
 /** Copiar link do contrato (T-411): o link só vem nesta resposta. */
 export type LinkDoContrato = S["LinkDoContrato"];
+
+/** LOC-18: os tipos que a Nova locação oferece. */
+export type TiposDaNovaLocacao = S["TiposDaNovaLocacao"];

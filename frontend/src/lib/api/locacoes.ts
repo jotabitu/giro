@@ -14,6 +14,7 @@ import type {
   SimulacaoDaLocacao,
   SimulacaoDaRenovacao,
   SimulacaoDoCancelamento,
+  TiposDaNovaLocacao,
   TrocaCancelada,
   TrocaPedida,
 } from "./tipos-locacoes";
@@ -23,6 +24,11 @@ type CorpoDeRenovacao = { periodos?: number | null; fim_previsto?: string | null
 export const locacoesApi = {
   extras(): Promise<{ resultados: ExtraDeLocacao[] }> {
     return http.get("/api/extras/", { ativo: true });
+  },
+
+  /** LOC-18: os tipos que a Nova locação oferece. Só quem cria locação. */
+  tipos(): Promise<TiposDaNovaLocacao> {
+    return http.get("/api/locacoes/tipos/");
   },
 
   simular(e: EntradaDaLocacao): Promise<SimulacaoDaLocacao> {

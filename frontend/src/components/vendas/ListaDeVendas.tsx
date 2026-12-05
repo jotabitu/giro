@@ -62,10 +62,31 @@ function Abrir({ v, rotulo, quieto }: { v: Venda; rotulo: string; quieto?: boole
 }
 
 // `comprador_nome`: o cliente, ou o interessado sem cadastro (VEN-14); a API escolhe.
+/** VEN-29: a venda da locação com compra (um registro só, que segue a locação). */
+const daLocacao = (v: Venda) => v.tipo_contrato === "locacao_compra";
+
+/** A etiqueta do tipo de contrato, com o texto da API; outra coisa que a origem (balcão ou site). */
+function TipoDeContrato({ v }: { v: Venda }) {
+  return (
+    <StatusBadge tom={daLocacao(v) ? "info" : "neutro"} compacto>
+      {v.tipo_contrato_rotulo}
+    </StatusBadge>
+  );
+}
+
 // VEN-28: a venda do site mostra a origem e, quando difere do cadastro, o nome digitado (textos prontos da API).
 const celulaCliente = (v: Venda) => (
   <CelulaDupla
-    principal={v.comprador_nome}
+    // VEN-29: na venda da locação com compra, o detalhe abre pelo nome.
+    principal={
+      daLocacao(v) ? (
+        <Link href={`/vendas/${v.id}`} className="text-ink">
+          {v.comprador_nome}
+        </Link>
+      ) : (
+        v.comprador_nome
+      )
+    }
     secundaria={
       <>
         <span className="wl-mono">{codigoEVendedor(v)}</span>
@@ -77,13 +98,17 @@ const celulaCliente = (v: Venda) => (
 );
 
 type Assumir = ReturnType<typeof useAssumirVenda>;
-const celulaVeiculo = (v: Venda) => <CelulaDupla principal={<span className="font-normal">{v.veiculo.modelo}</span>} secundaria={placa(v.veiculo.placa)} />;
-const celulaValor = (v: Venda) => <CelulaDupla principal={<span className="font-semibold">{dinheiro(v.preco_final_centavos)}</span>} secundaria={v.forma_texto || (v.locacao ? v.origem_rotulo : null)} />;
+const celulaVeiculo = (v: Venda) => (
+  <div className="flex flex-col items-start gap-1.5">
+    <CelulaDupla principal={<span className="font-normal">{v.veiculo.modelo}</span>} secundaria={placa(v.veiculo.placa)} />
+    <TipoDeContrato v={v} />
+  </div>
+);
+const celulaValor = (v: Venda) => <CelulaDupla principal={<span className="font-semibold">{dinheiro(v.preco_final_centavos)}</span>} secundaria={v.forma_texto || null} />;
 
 const COLUNAS_PENDENTES: ColunaTabela<Venda>[] = [
   { chave: "cliente", titulo: "Cliente", celula: celulaCliente },
   { chave: "veiculo", titulo: "Veículo", celula: celulaVeiculo },
-  { chave: "origem", titulo: "Origem", celula: (v) => v.origem_rotulo },
   {
     chave: "situacao",
     titulo: "Situação",
@@ -126,8 +151,16 @@ const COLUNAS_VENDIDAS: ColunaTabela<Venda>[] = [
     // VEN-15: a venda de balcão concluída tem o contrato assinado ("Recibo" virou "Contrato").
     celula: (v) => (
       <span className="flex items-center justify-end gap-1">
-        {v.origem === "balcao" && <BotaoDoContrato vendaId={v.id} />}
-        <Abrir v={v} rotulo="Ver venda" quieto />
+        {daLocacao(v) && v.locacao ? (
+          <Link href={`/locacoes/${v.locacao.id}`} className="wl-btn wl-btn--sm wl-btn--quiet whitespace-nowrap no-underline">
+            Ver locação
+          </Link>
+        ) : (
+          <>
+            {v.origem === "balcao" && <BotaoDoContrato vendaId={v.id} />}
+            <Abrir v={v} rotulo="Ver venda" quieto />
+          </>
+        )}
       </span>
     ),
   },
@@ -135,7 +168,8 @@ const COLUNAS_VENDIDAS: ColunaTabela<Venda>[] = [
 
 /** `transferencia`: no bloco das pendentes, o selo é o da transferência; nas outras listas, a situação da venda. */
 function CartaoDaVenda({ v, agora, comissao, transferencia, assumir }: { v: Venda; agora: Date; comissao?: boolean; transferencia?: boolean; assumir?: Assumir }) {
-  const href = v.locacao ? `/locacoes/${v.locacao.id}` : `/vendas/${v.id}`;
+  // No bloco das pendentes, a venda da locação abre a ficha, onde se registra a transferência; fora dele, o detalhe.
+  const href = transferencia && v.locacao ? `/locacoes/${v.locacao.id}` : `/vendas/${v.id}`;
   return (
     <div className="flex flex-col gap-2">
     <Link href={href} className="flex flex-col gap-2 rounded-lg bg-surface-sunken p-4 text-ink no-underline">
@@ -144,12 +178,12 @@ function CartaoDaVenda({ v, agora, comissao, transferencia, assumir }: { v: Vend
           <div>
             <div className="text-body font-medium">{v.comprador_nome}</div>
             <div className="text-caption text-ink-muted">
-              {v.veiculo.modelo} · <span className="wl-mono">{v.locacao ? `${v.codigo} · ${v.origem_rotulo}` : v.codigo}</span>
+              {v.veiculo.modelo} · <span className="wl-mono">{v.locacao ? `${v.codigo} · ${v.locacao.codigo}` : v.codigo}</span>
             </div>
             {v.nome_no_site && <div className="text-caption text-ink-muted">Nome no site: {v.nome_no_site}</div>}
             {v.origem_site && <div className="text-caption text-ink-muted">Site · {v.origem_site.texto}</div>}
           </div>
-          <div>
+          <div className="flex flex-wrap gap-1.5">
             {transferencia && v.transferencia.pendente ? (
               <StatusBadge tom="alerta" compacto>
                 {situacaoDaTransferencia(v)}
@@ -157,11 +191,12 @@ function CartaoDaVenda({ v, agora, comissao, transferencia, assumir }: { v: Vend
             ) : (
               <Situacao v={v} />
             )}
+            <TipoDeContrato v={v} />
           </div>
         </div>
         <div className="shrink-0 text-right">
           <div className="text-body font-semibold">{dinheiroSemZeros(v.preco_final_centavos)}</div>
-          <div className="text-caption text-ink-muted">{comissao ? (v.comissao_centavos == null ? "" : `comissão ${dinheiro(v.comissao_centavos)}`) : ultimoContato(v.ultimo_contato_em, agora)}</div>
+          <div className="text-caption text-ink-muted">{comissao ? (v.comissao_centavos == null ? "" : `comissão ${dinheiro(v.comissao_centavos)}`) : transferencia ? "" : ultimoContato(v.ultimo_contato_em, agora)}</div>
         </div>
       </div>
     </Link>
