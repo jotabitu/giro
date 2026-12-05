@@ -21,7 +21,7 @@ from apps.empresas import services as empresas_services
 from apps.financeiro.models import Comissao, ContaReceber
 from apps.locacoes import services as locacoes_services
 from apps.locacoes.models import Locacao
-from apps.veiculos.models import Veiculo
+from apps.veiculos.models import PlanoVeiculo, Veiculo
 from apps.vendas import resumo, selectors, services
 from apps.vendas.models import Venda
 from comum import relogio
@@ -463,3 +463,79 @@ def ativa_e_rascunho(compra: Cenario, plano: dict[str, Any]) -> tuple[Locacao, i
     criado = compra.moto.api("Bruna").post(LISTA, corpo, format="json")
     assert criado.status_code == 201, criado.json()
     return ativa, int(criado.json()["id"])
+
+
+# --- A lista da Nova locação pelo tipo: `?para_locacao=` (CA-523-01 e 12) ---
+
+FROTA = "/api/veiculos/"
+
+
+@pytest.fixture
+def so_compra(compra: Cenario, plano: dict[str, Any]) -> Veiculo:
+    """Outra moto `disponivel` só com o plano de compra, o da TBC-5H21 do caso de teste (semanal,
+    104 parcelas de R$ 191,01), com os planos de aluguel desligados."""
+    outro = compra.veiculo(compra.frota.grupos[compra.sak.pk], exceto=("SAK1D39",))
+    _criar_plano(compra, outro, periodicidade="semanal", parcelas=104, valor_parcela_centavos=19101)
+    PlanoVeiculo.objects.filter(veiculo=outro).update(ligado=False)
+    outro.refresh_from_db()
+    assert outro.status == "disponivel"
+    return outro
+
+
+def _so_aluguel(compra: Cenario) -> Veiculo:
+    """Uma moto `disponivel` com plano de aluguel e sem o de compra."""
+    veiculo = (
+        Veiculo.objects.filter(status="disponivel", planos__ligado=True, planos__ativo=True)
+        .exclude(plano_compra__ligado=True)
+        .order_by("placa")
+        .first()
+    )
+    assert veiculo is not None
+    return veiculo
+
+
+def _aparece(compra: Cenario, veiculo: Veiculo, para_locacao: str | None) -> bool:
+    filtros = {"status": "disponivel", "busca": veiculo.placa}
+    if para_locacao:
+        filtros["para_locacao"] = para_locacao
+    resposta = compra.moto.api("Bruna").get(FROTA, filtros)
+    assert resposta.status_code == 200, resposta.json()
+    return veiculo.pk in {v["id"] for v in resposta.json()["resultados"]}
+
+
+def test_loc_16_nova_locacao_com_compra_lista_so_os_com_plano_de_compra(
+    compra: Cenario, so_compra: Veiculo
+) -> None:
+    """CA-523-01: com o tipo "Com intenção de compra", a lista da Nova locação traz só os
+    disponíveis com o plano de compra ligado. Na comum, o que só tem o plano de compra não
+    aparece (VEI-15); o com aluguel aparece."""
+    aluguel = _so_aluguel(compra)
+    assert _aparece(compra, so_compra, "intencao_compra")
+    assert _aparece(compra, compra.sak, "intencao_compra")
+    assert not _aparece(compra, aluguel, "intencao_compra")
+    assert not _aparece(compra, so_compra, "comum")
+    assert _aparece(compra, compra.sak, "comum")
+    assert _aparece(compra, aluguel, "comum")
+    # Sem o filtro (a Frota), todos aparecem.
+    assert _aparece(compra, so_compra, None)
+
+
+def test_loc_18_desligada_tira_da_nova_locacao_o_veiculo_so_com_compra(
+    compra: Cenario, so_compra: Veiculo
+) -> None:
+    """CA-523-12 e 13: desligada, a lista da compra vem vazia e a moto só com o plano de compra
+    não aparece na Nova locação, mas continua `disponivel` na Frota, com o plano guardado. Ligar
+    de novo volta tudo."""
+    empresas_services.mudar_locacao_compra(False)
+    assert not _aparece(compra, so_compra, "intencao_compra")
+    assert not _aparece(compra, compra.sak, "intencao_compra")
+    assert not _aparece(compra, so_compra, "comum")
+    assert _aparece(compra, compra.sak, "comum")
+    so_compra.refresh_from_db()
+    assert so_compra.status == "disponivel"
+    assert so_compra.plano_compra.ligado is True
+    assert _aparece(compra, so_compra, None)
+
+    empresas_services.mudar_locacao_compra(True)
+    assert _aparece(compra, so_compra, "intencao_compra")
+    assert _aparece(compra, compra.sak, "intencao_compra")
