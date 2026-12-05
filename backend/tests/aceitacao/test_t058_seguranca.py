@@ -71,6 +71,24 @@ def test_plt_08_admin_entra_com_codigo_certo_e_audita(dono_do_admin):
     assert (evento.ip, evento.aparelho) == ("10.0.0.5", "pytest")
 
 
+def test_plt_08_admin_senha_certa_sem_codigo_nao_entra(dono_do_admin):
+    """O código vem na mesma tela da senha em qualquer versão do django-otp (a 1.7.6 só o mostra
+    depois que a senha confere; o Giro usa o template de `templates/admin/`). Sem o código, a
+    senha certa não entra, a sessão fica sem usuário e a página traz o campo do código, sem dizer
+    que a senha estava certa (P-03)."""
+    dono, dispositivo = dono_do_admin
+    navegador, resposta = _admin_login(dono.email, SENHA, "")
+    assert resposta.status_code == 200
+    pagina = resposta.content.decode()
+    assert 'name="otp_token"' in pagina
+    assert "E-mail, senha ou código incorretos" in pagina
+    assert "_auth_user_id" not in navegador.session
+    assert not EventoAuditoria.objects.filter(acao="usuario.entrar", objeto_id=dono.pk).exists()
+
+    _, entrou = _admin_login(dono.email, SENHA, codigo_atual(dispositivo))
+    assert (entrou.status_code, entrou["Location"]) == (302, "/admin/")
+
+
 def test_plt_08_admin_bloqueia_depois_de_3_codigos_errados(dono_do_admin, relogio):
     dono, _ = dono_do_admin
     relogio.em("2026-10-07 10:00")

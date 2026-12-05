@@ -19,6 +19,9 @@ from comum.ambiente import AmbienteView
 
 admin.site.__class__ = OTPAdminSite
 admin.site.login_form = LoginDoAdmin
+# O código na mesma tela da senha em qualquer versão do django-otp (a 1.7.6 só o mostra depois
+# que a senha confere, o que o LoginDoAdmin não revela, P-03).
+admin.site.login_template = "admin/login_com_2_etapas.html"
 
 urlpatterns: list[URLPattern | URLResolver] = [
     path("admin/", admin.site.urls),
