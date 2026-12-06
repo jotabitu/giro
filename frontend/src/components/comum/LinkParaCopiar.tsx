@@ -55,7 +55,7 @@ export function LinkCopiado({ resultado, copiado, aviso, aoFechar }: { resultado
           }
         }}
         readOnly
-        rows={3}
+        rows={Math.max(3, Math.ceil(resultado.link.length / 24))}
         aria-label="Link gerado"
         value={resultado.link}
         onFocus={(e) => e.currentTarget.select()}
