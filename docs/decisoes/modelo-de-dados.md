@@ -100,6 +100,8 @@ Apoio em `comum` (os dois schemas): `Sequencia` (contadores dos códigos, ADR 00
 | `aviso_apagamento_enviado_em` | momento, nulo | aviso de 7 dias antes, uma vez só (`AUD-08`, T-194) |
 | `apagada_em` | momento, nulo | fim do apagamento (ADR 0025); a linha fica só com o CNPJ, plano, datas, cidade e UF (`AUD-08`, opção B, T-236; `docs/api/cancelamento.md`) |
 | `suporte_bloqueado` | bool | administrador bloqueou o suporte (`PLT-07`) |
+| `suspensao_motivo` | enum `atraso`, `teste_vencido`, `inadimplencia`, `uso_indevido`; vazio fora da `suspensa` | por que está `suspensa` (`PLT-17`, T-525 leva 2); com `uso_indevido`, pagar não reativa (`docs/api/plataforma.md`) |
+| `suspensa_em` | momento, nulo | quando virou `suspensa` (T-525 leva 2) |
 | `etapa_implantacao` | enum `conta`, `marca`, `filial`, `precos`, `dados`, `primeira_locacao`, `concluida` | funil `IMP-05` |
 | `etapa_implantacao_desde` | momento | "precisam de ajuda" com 3 dias |
 
@@ -108,6 +110,7 @@ Apoio em `comum` (os dois schemas): `Sequencia` (contadores dos códigos, ADR 00
 - `CAMPOS_AUDITORIA` com `omitir_no_public`: razão social, nome de exibição, endereço, e-mail de cobrança e contato do responsável vão como `{"alterado": true}` na auditoria do `public` e com o valor no schema da empresa (`AUD-08`, T-236, `docs/api/auditoria.md`). A chave `omitir_no_public` existe em `comum.classificacao` desde a T-185, que também tirou o endereço do `omitir` (antes ele não ia a nenhum dos dois schemas).
 - O tenant `public` também é uma linha de `Empresa` (exigência do django-tenants); o `id` entra na claim `empresa_id` dos tokens (ADR 0013).
 - Apoio: `UsoEmpresa` (1:1 com `Empresa`): `veiculos`, `filiais`, `usuarios` (int), `locacoes_total` (int), `ultimo_acesso_em` (momento, nulo), `passos_implantacao` (json `{passo: data}`), `aviso_90_enviado` (json `{item: mes}`). Resumo no `public` para a lista da plataforma e para `PLT-03`, mantido por `plataforma.services.atualizar_uso` e corrigido por tarefa noturna (contrato da plataforma).
+- Apoio: `FotoMensalPlataforma` (ADR 0046, item 4; T-525 leva 1): `mes` (data, dia 1, única), `empresas_pagantes` (int), `receita_recorrente_centavos` (int), `tirada_em` (momento). Uma linha por mês, criada pela tarefa diária `plataforma.fotografar_mes` e nunca reescrita; base da taxa de cancelamento da `PLT-10`.
 - Apoio: `Dominio(DomainMixin)`: `domain` único (`motorapida.girolocadoras.com.br`), `tenant` FK, `is_primary`. O tenant `public` tem `admin.girolocadoras.com.br` e `girolocadoras.com.br`.
 
 ### 3. Fatura da assinatura · `plataforma.FaturaAssinatura` · código `FAT` · máquina
