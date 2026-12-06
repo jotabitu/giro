@@ -7205,6 +7205,12 @@ paths:
           - minhas
           - vendidas
       - in: query
+        name: busca
+        schema:
+          type: string
+        description: 'T-503: nome do cliente ou do interessado, marca e modelo, placa
+          (com ou sem hífen) ou número da venda'
+      - in: query
         name: cliente
         schema:
           type: integer
@@ -13156,8 +13162,12 @@ components:
           type: integer
         aguardando_aprovacao:
           type: integer
+        aguardando_texto:
+          type: string
+          description: 'VEN-02: "desconto acima de 5%"'
       required:
       - aguardando_aprovacao
+      - aguardando_texto
       - quantidade
       - soma_centavos
     Email:
@@ -25427,6 +25437,10 @@ components:
         ticket_centavos:
           type: integer
           nullable: true
+        comissao_centavos:
+          type: integer
+          description: 'FIN-09: comissão não estornada das vendidas do mês; o vendedor,
+            só a dele'
         vazio:
           type: string
           nullable: true
@@ -25434,6 +25448,7 @@ components:
         mes_anterior:
           $ref: '#/components/schemas/VendidasDoMes'
       required:
+      - comissao_centavos
       - mes_anterior
       - quantidade
       - soma_centavos

@@ -135,6 +135,9 @@ class VendidasDoMesSerializer(serializers.Serializer[Any]):
 
 
 class VendidoSerializer(VendidasDoMesSerializer):
+    comissao_centavos = serializers.IntegerField(
+        help_text="FIN-09: comissão não estornada das vendidas do mês; o vendedor, só a dele"
+    )
     vazio = serializers.CharField(allow_null=True, help_text='"Sem vendas em outubro."')
     mes_anterior = VendidasDoMesSerializer()
 
@@ -143,6 +146,7 @@ class EmNegociacaoSerializer(serializers.Serializer[Any]):
     quantidade = serializers.IntegerField()
     soma_centavos = serializers.IntegerField()
     aguardando_aprovacao = serializers.IntegerField()
+    aguardando_texto = serializers.CharField(help_text='VEN-02: "desconto acima de 5%"')
 
 
 class MetaDoResumoSerializer(serializers.Serializer[Any]):
