@@ -14,6 +14,10 @@ export type CalculoDaVenda = S["CalculoDaVenda"];
 export type AprovacaoDaVenda = S["AprovacaoDaVenda"];
 export type SimulacaoDaVenda = S["SimulacaoDaVenda"];
 export type InteressadoDaVenda = S["InteressadoDaVenda"];
+/** Os números da tela Vendas e as metas por vendedor (T-503, fase 1c; VEN-08, VEN-09, VEN-12). */
+export type ResumoDeVendas = S["ResumoDeVendas"];
+export type QuadroDeMetas = S["QuadroDeMetas"];
+export type DefinirMetas = S["DefinirMetas"];
 export type VendaEnviada = S["VendaEnviada"];
 export type DadosApagados = S["DadosApagados"];
 export type JanelaApagarDados = S["JanelaApagarDados"];

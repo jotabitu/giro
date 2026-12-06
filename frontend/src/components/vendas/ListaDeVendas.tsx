@@ -3,8 +3,8 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { CelulaDupla, DataTable, Icone, SegmentedControl, StatusBadge, type ColunaTabela } from "@/design-system";
+import { useState, type ReactNode } from "react";
+import { Button, CelulaDupla, DataTable, Icone, SegmentedControl, StatusBadge, type ColunaTabela } from "@/design-system";
 import { Paginacao, usePaginaLocal } from "@/components/lista/Paginacao";
 import { vendas, type FiltroDeVendas, type ListaDeVendas as ListaDeVendasDaApi, type Venda } from "@/lib/api";
 import { useAgora, useAmbiente } from "@/lib/ambiente";
@@ -16,13 +16,15 @@ import { dataCompleta, dinheiro, dinheiroSemZeros, placa } from "@/lib/formatos"
 import { useSessao } from "@/lib/sessao";
 import { BotaoDoContrato } from "./AssinaturaDaVenda";
 import { AvisoDeAssumir, BotaoAssumir, useAssumirVenda } from "./AssumirVenda";
+import { MetasDeVendas } from "./MetasDeVendas";
+import { NumerosDeVendas } from "./NumerosDeVendas";
 import { codigoEVendedor, comMaiuscula, mesDoDia, mesPorExtenso, tomDaVenda, ultimoContato } from "@/lib/vendas";
 
 // Referência: docs/telas/html/Vendas-Desktop.dc.html e Vendas-Mobile.dc.html (T-503, VEN-08 a VEN-19; T-420, VEN-11).
 // Fases 1a e 1b da T-502: propostas abertas (com as abas), transferências pendentes (quitação e balcão) e vendidas do mês,
-// com o contrato da venda de balcão. Forma e situação vêm prontas
-// (`forma_texto`, `situacao_texto`). Os números do topo (vendido, em negociação, aguardando, funil, conversão e meta),
-// "Definir metas" e o total das vendidas vêm do resumo da 1c (`GET /api/vendas/resumo/`) e entram quando ele existir.
+// com o contrato da venda de balcão. Forma e situação vêm prontas (`forma_texto`, `situacao_texto`).
+// Fase 1c: os números do topo, o funil, a meta e o total das vendidas vêm de `GET /api/vendas/resumo/`; a tela não
+// soma nem calcula nada.
 
 type Aba = "todas" | "minhas" | "aguardando" | "perdidas";
 
@@ -219,7 +221,7 @@ function CartaoDaVenda({ v, agora, comissao, transferencia, assumir }: { v: Vend
   );
 }
 
-function Lista({ titulo, rotulo, colunas, consulta, vazio, agora, comissao, paginacao, cabeca, assumir }: { assumir?: Assumir; titulo: string; rotulo: string; colunas: ColunaTabela<Venda>[]; consulta: UseQueryResult<ListaDeVendasDaApi>; vazio: string; agora: Date; comissao?: boolean; paginacao?: { pagina: number; aoIr: AoIrPagina }; cabeca?: ReactNode }) {
+function Lista({ titulo, rotulo, colunas, consulta, vazio, agora, comissao, paginacao, cabeca, resumo, assumir }: { assumir?: Assumir; titulo: string; rotulo: string; colunas: ColunaTabela<Venda>[]; consulta: UseQueryResult<ListaDeVendasDaApi>; vazio: string; agora: Date; comissao?: boolean; paginacao?: { pagina: number; aoIr: AoIrPagina }; cabeca?: ReactNode; resumo?: string }) {
   const d = consulta.data;
   // O número só aparece com a lista inteira na tela (sem próxima página): é a contagem do que está listado, não um total calculado.
   const n = d && !d.proximo && !d.anterior ? d.resultados.length : null;
@@ -231,6 +233,7 @@ function Lista({ titulo, rotulo, colunas, consulta, vazio, agora, comissao, pagi
           {n !== null && n > 0 ? ` · ${n}` : ""}
         </h2>
         {cabeca}
+        {resumo && <span className="text-caption text-ink-muted">{resumo}</span>}
       </div>
       {consulta.isPending && (
         <p className="text-body text-ink-muted" aria-busy="true">
@@ -278,7 +281,12 @@ export function ListaDeVendas() {
   const pendentes = useQuery({ queryKey: ["vendas", "pendentes"], queryFn: () => vendas.listar({ transferencia_pendente: true }) });
   const abertas = useQuery({ queryKey: ["vendas", "abertas", aba, cursorAbertas], queryFn: () => vendas.listar({ ...filtro, cursor: cursorAbertas ?? undefined }), placeholderData: (a) => a });
   const vendidas = useQuery({ queryKey: ["vendas", "vendidas", mesDoDia(hoje), cursorVendidas], queryFn: () => vendas.listar({ aba: "vendidas", mes: mesDoDia(hoje), cursor: cursorVendidas ?? undefined }), placeholderData: (a) => a });
+  const resumo = useQuery({ queryKey: ["vendas", "resumo", mesDoDia(hoje)], queryFn: () => vendas.resumo(mesDoDia(hoje)) });
   const assumir = useAssumirVenda();
+  const [definindoMetas, setDefinindoMetas] = useState(false);
+  // VEN-09: quem define a meta é o gerente da filial ou o administrador (a API confere).
+  const defineMetas = eu.perfil === "administrador" || eu.perfil === "gerente";
+  const totalVendido = resumo.data && resumo.data.vendido.quantidade > 0 ? dinheiro(resumo.data.vendido.soma_centavos) : undefined;
   const pend = pendentes.data?.resultados ?? [];
   const irPara = (a: Aba) => {
     paginaAbertas.voltarAoInicio();
@@ -292,13 +300,23 @@ export function ListaDeVendas() {
           <h1 className="text-title md:text-display">Vendas</h1>
           <p className="m-0 mt-1.5 text-body text-ink-muted">{[comMaiuscula(mes), filial].filter(Boolean).join(" · ")}</p>
         </div>
-        {eu.pode.vendas_criar && (
-          <Link href="/vendas/nova" className="wl-btn wl-btn--solid">
-            <Icone de={Plus} />
-            Nova venda
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* No celular, "Definir metas" fica no cartão do vendido. */}
+          {defineMetas && (
+            <div className="hidden md:block">
+              <Button onClick={() => setDefinindoMetas(true)}>Definir metas</Button>
+            </div>
+          )}
+          {eu.pode.vendas_criar && (
+            <Link href="/vendas/nova" className="wl-btn wl-btn--solid">
+              <Icone de={Plus} />
+              Nova venda
+            </Link>
+          )}
+        </div>
       </header>
+
+      <NumerosDeVendas consulta={resumo} mes={mes} aoDefinirMetas={defineMetas ? () => setDefinindoMetas(true) : undefined} />
 
       {pendentes.isError && (
         <p role="alert" className="text-body">
@@ -308,6 +326,8 @@ export function ListaDeVendas() {
 
       <AvisoDeAssumir erro={assumir.erro} />
 
+      {/* No desktop as transferências vêm antes das propostas; no celular, depois (as duas telas de referência). */}
+      <div className="flex flex-col gap-6">
       <Lista
         titulo={aba === "perdidas" ? "Perdidas" : "Propostas abertas"}
         rotulo="Propostas"
@@ -331,7 +351,7 @@ export function ListaDeVendas() {
       />
 
       {pend.length > 0 && (
-        <section className="wl-panel" aria-label="Transferências pendentes">
+        <section className="wl-panel md:order-first" aria-label="Transferências pendentes">
           <div className="wl-panel__head">
             <h2 className="wl-panel__title">Transferências pendentes</h2>
             <span className="text-caption text-ink-muted">{pend.length} no Detran</span>
@@ -346,8 +366,11 @@ export function ListaDeVendas() {
           </div>
         </section>
       )}
+      </div>
 
-      <Lista titulo={`Vendidas em ${mes}`} rotulo="Vendidas" colunas={COLUNAS_VENDIDAS} consulta={vendidas} agora={agora} comissao paginacao={{ pagina: paginaVendidas.pagina, aoIr: paginaVendidas.aoIr }} vazio={`Nenhuma venda concluída em ${mes}.`} />
+      <Lista resumo={totalVendido} titulo={`Vendidas em ${mes}`} rotulo="Vendidas" colunas={COLUNAS_VENDIDAS} consulta={vendidas} agora={agora} comissao paginacao={{ pagina: paginaVendidas.pagina, aoIr: paginaVendidas.aoIr }} vazio={`Nenhuma venda concluída em ${mes}.`} />
+
+      {definindoMetas && <MetasDeVendas mes={mesDoDia(hoje)} nomeDoMes={mes} aoFechar={() => setDefinindoMetas(false)} />}
     </div>
   );
 }
