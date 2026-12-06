@@ -6357,6 +6357,16 @@ paths:
           - modelo
           - placa
       - in: query
+        name: para_locacao
+        schema:
+          type: string
+          enum:
+          - comum
+          - intencao_compra
+        description: 'Nova locação (T-523): os veículos que ela oferece para o tipo.
+          `intencao_compra`: com o plano de compra ligado, nenhum com a LOC-18 desligada.
+          `comum`: com um plano de aluguel ligado (VEI-15).'
+      - in: query
         name: status
         schema:
           type: string

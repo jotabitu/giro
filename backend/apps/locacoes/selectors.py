@@ -1130,8 +1130,9 @@ def _data_curta(momento: datetime) -> str:
 
 
 def _venda(locacao: Locacao, usuario: Any) -> dict[str, Any] | None:
-    """A venda da quitação (VEN-11), que `vendas` fornece pelo bloco `compra_venda` (ADR 0015).
-    Sem o fornecedor, ou sem venda, `None`. O botão "Transferência feita" é daqui."""
+    """A venda da locação (VEN-29), que nasce na retirada e `vendas` fornece pelo bloco
+    `compra_venda` (ADR 0015). Sem o fornecedor, ou sem venda (antes da retirada), `None`. O
+    botão "Transferência feita" é daqui, e só depois da quitação (`transferencia.pendente`)."""
     bloco = leituras.bloco(LOCACAO, "compra_venda", locacao)
     if not bloco:  # o fornecedor devolve None: `bloco` vem `{}`
         return None
@@ -1209,7 +1210,8 @@ def compra(locacao: Locacao, usuario: Any, contas: list[Any]) -> dict[str, Any] 
     )
     caucao = locacao.caucao_centavos
     pagas = services.parcelas_pagas(locacao, contas)
-    venda = _venda(locacao, usuario) if locacao.quitada_em is not None else None
+    # VEN-29 (CA-523-05): a venda aparece desde a retirada, não só na quitação.
+    venda = _venda(locacao, usuario)
     caucao_paga = services.caucao_paga(locacao, contas)
     # As contas de parcela todas pagas: a de R$ 0,00 só espera a caução (LOC-16, #575).
     contas_pagas = pagas + int(services.ultima_paga_com_caucao(locacao) and not caucao_paga)
