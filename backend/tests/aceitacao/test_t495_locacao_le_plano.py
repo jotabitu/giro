@@ -440,6 +440,25 @@ def test_loc_16_entrada_entra_no_primeiro_pagamento(cenario: Cenario, pop: Veicu
     assert Locacao.objects.get(pk=criada["id"]).status == "ativa"
 
 
+def test_loc_16_entrada_paga_no_historico_e_nos_pagamentos(cenario: Cenario, pop: Veiculo) -> None:
+    """T-524: a entrada de R$ 1.000,00 paga na retirada sai como "Entrada", o rótulo do tipo
+    da conta, e não "Parcela None", no histórico e na seção Pagamentos."""
+    api = cenario.moto.api("Bruna")
+    criada = api.post(LISTA, _corpo_da_compra(cenario, pop), format="json").json()
+    assert cenario.confirmar(criada["id"]).status_code == 200
+    _retirar(criada["id"])
+    historico = api.get(f"{LISTA}{criada['id']}/historico/").json()["resultados"]
+    pagamentos = [item["rotulo"] for item in historico if " paga · " in item["rotulo"]]
+    assert sorted(pagamentos) == [
+        "Caução paga · R$ 300,00",
+        "Entrada paga · R$ 1.000,00",
+        "Parcela 1 paga · R$ 191,01",
+    ]
+    rotulos = [linha["rotulo"] for linha in cenario.detalhe(criada["id"])["parcelas"]]
+    assert "Entrada" in rotulos
+    assert not [rotulo for rotulo in rotulos if "None" in rotulo]
+
+
 def test_loc_16_quinzenal_a_cada_14_dias(cenario: Cenario, pop: Veiculo) -> None:
     """VEI-16: a quinzenal vence a cada 14 dias, e 52 quinzenais são 728 dias."""
     veiculos_services.salvar_precos(

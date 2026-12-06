@@ -23,7 +23,7 @@ export type LocacaoResumo = Omit<S["Locacao"], "status" | "periodicidade" | "sit
 /** LOC-17: "Caução R$ 300,00 · paga" ou "· em aberto", na locação em andamento. */
 export type CaucaoNaLinha = { rotulo: string; tom: TomApi; valor_centavos: number; paga: boolean };
 
-export type ParcelaDaLocacao = Omit<S["ParcelaLocacao"], "tipo" | "status"> & { tipo: "parcela" | "caucao" | "acerto"; status: StatusParcela };
+export type ParcelaDaLocacao = Omit<S["ParcelaLocacao"], "tipo" | "status"> & { tipo: "parcela" | "caucao" | "entrada" | "multa" | "avaria" | "acerto" | "outro"; status: StatusParcela };
 
 /** LOC-17: o "Para retirar", as "Pendências da retirada" e o botão "Registrar retirada", com os textos prontos da API. */
 export type ParaRetirar = S["ParaRetirar"];

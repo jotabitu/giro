@@ -475,6 +475,24 @@ def test_loc_18_desligar_e_ligar(
     assert confirmar.status_code == 200, confirmar.json()
 
 
+def test_loc_18_texto_da_auditoria_de_ligada_para_desligada(moto_rapida: Cenario) -> None:
+    """CA-523-12 e 13 (T-524): a auditoria mostra o texto pronto, e não "Empresa: mudar
+    locacao compra"."""
+    api = moto_rapida.moto.api("Mariana")
+    assert api.patch(REGRAS, {"locacao_compra": False}, format="json").status_code == 200
+    assert api.patch(REGRAS, {"locacao_compra": True}, format="json").status_code == 200
+    eventos = api.get("/api/auditoria/eventos/").json()["resultados"]
+    textos = [
+        (item["resumo"], item["detalhe"])
+        for item in eventos
+        if item["acao"] == "empresa.mudar_locacao_compra"
+    ]
+    assert textos == [
+        ("Locação com intenção de compra ligada", "De desligada para ligada"),
+        ("Locação com intenção de compra desligada", "De ligada para desligada"),
+    ]
+
+
 @pytest.fixture
 def ativa_e_rascunho(compra: Cenario, plano: dict[str, Any]) -> tuple[Locacao, int]:
     """A LOC ativa do SAK-1D39 e o rascunho de outra locação com compra, de outro veículo."""

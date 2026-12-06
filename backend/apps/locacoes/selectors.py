@@ -785,7 +785,11 @@ def _cliente_do_detalhe(locacao: Locacao, usuario: Any) -> dict[str, Any]:
 
 
 def _rotulo_da_conta(conta: Any) -> str:
-    return "Caução" if conta.tipo == "caucao" else f"Parcela {conta.numero_parcela}"
+    """Só a parcela sai como "Parcela N"; nos outros tipos, o rótulo do TipoConta ("Caução",
+    "Entrada" da LOC-16, "Multa" etc.), como em `leituras._rotulo_da_conta` (T-524)."""
+    if conta.tipo == "parcela":
+        return f"Parcela {conta.numero_parcela}"
+    return str(conta.get_tipo_display())
 
 
 CAUCAO_ABATIDA = "caução abatida"
@@ -1313,11 +1317,11 @@ def historico(locacao: Locacao, usuario: Any) -> list[dict[str, Any]]:
         for conta in financeiro_selectors.contas_da_origem(ORIGEM, locacao.pk).filter(
             status="paga"
         ):
-            nome = "Caução" if conta.tipo == "caucao" else f"Parcela {conta.numero_parcela}"
+            valor = formatar_reais(conta.valor_centavos)
             itens.append(
                 {
                     "em": conta.pago_em,
-                    "rotulo": f"{nome} paga · {formatar_reais(conta.valor_centavos)}",
+                    "rotulo": f"{_rotulo_da_conta(conta)} paga · {valor}",
                     "detalhe": conta.get_forma_display() if conta.forma else "",
                     "tipo": "pagamento",
                 }
