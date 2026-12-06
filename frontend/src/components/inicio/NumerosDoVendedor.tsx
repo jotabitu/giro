@@ -66,7 +66,8 @@ export function NumerosDoVendedor() {
           }
         />
         <KpiTile rotulo="Vendas no mês" valor={String(v.quantidade)} contexto={v.vazio ?? `${anterior} no mês anterior`} />
-        <KpiTile rotulo="Comissão prevista" valor={dinheiroSemZeros(v.comissao_centavos)} contexto={`vendas de ${mes}`} />
+        {/* FIN-09, FIN-10 (T-503): valor e "paga em 05 nov" vêm da API (`comissao_prevista`); sem ela, a comissão do mês. */}
+        <KpiTile rotulo="Comissão prevista" valor={dinheiroSemZeros(r.comissao_prevista?.valor_centavos ?? v.comissao_centavos)} contexto={r.comissao_prevista?.texto ?? `vendas de ${mes}`} />
       </KpiGrid>
       <div className="hidden md:block">
         <Funil r={r} mes={mes} />

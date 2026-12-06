@@ -209,8 +209,12 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
 
   const quem = semCadastro ? { interessado: { nome: interessado.nome.trim(), celular: soDigitos(interessado.celular) } } : { cliente_id: comprador?.id ?? null };
   const executar = useMutation({
-    mutationFn: async (acao: Acao): Promise<{ venda: VendaDetalhe; texto?: string }> => {
-      if (nova) return { venda: await vendas.criar({ veiculo_id: veiculoId ?? 0, ...quem, ...proposta, acao: acao === "salvar" ? "interessado" : acao }) };
+    mutationFn: async (acao: Acao): Promise<{ venda: VendaDetalhe; texto?: string | null }> => {
+      if (nova) {
+        // VEN-19: com `enviar`, a criação devolve o mesmo texto do envio; nas outras ações, nulo.
+        const criada = await vendas.criar({ veiculo_id: veiculoId ?? 0, ...quem, ...proposta, acao: acao === "salvar" ? "interessado" : acao });
+        return { venda: criada, texto: criada.texto };
+      }
       const id = venda.id;
       if (acao === "pedir_aprovacao") {
         // O desconto acima do limite vai só pelo pedido; o resto da proposta grava antes.
@@ -268,6 +272,8 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
 
       {aprovacao?.texto && <Aviso tom={aprovacao.situacao === "recusado" ? "critico" : "info"}>{aprovacao.texto}</Aviso>}
       {avisoDosDados && <Aviso tom={avisoDosDados.tom}>{avisoDosDados.texto}</Aviso>}
+      {/* VEN-19: o texto do envio fica na tela ao recarregar; logo depois de enviar, o aviso acima já traz o mesmo texto. */}
+      {!avisoDosDados && venda?.envio_texto && <Aviso tom="info">{venda.envio_texto}</Aviso>}
       {venda?.status === "perdida" && venda.motivo_perda && <Aviso tom="info">Motivo da perda: {venda.motivo_perda}</Aviso>}
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">

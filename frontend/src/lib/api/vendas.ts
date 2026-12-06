@@ -3,7 +3,7 @@
 // Fase 1b: assinatura (contrato e entrada), link e reenvio do contrato, PDF e transferência no Detran.
 import { chamarArquivo, http } from "./http";
 import type { LinkDoContrato } from "./tipos-locacoes";
-import type { CartaoDoMostruario, DadosApagados, VendedorTrocado, ConfiguracaoDaVitrine, EdicaoDaVenda, EdicaoDaVitrine, FaixaDaVitrine, Mostruario, SelecaoDaVitrine, FiltroDeVendas, ListaDeVendas, DefinirMetas, ModalidadesDaVenda, QuadroDeMetas, ResumoDeVendas, LinkDaProposta, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
+import type { CartaoDoMostruario, DadosApagados, VendedorTrocado, ConfiguracaoDaVitrine, EdicaoDaVenda, EdicaoDaVitrine, FaixaDaVitrine, Mostruario, SelecaoDaVitrine, FiltroDeVendas, ListaDeVendas, DefinirMetas, ModalidadesDaVenda, QuadroDeMetas, ResumoDeVendas, LinkDaProposta, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaCriada, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
 
 export const vendasApi = {
   listar(f: FiltroDeVendas = {}): Promise<ListaDeVendas> {
@@ -48,7 +48,8 @@ export const vendasApi = {
     return http.post("/api/vendas/simular/", corpo);
   },
 
-  criar(corpo: NovaVenda): Promise<VendaDetalhe> {
+  /** Com `acao=enviar`, a resposta traz também `texto` e `email_enviado` do envio (VEN-19); nas outras ações, nulos. */
+  criar(corpo: NovaVenda): Promise<VendaCriada> {
     return http.post("/api/vendas/", corpo);
   },
 
