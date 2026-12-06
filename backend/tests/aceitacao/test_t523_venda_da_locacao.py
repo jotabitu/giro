@@ -19,6 +19,7 @@ from apps.auditoria.models import EventoAuditoria
 from apps.empresas import selectors as empresas_selectors
 from apps.empresas import services as empresas_services
 from apps.financeiro.models import Comissao, ContaReceber
+from apps.locacoes import selectors as locacoes_selectors
 from apps.locacoes import services as locacoes_services
 from apps.locacoes.models import Locacao
 from apps.veiculos.models import PlanoVeiculo, Veiculo
@@ -491,6 +492,84 @@ def test_loc_18_texto_da_auditoria_de_ligada_para_desligada(moto_rapida: Cenario
         ("Locação com intenção de compra ligada", "De desligada para ligada"),
         ("Locação com intenção de compra desligada", "De ligada para desligada"),
     ]
+
+
+RASCUNHO_DESLIGADO = f"{DESLIGADA} Mude para Comum ou descarte este rascunho."
+
+
+def _desligar(compra: Cenario, ligada: bool = False) -> None:
+    api = compra.moto.api("Mariana")
+    assert api.patch(REGRAS, {"locacao_compra": ligada}, format="json").status_code == 200
+
+
+def test_loc_18_rascunho_com_compra_desligada_trava_o_tipo_e_o_confirmar(
+    compra: Cenario, ativa_e_rascunho: tuple[Locacao, int]
+) -> None:
+    """CA-523-18 (ponto T-523 · 7, opção A): o rascunho com compra de antes da chave desligada
+    vem com o aviso da API, o tipo travado (só a comum no lugar) e o Confirmar travado; confirmar
+    é 409 `LOC-18`. Ligada de novo, volta como estava."""
+    _, rascunho = ativa_e_rascunho
+    antes = compra.detalhe(rascunho)
+    assert (antes["compra_desligada"], antes["acoes"]["confirmar"]) == (None, True)
+    _desligar(compra)
+
+    detalhe = compra.detalhe(rascunho)
+    assert detalhe["tipo"] == "intencao_compra"
+    assert detalhe["compra_desligada"] == {
+        "aviso": RASCUNHO_DESLIGADO,
+        "mudar_para": {"valor": "comum", "rotulo": "Comum"},
+    }
+    assert (detalhe["acoes"]["confirmar"], detalhe["acoes"]["editar"]) == (False, True)
+    confirmar = compra.confirmar(rascunho)
+    assert (confirmar.status_code, confirmar.json()["codigo"]) == (409, "LOC-18")
+    mantem = compra.moto.api("Bruna").patch(
+        f"{LISTA}{rascunho}/", {"tipo": "intencao_compra"}, format="json"
+    )
+    assert (mantem.status_code, mantem.json()["codigo"]) == (409, "LOC-18")
+    # Desligar não muda nem descarta o rascunho.
+    assert Locacao.objects.get(pk=rascunho).status == "rascunho"
+
+    _desligar(compra, ligada=True)
+    depois = compra.detalhe(rascunho)
+    assert (depois["compra_desligada"], depois["acoes"]["confirmar"]) == (None, True)
+    assert (depois["veiculo"], depois["cliente"]["id"], depois["compra"]) == (
+        antes["veiculo"],
+        antes["cliente"]["id"],
+        antes["compra"],
+    )
+
+
+def test_loc_18_rascunho_com_compra_desligada_muda_para_comum(
+    compra: Cenario, ativa_e_rascunho: tuple[Locacao, int]
+) -> None:
+    """CA-523-18: com a chave desligada, o rascunho muda para Comum com o veículo novo (escolhido
+    na lista da comum); o cliente fica, a compra some e o Confirmar destrava."""
+    _, rascunho = ativa_e_rascunho
+    _desligar(compra)
+    aluguel = _so_aluguel(compra)
+    corpo = compra.corpo("Juliana", veiculo=aluguel, tipo="comum")
+    mudou = compra.moto.api("Bruna").patch(f"{LISTA}{rascunho}/", corpo, format="json")
+    assert mudou.status_code == 200, mudou.json()
+    detalhe = mudou.json()
+    assert (detalhe["tipo"], detalhe["cliente"]["id"]) == ("comum", compra.cliente("Juliana").pk)
+    assert detalhe["veiculo"]["id"] == aluguel.pk
+    assert (detalhe["compra"], detalhe["compra_desligada"]) == (None, None)
+    assert detalhe["acoes"]["confirmar"] is True
+    salvo = Locacao.objects.get(pk=rascunho)
+    assert (salvo.plano_compra_veiculo_id, salvo.compra_parcelas) == (None, None)
+
+
+def test_loc_18_rascunho_com_compra_desligada_sem_mudar_para_quem_nao_edita(
+    compra: Cenario, ativa_e_rascunho: tuple[Locacao, int]
+) -> None:
+    """CA-523-18: quem não edita o rascunho vê o aviso, sem a opção de mudar o tipo."""
+    _, rascunho = ativa_e_rascunho
+    _desligar(compra)
+    locacao = Locacao.objects.get(pk=rascunho)
+    assert locacoes_selectors.compra_desligada(locacao, {"editar": False}) == {
+        "aviso": RASCUNHO_DESLIGADO,
+        "mudar_para": None,
+    }
 
 
 @pytest.fixture

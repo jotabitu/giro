@@ -11162,6 +11162,21 @@ components:
       - sobra_caucao_centavos
       - ultima_parcela_centavos
       - valor_parcela_centavos
+    CompraDesligada:
+      type: object
+      properties:
+        aviso:
+          type: string
+          description: 'LOC-18: o aviso no topo da Nova locação'
+        mudar_para:
+          allOf:
+          - $ref: '#/components/schemas/TipoDaLocacao'
+          nullable: true
+          description: O tipo que a tela oferece no lugar (Comum); null para quem
+            não edita
+      required:
+      - aviso
+      - mudar_para
     CompraLocacao:
       type: object
       description: |-
@@ -17709,6 +17724,12 @@ components:
           - $ref: '#/components/schemas/CompraLocacao'
           nullable: true
           description: LOC-16; null na comum
+        compra_desligada:
+          allOf:
+          - $ref: '#/components/schemas/CompraDesligada'
+          nullable: true
+          description: 'LOC-18: o rascunho com intenção de compra com a chave desligada
+            (tipo e Confirmar travados); null fora desse caso'
         acoes:
           $ref: '#/components/schemas/AcoesLocacao'
       required:
@@ -17718,6 +17739,7 @@ components:
       - cliente
       - codigo
       - compra
+      - compra_desligada
       - condicoes
       - contrato
       - devolucao
@@ -23470,6 +23492,16 @@ components:
       description: |-
         * `venda` - Venda
         * `locacao_compra` - Locação com compra
+    TipoDaLocacao:
+      type: object
+      properties:
+        valor:
+          $ref: '#/components/schemas/TipoLocacaoEnum'
+        rotulo:
+          type: string
+      required:
+      - rotulo
+      - valor
     TipoDaNovaLocacao:
       type: object
       properties:

@@ -595,6 +595,19 @@ class CompraLocacaoSerializer(serializers.Serializer[Any]):
     venda = VendaDaCompraSerializer(allow_null=True)
 
 
+class TipoDaLocacaoSerializer(serializers.Serializer[Any]):
+    valor = serializers.ChoiceField(choices=TipoLocacao.choices)
+    rotulo = serializers.CharField()
+
+
+class CompraDesligadaSerializer(serializers.Serializer[Any]):
+    aviso = serializers.CharField(help_text="LOC-18: o aviso no topo da Nova locação")
+    mudar_para = TipoDaLocacaoSerializer(
+        allow_null=True,
+        help_text="O tipo que a tela oferece no lugar (Comum); null para quem não edita",
+    )
+
+
 class LocacaoDetalheSerializer(LocacaoSerializer):
     cliente = ClienteDaLocacaoSerializer()  # type: ignore[assignment]
     filial = IdNomeLocacaoSerializer()
@@ -625,6 +638,13 @@ class LocacaoDetalheSerializer(LocacaoSerializer):
     )
     troca = TrocaPendenteSerializer(allow_null=True)
     compra = CompraLocacaoSerializer(allow_null=True, help_text="LOC-16; null na comum")
+    compra_desligada = CompraDesligadaSerializer(
+        allow_null=True,
+        help_text=(
+            "LOC-18: o rascunho com intenção de compra com a chave desligada (tipo e Confirmar "
+            "travados); null fora desse caso"
+        ),
+    )
     acoes = AcoesLocacaoSerializer()
 
 
