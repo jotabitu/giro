@@ -293,7 +293,7 @@ No modo suporte, `pode_mudar: false` e `aviso: "No modo suporte você não muda 
 
 ### PATCH /api/regras-de-negocio/
 
-Só o administrador. Corpo: `{ "locacao_compra": false }`. 200: o corpo do `GET` mais `"mensagem": "Locação com intenção de compra desligada."` (ou "... ligada."), o aviso de sucesso. Grava o evento `empresa.mudar_locacao_compra` (categoria configurações, `regra: "LOC-18"`) com `antes: {"locacao_compra_ligada": true}` e `depois: {"locacao_compra_ligada": false}`; a mesma posição de antes responde 200 sem evento.
+Só o administrador. Corpo: `{ "locacao_compra": false }`. 200: o corpo do `GET` mais `"mensagem": "Locação com intenção de compra desligada."` (ou "... ligada."), o aviso de sucesso. Grava o evento `empresa.mudar_locacao_compra` (categoria configurações, `regra: "LOC-18"`) com `antes: {"locacao_compra_ligada": true}` e `depois: {"locacao_compra_ligada": false}`; a mesma posição de antes responde 200 sem evento. Na auditoria, o `resumo` é o do aviso, "Locação com intenção de compra desligada" (ou "... ligada"), e o `detalhe`, "De ligada para desligada" (ou "De desligada para ligada"), CA-523-12 e 13 (T-524).
 
 - 400 `validacao` em `locacao_compra` sem o campo ou fora de booleano.
 - 403 `{ "mensagem": "Seu perfil não tem acesso a esta página" }` para os outros perfis; 403 `{ "codigo": "PLT-07", "mensagem": "No modo suporte você não muda as regras de negócio da empresa." }` para o suporte, mesmo com "ver e editar".
