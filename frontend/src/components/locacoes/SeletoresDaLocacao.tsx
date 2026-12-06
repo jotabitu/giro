@@ -149,12 +149,18 @@ export function EscolherCliente({ aoEscolher, aoFechar, vazio = "Nenhum cliente 
 
 /**
  * Procura entre os veículos disponíveis (e os reservados que a API aceitar na simulação). Na venda, `aVenda` lista só os
- * veículos à venda (VEN-01).
+ * veículos à venda (VEN-01). Na Nova locação, `paraLocacao` leva o tipo escolhido e a API filtra pelos planos ligados
+ * do veículo (LOC-18).
  */
-export function EscolherVeiculo({ aoEscolher, aoFechar, aVenda = false }: { aoEscolher: (v: Veiculo) => void; aoFechar: () => void; aVenda?: boolean }) {
+export function EscolherVeiculo({ aoEscolher, aoFechar, aVenda = false, paraLocacao }: { aoEscolher: (v: Veiculo) => void; aoFechar: () => void; aVenda?: boolean; paraLocacao?: "comum" | "intencao_compra" }) {
   const [busca, setBusca] = useState("");
   const status = aVenda ? "a_venda" : "disponivel";
-  const consulta = useQuery({ queryKey: ["veiculos", "escolher", status, busca], queryFn: () => veiculos.listar({ status, busca: busca || undefined }), placeholderData: (a) => a });
+  // Sem `placeholderData` entre tipos: a lista de um tipo não pode aparecer no outro, nem por um instante.
+  const consulta = useQuery({
+    queryKey: ["veiculos", "escolher", status, paraLocacao ?? null, busca],
+    queryFn: () => veiculos.listar({ status, para_locacao: paraLocacao, busca: busca || undefined }),
+    placeholderData: (a, anterior) => (anterior?.queryKey[3] === (paraLocacao ?? null) ? a : undefined),
+  });
   return (
     <Busca titulo="Escolher o veículo" descricao={aVenda ? "Só os veículos à venda aparecem aqui." : "Só os veículos disponíveis aparecem aqui."} aoFechar={aoFechar} placeholder="Placa ou modelo" texto={busca} setTexto={setBusca}>
       {consulta.isError && <p role="alert" className="text-body">{mensagemDoErro(consulta.error)}</p>}

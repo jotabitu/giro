@@ -3,7 +3,7 @@
 // Fase 1b: assinatura (contrato e entrada), link e reenvio do contrato, PDF e transferência no Detran.
 import { chamarArquivo, http } from "./http";
 import type { LinkDoContrato } from "./tipos-locacoes";
-import type { CartaoDoMostruario, DadosApagados, VendedorTrocado, ConfiguracaoDaVitrine, EdicaoDaVenda, EdicaoDaVitrine, FaixaDaVitrine, Mostruario, SelecaoDaVitrine, FiltroDeVendas, ListaDeVendas, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
+import type { CartaoDoMostruario, DadosApagados, VendedorTrocado, ConfiguracaoDaVitrine, EdicaoDaVenda, EdicaoDaVitrine, FaixaDaVitrine, Mostruario, SelecaoDaVitrine, FiltroDeVendas, ListaDeVendas, ModalidadesDaVenda, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
 
 export const vendasApi = {
   listar(f: FiltroDeVendas = {}): Promise<ListaDeVendas> {
@@ -16,6 +16,11 @@ export const vendasApi = {
       veiculo: f.veiculo === undefined ? undefined : String(f.veiculo),
       cursor: f.cursor,
     });
+  },
+
+  /** VEN-29: a seção "Modalidade" da Nova venda; `mostrar: false` com a LOC-18 desligada. */
+  modalidades(): Promise<ModalidadesDaVenda> {
+    return http.get("/api/vendas/modalidades/");
   },
 
   obter(id: number): Promise<VendaDetalhe> {

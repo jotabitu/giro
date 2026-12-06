@@ -1,6 +1,6 @@
 // Vendas sem backend: a venda da locação com intenção de compra, já quitada (VEN-29, docs/api/vendas.md). Só ./api-falsa.ts importa este arquivo.
 import { ErroApi } from "@/lib/api/tipos";
-import type { FiltroDeVendas, ListaDeVendas, Venda } from "@/lib/api/tipos-vendas";
+import type { FiltroDeVendas, ListaDeVendas, ModalidadesDaVenda, Venda } from "@/lib/api/tipos-vendas";
 import { pausa, perfilAtualFalso } from "./falso";
 
 export const VENDA_DA_QUITACAO: Venda = {
@@ -56,6 +56,18 @@ export const VENDA_DA_QUITACAO: Venda = {
 };
 
 export const vendasFalso = {
+  async modalidades(): Promise<ModalidadesDaVenda> {
+    await pausa(100);
+    return {
+      mostrar: true,
+      titulo: "Modalidade",
+      padrao: "venda",
+      opcoes: [
+        { valor: "venda", rotulo: "Venda normal", ajuda: "Proposta, assinatura e pagamento da venda.", destino: null },
+        { valor: "locacao_compra", rotulo: "Locação com intenção de compra", ajuda: "O cliente paga as parcelas e fica com o veículo ao quitar. Abre a Nova locação.", destino: "/locacoes/nova?tipo=intencao_compra" },
+      ],
+    };
+  },
   async listar(f: FiltroDeVendas = {}): Promise<ListaDeVendas> {
     await pausa(150);
     if (perfilAtualFalso() === "vistoriador") throw new ErroApi(403, "sem_permissao", "Você não tem permissão para ver as vendas");

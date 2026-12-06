@@ -111,6 +111,8 @@ export function rotaPermitida(eu: Pick<Eu, "pode" | "navegacao">, rota: string):
   if (/^\/locacoes\/\d+$/.test(rota)) return noMenu("locacoes", "receber", "clientes", "avarias");
   // Exportar dados abre pelo botão da Auditoria e é do mesmo perfil (administrador).
   if (rota === "/admin/exportar") return noMenu("auditoria");
+  // Regras de negócio abre pelo cartão de Configurações e é só do administrador; o suporte vê (LOC-18).
+  if (rota === "/admin/regras-de-negocio") return pode.administracao;
   // O ramo abre pelo cartão de Configurações e é só do administrador (PLT-12).
   if (rota === "/admin/ramo") return pode.administracao;
   // O controle do suporte abre pelo cartão de Configurações e é só do administrador.

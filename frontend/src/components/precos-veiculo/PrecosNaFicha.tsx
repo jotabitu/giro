@@ -7,6 +7,7 @@ import { Aviso, Button, Dialogo, LigaDesliga, Panel, StatusBadge } from "@/desig
 import { ErroApi, veiculos, type PlanoCompraEntrada, type PlanoDoVeiculo, type PrecosDoVeiculo, type TipoVeiculo } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { dinheiro, placa } from "@/lib/formatos";
+import { useCompraDesligada } from "@/lib/tipos-de-locacao";
 import {
   MARCA_SEM_CUSTO_COMPRA,
   dicaSemCustoCompra,
@@ -110,6 +111,8 @@ function CartaoDoPlano({ p, desabilitado, aoLigar, erro, tipo }: { p: PlanoDoVei
 function CartaoDaCompra({ d, desabilitado, aoLigar, erro, tipo }: { d: PrecosDoVeiculo; desabilitado: boolean; aoLigar: (l: boolean) => void; erro?: string; tipo: TipoVeiculo }) {
   const c = d.plano_compra;
   const w = palavrasDoTipo(tipo);
+  // LOC-18: desligada, o "Recebe pela moto" não aparece.
+  const compraDesligada = useCompraDesligada();
   if (!c) return null;
   const r = c.resultado;
   return (
@@ -144,10 +147,12 @@ function CartaoDaCompra({ d, desabilitado, aoLigar, erro, tipo }: { d: PrecosDoV
                 <span className="font-medium">{dinheiro(d.pago_na_moto.total_centavos)}</span>
               </div>
             )}
-            <div className="flex flex-col gap-[2px] border-b border-line py-[7px] text-[14px]">
-              <span className="text-ink-muted">{w.recebePelo}</span>
-              <span className="font-medium">{dinheiro(r.recebe_pela_moto_centavos)}</span>
-            </div>
+            {!compraDesligada && (
+              <div className="flex flex-col gap-[2px] border-b border-line py-[7px] text-[14px]">
+                <span className="text-ink-muted">{w.recebePelo}</span>
+                <span className="font-medium">{dinheiro(r.recebe_pela_moto_centavos)}</span>
+              </div>
+            )}
             {r.lucro_centavos != null && (
               <div className="flex flex-col gap-[2px] border-b border-line py-[7px] text-[14px]">
                 <span className="text-ink-muted">Lucro</span>

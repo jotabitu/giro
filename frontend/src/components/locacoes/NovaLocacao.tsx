@@ -11,6 +11,7 @@ import { BarraDeAcoes, Button, Icone, Panel, TextField, useBlocoVisivel } from "
 import { CampoSelecao } from "@/components/lista/CampoSelecao";
 import { clientes, ErroApi, locacoes, veiculos, type EntradaDaLocacao, type Periodicidade, type TipoVeiculo } from "@/lib/api";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
+import { useTiposDeLocacao } from "@/lib/tipos-de-locacao";
 import { dataCompleta, dinheiro, diaDe, instanteDeLocal, localDeInstante } from "@/lib/formatos";
 import { agoraNoDia, useAgora, useAmbiente } from "@/lib/ambiente";
 import { useFilial } from "@/lib/filial-escolhida";
@@ -103,6 +104,14 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
 
   const extras = useQuery({ queryKey: ["extras"], queryFn: () => locacoes.extras() });
   const compra = v.tipo === "intencao_compra";
+  // LOC-18: os tipos e os rótulos vêm da API; sem a resposta (erro), os dois, e a API recusa o que não vale.
+  const tipos = useTiposDeLocacao();
+  const opcoesDeTipo = tipos.data?.tipos ?? (tipos.isError ? ([{ valor: "comum", rotulo: "Comum" }, { valor: "intencao_compra", rotulo: "Com intenção de compra" }] as const) : []);
+  // Chave desligada e `?tipo=intencao_compra` no endereço: a nova começa comum. O rascunho segue como está (409 `LOC-18` ao confirmar).
+  const compraDesligada = tipos.data?.compra_ligada === false;
+  useEffect(() => {
+    if (compraDesligada && compra && !rascunhoInicial) setValue("tipo", "comum");
+  }, [compraDesligada, compra, rascunhoInicial, setValue]);
   const cliente = useQuery({ queryKey: ["cliente", v.cliente_id], queryFn: () => clientes.obter(v.cliente_id ?? 0), enabled: !!v.cliente_id, retry: false });
   const veiculo = useQuery({ queryKey: ["veiculo", v.veiculo_id], queryFn: () => veiculos.obter(v.veiculo_id ?? 0), enabled: !!v.veiculo_id, retry: false });
   // Os planos ligados do veículo (e o plano de compra dele) vêm da API; plano desligado não aparece (VEI-12).
@@ -234,8 +243,10 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
         <div className="flex min-w-0 flex-col gap-6">
           <Panel titulo="Tipo de locação">
             <div role="group" aria-label="Tipo de locação" className="grid grid-cols-2 gap-2">
-              <Plano ativo={!compra} nome="Comum" onClick={escolherTipo("comum")} />
-              <Plano ativo={compra} nome="Com intenção de compra" onClick={escolherTipo("intencao_compra")} />
+              {tipos.isPending && <p className="text-body text-ink-muted" aria-busy="true">Carregando os tipos…</p>}
+              {opcoesDeTipo.map((t) => (
+                <Plano key={t.valor} ativo={v.tipo === t.valor} nome={t.rotulo} onClick={escolherTipo(t.valor as ValoresLocacao["tipo"] & string)} />
+              ))}
             </div>
           </Panel>
 
@@ -500,7 +511,7 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
       />
 
       {escolhendo === "cliente" && <EscolherCliente aoFechar={() => setEscolhendo(null)} aoEscolher={(c) => escolherCliente(c.id)} />}
-      {escolhendo === "veiculo" && <EscolherVeiculo aoFechar={() => setEscolhendo(null)} aoEscolher={(x) => escolherVeiculo(x.id)} />}
+      {escolhendo === "veiculo" && <EscolherVeiculo paraLocacao={v.tipo} aoFechar={() => setEscolhendo(null)} aoEscolher={(x) => escolherVeiculo(x.id)} />}
     </div>
   );
 }

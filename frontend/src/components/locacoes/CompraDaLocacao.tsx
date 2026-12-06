@@ -56,6 +56,34 @@ export function AndamentoDaCompra({ l }: { l: LocacaoCompleta }) {
   );
 }
 
+/** VEN-29: a linha "Venda" da ficha, desde a retirada. */
+function LinhaDaVenda({ venda }: { venda: NonNullable<NonNullable<LocacaoCompleta["compra"]>["venda"]> }) {
+  return (
+    <p className="m-0 flex items-center justify-between gap-3 text-body">
+      <span className="shrink-0 text-ink-muted">Venda</span>
+      <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+        <Link href={`/vendas/${venda.id}`} className="font-medium text-ink underline">
+          Venda <span className="wl-mono">{venda.codigo}</span>
+        </Link>
+        <StatusBadge tom="info" compacto>
+          Locação com compra
+        </StatusBadge>
+      </span>
+    </p>
+  );
+}
+
+/** O cartão "Venda" antes da quitação, entre Pagamentos e Contrato; depois, a venda vai dentro da transferência. */
+export function VendaAntesDaQuitacao({ l }: { l: LocacaoCompleta }) {
+  const venda = l.compra?.venda;
+  if (!venda || l.compra?.quitada_em) return null;
+  return (
+    <section className="wl-panel" aria-label="Venda">
+      <LinhaDaVenda venda={venda} />
+    </section>
+  );
+}
+
 /** "Transferência no Detran" da locação quitada (VEN-11): pendente com a data e "Transferência feita", ou feita. */
 export function TransferenciaDaCompra({ l, aoConcluir }: { l: LocacaoCompleta; aoConcluir: (m: string) => void }) {
   const cliente = useQueryClient();
@@ -70,6 +98,8 @@ export function TransferenciaDaCompra({ l, aoConcluir }: { l: LocacaoCompleta; a
     },
   });
   if (!l.compra || !venda) return null;
+  // Antes da quitação a venda já existe (VEN-29), mas não há transferência a fazer: ela fica no cartão "Venda".
+  if (!l.compra.quitada_em) return null;
   const t = venda.transferencia;
   return (
     <Panel
@@ -111,13 +141,9 @@ export function TransferenciaDaCompra({ l, aoConcluir }: { l: LocacaoCompleta; a
           {t.registrada_por ? ` · ${t.registrada_por.nome}` : ""}
         </p>
       )}
-      <p className="m-0 mt-3 text-caption text-ink-muted">
-        Venda{" "}
-        <Link href="/vendas" className="wl-mono text-ink">
-          {venda.codigo}
-        </Link>{" "}
-        · Quitação de locação
-      </p>
+      <div className="mt-4">
+        <LinhaDaVenda venda={venda} />
+      </div>
     </Panel>
   );
 }

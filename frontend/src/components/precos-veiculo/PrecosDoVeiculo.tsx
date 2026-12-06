@@ -9,6 +9,7 @@ import { useAmbiente } from "@/lib/ambiente";
 import { useAtrasado } from "@/lib/atrasado";
 import { mensagemDoErro } from "@/lib/erros";
 import { dinheiro, placa as placaComHifen } from "@/lib/formatos";
+import { useCompraDesligada } from "@/lib/tipos-de-locacao";
 import {
   DICA_REVENDA_ACIMA_DO_PAGO,
   MARCA_SEM_CUSTO_COMPRA,
@@ -94,6 +95,8 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
   const [confirmando, setConfirmando] = useState<Confirmacao | null>(null);
   const [juros, setJuros] = useState<Juros | null>(null);
   const [aluguelPara, setAluguelPara] = useState<boolean | null>(null);
+  // LOC-18: desligada, o bloco "Locação com compra" não aparece; o plano fica guardado.
+  const compraDesligada = useCompraDesligada();
   const somenteLeitura = !dados.pode_editar;
   // VEI-11: "desta moto" ou "deste carro" pelo tipo que a API manda.
   const tipo = dados.veiculo.tipo_veiculo;
@@ -458,18 +461,20 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
         aoLigarAluguel={setAluguelPara}
       />
 
-      <LocacaoComCompra
-        c={rascunho.compra}
-        atual={exibido.plano_compra}
-        alertas={exibido.alertas}
-        pagoNaMoto={exibido.pago_na_moto?.total_centavos}
-        tipo={tipo}
-        erros={erros}
-        somenteLeitura={somenteLeitura}
-        ocupado={ocupado === "compra"}
-        aoEditar={editarCompra}
-        aoLigar={(ligar) => setConfirmando({ tipo: "compra", chave: "compra", nome: "", ligar, ultimo: !ligar && ehOUltimoLigado(dados, "compra") })}
-      />
+      {!compraDesligada && (
+        <LocacaoComCompra
+          c={rascunho.compra}
+          atual={exibido.plano_compra}
+          alertas={exibido.alertas}
+          pagoNaMoto={exibido.pago_na_moto?.total_centavos}
+          tipo={tipo}
+          erros={erros}
+          somenteLeitura={somenteLeitura}
+          ocupado={ocupado === "compra"}
+          aoEditar={editarCompra}
+          aoLigar={(ligar) => setConfirmando({ tipo: "compra", chave: "compra", nome: "", ligar, ultimo: !ligar && ehOUltimoLigado(dados, "compra") })}
+        />
+      )}
 
       <Panel titulo={`Regras ${w.desta}`}>
         <div className="mt-4 grid gap-3 md:grid-cols-4">
