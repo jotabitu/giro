@@ -115,6 +115,14 @@ class VendasView(ViewDeVendas):
             OpenApiParameter("veiculo", int),
             OpenApiParameter("cliente", int),
             OpenApiParameter(
+                "busca",
+                str,
+                description=(
+                    "T-503: nome do cliente ou do interessado, marca e modelo, placa (com ou "
+                    "sem hífen) ou número da venda"
+                ),
+            ),
+            OpenApiParameter(
                 "ordem",
                 enum=["ultimo_contato"],
                 description="VEN-16: da mais antiga para a mais recente pelo último contato",

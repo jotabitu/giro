@@ -7,7 +7,8 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from django.db.models import Count, Q, QuerySet, Sum
+from django.db.models import Count, Q, QuerySet, Sum, Value
+from django.db.models.functions import Concat
 
 from apps.clientes import selectors as clientes_selectors
 from apps.clientes.models import StatusCliente
@@ -104,6 +105,7 @@ def filtrar(usuario: Any, parametros: Any) -> QuerySet[Venda]:
         valor = parametros.get(campo)
         if valor and str(valor).isdigit():
             qs = qs.filter(**{f"{campo}_id": int(valor)})
+    qs = buscar(qs, parametros.get("busca"), usuario)
     status = parametros.get("status")
     if status in StatusVenda.values:
         qs = qs.filter(status=status)
@@ -127,6 +129,28 @@ def filtrar(usuario: Any, parametros: Any) -> QuerySet[Venda]:
         else:
             qs = qs.filter(criado_em__gte=inicio, criado_em__lt=fim)
     return qs.order_by("-id")
+
+
+def buscar(qs: QuerySet[Venda], busca: Any, usuario: Any) -> QuerySet[Venda]:
+    """`?busca=` da tela `Vendas` ("Cliente, veículo ou número", T-503): o nome do cliente ou do
+    interessado, a marca e o modelo do veículo ("Honda CB 300F"), a placa (com ou sem hífen) e o
+    número da venda ("VEN-0177" ou "177"), sem diferença de maiúsculas. O suporte vê o nome do
+    interessado mascarado (`AUD-09`) e por isso não busca por ele."""
+    texto = str(busca or "").strip()
+    if not texto:
+        return qs
+    placa = texto.replace("-", "").replace(" ", "").upper()
+    filtro = (
+        Q(codigo__icontains=texto)
+        | Q(cliente__nome__icontains=texto)
+        | Q(veiculo_texto__icontains=texto)
+        | Q(veiculo__placa__icontains=placa)
+    )
+    if not _suporte(usuario):
+        filtro |= Q(cliente__isnull=True, interessado_nome__icontains=texto)
+    return qs.annotate(
+        veiculo_texto=Concat("veiculo__marca", Value(" "), "veiculo__modelo")
+    ).filter(filtro)
 
 
 def _pessoa(usuario: Any) -> dict[str, Any] | None:
@@ -688,6 +712,29 @@ def vendidas_entre(
     entre `inicio` (inclusive) e `fim` (exclusive) e continuam `vendida`, das duas origens: a
     venda da locação com intenção de compra conta no mês da retirada (VEN-29). Com
     `vendedor_id`, só as dele (USR-08, o resumo das vendas da T-502)."""
+    vendas = _vendidas_entre(filiais, inicio, fim, vendedor_id)
+    totais = vendas.order_by().aggregate(quantidade=Count("id"), soma=Sum("preco_final_centavos"))
+    return int(totais["quantidade"] or 0), int(totais["soma"] or 0)
+
+
+def comissao_das_vendidas_entre(
+    filiais: Iterable[int], inicio: Any, fim: Any, vendedor_id: int | None = None
+) -> int:
+    """FIN-09: soma da comissão viva (não estornada) das mesmas vendas de `vendidas_entre`, o
+    "comissão R$ 936,00" de "Vendidas em outubro" (T-503). A venda da locação com intenção de
+    compra não tem comissão de venda (VEN-29) e não soma nada. Com `vendedor_id`, só as dele."""
+    ids = _vendidas_entre(filiais, inicio, fim, vendedor_id).values("id")
+    soma = (
+        Comissao.objects.filter(origem_tipo=services.ORIGEM, origem_id__in=ids)
+        .exclude(status=StatusComissao.ESTORNADA)
+        .aggregate(soma=Sum("valor_centavos"))["soma"]
+    )
+    return int(soma or 0)
+
+
+def _vendidas_entre(
+    filiais: Iterable[int], inicio: Any, fim: Any, vendedor_id: int | None
+) -> QuerySet[Venda]:
     vendas = Venda.objects.filter(
         filial_id__in=list(filiais),
         status="vendida",
@@ -696,8 +743,7 @@ def vendidas_entre(
     )
     if vendedor_id is not None:
         vendas = vendas.filter(vendedor_id=vendedor_id)
-    totais = vendas.order_by().aggregate(quantidade=Count("id"), soma=Sum("preco_final_centavos"))
-    return int(totais["quantidade"] or 0), int(totais["soma"] or 0)
+    return vendas
 
 
 # --- Vitrine (T-418, ADR 0044, itens 3 e 11; lidos também pela T-483) ---
