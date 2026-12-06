@@ -2,7 +2,8 @@
 {% comment %}
 Formulário das ações da lista de Empresa que pedem mais que o motivo: "Entrar como suporte"
 (PLT-07, T-358) e "Mudar plano ou ciclo" (PLT-04). O POST volta à lista com a mesma ação e a
-empresa escolhida, e a ação chama o serviço (plataforma/admin.py).
+empresa escolhida, e a ação chama o serviço (plataforma/admin.py). O `uso_unico` é o nonce do
+formulário: o reenvio (F5, voltar e reenviar) não chama o serviço de novo.
 {% endcomment %}
 
 {% block breadcrumbs %}
@@ -21,6 +22,8 @@ empresa escolhida, e a ação chama o serviço (plataforma/admin.py).
     <input type="hidden" name="action" value="{{ acao }}">
     <input type="hidden" name="_selected_action" value="{{ empresa.pk }}">
     <input type="hidden" name="aplicar" value="1">
+    <input type="hidden" name="uso_unico" value="{{ uso_unico }}">
+    {% if aviso %}<ul class="errorlist nonfield"><li>{{ aviso }}</li></ul>{% endif %}
     {% if form.non_field_errors %}<ul class="errorlist nonfield">{% for erro in form.non_field_errors %}<li>{{ erro }}</li>{% endfor %}</ul>{% endif %}
     <fieldset class="module aligned">
       {% for campo in form %}
