@@ -1,0 +1,39 @@
+{% extends "admin/base_site.html" %}
+{% comment %}
+Formulário das ações da lista de Empresa que pedem mais que o motivo: "Entrar como suporte"
+(PLT-07, T-358) e "Mudar plano ou ciclo" (PLT-04). O POST volta à lista com a mesma ação e a
+empresa escolhida, e a ação chama o serviço (plataforma/admin.py).
+{% endcomment %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Início</a>
+  &rsaquo; <a href="{% url 'admin:plataforma_empresa_changelist' %}">Empresas</a>
+  &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <p>Empresa: <strong>{{ empresa }}</strong></p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="{{ acao }}">
+    <input type="hidden" name="_selected_action" value="{{ empresa.pk }}">
+    <input type="hidden" name="aplicar" value="1">
+    {% if form.non_field_errors %}<ul class="errorlist nonfield">{% for erro in form.non_field_errors %}<li>{{ erro }}</li>{% endfor %}</ul>{% endif %}
+    <fieldset class="module aligned">
+      {% for campo in form %}
+      <div class="form-row">
+        {{ campo.errors }}
+        {{ campo.label_tag }} {{ campo }}
+      </div>
+      {% endfor %}
+    </fieldset>
+    <div class="submit-row">
+      <input type="submit" class="default" value="{{ botao }}">
+      <a href="{% url 'admin:plataforma_empresa_changelist' %}" class="closelink">Voltar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
