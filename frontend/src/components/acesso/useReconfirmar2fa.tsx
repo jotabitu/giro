@@ -13,7 +13,7 @@ type Pedido = { mensagem: string; resolver: () => void; rejeitar: (erro: unknown
  * reconfirma e repete a ação uma vez. Renderize `dialogo` na tela; nada recarrega, então o que a pessoa já
  * preencheu continua lá. Cancelar o diálogo rejeita com `ReconfirmacaoCancelada`.
  */
-export function useReconfirmar2fa(): { executar: <T>(acao: () => Promise<T>) => Promise<T>; dialogo: ReactNode } {
+export function useReconfirmar2fa(reconfirmar: (corpo: CorpoDoCodigo) => Promise<void> = (c) => contas.reconfirmar2fa(c)): { executar: <T>(acao: () => Promise<T>) => Promise<T>; dialogo: ReactNode } {
   const [pedido, setPedido] = useState<Pedido | null>(null);
 
   const executar = useCallback(
@@ -29,7 +29,7 @@ export function useReconfirmar2fa(): { executar: <T>(acao: () => Promise<T>) => 
   );
 
   async function confirmar(p: Pedido, corpo: CorpoDoCodigo): Promise<string | null> {
-    const r = await confirmarCodigo((c) => contas.reconfirmar2fa(c), corpo);
+    const r = await confirmarCodigo(reconfirmar, corpo);
     if (r.tipo === "campo") return r.mensagem;
     setPedido(null);
     if (r.tipo === "ok") p.resolver();

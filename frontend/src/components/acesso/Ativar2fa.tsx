@@ -3,32 +3,60 @@
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, CodigoVerificacao, Icone } from "@/design-system";
 import { contas, type Eu } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { Aviso } from "./Aviso";
 import { PaginaAcesso, Passo } from "./PaginaAcesso";
 
+/** As duas chamadas da configuração das 2 etapas. A da empresa é o padrão; o painel da plataforma passa a dele (ADR 0046). */
+export type Api2fa<U> = {
+  configurar: (tokenPre: string) => Promise<{ otpauth_uri: string; chave?: string | null }>;
+  verificar: (tokenPre: string, corpo: { codigo: string }) => Promise<{ usuario: U; codigos_recuperacao?: string[] }>;
+};
+
+const API_DA_EMPRESA: Api2fa<Eu> = {
+  configurar: (tokenPre) => contas.configurar2fa(tokenPre),
+  verificar: async (tokenPre, corpo) => {
+    const r = await contas.verificar2fa(tokenPre, corpo);
+    if (r.etapa !== "pronto") throw new Error("etapa inesperada");
+    return r;
+  },
+};
+
 /**
  * Ativar verificação em 2 etapas (Ativar-2FA). Quem chega por `etapa: configurar_2fa` usa o token_pre_2fa.
  * A API decide se o perfil exige (`exige`); a tela só mostra o aviso.
  */
-export function Ativar2fa({ tokenPre, exige, aoConcluir }: { tokenPre: string; exige: boolean; aoConcluir: (usuario: Eu) => void }) {
+export function Ativar2fa<U = Eu>({
+  tokenPre,
+  exige,
+  aoConcluir,
+  api = API_DA_EMPRESA as unknown as Api2fa<U>,
+  cabecalho,
+  rodape,
+}: {
+  tokenPre: string;
+  exige: boolean;
+  aoConcluir: (usuario: U) => void;
+  api?: Api2fa<U>;
+  cabecalho?: ReactNode;
+  rodape?: ReactNode;
+}) {
   const [codigo, setCodigo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [concluido, setConcluido] = useState<{ usuario: Eu; codigos: string[] } | null>(null);
+  const [concluido, setConcluido] = useState<{ usuario: U; codigos: string[] } | null>(null);
   const [guardei, setGuardei] = useState(false);
 
-  const segredo = useQuery({ queryKey: ["2fa-configurar", tokenPre], queryFn: () => contas.configurar2fa(tokenPre), staleTime: Infinity });
+  const segredo = useQuery({ queryKey: ["2fa-configurar", tokenPre], queryFn: () => api.configurar(tokenPre), staleTime: Infinity });
 
   async function ativar() {
     setErro(null);
     setEnviando(true);
     try {
-      const r = await contas.verificar2fa(tokenPre, { codigo });
-      if (r.etapa !== "pronto") throw new Error("etapa inesperada");
+      const r = await api.verificar(tokenPre, { codigo });
       if (r.codigos_recuperacao?.length) setConcluido({ usuario: r.usuario, codigos: r.codigos_recuperacao });
       else aoConcluir(r.usuario);
     } catch (e) {
@@ -50,6 +78,8 @@ export function Ativar2fa({ tokenPre, exige, aoConcluir }: { tokenPre: string; e
 
   return (
     <PaginaAcesso
+      cabecalho={cabecalho}
+      rodape={rodape}
       titulo="Ativar verificação em 2 etapas"
       descricao="Além da senha, você passa a digitar um código de 6 números do celular. Assim ninguém entra na sua conta só com a senha."
     >

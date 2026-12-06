@@ -21,7 +21,7 @@ export type OpcoesDaChamada = {
   blob?: boolean;
 };
 
-const MSG_GENERICA = "Não foi possível concluir agora. Tente de novo.";
+export const MSG_GENERICA = "Não foi possível concluir agora. Tente de novo.";
 
 let access: string | null = null;
 let filial: string | null = null;
@@ -82,7 +82,7 @@ function perdeuSessao() {
   ouvintes.forEach((o) => o());
 }
 
-function montarUrl(caminho: string, query?: OpcoesDaChamada["query"]): string {
+export function montarUrl(caminho: string, query?: OpcoesDaChamada["query"]): string {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(query ?? {})) {
     if (v !== undefined && v !== null && v !== "") params.set(k, String(v));
@@ -109,7 +109,7 @@ function camposDoErro(v: unknown): Record<string, string> | undefined {
   return Object.keys(saida).length ? saida : undefined;
 }
 
-async function lerErro(r: Response): Promise<ErroApi> {
+export async function lerErro(r: Response): Promise<ErroApi> {
   let json: unknown = null;
   try {
     json = await r.json();
