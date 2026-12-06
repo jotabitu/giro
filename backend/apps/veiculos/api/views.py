@@ -139,7 +139,8 @@ class VeiculosView(APIView):
                 description=(
                     "Nova locação (T-523): os veículos que ela oferece para o tipo. "
                     "`intencao_compra`: com o plano de compra ligado, nenhum com a LOC-18 "
-                    "desligada. `comum`: com um plano de aluguel ligado (VEI-15)."
+                    "desligada. `comum`: com um plano de aluguel ligado (VEI-15) e o aluguel "
+                    "do veículo ligado (VEI-21)."
                 ),
             ),
         ],
