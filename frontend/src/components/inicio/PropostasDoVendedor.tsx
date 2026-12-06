@@ -1,51 +1,57 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Panel, StatusBadge } from "@/design-system";
-import { vendas } from "@/lib/api";
 import { useAgora } from "@/lib/ambiente";
 import { dinheiroSemZeros } from "@/lib/formatos";
-import { linkDoWhatsApp, tomDaVenda, ultimoContato } from "@/lib/vendas";
+import { linkDoWhatsApp, ultimoContato } from "@/lib/vendas";
 import { LinhaDoPainel, ListaDoPainel, Vazio } from "./comuns";
+import { useResumoDoVendedor } from "./NumerosDoVendedor";
 
 // Referência: docs/telas/html/Vendedor-Desktop.dc.html e Vendedor-Mobile.dc.html (T-503, VEN-16, VEN-19).
-// Fase 1a da T-502: as propostas abertas do vendedor (a API devolve só as dele, USR-08), na ordem em que a API manda.
-// A ordem pelo último contato (VEN-16), o celular do cliente com cadastro, a meta, o funil e a comissão prevista chegam
-// com a 1c. Sem o recurso de vendas no plano (403 PLT-12), o bloco não aparece.
+// As propostas para retornar vêm do resumo de vendas (`propostas_para_retornar`): as abertas do vendedor, da mais antiga
+// para a mais recente pelo último contato, com o celular do cliente para o WhatsApp (que não conta como contato, VEN-16).
+// O resumo não traz o estado da venda (só `situacao_texto`), então o selo é neutro. Sem o recurso de vendas no plano
+// (403 PLT-12), o bloco não aparece.
 
 export function PropostasDoVendedor() {
   const agora = useAgora();
-  const abertas = useQuery({ queryKey: ["vendas", "abertas", "vendedor"], queryFn: () => vendas.listar({ aba: "abertas" }), retry: false });
-  if (!abertas.data) return null;
-  const itens = abertas.data.resultados;
-  const n = !abertas.data.proximo ? itens.length : null;
+  const { data: r } = useResumoDoVendedor();
+  if (!r) return null;
+  const itens = r.propostas_para_retornar;
   return (
-    <Panel titulo={n ? `Propostas para retornar · ${n}` : "Propostas para retornar"}>
+    <Panel titulo={itens.length > 0 ? `Propostas para retornar · ${itens.length}` : "Propostas para retornar"} subtitulo={itens.length > 0 ? "da mais antiga para a mais recente" : undefined}>
       {itens.length === 0 ? (
-        <Vazio>Você não tem propostas abertas.</Vazio>
+        <Vazio>{r.propostas_vazio ?? "Você não tem propostas abertas."}</Vazio>
       ) : (
         <ListaDoPainel rotulo="Propostas para retornar">
-          {itens.map((v) => (
+          {itens.map((p) => (
             <LinhaDoPainel
-              key={v.id}
+              key={p.venda_id}
               titulo={
-                <Link href={`/vendas/${v.id}`} className="text-ink">
-                  {v.comprador_nome}
+                <Link href={`/vendas/${p.venda_id}`} className="text-ink">
+                  {p.comprador_nome}
                 </Link>
               }
               apoio={
                 <>
-                  {v.veiculo.modelo} · <span className="font-semibold text-ink">{dinheiroSemZeros(v.preco_final_centavos)}</span> · {ultimoContato(v.ultimo_contato_em, agora)}
+                  <span className="wl-mono">{p.codigo}</span> · {p.veiculo}
+                  {p.valor_centavos != null && (
+                    <>
+                      {" "}
+                      · <span className="font-semibold text-ink">{dinheiroSemZeros(p.valor_centavos)}</span>
+                    </>
+                  )}{" "}
+                  · {ultimoContato(p.ultimo_contato_em, agora)}
                 </>
               }
               fim={
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  <StatusBadge tom={tomDaVenda(v.status)} compacto>
-                    {v.situacao_texto}
+                  <StatusBadge tom="neutro" compacto>
+                    {p.situacao_texto}
                   </StatusBadge>
-                  {v.interessado && (
-                    <a href={linkDoWhatsApp(v.interessado.celular)} target="_blank" rel="noreferrer" className="wl-btn wl-btn--quiet wl-btn--sm">
+                  {p.celular && (
+                    <a href={linkDoWhatsApp(p.celular)} target="_blank" rel="noreferrer" className="wl-btn wl-btn--quiet wl-btn--sm">
                       Chamar no WhatsApp
                     </a>
                   )}

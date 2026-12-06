@@ -3,7 +3,7 @@
 // Fase 1b: assinatura (contrato e entrada), link e reenvio do contrato, PDF e transferência no Detran.
 import { chamarArquivo, http } from "./http";
 import type { LinkDoContrato } from "./tipos-locacoes";
-import type { CartaoDoMostruario, DadosApagados, VendedorTrocado, ConfiguracaoDaVitrine, EdicaoDaVenda, EdicaoDaVitrine, FaixaDaVitrine, Mostruario, SelecaoDaVitrine, FiltroDeVendas, ListaDeVendas, DefinirMetas, ModalidadesDaVenda, QuadroDeMetas, ResumoDeVendas, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
+import type { CartaoDoMostruario, DadosApagados, VendedorTrocado, ConfiguracaoDaVitrine, EdicaoDaVenda, EdicaoDaVitrine, FaixaDaVitrine, Mostruario, SelecaoDaVitrine, FiltroDeVendas, ListaDeVendas, DefinirMetas, ModalidadesDaVenda, QuadroDeMetas, ResumoDeVendas, LinkDaProposta, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
 
 export const vendasApi = {
   listar(f: FiltroDeVendas = {}): Promise<ListaDeVendas> {
@@ -56,9 +56,14 @@ export const vendasApi = {
     return http.patch(`/api/vendas/${id}/`, corpo);
   },
 
-  /** Interessado → proposta, ou reenvio. Na fase 1a, `email_enviado` é sempre `false` (o e-mail entra na 1c). */
+  /** Interessado → proposta, ou reenvio. `texto` (VEN-19) vem pronto, com ou sem e-mail no cadastro. */
   enviar(id: number): Promise<VendaEnviada> {
     return http.post(`/api/vendas/${id}/enviar/`, {});
+  },
+
+  /** "Copiar link" da proposta (VEN-15, S-15): token novo a cada chamada; o link só existe nesta resposta. */
+  copiarLinkDaProposta(id: number): Promise<LinkDaProposta> {
+    return http.post(`/api/vendas/${id}/proposta/link/`, {});
   },
 
   /** Proposta → negociação. A nota vai só para a auditoria. */

@@ -2,6 +2,7 @@
 // Nos testes, o alias de vitest.config.ts troca este módulo pelas fixtures de src/testes/.
 import { assinarApi } from "./assinar";
 import { reciboApi } from "./recibo";
+import { propostaApi } from "./proposta";
 import { assinaturaApi } from "./assinatura";
 import { auditoriaApi } from "./auditoria";
 import { clientesApi } from "./clientes";
@@ -48,6 +49,7 @@ export const financeiro = financeiroApi;
 export const assinatura = assinaturaApi;
 export const assinar = assinarApi;
 export const recibo = reciboApi;
+export const proposta = propostaApi;
 export const auditoria = auditoriaApi;
 export const implantacao = implantacaoApi;
 export const importacao = importacaoApi;
@@ -66,6 +68,7 @@ export * from "./tipos-vendas";
 export * from "./tipos-assinatura";
 export * from "./tipos-assinar";
 export * from "./tipos-recibo";
+export * from "./tipos-proposta";
 export * from "./tipos-auditoria";
 export * from "./tipos-implantacao";
 export * from "./tipos-importacao";

@@ -9,12 +9,13 @@ import { temNoMenu } from "@/lib/menu";
 import { tomDoStatus } from "@/lib/painel";
 import { useSessao } from "@/lib/sessao";
 import { CabecalhoInicio, KpisDoPainel, LinhaDoPainel, ListaDoPainel, Vazio } from "./comuns";
+import { NumerosDoVendedor } from "./NumerosDoVendedor";
 import { PropostasDoVendedor } from "./PropostasDoVendedor";
 
 /**
  * Início do vendedor (USR-08, fase 1: locação). "Meus" = locações que ele criou.
- * Meta, funil e comissão vêm `null` até o resumo de vendas da 1c (T-502) e não aparecem. As propostas para retornar
- * vêm da lista de vendas (T-503), para quem tem vendas no menu.
+ * Meta, vendas do mês, comissão, funil e propostas para retornar vêm de `GET /api/vendas/resumo/` (T-503, 1c), para quem
+ * tem vendas no menu.
  */
 export function InicioVendedor({ d }: { d: InicioDe<"vendedor"> }) {
   const { eu } = useSessao();
@@ -40,6 +41,7 @@ export function InicioVendedor({ d }: { d: InicioDe<"vendedor"> }) {
 
       <KpisDoPainel kpis={d.kpis} />
 
+      {vende && <NumerosDoVendedor />}
       {vende && <PropostasDoVendedor />}
 
       <div className="grid gap-6 xl:grid-cols-2">
