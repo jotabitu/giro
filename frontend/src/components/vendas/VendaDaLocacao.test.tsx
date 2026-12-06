@@ -15,6 +15,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, replace() {} 
 
 import { Chaves, ConfirmarDesligar } from "@/components/admin/RegrasDeNegocio";
 import { NovaLocacao } from "@/components/locacoes/NovaLocacao";
+import { EscolherVeiculo } from "@/components/locacoes/SeletoresDaLocacao";
 import { ListaDeVendas as TelaVendas } from "./ListaDeVendas";
 import { destinoDaModalidade, FormularioDaVenda } from "./TelaDaVenda";
 import { DetalheDaVendaDaLocacao } from "./VendaDaLocacao";
@@ -122,6 +123,23 @@ describe("Nova locação: tipos da API (LOC-18)", () => {
     );
     expect(t).toContain("Comum");
     expect(t).not.toContain("Com intenção de compra");
+  });
+});
+
+describe("Nova locação: veículos pelo tipo escolhido (LOC-18)", () => {
+  const veiculo = (id: number, placa: string) => ({ id, marca: "Honda", modelo: "Pop 110i", placa, km_atual: 6420 });
+  const semear = (c: QueryClient) => {
+    c.setQueryData(["veiculos", "escolher", "disponivel", "intencao_compra", ""], { resultados: [veiculo(1, "TBC5H21")] });
+    c.setQueryData(["veiculos", "escolher", "disponivel", "comum", ""], { resultados: [veiculo(2, "PVF2B18")] });
+  };
+
+  it("test_loc_18_cada_tipo_tem_a_sua_lista_de_veiculos", () => {
+    const compra = texto(html(<EscolherVeiculo paraLocacao="intencao_compra" aoEscolher={() => {}} aoFechar={() => {}} />, semear));
+    expect(compra).toContain("TBC-5H21");
+    expect(compra).not.toContain("PVF-2B18");
+    const comum = texto(html(<EscolherVeiculo paraLocacao="comum" aoEscolher={() => {}} aoFechar={() => {}} />, semear));
+    expect(comum).toContain("PVF-2B18");
+    expect(comum).not.toContain("TBC-5H21");
   });
 });
 

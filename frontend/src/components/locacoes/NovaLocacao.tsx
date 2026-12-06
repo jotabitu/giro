@@ -511,7 +511,7 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
       />
 
       {escolhendo === "cliente" && <EscolherCliente aoFechar={() => setEscolhendo(null)} aoEscolher={(c) => escolherCliente(c.id)} />}
-      {escolhendo === "veiculo" && <EscolherVeiculo aoFechar={() => setEscolhendo(null)} aoEscolher={(x) => escolherVeiculo(x.id)} />}
+      {escolhendo === "veiculo" && <EscolherVeiculo paraLocacao={v.tipo} aoFechar={() => setEscolhendo(null)} aoEscolher={(x) => escolherVeiculo(x.id)} />}
     </div>
   );
 }

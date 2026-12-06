@@ -202,7 +202,7 @@ export type ListaVeiculos = {
 
 /** `ordem`: `em_estoque` (VEI-18) ou `placa`; sem ela, a API usa `em_estoque` com o filtro "À venda" e `placa` nos outros. */
 export type OrdemDaFrota = "placa" | "em_estoque";
-export type FiltroVeiculos = { status?: string; tipo_veiculo?: TipoVeiculo; busca?: string; cursor?: string; ordem?: OrdemDaFrota };
+export type FiltroVeiculos = { status?: string; tipo_veiculo?: TipoVeiculo; busca?: string; cursor?: string; ordem?: OrdemDaFrota; para_locacao?: "comum" | "intencao_compra" };
 
 /** `url` é assinada e vale 15 minutos (AUD-05): cada leitura da API traz outra. */
 export type ArquivoDoDocumento = { nome: string; url: string; url_expira_em?: string };
