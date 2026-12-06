@@ -1,6 +1,6 @@
 # Painel da plataforma no host admin
 
-**Status:** aceita · 06 dez 2026 · T-525, leva 1 · complementa a 0013 (item 4) e a 0029; não muda nenhuma das duas
+**Status:** aceita · 06 dez 2026 · T-525, leva 1 · revisada pela Segurança no #774 · complementa a 0013 (item 4) e a 0029; não muda nenhuma das duas
 
 ## Contexto
 
@@ -26,14 +26,37 @@ Três perguntas precisam de resposta antes de dividir a leva: o painel fica atr�
   - a contagem de tentativas é a mesma do Admin: 3 códigos errados no painel também bloqueiam o Admin;
   - os limites por IP e por e-mail que a aplicação já tem (`LIMITES_DE_ENTRAR`);
   - o limite de borda `giro_auth` (10 por minuto por IP), que passa a valer também em `/api/plataforma/auth/` e `/api/plataforma/convites/`;
-  - `X-Robots-Tag: noindex, nofollow` no host admin inteiro, e não só em `/admin/`;
-  - nenhuma resposta sem login traz números da plataforma: o login não mostra contagens (a referência `Plat-Login` mostra "148 empresas, 23 em implantação, 5 chamados", e esses números saem).
-- **Se precisar fechar:** o devops pode pôr `/plataforma` e `/api/plataforma/` atrás de uma segunda lista (`geo $painel_permitido`, padrão aberto), sem mudar código. Fechar por padrão pede ADR nova.
+  - no host admin inteiro, e não só em `/admin/` (parecer da Segurança no #774, M3 e B1):
+    - `X-Robots-Tag: noindex, nofollow`;
+    - `robots.txt` com `Disallow: /`;
+    - `meta robots noindex` no layout do grupo `(plataforma)`;
+    - `Content-Security-Policy: frame-ancestors 'none'` e `X-Frame-Options: DENY`;
+    - `Referrer-Policy: no-referrer`;
+    - `Cache-Control: no-store` em `/api/plataforma/`;
+  - nenhuma resposta sem login traz números da plataforma: o login não mostra contagens (a referência `Plat-Login` mostra "148 empresas, 23 em implantação, 5 chamados", e esses números saem). Nenhuma página pública mostra o e-mail de alguém da equipe;
+  - 2 etapas recentes nas ações que mexem numa empresa (item 5);
+  - aviso por e-mail ao Dono a cada bloqueio da `PLT-08`, no painel ou no Admin (M1). Hoje o bloqueio só vira evento;
+  - o evento de login (`usuario.entrar`, `usuario.entrar_falhou`, `usuario.bloqueado`) diz o canal, `painel` ou `admin` (B3).
+- **Se precisar fechar:** o bloco `geo $painel_permitido` fica pronto no proxy, com padrão aberto. Com ele, o devops põe `/plataforma` e `/api/plataforma/` atrás de uma lista sem mudar código. Fechar por padrão pede ADR nova.
+- **Risco aceito: bloqueio do Dono por terceiros** (M2). Quem souber o e-mail do Dono pode errar a senha 5 vezes e travar o painel e o Admin por 15 minutos (`PLT-08`). A Segurança aceitou o risco com três condições:
+  - o e-mail da equipe nunca aparece em página pública;
+  - o Dono recebe o aviso do bloqueio (M1);
+  - o Dono pode destravar pelo servidor, com o comando `python manage.py destravar_login_plataforma <email>`, que zera as duas contagens e grava evento `seguranca`.
+
+  Mudar a `PLT-08` não é desta ADR.
+- **Para depois:**
+  - o alerta de login de IP ou aparelho novo fica para a leva 3;
+  - a chave de segurança (WebAuthn) para o Dono fica para a leva 3, com ADR nova (B4).
 
 ### 2. Sessão do painel e sessão do Admin são separadas
 
 - O painel usa os tokens da ADR 0013: o access fica em memória, e o refresh vai no cookie `__Host-giro_refresh` (host-only), com `amr: ["pwd", "otp"]` e `schema: "public"`. O Admin usa a sessão do Django (`sessionid`, 4 horas, ADR 0029).
 - Os dois cookies ficam no mesmo host e não dependem um do outro. Entrar no painel não abre o Admin, e entrar no Admin não abre o painel. Sair de um não encerra o outro.
+- **A sessão do painel tem prazo próprio, sem a `USR-06`** (A2):
+  - no `public`, o `aparelho` do `POST auth/entrar/` é ignorado; não existe sessão de 30 dias nem de 12 horas sem uso;
+  - a sessão cai depois de **1 hora sem uso** (sem `renovar`) e, em qualquer caso, **12 horas depois do login**. O teto absoluto conta do login e não se estende com `renovar`;
+  - passado o prazo, `renovar` responde 401 `sessao_encerrada`, e a pessoa entra de novo com as 2 etapas.
+- **Trocar a senha ou desativar a pessoa encerra as duas sessões** (M4): as sessões do painel (ADR 0014) e as sessões do Django daquele usuário no `public`, que são a sessão do Admin.
 - O cookie de refresh da empresa é host-only no host dela. O do painel nunca vai a uma empresa, e o de uma empresa nunca chega ao painel. Token emitido para o schema de uma empresa recebe 401 no host admin, e o token de suporte recebe 403 `PLT-07`, como já é hoje.
 - Quem entra no painel: todo `Usuario` do `public` com `funcao_plataforma` e `status` ativo, sem precisar de `is_staff`. Quem entra no Admin: só quem tem `is_staff`, que é só o Dono (ADR 0029). Nada no painel marca `is_staff` (`test_t277_is_staff_so_pelo_createsuperuser` continua valendo).
 
@@ -61,6 +84,17 @@ Três perguntas precisam de resposta antes de dividir a leva: o painel fica atr�
 - Sem foto do mês, a taxa de cancelamento vem `null` e a tela mostra "—". No mês da implantação, isso vale até o dia 1 seguinte. O seed cria a foto do mês da data de referência, para o QA ter os números.
 - **Por que não reconstruir pela auditoria:** reconstruir exigiria que toda transição de estado da empresa, inclusive as automáticas da régua, tivesse evento com `antes` e `depois` desde o primeiro dia. Uma transição sem evento erraria o número em silêncio. A foto custa uma linha por mês.
 
+### 5. 2 etapas recentes nas ações sobre uma empresa (ADR 0032)
+
+- As rotas abaixo pedem 2 etapas recentes, pelo mesmo `comum.autenticacao.dois_fatores_recente` da empresa (`otp` no `amr` e `auth_time` de no máximo 15 minutos). Sem isso, respondem 403 `2fa_recente`:
+  - "Entrar como suporte", na leva 1 (A1);
+  - na leva 2: suspender, reativar, estender o teste, mudar o plano e o Cobrar todas atrasadas.
+- A plataforma ganha `POST /api/plataforma/auth/2fa/reconfirmar/`, igual à da ADR 0032:
+  - recebe o código do autenticador ou um código de recuperação;
+  - devolve só um access novo, na mesma sessão, com `auth_time` = agora;
+  - erros contam na mesma contagem da `PLT-08`.
+- A tela reage ao 403 como na empresa: pede o código, reconfirma e repete o pedido uma vez.
+
 ## Alternativas consideradas
 
 - **Painel atrás da lista de IPs, como o Admin:** recusada pelo item 1. Daria a mesma proteção do Admin, mas a equipe passaria a depender do devops a cada IP novo, e a leva 3 ficaria inviável sem VPN, que pede outra ADR (0029, item 3).
@@ -69,8 +103,27 @@ Três perguntas precisam de resposta antes de dividir a leva: o painel fica atr�
 
 ## Consequências
 
-- **Backend:** `FotoMensalPlataforma`, a tarefa `plataforma.fotografar_mes` e a entrada dela no Beat; o endereço novo no comando do convite; o resto está em `docs/api/plataforma.md` (leva 1).
-- **Frontend:** o middleware por host (tabela do item 3), `/plataforma/entrar`, `/plataforma/convite` e o cliente de sessão do painel.
-- **Devops:** `giro_auth` em `/api/plataforma/auth/` e `/api/plataforma/convites/`; `X-Robots-Tag` no `server` do host admin inteiro. O frontend já recebe `SUBDOMINIO_PLATAFORMA` (vitrine, T-483). Teste de subida: `admin.<domínio>/` leva a `/plataforma`, `/plataforma` em uma empresa responde 404, e `/admin/` fora da lista continua 404.
-- **Segurança:** revisa o login do painel antes de ele ir para produção, com a pergunta aberta da reconfirmação das 2 etapas (ADR 0032) antes de "Entrar como suporte".
+- **Backend:**
+  - `FotoMensalPlataforma`, a tarefa `plataforma.fotografar_mes` e a entrada dela no Beat;
+  - o endereço novo no link do convite;
+  - os prazos da sessão do painel (item 2) e o encerramento das duas sessões;
+  - a reconfirmação e a exigência em "Entrar como suporte" (item 5);
+  - o aviso ao Dono no bloqueio, o canal no evento de login e o comando `destravar_login_plataforma`;
+  - o resto está em `docs/api/plataforma.md` (leva 1).
+- **Frontend:**
+  - o middleware por host (tabela do item 3), `/plataforma/entrar`, `/plataforma/convite` e o cliente de sessão do painel;
+  - o `?proximo=` normalizado: só caminho que começa com `/plataforma/`, sem `..`, sem `\`, sem esquema e sem `//` (B2);
+  - o `meta robots` e o `robots.txt` do host admin;
+  - a reação ao 403 `2fa_recente`.
+- **Devops:**
+  - `giro_auth` em `/api/plataforma/auth/` e `/api/plataforma/convites/`;
+  - os cabeçalhos do item 1 no `server` do host admin inteiro;
+  - o bloco `geo $painel_permitido`, aberto por padrão.
+
+  O frontend já recebe `SUBDOMINIO_PLATAFORMA` (vitrine, T-483). Teste de subida:
+  - `admin.<domínio>/` leva a `/plataforma`;
+  - `/plataforma` em uma empresa responde 404;
+  - `/admin/` fora da lista continua 404;
+  - os cabeçalhos do item 1 saem em `/plataforma/entrar` e em `/api/plataforma/auth/eu/`.
+- **Segurança:** revisou esta ADR no #774 (parecer incorporado nos itens 1, 2 e 5) e confere a implementação do login antes de ir para produção.
 - A lista de IPs do Admin pode ficar vazia para sempre quando o painel cobrir o que o Admin faz (ADR 0029), sem mudar esta decisão.

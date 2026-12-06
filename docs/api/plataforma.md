@@ -117,7 +117,7 @@ Só o Dono usa o painel na leva 1 (decisão 6 da T-525). As rotas e as telas já
   - o painel não pede `is_staff`, e nada nele o marca.
 - **Fluxo da tela `Plat-Login`:**
   1. Um formulário com e-mail, senha e código chama `POST auth/entrar/`.
-  2. **200 com `access`:** vai para `/plataforma`, ou para o `?proximo=` quando ele começa com `/plataforma/`; qualquer outro valor é ignorado.
+  2. **200 com `access`:** vai para `/plataforma`, ou para o `?proximo=`. O `?proximo=` só vale se, depois de decodificado, for um caminho que começa com `/plataforma/`, sem `..`, sem `\`, sem esquema (`algo:`) e sem `//`; qualquer outro valor é ignorado.
   3. **200 com `etapa: "configurar_2fa"`:** passo "Configure o autenticador". Chama `2fa/configurar/`, mostra o QR code feito no navegador a partir da `otpauth_uri` e pede o código, que vai para `2fa/verificar/`. Os `codigos_recuperacao` aparecem uma vez, e a pessoa confirma que guardou antes de seguir. A tela não guarda nem manda os códigos para lugar nenhum.
   4. **"Perdi o acesso ao autenticador"** (`Plat-Login-Recuperar`) troca o campo do código pelo `codigo_recuperacao`, na mesma chamada.
   5. **Erros:** a tela mostra a `mensagem` da API para `credenciais_invalidas`, `PLT-08` (com `tentar_de_novo_em`), `muitas_requisicoes`, `usuario_inativo` e `convite_expirado`.
@@ -126,9 +126,44 @@ Só o Dono usa o painel na leva 1 (decisão 6 da T-525). As rotas e as telas já
   - 401 `sessao_encerrada` em qualquer rota leva ao login;
   - "Sair" chama `POST auth/sair/` e vai para o login.
 - **Recusas que já existem:** token emitido para o schema de uma empresa recebe 401, e o token de suporte recebe 403 `PLT-07` em toda rota daqui.
-- **O login não mostra números da plataforma** (ADR 0046, item 1): nenhuma rota pública manda contagens. O painel da esquerda da `Plat-Login` sai sem os "148 empresas, 23 em implantação, 5 chamados".
-- **Borda (devops):** `giro_auth` (10 por minuto por IP) em `/api/plataforma/auth/` e `/api/plataforma/convites/`, e `X-Robots-Tag: noindex, nofollow` no host admin inteiro.
-- Testes: `test_plt_08_painel_e_admin_contam_as_mesmas_tentativas`, `test_plt_08_token_de_empresa_no_host_admin_401`.
+- **Prazo da sessão do painel** (ADR 0046, item 2, sem a `USR-06`):
+  - `POST auth/entrar/` ignora o `aparelho`, se vier;
+  - a sessão cai depois de 1 hora sem `renovar` e, em qualquer caso, 12 horas depois do login. O teto absoluto não se estende;
+  - passado o prazo, `renovar` responde 401 `sessao_encerrada`;
+  - o frontend renova o access enquanto a tela está aberta e em uso, e não renova numa aba esquecida para manter a sessão viva.
+- **Trocar a senha ou desativar a pessoa** encerra as sessões do painel e as sessões do Django dela no `public` (Admin).
+- **Bloqueio da `PLT-08`:** além do evento, o Dono (todos os `dono` ativos) recebe e-mail a cada bloqueio, no painel ou no Admin, com o e-mail bloqueado, o canal, o IP mascarado (/24) e o fim do bloqueio. Os eventos `usuario.entrar`, `usuario.entrar_falhou` e `usuario.bloqueado` levam `canal: "painel" | "admin"`. Destravar antes dos 15 minutos é só pelo servidor: `python manage.py destravar_login_plataforma <email>`, que zera as duas contagens e grava evento `seguranca`.
+- **O login não mostra números da plataforma** (ADR 0046, item 1): nenhuma rota pública manda contagens, e nenhuma página pública mostra o e-mail de alguém da equipe. O painel da esquerda da `Plat-Login` sai sem os "148 empresas, 23 em implantação, 5 chamados".
+- **Borda (devops), no host admin inteiro:**
+  - `giro_auth` (10 por minuto por IP) em `/api/plataforma/auth/` e `/api/plataforma/convites/`;
+  - `X-Robots-Tag: noindex, nofollow`, e `robots.txt` com `Disallow: /`;
+  - `frame-ancestors 'none'`, `X-Frame-Options: DENY` e `Referrer-Policy: no-referrer`;
+  - `Cache-Control: no-store` em `/api/plataforma/`;
+  - o bloco `geo $painel_permitido`, aberto por padrão.
+
+  O layout do grupo `(plataforma)` leva `meta robots noindex`.
+- Testes:
+  - `test_plt_08_painel_e_admin_contam_as_mesmas_tentativas`;
+  - `test_plt_08_token_de_empresa_no_host_admin_401`;
+  - `test_plt_08_sessao_do_painel_sem_30_dias` (aparelho ignorado, 1 h sem uso, teto de 12 h);
+  - `test_plt_08_trocar_senha_encerra_painel_e_admin`;
+  - `test_plt_08_bloqueio_avisa_o_dono`;
+  - `test_plt_08_canal_no_evento_de_login`;
+  - `test_plt_08_destravar_pelo_servidor`.
+
+### POST /api/plataforma/auth/2fa/reconfirmar/ (ADR 0032, ADR 0046, item 5)
+
+Igual à rota da empresa (`contas.md`, "Reconfirmar as 2 etapas"):
+- corpo `{ codigo }` ou `{ codigo_recuperacao }`;
+- 200 `{ access }`, só um access novo na mesma sessão (mesmo `sid`), com `auth_time` = agora, sem refresh nem cookie;
+- 401 `credenciais_invalidas`; 429 `PLT-08`, com o erro contando na mesma contagem do login;
+- auditoria `usuario.reconfirmar_2fa` e `usuario.reconfirmar_2fa_falhou`.
+
+**Ações com 2 etapas recentes:** "Entrar como suporte" (leva 1) e, na leva 2, `suspender`, `reativar`, `estender-teste`, `mudar-plano` e `faturas/cobrar-atrasadas/`.
+- Sem `otp` no `amr` ou com `auth_time` de mais de 15 minutos, 403 `{ "codigo": "2fa_recente", "mensagem": "Confirme o código do autenticador para continuar." }`.
+- A tela não pergunta antes: no 403, pede o código, chama esta rota e repete o mesmo pedido uma vez, sem recarregar.
+
+Teste: `test_plt_08_reconfirmar_na_plataforma`.
 
 ### Menu: `navegacao` em `GET auth/eu/`
 
@@ -412,6 +447,8 @@ Todas `POST /api/plataforma/empresas/{id}/<acao>/`, com `motivo` obrigatório, e
 
 As `acoes` do detalhe dizem quais destas a tela mostra: cada chave combina a função com o estado e vem `false` quando a rota recusaria.
 
+**2 etapas recentes** (ADR 0046, item 5): os `POST` de `estender-teste`, `mudar-plano`, `suspender` e `reativar` respondem 403 `2fa_recente` antes de qualquer outra conferência. Os `GET` de opções não pedem. Teste: `test_plt_08_acoes_da_empresa_pedem_2fa_recente`.
+
 #### Estender o teste · leva 2 (`PLT-18`, CA-525-07 e 08)
 
 **GET /api/plataforma/empresas/{id}/estender-teste/** · `estender_teste_e_mudar_plano`. Monta a tela `Plat-Estender-Teste` com as datas calculadas pela API:
@@ -486,6 +523,7 @@ Função com `entrar_como_suporte`. Corpo: `{ motivo, duracao_minutos: 15|30|60,
 201: `{ "acesso_suporte_id": 31, "fim": "...", "url_entrada": "https://motorapida.girolocadoras.com.br/suporte/entrar#<token>" }`. O token é do tipo `suporte` (ADR 0013): sem refresh, sem usuário da empresa, vence no `fim` e é conferido no `public` a cada requisição. Vai no fragmento da URL, não na query, para não ficar em log; a página de entrada o guarda em memória e limpa o fragmento. Com permissão `ver`, só as rotas marcadas como "só ver" respondem (sem exportação, URL assinada nem dado pessoal completo).
 422 `{ "codigo": "PLT-07", "mensagem": "O administrador da empresa bloqueou o acesso do suporte" }`.
 409 `{ "codigo": "empresa_cancelada", "mensagem": "Esta empresa cancelou a assinatura. O suporte não entra." }` (já existe no serviço e faltava aqui).
+403 `2fa_recente` (ADR 0046, item 5), antes de qualquer outra conferência; a tela reconfirma e repete. Teste: `test_plt_07_suporte_pede_2fa_recente`.
 Efeitos: e-mail aos administradores da empresa na hora; evento nas duas auditorias.
 
 **Leva 1: tela `Plat-Suporte-Acesso`** (`/plataforma/empresas/{id}/suporte`, CA-525-03):
@@ -650,6 +688,7 @@ O detalhe da `Plat-Fatura`:
   - Manda uma cobrança por fatura, como o POST acima, só às que ainda estão `atrasada`.
   - **202:** `{ "enviadas": 6, "ignoradas": [ { "codigo": "FAT-2226", "motivo": "paga" } ] }`.
   - Cada envio é uma tarefa, com o seu evento.
+  - Pede 2 etapas recentes: 403 `2fa_recente` (ADR 0046, item 5). O Cobrar de uma fatura só não pede.
 - A fatura `aberta` nunca entra (CA-525-10).
 
 Testes: `test_plt_19_cobrar_uma_fatura` (CA-525-09: canais, sem mudar o vencimento nem o D+7, "Já enviado", evento), `test_plt_19_cobrar_todas_atrasadas` (CA-525-10), `test_plt_19_paga_ou_cancelada_409`, `test_plt_09_faturas_so_dono_e_financeiro`.
