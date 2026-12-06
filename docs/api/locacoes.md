@@ -109,7 +109,7 @@ A linha mais:
 - `total_pago_centavos` inclui a caução paga, como na tela. Caso do seed (`LOC-06`, `LOC-05`): LOC-2836 = 32900 + 32900 + 30000 = **95800**.
 - `parcelas` vêm de `financeiro.selectors` (`financeiro` está acima de `locacoes`, ADR 0011). Status como em `FIN-01` (`vence_hoje` e `atrasada` calculados).
 - **Seção Pagamentos** (`FIN-18`, `LOC-17`, T-451/T-452): `parcelas` lista as parcelas pelo número, depois a caução, depois as cobranças do acerto. Cada linha traz:
-  - `rotulo`: "Parcela 1", "Caução";
+  - `rotulo`: "Parcela N" só na conta do tipo `parcela`; nas outras, o rótulo do tipo da conta: "Caução", "Entrada" (a da compra, `LOC-16`), "Multa", "Avaria", "Acerto" (T-524);
   - `valor_hoje_centavos`: o `valor_hoje.total_centavos` da conta (`FIN-03`), o que o "Registrar pagamento" cobra hoje; antes da retirada, sem multa nem juros;
   - `conta_id`: o `id` da conta em `/api/financeiro/contas-receber/` (o mesmo `id` da linha). "Registrar pagamento" abre a mesma baixa de `Receber` (`POST /api/financeiro/contas-receber/{conta_id}/receber/`, ou o Pix e o boleto da conta), sem sair da ficha, e depois só a ficha se atualiza;
   - `acoes.receber`: o mesmo `acoes.receber` da conta em `Receber` (conta aberta e perfil que recebe no caixa: administrador, gerente, vendedor e financeiro). A tela mostra "Registrar pagamento" só por ele;
@@ -174,7 +174,7 @@ A linha mais:
 - `cancelamento` da locação cancelada pela `AUT-17`: `{ "status": "aprovado", "pedido_aprovacao_id": null, "antes_da_retirada": true, "automatico": true, "data": "2026-11-09", "multa_centavos": 0, "devolver_centavos": 62900, "motivo": "Não retirada em 3 dias da data de início" }`. `automatico` é `false` nos outros cancelamentos.
 
 ### GET /api/locacoes/{id}/historico/
-Linha do tempo de `Locacao-Detalhe`: `{ "resultados": [ { "em": "...", "rotulo": "Vistoria de saída · 12 fotos", "detalhe": "João Silva · 18.402 km · tanque cheio", "tipo": "vistoria" } ] }`. Montada a partir dos eventos de auditoria da locação (criação, contrato, mudanças de status), dos pagamentos (`financeiro.selectors`) e das vistorias (anotação de `vistorias`, ADR 0015). O vistoriador não vê os itens de pagamento.
+Linha do tempo de `Locacao-Detalhe`: `{ "resultados": [ { "em": "...", "rotulo": "Vistoria de saída · 12 fotos", "detalhe": "João Silva · 18.402 km · tanque cheio", "tipo": "vistoria" } ] }`. Montada a partir dos eventos de auditoria da locação (criação, contrato, mudanças de status), dos pagamentos (`financeiro.selectors`; cada conta paga sai como "`rotulo` paga · valor", com o mesmo `rotulo` da seção Pagamentos: "Parcela 1 paga · R$ 329,00", "Caução paga · R$ 300,00", "Entrada paga · R$ 1.000,00", T-524) e das vistorias (anotação de `vistorias`, ADR 0015). O vistoriador não vê os itens de pagamento.
 
 ---
 
