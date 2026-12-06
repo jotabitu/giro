@@ -13,7 +13,7 @@ describe("link copiado", () => {
   it("S-15: mostra o link num campo só de leitura, a validade e o aviso da API, e o texto do produto no contrato", () => {
     const h = renderToStaticMarkup(<LinkCopiado resultado={resposta} copiado aviso="Mande o link só ao cliente. Só ele pode assinar, e o contrato registra que você copiou o link." aoFechar={() => {}} />);
     expect(h).toContain("readOnly");
-    expect(h).toContain('value="https://motorapida.girolocadoras.com.br/assinar#abc"');
+    expect(h).toContain(">https://motorapida.girolocadoras.com.br/assinar#abc</textarea>");
     expect(h).toContain("Link copiado.");
     expect(h).toContain("Vale até");
     expect(h).toContain("Mande o link só ao cliente. Só ele pode assinar, e o contrato registra que você copiou o link.");

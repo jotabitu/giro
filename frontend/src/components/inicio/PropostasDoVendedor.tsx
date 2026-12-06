@@ -27,6 +27,7 @@ export function PropostasDoVendedor() {
         <ListaDoPainel rotulo="Propostas para retornar">
           {itens.map((p) => (
             <LinhaDoPainel
+              empilhar
               key={p.venda_id}
               titulo={
                 <Link href={`/vendas/${p.venda_id}`} className="text-ink">
@@ -46,7 +47,7 @@ export function PropostasDoVendedor() {
                 </>
               }
               fim={
-                <div className="flex flex-wrap items-center justify-end gap-2">
+                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                   <StatusBadge tom="neutro" compacto>
                     {p.situacao_texto}
                   </StatusBadge>

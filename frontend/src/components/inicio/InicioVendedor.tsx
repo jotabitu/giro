@@ -52,6 +52,7 @@ export function InicioVendedor({ d }: { d: InicioDe<"vendedor"> }) {
             <ListaDoPainel rotulo="Parcelas atrasadas">
               {parcelas.map((p) => (
                 <LinhaDoPainel
+                  empilhar
                   key={p.conta_id}
                   titulo={p.cliente}
                   apoio={
