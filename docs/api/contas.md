@@ -1,6 +1,6 @@
 # Contas: acesso, usuários, sessões e suporte
 
-**Dono:** arquiteto · **Versão:** 10 nov 2026 (T-458, `pode.locacoes_ver`); 21 out 2026 (T-346, reconfirmar as 2 etapas, ADR 0032); 16 out 2026 (T-287, `pode.veiculos = ver` para vendedor e financeiro e Veículos no menu dos dois); 15 out 2026 (T-249, copiar link do convite e `acoes` do usuário; T-201, nome curto da filial; T-036) · **App:** `contas` (schema da empresa; o mesmo app atende a plataforma, ver `plataforma.md`) · **Regras:** USR-01 a USR-07, PLT-03, PLT-06, PLT-07, AUD-01, S-15 · **ADRs:** 0008, 0013, 0014, 0032 · **Telas:** Login, Acesso-Senha, Convite, Admin-Usuarios (e "Esqueci a senha" e "Ativar verificação em 2 etapas", da T-026) · **Critérios:** `docs/qa/criterios/T-248.md` (CA-248-12 a 16)
+**Dono:** arquiteto · **Versão:** 06 dez 2026 (T-525, link de entrada do suporte de uso único e `POST auth/suporte/entrar/`, ADR 0013, adendo); 10 nov 2026 (T-458, `pode.locacoes_ver`); 21 out 2026 (T-346, reconfirmar as 2 etapas, ADR 0032); 16 out 2026 (T-287, `pode.veiculos = ver` para vendedor e financeiro e Veículos no menu dos dois); 15 out 2026 (T-249, copiar link do convite e `acoes` do usuário; T-201, nome curto da filial; T-036) · **App:** `contas` (schema da empresa; o mesmo app atende a plataforma, ver `plataforma.md`) · **Regras:** USR-01 a USR-07, PLT-03, PLT-06, PLT-07, AUD-01, S-15 · **ADRs:** 0008, 0013, 0014, 0032 · **Telas:** Login, Acesso-Senha, Convite, Admin-Usuarios (e "Esqueci a senha" e "Ativar verificação em 2 etapas", da T-026) · **Critérios:** `docs/qa/criterios/T-248.md` (CA-248-12 a 16)
 
 Convenções gerais em `docs/api/README.md`. Modelo: `contas.Usuario`, `Convite`, `Sessao`, `filiais.UsuarioFilial` em `docs/decisoes/modelo-de-dados.md`. Base: `<subdominio>.<dominio>/api/`.
 
@@ -11,7 +11,7 @@ Convenções gerais em `docs/api/README.md`. Modelo: `contas.Usuario`, `Convite`
 | access | corpo da resposta; só em memória no frontend | 5 min | toda a API, com `Authorization: Bearer` |
 | refresh | cookie `__Host-giro_refresh` (`HttpOnly`, `Secure`, `SameSite=Strict`, host-only, `Path=/`) | até o fim da sessão | `auth/renovar/` e `auth/sair/`, com o cabeçalho `X-Requested-With: giro` |
 | `pre_2fa` | corpo | 5 min | só `auth/2fa/configurar/` e `auth/2fa/verificar/` |
-| `suporte` | fragmento da URL de entrada | até o fim do acesso | ver "Modo suporte" |
+| `suporte` | corpo da resposta de `auth/suporte/entrar/` (trocado pelo código de uso único do link); só em memória na aba | até o fim do acesso | ver "Modo suporte" |
 
 - Todo token leva `schema`, `empresa_id` e `amr`; access e refresh levam também `sid` (sessão).
 - Sessão: 12 h sem uso no desktop, 30 dias no celular (`USR-06`), contados do último uso. O frontend informa o tipo no login (`aparelho`).
@@ -236,7 +236,7 @@ Corpo: `{ nome?, celular? }`. E-mail e perfil não mudam por aqui. 200: igual ao
 ### Senha
 
 **POST /api/auth/senha/trocar/** · access com `otp` quando exigido · `{ senha_atual, senha_nova }` → 204. As outras sessões da pessoa são encerradas; a atual continua.
-**POST /api/auth/senha/esqueci/** · público · `{ email }` → 202 sempre, exista ou não o e-mail (não revela quem tem conta). Envia o link `https://<subdominio>.<dominio>/entrar/redefinir#<token>`, com validade de 1 hora e uso único. A página lê o fragmento, apaga-o da barra de endereço (`history.replaceState`) e guarda o token só em memória, como em `/suporte/entrar#<token>`. O fragmento não vai ao servidor nem ao proxy, então o token não cai em log de acesso nem no Sentry (P-09 da T-057, T-072). Limite: 3 pedidos por e-mail por hora.
+**POST /api/auth/senha/esqueci/** · público · `{ email }` → 202 sempre, exista ou não o e-mail (não revela quem tem conta). Envia o link `https://<subdominio>.<dominio>/entrar/redefinir#<token>`, com validade de 1 hora e uso único. A página lê o fragmento, apaga-o da barra de endereço (`history.replaceState`) e guarda o token só em memória, como em `/suporte/entrar#<codigo>`. O fragmento não vai ao servidor nem ao proxy, então o token não cai em log de acesso nem no Sentry (P-09 da T-057, T-072). Limite: 3 pedidos por e-mail por hora.
 **POST /api/auth/senha/redefinir/** · público · `{ token, senha_nova }` → 204 (o token vai no corpo, nunca na URL). Encerra todas as sessões da pessoa. 410 `{ "codigo": "link_expirado", "mensagem": "Este link venceu. Peça outro." }`. Não desliga as 2 etapas: quem tem autenticador continua precisando do código.
 
 Validação de senha (400 `validacao`, campo `senha_nova` ou `senha`): 12 caracteres ou mais, com letras e números, diferente do e-mail e do nome da empresa, fora da lista de senhas comuns do Django (tela `Acesso-Senha`). A resposta de cada validador vem como texto pronto.
@@ -259,7 +259,7 @@ Qualquer usuário. As sessões ativas da própria pessoa.
 
 ## Primeiro acesso e convite (USR-01)
 
-O link do e-mail ou WhatsApp abre `https://<subdominio>.<dominio>/convite#<token>` no frontend. A página lê o fragmento, apaga-o da barra de endereço (`history.replaceState`) e guarda o token só em memória, como em `/suporte/entrar#<token>`. O fragmento não vai ao servidor nem ao proxy, então o token não cai em log de acesso nem no Sentry (P-09 da T-057, T-072). A API recebe o token sempre no corpo, nunca no caminho nem na query. O administrador da compra (etapa 4 da implantação, tela `Acesso-Senha`) usa o mesmo fluxo: `criar_empresa` cria o convite dele.
+O link do e-mail ou WhatsApp abre `https://<subdominio>.<dominio>/convite#<token>` no frontend. A página lê o fragmento, apaga-o da barra de endereço (`history.replaceState`) e guarda o token só em memória, como em `/suporte/entrar#<codigo>`. O fragmento não vai ao servidor nem ao proxy, então o token não cai em log de acesso nem no Sentry (P-09 da T-057, T-072). A API recebe o token sempre no corpo, nunca no caminho nem na query. O administrador da compra (etapa 4 da implantação, tela `Acesso-Senha`) usa o mesmo fluxo: `criar_empresa` cria o convite dele.
 
 ### POST /api/convites/consultar/
 Público. Corpo: `{ token }`. Não muda nada: só lê o convite para a tela (pode ser chamado de novo).
@@ -381,7 +381,7 @@ Iguais aos de `auth/sessoes/`, para o administrador ver e encerrar as sessões d
 
 ## Modo suporte (PLT-07, ADR 0013)
 
-A plataforma abre o acesso (`plataforma.md`) e manda o navegador para `https://<subdominio>.<dominio>/suporte/entrar#<token>`. A página lê o fragmento, apaga-o da barra de endereço e guarda o token em memória.
+A plataforma abre o acesso (`plataforma.md`) e manda o navegador para `https://<subdominio>.<dominio>/suporte/entrar#<codigo>`. O link leva um código de entrada de **uso único** (`PLT-07`, "Link de entrada de uso único"; ADR 0013, adendo de 06 dez 2026), não o token. A página lê o fragmento, apaga-o da barra de endereço, troca o código pelo token de suporte (`POST /api/auth/suporte/entrar/`, abaixo) e guarda o token só em memória, na aba.
 
 - Com o token de suporte, `GET /api/auth/eu/` devolve `perfil: "administrador"`, `filiais` = todas, `pode` de administrador (ou só as chaves de leitura, quando `ver`) e:
   ```json
@@ -390,20 +390,24 @@ A plataforma abre o acesso (`plataforma.md`) e manda o navegador para `https://<
   O frontend mostra a faixa "Modo suporte" sempre que `suporte` não for `null`.
 - Mesmo com `ver_editar`, o suporte nunca recebe CPF, CNH e documentos completos (`AUD-09`): os endpoints com dados pessoais devolvem a representação resumida para o token de suporte.
 - Não há refresh: no `fim` qualquer requisição responde 401 `PLT-07`, e o frontend mostra "O acesso de suporte terminou".
+- O token só vale se o `jti` dele for o gravado na troca do código (`AcessoSuporte.token_jti`). Token sem `jti` ou com outro: 401 `PLT-07`. Os tokens de suporte emitidos antes deste adendo morrem no deploy.
+- Recarregar a aba (F5) ou fechá-la encerra a sessão de suporte daquela aba (decisão do dono de 06 dez 2026): o token estava só em memória, não há cookie nem renovação, e o link já foi usado. Para voltar, a equipe abre um novo acesso.
 - Com `permissao = "ver"`, rota não liberada para leitura do suporte responde 403 `{ "codigo": "PLT-07", "mensagem": "No modo só ver você não pode fazer isto" }`.
-- Token de suporte em `auth/entrar`, `renovar`, `sessoes`, `usuarios` (escrita, inclusive `link-convite/`, T-249) ou `convites` → 403 `PLT-07`.
+- Token de suporte em `auth/entrar`, `auth/suporte/entrar`, `renovar`, `sessoes`, `usuarios` (escrita, inclusive `link-convite/`, T-249) ou `convites` → 403 `PLT-07`.
 
 #### Página de entrada e faixa no frontend (fase 1, T-358; telas `Modo-Suporte`, T-360)
 
 No MVP, o link vem do Django Admin (`plataforma.md`, "Abrir o acesso de suporte pelo Django Admin").
 
-1. **Página `/suporte/entrar`** (rota pública, fora da casca da empresa). Ela:
-   - lê o token do fragmento e apaga o fragmento com `history.replaceState` antes de qualquer chamada;
-   - guarda o token só em memória, como o access: nunca em `localStorage`, `sessionStorage`, cookie nem estado persistido do TanStack Query;
-   - chama `GET /api/auth/eu/` com ele;
-   - com 200 e `suporte` preenchido, entra no início (`navegacao.inicio.rota`);
-   - sem fragmento, com 401 `PLT-07` ou com 401 de outra empresa, mostra "O acesso de suporte terminou" e nenhum botão de login: o suporte não tem login na empresa.
-   O mesmo navegador pode ter a sessão de uma pessoa da empresa em outra aba. O token de suporte vale só na aba que abriu o link e não toca no cookie de refresh.
+1. **Página `/suporte/entrar`** (rota pública, fora da casca da empresa; componente `EntradaDoSuporte`). Ela:
+   - lê o **código** do fragmento e apaga o fragmento com `history.replaceState` antes de qualquer chamada;
+   - troca o código pelo token com `POST /api/auth/suporte/entrar/` `{ codigo }` (abaixo), **uma vez só** por carga da página: o `StrictMode` do React roda o efeito duas vezes no desenvolvimento, e a segunda troca daria 410. Guarde a troca em andamento numa referência do módulo ou do componente, não no efeito;
+   - guarda o token só em memória, como o access: nunca em `localStorage`, `sessionStorage`, cookie nem estado persistido do TanStack Query; o código também não é guardado em lugar nenhum depois da troca;
+   - com o token, chama `GET /api/auth/eu/`; com 200 e `suporte` preenchido, entra no início (`navegacao.inicio.rota`);
+   - com 410 `link_usado`, mostra a `mensagem` da API ("Este link já foi usado. Abra um novo acesso de suporte.") e nenhum botão de login;
+   - sem fragmento, com 401 `PLT-07` ou com 401 de outra empresa, mostra "O acesso de suporte terminou" e nenhum botão de login: o suporte não tem login na empresa;
+   - com 429, mostra a `mensagem` da API.
+   O mesmo navegador pode ter a sessão de uma pessoa da empresa em outra aba. O token de suporte vale só na aba que abriu o link e não toca no cookie de refresh. Recarregar a aba (F5) perde o token: a página recarregada segue o caminho normal da casca (`renovar` com o cookie, se houver, senão o login da empresa), e o link já não entra de novo.
 2. **Cliente HTTP com o token de suporte:** um 401 **não** tenta `auth/renovar/`, porque não há refresh. Qualquer 401 `PLT-07` leva à mesma mensagem e apaga o token da memória. O 403 `PLT-07` mostra a `mensagem` da API no lugar da ação, sem sair do modo suporte.
 3. **Faixa** no topo de todas as telas da casca enquanto `eu.suporte` não for `null`. Ela é fixa, não fecha e usa a cor de aviso do design system. O conteúdo vem de `eu.suporte`, com os textos prontos que este contrato acrescenta:
    ```json
@@ -418,12 +422,37 @@ No MVP, o link vem do Django Admin (`plataforma.md`, "Abrir o acesso de suporte 
 5. **Menu e telas:** com o token de suporte, o frontend esconde do menu e das Configurações o que a API já não manda. Por exemplo, os cartões `auditoria`, `exportar`, `ramo` e `suporte` não vêm. A tela não decide nada pelo modo suporte além da faixa e do 401.
 
 Testes do frontend (vitest):
-- o fragmento é apagado antes da chamada, e o token não vai para nenhum armazenamento;
+- o fragmento é apagado antes da troca, a troca é chamada uma vez só (também com o efeito rodando duas vezes), e nem o código nem o token vão para nenhum armazenamento;
+- 410 `link_usado` mostra a mensagem da API, sem botão de login;
 - o 401 `PLT-07` não chama `renovar`;
 - a faixa aparece com os rótulos;
 - "Sair do suporte" chama a rota e limpa a memória.
 
 Teste do backend: `test_plt_07_eu_traz_rotulos_do_suporte`.
+
+### POST /api/auth/suporte/entrar/ · troca do código de uso único (`PLT-07`, ADR 0013, adendo de 06 dez 2026)
+
+Pública, no host da empresa. Token de suporte no cabeçalho: 403 `PLT-07` (`recusar_token_de_suporte`). Limite por IP do login: 10 por minuto e 50 por hora (429 `muitas_requisicoes`, `README.md`). Corpo: `{ "codigo": "<o código do fragmento>" }`. Toda resposta sai com `Cache-Control: no-store`.
+
+Serviço `plataforma.services.trocar_codigo_do_suporte(codigo, empresa_id)`, em `no_publico()`, com **um** `UPDATE` condicional e atômico (hash do código, `entrada_usada_em` nulo, status `ativo`, `fim` no futuro, empresa do host, empresa sem `suporte_bloqueado`) que grava `entrada_usada_em` e `token_jti`. Nada de ler, conferir e gravar em passos separados.
+
+| Status | Corpo | Quando |
+| --- | --- | --- |
+| 200 | `{ "access": "<token de suporte>" }` | o `UPDATE` pegou a linha: primeira entrada pelo link. `exp` = `fim`, `jti` = o gravado. Evento `suporte.link_usado` |
+| 410 | `{ "codigo": "link_usado", "mensagem": "Este link já foi usado. Abra um novo acesso de suporte." }` | o código é desta empresa e já foi trocado (mesmo que o acesso já tenha acabado). Evento `suporte.link_reusado` |
+| 401 | `{ "codigo": "PLT-07", "mensagem": "O acesso de suporte terminou" }` | qualquer outro caso: código que não existe, de outra empresa, acesso revogado, encerrado ou vencido antes do uso, empresa com o suporte bloqueado, corpo sem `codigo`. Sem auditoria |
+| 403 | `PLT-07` | token de suporte no cabeçalho |
+| 429 | `muitas_requisicoes` | limite por IP |
+
+- **Código de outra empresa não entra e não queima:** a empresa do host está no `UPDATE`; o mesmo código continua valendo no host certo.
+- **Sem prazo curto para o primeiro uso** (decisão do dono de 06 dez 2026): o código vale até ser trocado ou até o acesso acabar.
+- **Auditoria** (nas duas, `public` e empresa, categoria `suporte`, regra `PLT-07`, ator = o suporte do acesso, com o IP e o aparelho da requisição; na empresa, com o destaque da `AUD-03`):
+  - `suporte.link_usado`: a entrada efetiva, com `entrada_usada_em`. Texto: "Entrou pelo link do suporte".
+  - `suporte.link_reusado`: a tentativa recusada com 410. Texto: "Tentou abrir de novo um link de suporte já usado".
+  - `suporte.entrar` continua sendo a abertura do acesso.
+  - O código, o hash dele e o token nunca vão para auditoria, log nem Sentry.
+- **Depois da troca,** toda requisição com o token confere também `jti == AcessoSuporte.token_jti` (`conferir_acesso_suporte`).
+- Testes: `test_plt_07_link_de_uso_unico` (200 e depois 410), `test_plt_07_link_corrida` (duas trocas ao mesmo tempo: uma 200, outra 410, um `jti` só gravado), `test_plt_07_link_de_outra_empresa_nao_queima` (401 no host da B e 200 depois no host da A), `test_plt_07_link_revogado_antes_de_usar` (401 `PLT-07`, também com o suporte bloqueado e com o `fim` passado), `test_plt_07_token_sem_jti_recusado` (token sem `jti` ou com outro `jti`: 401 `PLT-07`) e `test_plt_07_link_usado_e_reusado_na_auditoria` (os dois eventos nas duas auditorias, sem o código nem o token em nenhum campo).
 
 ### POST /api/auth/suporte/sair/
 Token de suporte. 204. O `AcessoSuporte` vai para `encerrado`; evento nas duas auditorias.
