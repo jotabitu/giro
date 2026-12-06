@@ -119,7 +119,7 @@ Só o Dono usa o painel na leva 1 (decisão 6 da T-525). As rotas e as telas já
   1. Um formulário com e-mail, senha e código chama `POST auth/entrar/`.
   2. **200 com `access`:** vai para `/plataforma`, ou para o `?proximo=`. O `?proximo=` só vale se, depois de decodificado, for um caminho que começa com `/plataforma/`, sem `..`, sem `\`, sem esquema (`algo:`) e sem `//`; qualquer outro valor é ignorado.
   3. **200 com `etapa: "configurar_2fa"`:** passo "Configure o autenticador". Chama `2fa/configurar/`, mostra o QR code feito no navegador a partir da `otpauth_uri` e pede o código, que vai para `2fa/verificar/`. Os `codigos_recuperacao` aparecem uma vez, e a pessoa confirma que guardou antes de seguir. A tela não guarda nem manda os códigos para lugar nenhum.
-  4. **"Perdi o acesso ao autenticador"** (`Plat-Login-Recuperar`) troca o campo do código pelo `codigo_recuperacao`, na mesma chamada.
+  4. **"Perdi o acesso ao autenticador"** (`Plat-Login-Recuperar`) troca o campo do código pelo `codigo_recuperacao`, na mesma chamada. Abaixo, a tela diz "Não tem os códigos? Fale com o Dono da plataforma." (`PLT-08`), sem o e-mail de segurança da referência.
   5. **Erros:** a tela mostra a `mensagem` da API para `credenciais_invalidas`, `PLT-08` (com `tentar_de_novo_em`), `muitas_requisicoes`, `usuario_inativo` e `convite_expirado`.
 - **Sessão no frontend** (um cliente próprio, separado do da empresa):
   - ao abrir uma página `/plataforma/...` sem access em memória, chama `POST auth/renovar/` com `X-Requested-With: giro`. Com 200, chama `GET auth/eu/`; com 401, vai para `/plataforma/entrar?proximo=<caminho>`;
@@ -247,20 +247,20 @@ Definições. Todas contam só as empresas não apagadas (`apagada_em` nulo), e 
 | Campo | Conta | Regra |
 | --- | --- | --- |
 | `mes` | dia 1 do mês de hoje, em `America/Sao_Paulo` | — |
-| `receita_recorrente.valor_centavos` | soma do valor mensal da assinatura das empresas `ativa` e `inadimplente`: no mensal, `preco_contratado_centavos`; no anual, o valor da fatura anual ÷ 12 (ponto P2 abaixo). Soma exata, com um arredondamento no total (`ROUND_HALF_UP`). Entra a `ativa` com cancelamento marcado, que ainda é `ativa`; não entram o downgrade agendado nem a fatura da diferença do upgrade, que não é recorrente | `PLT-10` |
-| `receita_recorrente.empresas_pagantes` | empresas `ativa` e `inadimplente` (ponto P1) | `PLT-10` |
+| `receita_recorrente.valor_centavos` | soma do valor mensal da assinatura das empresas `ativa` e `inadimplente`: no mensal, `preco_contratado_centavos`; no anual, o valor da fatura anual ÷ 12 (`PLT-10`). Soma exata, com um arredondamento no total (`ROUND_HALF_UP`). Entra a `ativa` com cancelamento marcado, que ainda é `ativa`; não entram o downgrade agendado nem a fatura da diferença do upgrade, que não é recorrente | `PLT-10` |
+| `receita_recorrente.empresas_pagantes` | empresas `ativa` e `inadimplente`, as mesmas da lista Empresas | `PLT-10` |
 | `em_teste.empresas` | empresas `em_teste` | — |
 | `em_teste.com_primeira_locacao` | dessas, as com o passo `primeira_locacao` marcado | `IMP-01` |
 | `inadimplentes.empresas` | empresas `inadimplente` | — |
-| `inadimplentes.suspendem_em_3_dias` | dessas, as em que o D+15 da fatura atrasada mais antiga (vencimento + 15 dias) cai entre amanhã e daqui a 3 dias (ponto P4) | `PLT-02` |
-| `cancelamentos.no_mes` | empresas que viraram `cancelada` no mês (`cancelada_em` no mês, em `America/Sao_Paulo`), sem as que cancelaram no teste sem ter pago a 1ª fatura (ponto P3) | `PLT-10`, `PLT-06` |
+| `inadimplentes.suspendem_em_3_dias` | dessas, as em que o D+15 da fatura atrasada mais antiga (vencimento + 15 dias) cai entre amanhã e daqui a 3 dias (`PLT-10`) | `PLT-02` |
+| `cancelamentos.no_mes` | empresas que viraram `cancelada` no mês (`cancelada_em` no mês, em `America/Sao_Paulo`), sem as que cancelaram no teste sem ter pago a 1ª fatura (`PLT-10`) | `PLT-10`, `PLT-06` |
 | `cancelamentos.taxa_percentual` | `no_mes` ÷ `empresas_pagantes` da `FotoMensalPlataforma` do mês × 100, com 2 casas (`ROUND_HALF_UP`), em texto decimal. `null` sem a foto do mês ou com 0 pagantes nela (a tela mostra "—") | `PLT-10`, ADR 0046, item 4 |
 | `funil` | empresas `em_teste`; cada etapa conta as que já concluíram aquela etapa do funil, isto é, as que estão numa etapa posterior. Conta = todas; 1ª locação = as da etapa `concluida`, o mesmo número de `com_primeira_locacao` | `IMP-05` (seed: 23 → 19 → 17 → 11 → 8) |
 | `precisam_de_voce[].empresas` | empresas cuja `situacao.codigo` (a primeira que vale, tabela de `GET empresas/`) é o `codigo` do cartão. Assim, o número bate com a lista filtrada por `?codigo=`, e o cartão leva a `/plataforma/empresas?codigo=<codigo>`. Por isso, o cartão `fatura_atrasada` pode ser menor que `inadimplentes.empresas`, quando a inadimplente também marcou o cancelamento (`cancelando` vem antes) | `IMP-05`, `PLT-03` |
 | `precisam_de_voce[].detalhe` | `fatura_atrasada`: "N serão suspensas em 3 dias", contado como em `suspendem_em_3_dias` sobre as empresas do cartão (`null` com 0). Os outros têm texto fixo | — |
 
 - **Os três cartões de `precisam_de_voce` vêm sempre**, mesmo com 0, nesta ordem. O cartão "Chamados de suporte abertos" da tela não existe (`PLT-07`, CA-525-03).
-- **Quem vê os números financeiros** (ponto P5): sem `cobranca_e_faturas`, `receita_recorrente`, `inadimplentes` e `cancelamentos` vêm `null`, e o cartão `fatura_atrasada` não vem. Na leva 1, só o Dono entra, e ele vê tudo.
+- **Quem vê os números financeiros** (`PLT-10`, `PLT-09`): sem `cobranca_e_faturas`, `receita_recorrente`, `inadimplentes` e `cancelamentos` vêm `null`, e o cartão `fatura_atrasada` não vem. Na leva 1, só o Dono entra, e ele vê tudo.
 - **A lista "Empresas" da Visão geral** usa `GET empresas/` com a aba escolhida (`?situacao=`) e a ordem `-ultimo_acesso_em`, e mostra as 4 primeiras. Na leva 1, a linha só tem "Abrir".
 - **Foto do início do mês** (ADR 0046, item 4): a tarefa `plataforma.fotografar_mes` grava `empresas_pagantes` e `receita_recorrente_centavos` pela mesma função desta rota (`plataforma.selectors.indicadores`). O seed cria a foto do mês da data de referência.
 - Testes: `test_plt_10_receita_recorrente` (mensal, anual, cancelamento marcado, apagada fora), `test_plt_10_taxa_de_cancelamento_pela_foto` (2 de 125 = "1.60"; sem foto, `null`), `test_plt_10_foto_do_mes_idempotente`, `test_imp_05_funil_da_visao_geral` (23 → 19 → 17 → 11 → 8), `test_plt_09_visao_geral_sem_numeros_financeiros`.
@@ -370,7 +370,7 @@ Funções: todas.
   "acoes": { "entrar_como_suporte": true, "estender_teste": true, "mudar_plano": true, "suspender": true, "reativar": false }
 }
 ```
-- `contagens` (conferido na T-055 com a T-010): `em_teste` e `ativa` contam o **status** da empresa; `com_problema` e `saindo` contam a **aba da situação** da tabela acima. Por isso uma empresa em teste com implantação parada conta em `em_teste` e em `com_problema`. `pagantes` = todas menos as `em_teste` (148 = 125 + 23). O filtro `?situacao=` segue a mesma regra de cada chave.
+- `contagens` (conferido na T-055 com a T-010): `em_teste` e `ativa` contam o **status** da empresa; `com_problema` e `saindo` contam a **aba da situação** da tabela acima. Por isso uma empresa em teste com implantação parada conta em `em_teste` e em `com_problema`. `pagantes` = `ativa` + `inadimplente` (`PLT-10`, decisão do dono de 06 dez 2026; antes era todas menos as `em_teste`), por isso `todas`, `pagantes` e `em_teste` podem não somar. O filtro `?situacao=` segue a mesma regra de cada chave.
 - `fatura_atrasada` sai com os dias da fatura atrasada mais antiga ("Fatura 12 dias atrasada") quando as faturas existirem (T-184); antes, "Fatura atrasada", sem os dias.
 - `implantacao_parada` conta os 3 dias desde que a empresa chegou à etapa atual do funil (`IMP-05`); o rótulo "Parada no passo N" usa o primeiro dos 9 passos ainda aberto.
 - `teste.fim` e o vencimento da 1ª fatura seguem `PLT-01`: teste de 07 a 21 out, 1ª fatura vence em 22 out (dia seguinte ao fim). `dias_restantes` = `teste.fim` − hoje (em 07 out: 14).
@@ -392,8 +392,8 @@ Funções: todas.
   - o detalhe não manda `apagada` nem `ja_foi_cliente`;
   - com a empresa apagada, `nome_exibicao` `null` precisa passar pelos serializers (hoje `CharField` sem `allow_null`);
   - em `GET auditoria/eventos/`, `empresa` não manda `cnpj` nem `apagada` (`auditoria.md`).
-- **"Últimas atividades"** (`GET empresas/{id}/atividades/`) fica fora das levas 1 e 2 (ponto P6). A rota lê a auditoria do schema da empresa, com nomes de pessoas da locadora, e depende da revisão da segurança (T-032). O "Ver auditoria" do bloco leva a `/plataforma/auditoria?empresa=<id>`, que mostra os eventos do `public` daquela empresa.
-- **Botões da tela sem regra:** "Exportar" (Empresas), "Oferecer upgrade" e "Ligar" (Visão geral) não têm rota (ponto P12). "Criar empresa" é da leva 2 (`POST empresas/`).
+- **"Últimas atividades"** (`GET empresas/{id}/atividades/`) fica fora das levas 1 e 2 (decisão do dono, ponto T-525 · P6). A rota lê a auditoria do schema da empresa, com nomes de pessoas da locadora, e depende da revisão da segurança (T-032). O "Ver auditoria" do bloco leva a `/plataforma/auditoria?empresa=<id>`, que mostra os eventos do `public` daquela empresa.
+- **Botões da tela sem regra:** "Exportar" (Empresas), "Oferecer upgrade" e "Ligar" (Visão geral) não têm rota e saem das telas (decisão do dono, ponto T-525 · P12; a exportação da plataforma é da fase 2, `AUD-07`). "Criar empresa" é da leva 2 (`POST empresas/`).
 - **Cartão "Saindo · cancelam até 31 out":** a API não manda a data. O cartão fica com "cancelamento marcado", sem data.
 - **"Mostrando 8 de 148":** o total é o da aba escolhida, em `contagens`. A paginação continua por cursor.
 - Testes: `test_plt_07_acao_entrar_como_suporte_no_detalhe` (bloqueado, cancelada e função sem permissão dão `false`), `test_aud_08_empresa_apagada_na_lista_e_no_detalhe`, `test_plt_07_detalhe_sem_chamados`.
@@ -470,7 +470,7 @@ As `acoes` do detalhe dizem quais destas a tela mostra: cada chave combina a fun
 
 - **200:** o corpo de `GET empresas/{id}/`.
 - **409 `transicao_empresa`:** a empresa não está `em_teste`, ou a 1ª fatura já foi paga, com a mensagem "Só a empresa em teste, com a 1ª fatura ainda não paga, tem o teste estendido.".
-- **Cancelamento marcado:** fica no ponto P9.
+- **Cancelamento marcado:** 409 `transicao_empresa`, com a mesma mensagem (`PLT-18`).
 - **400 `validacao`:** `dias` fora de 3, 7 e 14, motivo fora da lista ou detalhe vazio.
 - **403 `PLT-09`:** pessoa sem a permissão.
 
@@ -480,7 +480,7 @@ O serviço `plataforma.services.estender_teste`, numa transação, com a `Empres
 3. **Fatura já emitida no parceiro:** depois do commit, a tarefa `plataforma_reemitir_fatura` cancela a cobrança antiga no parceiro, com novas tentativas, e emite a nova pelo caminho de sempre se a data de emissão nova (vencimento − 5 dias, `PLT-02`) já chegou. Se ainda não chegou, a emissão diária a pega. Um pagamento da cobrança antiga que chegar antes do cancelamento ainda dá baixa na fatura: o backend guarda o id antigo até o cancelamento ser confirmado.
 4. A faixa e os avisos do teste (`IMP-06`) leem `teste_fim` e já saem com o novo fim.
 5. Grava o evento `empresa.estender_teste` (regra `PLT-18`, com motivo, detalhe, dias e as datas antes e depois) no `public` e no schema da empresa.
-6. Manda o e-mail aos administradores depois do commit (texto: ponto P8).
+6. Manda o e-mail aos administradores depois do commit (assunto e texto na `PLT-18`, sem o detalhe da equipe).
 
 Sem limite de vezes. Testes: `test_plt_18_estender_teste` (CA-525-07: 21 → 28 out, FAT-0001 em 29 out, re-emitida; uma segunda extensão de 3 dias leva a 31 out e 01 nov) e `test_plt_18_quem_nao_estende` (CA-525-08).
 
@@ -510,13 +510,13 @@ O serviço `plataforma.services.suspender_empresa` grava o estado `suspensa` e u
 - **Na baixa de uma fatura** (webhook), a volta da `suspensa` para `ativa` na hora só acontece quando `suspensao_motivo` não é `uso_indevido`; com `uso_indevido`, a fatura fica paga e a empresa continua `suspensa`.
 - A régua e as faturas continuam, como na suspensão do D+15. O D+15 de uma empresa já suspensa não muda nada.
 - O evento `empresa.suspender` (regra `PLT-17`, com motivo e detalhe) vai para as duas auditorias.
-- O e-mail aos administradores sai depois do commit (texto: ponto P8). Não há WhatsApp: a caixa "Avisar por e-mail e WhatsApp" da tela sai.
+- O e-mail aos administradores sai depois do commit, com o assunto e o texto de cada motivo na `PLT-17`, sem o detalhe da equipe. Não há WhatsApp: a caixa "Avisar por e-mail e WhatsApp" da tela sai.
 
 Testes: `test_plt_17_suspender_por_inadimplencia` (CA-525-04: suspensa em 28 out, volta a `ativa` ao pagar), `test_plt_17_uso_indevido_so_volta_por_reativar` (CA-525-05), `test_plt_17_motivos_e_estados` (CA-525-06).
 
 #### Reativar a suspensa · leva 2 (`PLT-17`)
 
-`POST empresas/{id}/reativar/` passa a aceitar a `suspensa`; hoje `reativar_empresa` só aceita a `cancelada`. O estado de volta e quais suspensas a equipe reativa ficam no ponto P10. `acoes.reativar` vem `true` na `suspensa` e na `cancelada` dentro dos 90 dias, para quem tem `suspender_empresa`.
+`POST empresas/{id}/reativar/` passa a aceitar a `suspensa`; hoje `reativar_empresa` só aceita a `cancelada`. Vale para qualquer suspensa sem fatura atrasada, que volta a `em_teste` se o teste ainda corre, senão a `ativa`; com fatura atrasada, 409 `fatura_em_atraso` com "Receba a fatura em atraso antes de reativar." (`PLT-17`, "Reativar a suspensa"). Teste: `test_plt_17_reativar_a_suspensa`. `acoes.reativar` vem `true` na `suspensa` e na `cancelada` dentro dos 90 dias, para quem tem `suspender_empresa`.
 
 ### POST /api/plataforma/empresas/{id}/acessos-suporte/ · leva 1 (a rota já existe)
 Função com `entrar_como_suporte`. Corpo: `{ motivo, duracao_minutos: 15|30|60, permissao: "ver"|"ver_editar" }`. `motivo` é texto livre, obrigatório, com até 500 caracteres; nele vai o número do chamado de fora, se houver. `chamado_id` sai do corpo (`PLT-07`, "Sem chamados no Giro").
@@ -580,7 +580,7 @@ Função: `cobranca_e_faturas` (Dono e Financeiro), em todas as rotas. Telas `Pl
 
 Query:
 - `?aba=todas|atrasadas|abertas|pagas` (padrão `todas`);
-- `?mes=AAAA-MM` (vencimento no mês; padrão, o mês de hoje). A aba `atrasadas` ignora o mês e lista todas as atrasadas (ponto P14);
+- `?mes=AAAA-MM` (vencimento no mês; padrão, o mês de hoje). A aba `atrasadas` ignora o mês e lista todas as atrasadas (`PLT-14`);
 - `?empresa=<id>`;
 - `?busca=` (código, razão social, CNPJ, também os do tomador);
 - `?forma=cartao|pix_automatico|boleto`;
@@ -611,7 +611,7 @@ A fatura `cancelada` só aparece com `?status=cancelada`. Paginação por cursor
 - `faturas_pagas` e `faturas_do_mes`: as faturas com vencimento no mês, sem as canceladas.
 - `em_aberto`: faturas `aberta`.
 - `atrasadas`: faturas `atrasada`, de qualquer mês.
-- `suspendem_em_3_dias`: como na Visão geral (ponto P4).
+- `suspendem_em_3_dias`: como na Visão geral (`PLT-10`).
 - `cartao_recusado`: faturas abertas ou atrasadas com `cartao_recusado_em`.
 - `nova_tentativa_amanha`: dessas, as com uma recusa só (`PLT-02`, nova tentativa no dia seguinte).
 
@@ -627,7 +627,7 @@ A fatura `cancelada` só aparece com `?status=cancelada`. Paginação por cursor
 - Os marcos vêm dos eventos `fatura_assinatura.regua` do `public`, que já são a marca de cada envio.
 - `acoes.cobrar` vem `true` na `aberta` e na `atrasada`; `acoes.recibo` vem `true` na `paga` com `recibo_url`.
 - **Empresa apagada:** como no Django Admin, o tomador gravado na fatura, ou "Dados apagados" com o CNPJ.
-- Sem "Exportar" (ponto P12) e sem "Editar régua": a régua é fixa (`PLT-02`, `PLT-20`). O bloco da régua na tela é só leitura.
+- Sem "Exportar" (`AUD-07`, fase 2) e sem "Editar régua": a régua é fixa (`PLT-02`, `PLT-20`). O bloco da régua na tela é só leitura.
 
 ### GET /api/plataforma/faturas/{codigo}/
 
@@ -667,7 +667,7 @@ O detalhe da `Plat-Fatura`:
 - **E-mail:** vai ao e-mail de cobrança e aos administradores ativos.
 - **WhatsApp:** vai ao responsável só com o aceite (`PLT-02`). Sem aceite, `vai: false` e `motivo: "Sem o aceite de mensagens pelo WhatsApp."`.
 - **Os canais não se escolhem** (`PLT-19`): as caixas "E-mail", "WhatsApp" e "Incluir link de pagamento" da tela viram a lista acima, só para ler.
-- **Mensagem:** o texto é fixo, sem campo para editar e sem multa (ponto P7). O "sem multa até 10 out" da tela sai.
+- **Mensagem:** o texto é fixo, sem campo para editar e sem multa: os textos da aberta e da atrasada e o assunto do e-mail estão na `PLT-19`. O "sem multa até 10 out" da tela sai.
 - **`suspensao_automatica_em`:** o D+15 da fatura atrasada mais antiga, só com a empresa `inadimplente`; senão, `null`.
 
 **POST**, sem corpo:
@@ -679,7 +679,7 @@ O detalhe da `Plat-Fatura`:
 - **Clique repetido:** um segundo POST da mesma fatura em até 60 segundos responde 200 com o mesmo envio, sem mandar de novo.
 - **O que não muda:** o vencimento e os marcos da régua. A régua só olha os eventos `fatura_assinatura.regua`, e o envio à mão grava `fatura_assinatura.cobrar`, com a regra `PLT-19`, quem enviou e os canais.
 - **Envio:** e-mail e WhatsApp saem por tarefa depois do commit.
-- **Empresa apagada** (`AUD-08`): vai só ao `email_cobranca` guardado na fatura, sem administradores e sem WhatsApp (ponto P13).
+- **Empresa apagada** (`AUD-08`): vai só ao `email_cobranca` guardado na fatura, sem administradores e sem WhatsApp (`PLT-19`).
 
 ### GET e POST /api/plataforma/faturas/cobrar-atrasadas/ (`PLT-19`, `Plat-Cobrar-Lote`)
 
@@ -695,27 +695,19 @@ Testes: `test_plt_19_cobrar_uma_fatura` (CA-525-09: canais, sem mudar o vencimen
 
 ---
 
-## O que as telas pedem e as regras não cobrem (para o Produto, T-525)
+## Pontos decididos pelo dono (T-525, 06 dez 2026)
 
-Cada ponto tem o padrão que o contrato já usa. O Produto registra os pontos em `docs/regras/pontos-em-aberto.md` e confirma ou corrige; o contrato muda com a decisão.
+Os pontos P1 a P15 do #774 foram decididos pelo dono no padrão A (#775) e estão nas regras; este contrato segue as regras:
 
-| Ponto | Onde | O que falta | Padrão do contrato |
-| --- | --- | --- | --- |
-| P1 | Visão geral e Empresas | "Empresas pagantes": a `PLT-10` soma `ativa` e `inadimplente`; a lista conta `pagantes` como todas menos as `em_teste`, o que inclui a suspensa, a pausada e a cancelada | os dois contam `ativa` e `inadimplente`; o cabeçalho "148 assinantes · 125 pagantes · 23 em teste" deixa de somar quando houver suspensas, pausadas ou canceladas |
-| P2 | Visão geral | receita recorrente do plano anual | valor da fatura anual ÷ 12 (Profissional: R$ 1.600,00 ÷ 12 = R$ 133,33) |
-| P3 | Visão geral | o que é "cancelamento do mês" | empresas que viraram `cancelada` no mês, sem as que cancelaram no teste sem pagar a 1ª fatura |
-| P4 | Visão geral e Cobrança | "serão suspensas em 3 dias" | D+15 da fatura atrasada mais antiga entre amanhã e daqui a 3 dias |
-| P5 | Visão geral | quem vê receita, inadimplentes e cancelamentos (a `PLT-09` não diz) | só quem tem `cobranca_e_faturas` (Dono e Financeiro) |
-| P6 | Detalhe da empresa | "Últimas atividades" lê a auditoria do schema da empresa (nomes de pessoas, `AUD-09`, T-032) | fora das levas 1 e 2; "Ver auditoria" abre a auditoria da plataforma filtrada pela empresa |
-| P7 | Cobrar | o texto fixo da cobrança à mão (`PLT-19`), no e-mail e no WhatsApp, para a fatura aberta e para a atrasada | o Produto escreve os textos, sem multa e com o link |
-| P8 | Estender e Suspender | o texto dos e-mails ao administrador (`PLT-18`, `PLT-17`) | o Produto escreve os textos |
-| P9 | Estender | estender o teste da empresa com o cancelamento marcado (a 1ª fatura já está cancelada) | recusado com 409 `transicao_empresa` |
-| P10 | Reativar | qual suspensa a equipe reativa e para qual estado ela volta | qualquer suspensa; com fatura atrasada, recusa "Receba a fatura em atraso antes de reativar.", como na cancelada (`PLT-06`); sem atraso, volta a `em_teste` se o teste ainda corre, senão a `ativa` |
-| P11 | Login | "Não tem os códigos? Peça ao Dono para redefinir sua verificação em Equipe interna" e o e-mail de segurança com prazo de 1 dia útil | "Não tem os códigos? Fale com o Dono da plataforma." até a leva 3 |
-| P12 | Empresas, Visão geral, Cobrança | "Exportar", "Oferecer upgrade" e "Ligar" | saem das telas |
-| P13 | Cobrar | cobrar fatura de empresa apagada (`AUD-08`) | só ao `email_cobranca` da fatura |
-| P14 | Cobrança | quais faturas são "de outubro" | vencimento no mês; as atrasadas, de qualquer mês |
-| P15 | dados de teste | a `PLT-10` não tem caso em `docs/regras/dados-de-teste.md` | o Produto acrescenta um caso com os números do seed |
+| Pontos | Regra | No contrato |
+| --- | --- | --- |
+| P1 a P5 (pagantes, receita do anual, cancelamentos do mês, suspensas em 3 dias, quem vê) | `PLT-10` | Visão geral; `contagens.pagantes` da lista Empresas; `resumo` das faturas |
+| P6 ("Últimas atividades") e P12 ("Oferecer upgrade", "Ligar", "Exportar") | `docs/regras/pontos-em-aberto.md`, T-525 · P6 e P12; `AUD-07` | notas da leva 1 em Empresas |
+| P7 e P13 (texto do Cobrar, empresa apagada) | `PLT-19` | Cobrar |
+| P8 (e-mails), P9 (estender com cancelamento marcado), P10 (reativar a suspensa) | `PLT-17`, `PLT-18` | ações sobre a empresa |
+| P11 ("Não tem os códigos?") | `PLT-08` | login (`Plat-Login-Recuperar`) |
+| P14 (faturas do mês) | `PLT-14` | `GET faturas/` |
+| P15 (caso dos indicadores) | `docs/regras/dados-de-teste.md`, "Indicadores da plataforma em 07 out" | `test_plt_10_receita_recorrente` e `test_plt_10_taxa_de_cancelamento_pela_foto` usam também esse caso: receita R$ 290,00, 2 pagantes, 3 em teste, 1 inadimplente, taxa "0.00" (0 de 2) |
 
 ---
 
