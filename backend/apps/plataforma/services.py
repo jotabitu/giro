@@ -1562,6 +1562,44 @@ def proxima_mensalidade(empresa: Empresa) -> ProximaMensalidade | None:
     )
 
 
+def _vencimento_da_proxima_gerada(empresa: Empresa) -> date | None:
+    """O vencimento da próxima mensalidade que a `gerar_fatura_do_periodo` ainda vai gerar: o dia
+    seguinte ao fim do último período faturado. É nela que o ciclo agendado passa a valer (no
+    teste, a da 2ª fatura: a 1ª já nasceu no ciclo de hoje)."""
+    ultima = _mensalidades(empresa).order_by("-periodo_fim").first()
+    return ultima.periodo_fim + timedelta(days=1) if ultima else None
+
+
+@dataclass(frozen=True)
+class CicloAgendado:
+    """A mudança de ciclo agendada pela equipe (PLT-04): o plano e o ciclo que valem a partir de
+    `vale_em`, pelo preço de tabela. `fatura_saiu`: a fatura de `vale_em` já foi gerada no ciclo
+    agendado, e a mudança não se desfaz mais."""
+
+    plano: Plano
+    ciclo: str
+    vale_em: date
+    valor_centavos: int
+    fatura_saiu: bool
+
+
+def ciclo_agendado(empresa: Empresa) -> CicloAgendado | None:
+    """PLT-04, "Desfazer o ciclo agendado": `None` sem mudança de ciclo agendada."""
+    if not empresa.ciclo_proximo or empresa.plano is None:
+        return None
+    plano = empresa.plano_proximo or empresa.plano
+    ciclo = empresa.ciclo_proximo
+    ultima = _mensalidades(empresa).order_by("-periodo_fim").first()
+    # O ciclo agendado é sempre outro que o de hoje: a última fatura nele é a da virada.
+    saiu = ultima is not None and ultima.ciclo == ciclo
+    if ultima is not None:
+        vale_em = ultima.vencimento if saiu else ultima.periodo_fim + timedelta(days=1)
+    else:
+        proxima = proxima_mensalidade(empresa)
+        vale_em = proxima.vencimento if proxima else relogio.hoje()
+    return CicloAgendado(plano, ciclo, vale_em, preco_no_ciclo(plano, ciclo), saiu)
+
+
 def _juntar(textos: list[str], conector: str) -> str:
     """ "a, b e c" (ou "a ou b")."""
     if len(textos) <= 1:
@@ -1723,6 +1761,12 @@ def _simular(
     muda_ciclo = ciclo != empresa.ciclo
     if muda_ciclo and por != POR_EQUIPE:
         raise ErroDeRegra(*MUDANCA_CICLO)
+    agendado = ciclo_agendado(empresa)
+    if agendado is not None and (plano.pk, ciclo) == (agendado.plano.pk, agendado.ciclo):
+        raise Conflito(
+            "transicao_empresa",
+            f"O ciclo {ciclo} já está agendado a partir de {dia_e_mes(agendado.vale_em)}.",
+        )
     if plano.pk == atual.pk and not muda_ciclo:
         raise ErroDeRegra(*MESMO_PLANO)
     preco_novo = preco_no_ciclo(plano, ciclo)
@@ -1754,12 +1798,16 @@ def _simular(
         )
 
     vale_em = proxima.vencimento if proxima else hoje
-    if (empresa.plano_proximo_id is not None and tipo != "upgrade") or empresa.ciclo_proximo:
+    if (empresa.plano_proximo_id is not None and tipo != "upgrade") or agendado is not None:
+        quando = agendado.vale_em if agendado is not None else vale_em
         raise Conflito(
             "transicao_empresa",
-            f"Já existe uma mudança agendada para {dia_e_mes(vale_em)}. "
+            f"Já existe uma mudança agendada para {dia_e_mes(quando)}. "
             "Desfaça antes de escolher outra.",
         )
+    if muda_ciclo:
+        # O ciclo novo vale na próxima fatura ainda não gerada: a que já saiu fica como está.
+        vale_em = _vencimento_da_proxima_gerada(empresa) or vale_em
     if tipo == "upgrade":
         fatura = _diferenca_do_upgrade(empresa, plano, ciclo, preco_novo, hoje)
         mensagem = f"O plano {plano.nome} vale agora."
@@ -1774,7 +1822,8 @@ def _simular(
         )
     if nova is not None and muda_ciclo:
         dia = empresa.dia_vencimento or vale_em.day
-        nova = replace(nova, periodo=proximo_periodo(dia, ciclo, vale_em))
+        periodo = proximo_periodo(dia, ciclo, vale_em)
+        nova = replace(nova, vencimento=vale_em, periodo=periodo, fatura=None)
     if tipo == "ciclo":
         mensagem = f"O plano {plano.nome} {ciclo} vale a partir de {dia_e_mes(vale_em)}."
     else:
@@ -2037,6 +2086,68 @@ def desfazer_mudanca_plano(empresa: Empresa) -> None:
             categoria_publica=Categoria.FINANCEIRO,
             regra="PLT-04",
         )
+
+
+MOTIVO_DA_EQUIPE = "Informe o motivo para mudar o plano ou o ciclo."
+
+
+def desfazer_ciclo(empresa: Empresa, motivo: str) -> str:
+    """PLT-04, "Desfazer o ciclo agendado": a equipe desfaz a mudança de ciclo agendada até a
+    fatura do período seguinte sair no ciclo agendado (`gerar_fatura_do_periodo`, 5 dias antes
+    do vencimento). Nenhuma fatura muda: antes de ela sair, não há o que refazer. Devolve o texto
+    do formulário. Sem ciclo agendado: "Este já é o seu plano."."""
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ErroDeValidacao({"motivo": [MOTIVO_DA_EQUIPE]})
+    with no_publico(), transaction.atomic():
+        # A `Empresa` travada: a geração da fatura também a trava, e uma espera a outra.
+        empresa = _empresa_travada(empresa)
+        _conferir_estado(empresa)
+        agendado, atual = ciclo_agendado(empresa), empresa.plano
+        if agendado is None or atual is None:
+            raise ErroDeRegra(*MESMO_PLANO)
+        if agendado.fatura_saiu:
+            raise Conflito(
+                "transicao_empresa",
+                f"A fatura de {dia_e_mes(agendado.vale_em)} já saiu no ciclo {agendado.ciclo}. "
+                "A mudança não se desfaz mais.",
+            )
+        empresa.plano_proximo = None
+        empresa.ciclo_proximo = ""
+        empresa.save(update_fields=["plano_proximo", "ciclo_proximo", "atualizado_em"])
+        _registrar_nos_dois(
+            empresa,
+            "empresa.desfazer_ciclo",
+            antes={
+                "plano": agendado.plano.nome,
+                "ciclo": agendado.ciclo,
+                "vale_em": agendado.vale_em.isoformat(),
+                "preco_centavos": agendado.valor_centavos,
+            },
+            depois={
+                "plano": atual.nome,
+                "ciclo": empresa.ciclo,
+                "preco_contratado_centavos": int(empresa.preco_contratado_centavos),
+            },
+            categoria_publica=Categoria.FINANCEIRO,
+            motivo=motivo,
+            regra="PLT-04",
+        )
+    return f"A mudança para o {agendado.ciclo} foi desfeita. A empresa continua no {empresa.ciclo}."
+
+
+def mudar_plano_pela_equipe(empresa: Empresa, plano: Plano, ciclo: str, motivo: str) -> str:
+    """O "Mudar plano ou ciclo" do Admin (PLT-04): com um ciclo agendado, pedir o plano e o ciclo
+    de hoje desfaz o agendado (`desfazer_ciclo`); o resto vai ao `mudar_plano` com
+    `POR_EQUIPE`. Devolve o texto do formulário."""
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ErroDeValidacao({"motivo": [MOTIVO_DA_EQUIPE]})
+    with no_publico():
+        atual = Empresa.objects.prontas().get(pk=empresa.pk)
+    if atual.ciclo_proximo and (plano.pk, ciclo) == (atual.plano_id, atual.ciclo):
+        return desfazer_ciclo(atual, motivo)
+    return mudar_plano(atual, plano, ciclo, POR_EQUIPE, motivo).mensagem
 
 
 def _validar_endereco(endereco: Any, erros: dict[str, list[str]]) -> dict[str, str]:

@@ -47,6 +47,7 @@ from .services import (
     ProximaMensalidade,
     cancelamento_marcado,
     chegou_a_90,
+    ciclo_agendado,
     datas_de_cancelar,
     dia_do_acesso,
     endereco_de_acesso,
@@ -425,11 +426,14 @@ def _plano_proximo(empresa: Empresa, proxima: ProximaMensalidade | None) -> dict
     """O downgrade (PLT-04) ou a mudança de ciclo da equipe agendados."""
     if empresa.plano_proximo is None:
         return None
+    # O ciclo vale na próxima fatura ainda não gerada (no teste, a 2ª), não na que já saiu.
+    agendado = ciclo_agendado(empresa)
+    vale_em = agendado.vale_em if agendado else (proxima.vencimento if proxima else None)
     return {
         "id": empresa.plano_proximo.pk,
         "nome": empresa.plano_proximo.nome,
         "ciclo": empresa.ciclo_proximo or empresa.ciclo,
-        "vale_em": proxima.vencimento if proxima else None,
+        "vale_em": vale_em,
     }
 
 
