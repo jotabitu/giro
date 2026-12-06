@@ -2,6 +2,8 @@ import type { CodigoAcaoLocacao, LocacaoResumo, ParcelaDaLocacao, Periodicidade,
 import type { TomStatus } from "@/design-system";
 import { agoraDaTela } from "@/lib/ambiente";
 import { dataCurta, diaDe, horaCurta } from "@/lib/formatos";
+// T-524: as formas da baixa ("Cartão de débito"), as mesmas do Receber e do detalhe da conta.
+import { rotuloDaForma } from "@/lib/financeiro";
 
 /** Para onde a ação principal da linha leva (a API só diz qual é a ação). */
 export function rotaDaAcaoLocacao(l: Pick<LocacaoResumo, "id" | "acao_principal">): string {
@@ -53,8 +55,6 @@ export function textoDoPeriodo(periodos: number, periodicidade: Periodicidade): 
   return `${periodos} ${periodos === 1 ? um : varios}`;
 }
 
-const FORMAS: Record<string, string> = { pix: "Pix", pix_automatico: "Pix automático", cartao: "Cartão", dinheiro: "Dinheiro", boleto: "Boleto", caucao: "Caução" };
-export const rotuloDaForma = (forma: string) => FORMAS[forma] ?? forma;
 
 const ROTULO_PARCELA: Record<StatusParcela, string> = {
   aberta: "Em aberto",
@@ -83,11 +83,9 @@ export function seloDaParcela(p: Pick<ParcelaDaLocacao, "tipo" | "status" | "for
 /** Chave da linha da ficha: a parcela paga com a caução não tem `id`. */
 export const chaveDaParcela = (p: Pick<ParcelaDaLocacao, "id" | "tipo" | "numero">): string => `${p.tipo}-${p.numero ?? ""}-${p.id ?? ""}`;
 
-/** "1", "2" e "Caução" na coluna Parcela. */
-export function rotuloDaParcela(p: Pick<ParcelaDaLocacao, "tipo" | "numero">): string {
-  if (p.tipo === "caucao") return "Caução";
-  if (p.tipo === "acerto") return "Acerto";
-  return String(p.numero ?? "");
+/** "1", "2" na coluna Parcela; nos outros tipos, o `rotulo` da API ("Caução", "Entrada", "Multa", T-524). */
+export function rotuloDaParcela(p: Pick<ParcelaDaLocacao, "tipo" | "numero" | "rotulo">): string {
+  return p.tipo === "parcela" ? String(p.numero ?? "") : p.rotulo;
 }
 
 /** O que a locação mostra sobre o cancelamento: a multa e o valor a devolver são sempre a estimativa para a data (T-116). */

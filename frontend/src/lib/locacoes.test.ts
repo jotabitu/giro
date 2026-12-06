@@ -28,6 +28,9 @@ describe("periodoDaLocacao", () => {
 describe("parcelas", () => {
   it("selo de parcela paga leva a forma; caução paga mostra a observação", () => {
     expect(seloDaParcela({ tipo: "parcela", status: "paga", forma: "pix", observacao: null })).toEqual({ texto: "Pago · Pix", tom: "sucesso" });
+    // T-524: a forma da baixa com o rótulo, não o valor cru ("cartao_debito").
+    expect(seloDaParcela({ tipo: "entrada", status: "paga", forma: "cartao_debito", observacao: null })).toEqual({ texto: "Pago · Cartão de débito", tom: "sucesso" });
+    expect(seloDaParcela({ tipo: "parcela", status: "paga", forma: "cartao_credito", observacao: null })).toEqual({ texto: "Pago · Cartão de crédito", tom: "sucesso" });
     expect(seloDaParcela({ tipo: "caucao", status: "paga", forma: "pix", observacao: "Devolver na entrega" })).toEqual({ texto: "Devolver na entrega", tom: "info" });
     expect(seloDaParcela({ tipo: "parcela", status: "atrasada", forma: null, observacao: null })).toEqual({ texto: "Atrasada", tom: "critico" });
   });
@@ -42,8 +45,10 @@ describe("parcelas", () => {
     expect(chaveDaParcela({ id: 7, tipo: "caucao", numero: null })).toBe("caucao--7");
   });
   it("coluna Parcela", () => {
-    expect(rotuloDaParcela({ tipo: "parcela", numero: 2 })).toBe("2");
-    expect(rotuloDaParcela({ tipo: "caucao", numero: null })).toBe("Caução");
+    expect(rotuloDaParcela({ tipo: "parcela", numero: 2, rotulo: "Parcela 2" })).toBe("2");
+    expect(rotuloDaParcela({ tipo: "caucao", numero: null, rotulo: "Caução" })).toBe("Caução");
+    // T-524: a entrada da compra (LOC-16) com o rótulo da API, não a coluna vazia.
+    expect(rotuloDaParcela({ tipo: "entrada", numero: null, rotulo: "Entrada" })).toBe("Entrada");
   });
 });
 
