@@ -549,6 +549,14 @@ Corpo: `{ "tipo": "intencao_compra", "cliente_id", "veiculo_id", "inicio", "form
 - A confirmação congela, além de `compra_parcelas` e `compra_valor_parcela_centavos`, o `plano_compra_veiculo`, `compra_entrada_centavos`, `compra_adicional_centavos`, `compra_valor_venda_centavos` e `compra_juros_mes_pct`; `diaria_centavos` é o dia de atraso do veículo. No detalhe, `compra.plano` é `{ "id", "nome": "Locação com compra" }` (nas de antes, o plano da categoria) e `compra` ganha `periodicidade` e `entrada_centavos`.
 - `tipo` só muda no rascunho.
 - **Chave desligada** (`LOC-18`, T-523): criar ou editar o rascunho com `tipo = intencao_compra` responde 409 `{ "codigo": "LOC-18", "mensagem": "A locação com intenção de compra está desligada em Configurações › Regras de negócio." }`. A simulação continua respondendo (não grava).
+- **Rascunho com compra de antes da chave desligada** (`LOC-18`, ponto T-523 · 7, CA-523-18): o `GET /api/locacoes/{id}/` do rascunho com `tipo = intencao_compra`, com a chave desligada, traz `acoes.confirmar: false` e o bloco `compra_desligada`:
+  ```json
+  "compra_desligada": {
+    "aviso": "A locação com intenção de compra está desligada em Configurações › Regras de negócio. Mude para Comum ou descarte este rascunho.",
+    "mudar_para": { "valor": "comum", "rotulo": "Comum" }
+  }
+  ```
+  A Nova locação abre com o tipo "Com intenção de compra" marcado e travado, o `aviso` no topo e "Confirmar" travado; `mudar_para` é o único tipo que ela oferece no lugar (`null` para quem não edita o rascunho, `acoes.editar: false`). Mudar para Comum limpa na tela o veículo e o plano de compra (o veículo é escolhido de novo, na lista da comum) e mantém o cliente e o resto; o `PATCH` com `tipo = comum` e o veículo novo passa (200) e grava os `compra_*` vazios. Desligar não muda nem descarta o rascunho: com a chave ligada de novo, `compra_desligada` volta `null`, `acoes.confirmar` volta `true` e o rascunho está como estava, enquanto existir (24 h sem uso). O `PATCH` que mantém a compra e a confirmação continuam 409 `LOC-18`. Fora desse caso, `compra_desligada` é `null`.
 
 ### GET /api/locacoes/tipos/
 

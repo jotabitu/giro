@@ -480,6 +480,7 @@ function detalhe(s: Semente): LocacaoCompleta {
       : null,
     acoes: acoesDe(s, perfil),
     compra: compraDe(s, ps, vistoriador),
+    compra_desligada: null, // LOC-18: só no rascunho com compra com a chave desligada
   };
   if (!vistoriador) return base;
   // O vistoriador não recebe nenhum valor: sem pagamento, preços, parcelas, extras nem desconto (docs/api/locacoes.md).

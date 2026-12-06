@@ -583,7 +583,10 @@ def acoes(locacao: Locacao, usuario: Any, contrato: Contrato | None = None) -> d
     devolve = not compra or locacao.encerramento_antecipado_aprovado_em is not None
     return {
         "editar": cria and locacao.status == S.RASCUNHO,
-        "confirmar": cria and locacao.status == S.RASCUNHO,
+        # LOC-18: o rascunho com compra de antes da chave desligada não confirma (409 `LOC-18`).
+        "confirmar": cria
+        and locacao.status == S.RASCUNHO
+        and not services.compra_desligada_no_rascunho(locacao),
         "renovar": cria and not compra and em_curso and not _cancelamento_em_curso(locacao),
         "registrar_devolucao": perfil in VISTORIAM and em_curso and devolve,
         "trocar_veiculo": cria
@@ -1122,7 +1125,25 @@ def detalhe(locacao: Locacao, usuario: Any) -> dict[str, Any]:
         ),
         "troca": _troca(locacao),
         "compra": compra(locacao, usuario, contas),
+        "compra_desligada": compra_desligada(locacao, acoes_da_locacao),
         "acoes": acoes_da_locacao,
+    }
+
+
+def compra_desligada(locacao: Locacao, acoes_da_locacao: dict[str, Any]) -> dict[str, Any] | None:
+    """LOC-18 (ponto T-523 · 7, CA-523-18): o rascunho com intenção de compra de antes da chave
+    desligada abre com o tipo travado, o aviso no topo e o Confirmar travado. `mudar_para` é o
+    tipo que a tela oferece no lugar (a comum, para quem edita o rascunho); mudar limpa o veículo
+    e o plano de compra na tela, e o cliente fica. Fora desse caso, `null`: ligada de novo, o
+    rascunho volta como estava."""
+    if not services.compra_desligada_no_rascunho(locacao):
+        return None
+    comum = TipoLocacao.COMUM
+    return {
+        "aviso": services.RASCUNHO_DA_COMPRA_DESLIGADA,
+        "mudar_para": (
+            {"valor": comum.value, "rotulo": comum.label} if acoes_da_locacao["editar"] else None
+        ),
     }
 
 

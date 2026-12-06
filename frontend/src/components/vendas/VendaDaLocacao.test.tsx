@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { Eu, ListaDeVendas, Venda, VendaDetalhe } from "@/lib/api";
+import type { Eu, ListaDeVendas, LocacaoCompleta, Venda, VendaDetalhe } from "@/lib/api";
 import { rotaPermitida } from "@/lib/menu";
 import { REGRAS_LIGADAS } from "@/testes/falsos/falso-regras-negocio";
 import { VENDA_DA_QUITACAO } from "@/testes/falsos/falso-vendas";
@@ -123,6 +123,45 @@ describe("Nova locação: tipos da API (LOC-18)", () => {
     );
     expect(t).toContain("Comum");
     expect(t).not.toContain("Com intenção de compra");
+  });
+});
+
+describe("Nova locação: rascunho com compra de antes da chave desligada (LOC-18, CA-523-18)", () => {
+  const AVISO = "A locação com intenção de compra está desligada em Configurações › Regras de negócio. Mude para Comum ou descarte este rascunho.";
+  const rascunho = (compra_desligada: unknown) =>
+    ({ id: 2911, codigo: "LOC-2911", status: "rascunho", tipo: "intencao_compra", tipo_rotulo: "Com intenção de compra", compra_desligada, acoes: { editar: true, confirmar: compra_desligada === null } }) as unknown as LocacaoCompleta;
+  const tela = (compra_desligada: unknown, compraLigada = false) =>
+    html(<NovaLocacao rascunhoInicial={2911} />, (c) => {
+      c.setQueryData(["locacao-tipos"], { compra_ligada: compraLigada, tipos: [{ valor: "comum", rotulo: "Comum" }, ...(compraLigada ? [{ valor: "intencao_compra", rotulo: "Com intenção de compra" }] : [])] });
+      c.setQueryData(["locacao", 2911], rascunho(compra_desligada));
+    });
+  const TRAVADO = 'disabled=""';
+  const botao = (h: string, nome: string) => h.match(new RegExp(`<button[^>]*>(?:(?!</button>).)*${nome}`))?.[0] ?? "";
+
+  it("test_loc_18_rascunho_abre_com_o_tipo_travado_e_o_aviso_da_api", () => {
+    const h = tela({ aviso: AVISO, mudar_para: { valor: "comum", rotulo: "Comum" } });
+    expect(texto(h)).toContain(AVISO);
+    const compra = botao(h, "Com intenção de compra");
+    expect(compra).toContain('aria-pressed="true"');
+    expect(compra).toContain(TRAVADO);
+    const comum = botao(h, "Comum");
+    expect(comum).toContain('aria-pressed="false"');
+    expect(comum).not.toContain(TRAVADO);
+    expect(botao(h, "Continuar para vistoria")).toContain(TRAVADO);
+    expect(botao(h, "Salvar como reserva")).toContain(TRAVADO);
+  });
+
+  it("test_loc_18_rascunho_sem_mudar_para_so_o_tipo_travado", () => {
+    const h = tela({ aviso: AVISO, mudar_para: null });
+    expect(texto(h)).toContain(AVISO);
+    expect(botao(h, "Comum")).toBe("");
+  });
+
+  it("test_loc_18_ligada_de_novo_o_rascunho_volta_como_estava", () => {
+    const h = tela(null, true);
+    expect(texto(h)).not.toContain(AVISO);
+    expect(botao(h, "Com intenção de compra")).not.toContain(TRAVADO);
+    expect(botao(h, "Comum")).not.toContain(TRAVADO);
   });
 });
 
