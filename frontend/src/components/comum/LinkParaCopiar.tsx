@@ -38,14 +38,15 @@ export function useCopiarLink(pedir: () => Promise<RespostaDoLink>, aoCopiar?: (
 
 /** O link recém-gerado, num campo só de leitura, com a validade e o aviso da API. */
 export function LinkCopiado({ resultado, copiado, aviso, aoFechar }: { resultado: RespostaDoLink; copiado: boolean; aviso?: string; aoFechar: () => void }) {
-  const campo = useRef<HTMLInputElement>(null);
+  const campo = useRef<HTMLTextAreaElement>(null);
   const [selecionado, setSelecionado] = useState(false);
   return (
     <div role="status" className="flex flex-col gap-2 rounded-md bg-surface-sunken p-4">
       <span className="text-caption text-ink-muted">
         {copiado ? "Link copiado." : "Não deu para copiar sozinho. Selecione o link abaixo e copie."} Vale até {dataHoraCurta(resultado.expira_em)}.
       </span>
-      <input
+      {/* O link inteiro à vista, quebrando de linha, para quem copia conferir o que vai mandar. */}
+      <textarea
         ref={(el) => {
           campo.current = el;
           if (el && !copiado && !selecionado) {
@@ -54,10 +55,11 @@ export function LinkCopiado({ resultado, copiado, aviso, aoFechar }: { resultado
           }
         }}
         readOnly
+        rows={Math.max(3, Math.ceil(resultado.link.length / 24))}
         aria-label="Link gerado"
         value={resultado.link}
         onFocus={(e) => e.currentTarget.select()}
-        className="wl-mono min-h-[44px] w-full rounded-md border border-line bg-surface px-3 text-caption"
+        className="wl-mono min-h-[44px] w-full resize-none break-all rounded-md border border-line bg-surface px-3 py-2 text-caption"
       />
       {aviso && <p className="text-caption text-ink">{aviso}</p>}
       <p className="text-caption text-ink-muted">{resultado.aviso}</p>

@@ -19,6 +19,7 @@ export type ResumoDeVendas = S["ResumoDeVendas"];
 export type QuadroDeMetas = S["QuadroDeMetas"];
 export type DefinirMetas = S["DefinirMetas"];
 export type VendaEnviada = S["VendaEnviada"];
+export type LinkDaProposta = S["LinkDaProposta"];
 export type DadosApagados = S["DadosApagados"];
 export type JanelaApagarDados = S["JanelaApagarDados"];
 export type JanelaTrocarVendedor = S["JanelaTrocarVendedor"];

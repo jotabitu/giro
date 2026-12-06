@@ -82,3 +82,32 @@ describe("Venda · trocar vendedor (VEN-28)", () => {
     expect(avisoDoConflitoDaTroca(new ErroApi(403, "PLT-07", "No modo suporte você não troca o vendedor."))).toBeNull();
   });
 });
+
+describe("Venda · envio da proposta (VEN-15, VEN-19)", () => {
+  const ENVIADA: VendaDetalhe = { ...BALCAO, acoes: { ...BALCAO.acoes, enviar: true, editar: true, registrar_resposta: true } };
+
+  it("test_ven_15_copiar_link_so_na_proposta_enviada_e_aberta", () => {
+    expect(texto(html(<FormularioDaVenda venda={ENVIADA} />))).toContain("Copiar link");
+    const negociacao: VendaDetalhe = { ...ENVIADA, status: "negociacao" };
+    expect(texto(html(<FormularioDaVenda venda={negociacao} />))).toContain("Copiar link");
+    const interessado: VendaDetalhe = { ...ENVIADA, status: "interessado" };
+    expect(texto(html(<FormularioDaVenda venda={interessado} />))).not.toContain("Copiar link");
+    const sem: VendaDetalhe = { ...ENVIADA, acoes: { ...ENVIADA.acoes, enviar: false } };
+    expect(texto(html(<FormularioDaVenda venda={sem} />))).not.toContain("Copiar link");
+  });
+
+  it("test_ven_15_copiar_link_pede_um_link_novo_sem_corpo", async () => {
+    const post = vi.spyOn(http, "post").mockResolvedValue({ link: "https://motorapida.giro.ceo/proposta#abc", expira_em: "2026-10-14T13:00:00Z", aviso: "O link anterior deixa de valer." });
+    const r = await vendasApi.copiarLinkDaProposta(5);
+    expect(post).toHaveBeenCalledWith("/api/vendas/5/proposta/link/", {});
+    expect(r.aviso).toBe("O link anterior deixa de valer.");
+  });
+
+  it("test_ven_19_enviar_devolve_o_texto_pronto_da_api", async () => {
+    const texto = "A proposta foi salva, mas este cliente não tem e-mail cadastrado. Copie o link e envie para ele.";
+    vi.spyOn(http, "post").mockResolvedValue({ email_enviado: false, texto, venda: ENVIADA });
+    const r = await vendasApi.enviar(5);
+    expect(r.email_enviado).toBe(false);
+    expect(r.texto).toBe(texto);
+  });
+});

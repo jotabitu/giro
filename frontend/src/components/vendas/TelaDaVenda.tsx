@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BarraDeAcoes, CampoDeDinheiro, Aviso, Button, Escolha, Icone, StatusBadge, TextField, Valores, useBlocoVisivel } from "@/design-system";
+import { LinkCopiado, useCopiarLink } from "@/components/comum/LinkParaCopiar";
 import { EscolherCliente, EscolherVeiculo } from "@/components/locacoes/SeletoresDaLocacao";
 import { vendas, veiculos, type FormaDaVenda, type PropostaDaVenda, type Veiculo, type VendaDetalhe } from "@/lib/api";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
@@ -23,7 +24,8 @@ import { PerderVenda, RespostaDoCliente, SAI_DAS_ABERTAS } from "./DialogosDaVen
 // Fase 1a da T-502: o passo 1 · Negócio (simular, criar, editar, enviar, pedir aprovação, registrar resposta, marcar como
 // perdida). Preço final, desconto em reais, saldo, parcelas, comissão e "precisa do gerente" vêm do `simular`; o que a
 // pessoa pode fazer vem em `acoes`. Fase 1b: os passos 2 · Documentos e 3 · Assinatura, a conclusão e a transferência
-// (AssinaturaDaVenda). O e-mail, o PDF e o "Copiar link" da proposta entram com a 1c. A troca (VEN-05) é da fase 2.
+// (AssinaturaDaVenda). Fase 1c: o texto do envio (com e sem e-mail, VEN-19) e o "Copiar link" da proposta (VEN-15, S-15).
+// A troca (VEN-05) é da fase 2.
 
 /** VEN-15: o que acontece depois da assinatura, como a tela de referência diz. */
 const NOTA_DA_CONCLUSAO = "Depois de assinada e com a entrada paga, a venda gera as parcelas em Contas a receber, lança a comissão e tira o veículo da frota de locação.";
@@ -132,7 +134,7 @@ function Passos({ atual }: { atual: number }) {
 
 /** A venda: `id` abre a que existe; sem `id`, a Nova venda. */
 export function TelaDaVenda({ id, veiculoInicial }: { id?: number; veiculoInicial?: number }) {
-  // O aviso de "Apagar dados do interessado" fica aqui: a venda recarrega e o formulário remonta.
+  // O aviso de "Apagar dados do interessado" e o texto do envio da proposta ficam aqui: a venda recarrega e o formulário remonta.
   const [aviso, setAviso] = useState<(AvisoDosDados & { vendaId: number }) | null>(null);
   const venda = useQuery({ queryKey: ["venda", id], queryFn: () => vendas.obter(id ?? 0), enabled: !!id, retry: false });
   if (id) {
@@ -207,24 +209,29 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
 
   const quem = semCadastro ? { interessado: { nome: interessado.nome.trim(), celular: soDigitos(interessado.celular) } } : { cliente_id: comprador?.id ?? null };
   const executar = useMutation({
-    mutationFn: async (acao: Acao): Promise<VendaDetalhe> => {
-      if (nova) return vendas.criar({ veiculo_id: veiculoId ?? 0, ...quem, ...proposta, acao: acao === "salvar" ? "interessado" : acao });
+    mutationFn: async (acao: Acao): Promise<{ venda: VendaDetalhe; texto?: string }> => {
+      if (nova) return { venda: await vendas.criar({ veiculo_id: veiculoId ?? 0, ...quem, ...proposta, acao: acao === "salvar" ? "interessado" : acao }) };
       const id = venda.id;
       if (acao === "pedir_aprovacao") {
         // O desconto acima do limite vai só pelo pedido; o resto da proposta grava antes.
         const { desconto_pct, ...resto } = proposta;
         await vendas.editar(id, { ...quem, ...resto });
-        return vendas.pedirAprovacao(id, desconto_pct ?? "0");
+        return { venda: await vendas.pedirAprovacao(id, desconto_pct ?? "0") };
       }
       const salva = await vendas.editar(id, { ...quem, ...proposta });
-      if (acao === "enviar") return (await vendas.enviar(id)).venda;
-      return salva;
+      if (acao === "enviar") return await vendas.enviar(id);
+      return { venda: salva };
     },
-    onSuccess: async (v) => {
+    onSuccess: async ({ venda: v, texto }) => {
+      // VEN-19: o texto do envio vem pronto da API (com e-mail, ou "Copie o link e envie para ele"). O envio muda o último
+      // contato e remonta o formulário, então o texto sobe para a tela da venda, como o aviso dos dados.
+      if (texto) aoAvisarDosDados?.({ tom: "info", texto });
       await atualizarVendas(cliente);
       if (nova) router.replace(`/vendas/${v.id}`);
     },
   });
+
+  const link = useCopiarLink(() => vendas.copiarLinkDaProposta(venda?.id ?? 0));
 
   const erroSim = (campo: string) => simulacao.data?.erros?.[campo]?.[0];
   const erro = (campo: string) => campoDoErro(executar.error, campo) ?? erroSim(campo);
@@ -232,6 +239,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
   const ocupado = executar.isPending;
   const definir = (parte: Partial<Formulario>) => {
     executar.reset();
+    link.limpar();
     setForm((f) => ({ ...f, ...parte }));
   };
 
@@ -411,6 +419,8 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
             )}
             {editavel && precisaGerente && <Aviso tom="atencao">Desconto acima de {pctTexto(calculo?.limite_desconto_pct ?? "5")}. O gerente aprova pelo celular.</Aviso>}
             {erroGeral && <Aviso tom="critico">{mensagemDoErro(erroGeral)}</Aviso>}
+            {link.erro && <Aviso tom="critico">{link.erro}</Aviso>}
+            {link.resultado && <LinkCopiado resultado={link.resultado} copiado={!link.falhouACopia} aviso="Mande o link só ao cliente." aoFechar={link.limpar} />}
             {simulacao.isError && <Aviso tom="critico">{mensagemDoErro(simulacao.error)}</Aviso>}
 
             <BotoesDaVenda
@@ -420,6 +430,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
               ocupado={ocupado}
               blocoRef={nova ? blocos.ref() : undefined}
               aoExecutar={(a) => executar.mutate(a)}
+              aoCopiarLink={link.copiar}
               aoResponder={() => setDialogo("resposta")}
               aoPerder={() => setDialogo("perder")}
               aoApagarDados={janelaDosDados ? () => setDialogo("apagar") : undefined}
@@ -480,7 +491,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
 }
 
 /** Os botões vêm de `acoes` (a API diz o que a pessoa pode fazer agora) e do `precisa_aprovacao` do simular (VEN-02). */
-function BotoesDaVenda({ venda, semCadastro, precisaGerente, ocupado, blocoRef, aoExecutar, aoResponder, aoPerder, aoApagarDados }: { venda?: VendaDetalhe; semCadastro: boolean; precisaGerente: boolean; ocupado: boolean; blocoRef?: (el: Element | null) => void; aoExecutar: (a: Acao) => void; aoResponder: () => void; aoPerder: () => void; aoApagarDados?: () => void }) {
+function BotoesDaVenda({ venda, semCadastro, precisaGerente, ocupado, blocoRef, aoExecutar, aoCopiarLink, aoResponder, aoPerder, aoApagarDados }: { venda?: VendaDetalhe; semCadastro: boolean; precisaGerente: boolean; ocupado: boolean; blocoRef?: (el: Element | null) => void; aoExecutar: (a: Acao) => void; aoCopiarLink: () => void; aoResponder: () => void; aoPerder: () => void; aoApagarDados?: () => void }) {
   const principal = (rotulo: string, a: Acao) => (
     <Button variante="solido" disabled={ocupado} onClick={() => aoExecutar(a)}>
       {rotulo}
@@ -517,6 +528,13 @@ function BotoesDaVenda({ venda, semCadastro, precisaGerente, ocupado, blocoRef, 
     const rotulo = venda.status === "interessado" ? "Salvar proposta e enviar ao cliente" : "Reenviar proposta";
     botoes.push(<span key="enviar">{respostaPrincipal ? secundario(rotulo, "enviar") : principal(rotulo, "enviar")}</span>);
   }
+  // VEN-15: o link existe só para a proposta enviada e aberta (`proposta` ou `negociacao`); a API recusa o resto.
+  if (a.enviar && venda.status !== "interessado")
+    botoes.push(
+      <Button key="link" variante="quieto" disabled={ocupado} onClick={aoCopiarLink}>
+        Copiar link
+      </Button>,
+    );
   if (a.editar) botoes.push(<span key="salvar">{secundario("Salvar alterações", "salvar")}</span>);
   if (a.registrar_resposta)
     botoes.unshift(
