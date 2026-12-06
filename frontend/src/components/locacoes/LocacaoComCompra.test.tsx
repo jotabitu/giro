@@ -240,9 +240,9 @@ describe("T-420 vendas: a venda da quitação", () => {
 
   it("test_ven_29_lista_com_transferencia_pendente_e_o_rotulo_locacao_com_compra", async () => {
     const cache = new QueryClient();
-    cache.setQueryData(["vendas", "pendentes"], await vendas.listar({ transferencia_pendente: true }));
+    cache.setQueryData(["vendas", "pendentes", ""], await vendas.listar({ transferencia_pendente: true }));
     // T-503: a lista virou propostas abertas e vendidas do mês; a quitação aparece nas vendidas.
-    cache.setQueryData(["vendas", "vendidas", new Date().toISOString().slice(0, 7), null], await vendas.listar());
+    cache.setQueryData(["vendas", "vendidas", new Date().toISOString().slice(0, 7), "", null], await vendas.listar());
     const html = renderToStaticMarkup(
       <QueryClientProvider client={cache}>
         <ListaDeVendas />

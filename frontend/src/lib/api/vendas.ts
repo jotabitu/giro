@@ -14,6 +14,7 @@ export const vendasApi = {
       status: f.status,
       mes: f.mes,
       veiculo: f.veiculo === undefined ? undefined : String(f.veiculo),
+      busca: f.busca || undefined,
       cursor: f.cursor,
     });
   },

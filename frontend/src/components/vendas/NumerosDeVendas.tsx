@@ -108,8 +108,7 @@ export function NumerosDeVendas({ consulta, mes, aoDefinirMetas }: { consulta: U
             }
           />
           <KpiTile rotulo="Em negociação" valor={dinheiroSemZeros(r.em_negociacao.soma_centavos)} contexto={`${abertas} ${abertas === 1 ? "proposta aberta" : "propostas abertas"}`} />
-          {/* A linha "desconto acima de N%" entra quando o resumo trouxer o limite da empresa. */}
-          <KpiTile rotulo="Aguardando aprovação" valor={String(r.em_negociacao.aguardando_aprovacao)} />
+          <KpiTile rotulo="Aguardando aprovação" valor={String(r.em_negociacao.aguardando_aprovacao)} contexto={r.em_negociacao.aguardando_texto} />
           <KpiTile rotulo="Veículos à venda" valor={String(r.a_venda)} contexto="saíram da frota de locação" />
         </KpiGrid>
       </div>

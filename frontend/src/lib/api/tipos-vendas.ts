@@ -40,6 +40,8 @@ export type FiltroDeVendas = {
   /** AAAA-MM: nas vendidas, o mês da venda; nas outras, o da criação. */
   mes?: string;
   veiculo?: number;
+  /** Nome do cliente ou do interessado, marca e modelo, placa (com ou sem hífen) ou número (VEN-0177 ou 177). */
+  busca?: string;
   cursor?: string;
 };
 

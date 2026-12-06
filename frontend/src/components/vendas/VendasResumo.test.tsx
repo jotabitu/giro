@@ -31,7 +31,7 @@ const botoesDeMeta = (h: string) => h.split(">Definir metas<").length - 1;
 describe("Vendas: números do mês", () => {
   it("test_ven_12_mostra_os_quatro_numeros_de_outubro", () => {
     const t = texto(tela("gerente"));
-    for (const esperado of ["Vendido em outubro", "R$ 47.100", "5 vendas · 94% da meta de R$ 50.000", "Em negociação", "R$ 56.068", "3 propostas abertas", "Aguardando aprovação", "Veículos à venda", "saíram da frota de locação"]) expect(t).toContain(esperado);
+    for (const esperado of ["Vendido em outubro", "R$ 47.100", "5 vendas · 94% da meta de R$ 50.000", "Em negociação", "R$ 56.068", "3 propostas abertas", "Aguardando aprovação", "desconto acima de 5%", "Veículos à venda", "saíram da frota de locação"]) expect(t).toContain(esperado);
   });
 
   it("test_ven_08_mostra_o_funil_e_a_conversao_da_api", () => {
@@ -42,7 +42,18 @@ describe("Vendas: números do mês", () => {
   });
 
   it("test_ven_12_mostra_o_total_no_titulo_das_vendidas", () => {
-    expect(texto(tela("gerente"))).toContain("Vendidas em outubro|R$ 47.100,00|");
+    expect(texto(tela("gerente"))).toContain("Vendidas em outubro|R$ 47.100,00 · comissão R$ 936,00|");
+  });
+
+  it("test_ven_12_sem_comissao_no_mes_o_titulo_traz_so_o_total", () => {
+    const sem = { ...RESUMO_DE_OUTUBRO, vendido: { ...RESUMO_DE_OUTUBRO.vendido, comissao_centavos: 0 } };
+    expect(texto(tela("gerente", sem))).toContain("Vendidas em outubro|R$ 47.100,00|");
+  });
+
+  it("test_ven_19_busca_no_cabecalho_do_desktop", () => {
+    const h = tela("vendedor");
+    expect(h).toContain('placeholder="Cliente, veículo ou número"');
+    expect(h).toContain('type="search"');
   });
 
   it("test_ven_09_quem_define_a_meta_ve_o_botao", () => {
@@ -71,7 +82,7 @@ describe("Vendas: números do mês", () => {
 
   it("no desktop, as transferências vêm antes das propostas também no DOM (Tab e leitor de tela)", () => {
     sessao.eu = { perfil: "gerente", filiais: [{ id: 1, nome: "Filial Centro" }], pode: { vendas_criar: true } };
-    const h = html(<ListaDeVendas />, (c) => c.setQueryData(["vendas", "pendentes"], { proximo: null, anterior: null, resultados: [VENDA_DA_QUITACAO] }));
+    const h = html(<ListaDeVendas />, (c) => c.setQueryData(["vendas", "pendentes", ""], { proximo: null, anterior: null, resultados: [VENDA_DA_QUITACAO] }));
     const transferencias = h.indexOf('aria-label="Transferências pendentes"');
     expect(transferencias).toBeGreaterThan(-1);
     expect(transferencias).toBeLessThan(h.indexOf('aria-label="Propostas"'));

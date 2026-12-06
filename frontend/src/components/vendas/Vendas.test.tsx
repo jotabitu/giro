@@ -216,9 +216,9 @@ describe("Vendas (lista)", () => {
   const vendida: Venda = { ...BASE, id: 173, codigo: "VEN-0173", status: "vendida", comprador_nome: "Paulo Rocha", forma: "a_vista", forma_texto: "Pix à vista", situacao_texto: "Vendida 06 out", preco_final_centavos: 790000, comissao_centavos: 23700, acoes: NENHUMA };
   const quitacao: Venda = { ...BASE, id: 18, codigo: "VEN-0178", status: "vendida", origem: "locacao_compra", origem_rotulo: "Locação com compra", tipo_contrato: "locacao_compra", tipo_contrato_rotulo: "Locação com compra", comprador_nome: "Lucas Ferreira", locacao: { id: 2901, codigo: "LOC-2901" }, forma: "", forma_texto: "", situacao_texto: "Vendida 07 out", preco_final_centavos: 1590000, comissao_centavos: null, transferencia: { feita_em: null, registrada_por: null, pendente: true }, acoes: NENHUMA };
   const semear = (c: QueryClient) => {
-    c.setQueryData(["vendas", "pendentes"], lista([quitacao]));
-    c.setQueryData(["vendas", "abertas", "todas", null], lista([BASE, enviada]));
-    c.setQueryData(["vendas", "vendidas", hoje.slice(0, 7), null], lista([vendida, quitacao]));
+    c.setQueryData(["vendas", "pendentes", ""], lista([quitacao]));
+    c.setQueryData(["vendas", "abertas", "todas", "", null], lista([BASE, enviada]));
+    c.setQueryData(["vendas", "vendidas", hoje.slice(0, 7), "", null], lista([vendida, quitacao]));
   };
 
   it("test_ven_19_situacao_e_forma_como_a_api_manda", () => {

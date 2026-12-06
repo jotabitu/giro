@@ -4,11 +4,11 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Button, CelulaDupla, DataTable, Icone, SegmentedControl, StatusBadge, type ColunaTabela } from "@/design-system";
+import { Button, CelulaDupla, DataTable, Icone, SearchField, SegmentedControl, StatusBadge, type ColunaTabela } from "@/design-system";
 import { Paginacao, usePaginaLocal } from "@/components/lista/Paginacao";
 import { vendas, type FiltroDeVendas, type ListaDeVendas as ListaDeVendasDaApi, type Venda } from "@/lib/api";
 import { useAgora, useAmbiente } from "@/lib/ambiente";
-import { useCelular } from "@/lib/atrasado";
+import { useAtrasado, useCelular } from "@/lib/atrasado";
 import { mensagemDoErro } from "@/lib/erros";
 import { useFilial } from "@/lib/filial-escolhida";
 import { useFiltrosNaUrl } from "@/lib/filtros-url";
@@ -279,16 +279,21 @@ export function ListaDeVendas() {
   const cursorAbertas = paginaAbertas.cursor;
   const cursorVendidas = paginaVendidas.cursor;
 
-  const pendentes = useQuery({ queryKey: ["vendas", "pendentes"], queryFn: () => vendas.listar({ transferencia_pendente: true }) });
-  const abertas = useQuery({ queryKey: ["vendas", "abertas", aba, cursorAbertas], queryFn: () => vendas.listar({ ...filtro, cursor: cursorAbertas ?? undefined }), placeholderData: (a) => a });
-  const vendidas = useQuery({ queryKey: ["vendas", "vendidas", mesDoDia(hoje), cursorVendidas], queryFn: () => vendas.listar({ aba: "vendidas", mes: mesDoDia(hoje), cursor: cursorVendidas ?? undefined }), placeholderData: (a) => a });
+  // A busca vale para as três listas, junto com a aba e o mês; a API acha o cliente, o veículo ou o número.
+  const [digitado, setDigitado] = useState("");
+  const busca = useAtrasado(digitado.trim());
+  const pendentes = useQuery({ queryKey: ["vendas", "pendentes", busca], queryFn: () => vendas.listar({ transferencia_pendente: true, busca }), placeholderData: (a) => a });
+  const abertas = useQuery({ queryKey: ["vendas", "abertas", aba, busca, cursorAbertas], queryFn: () => vendas.listar({ ...filtro, busca, cursor: cursorAbertas ?? undefined }), placeholderData: (a) => a });
+  const vendidas = useQuery({ queryKey: ["vendas", "vendidas", mesDoDia(hoje), busca, cursorVendidas], queryFn: () => vendas.listar({ aba: "vendidas", mes: mesDoDia(hoje), busca, cursor: cursorVendidas ?? undefined }), placeholderData: (a) => a });
   const resumo = useQuery({ queryKey: ["vendas", "resumo", mesDoDia(hoje)], queryFn: () => vendas.resumo(mesDoDia(hoje)) });
   const assumir = useAssumirVenda();
   const celular = useCelular();
   const [definindoMetas, setDefinindoMetas] = useState(false);
   // VEN-09: quem define a meta é o gerente da filial ou o administrador (a API confere).
   const defineMetas = eu.perfil === "administrador" || eu.perfil === "gerente";
-  const totalVendido = resumo.data && resumo.data.vendido.quantidade > 0 ? dinheiro(resumo.data.vendido.soma_centavos) : undefined;
+  // O total e a comissão são os do mês inteiro (resumo); com uma busca, a lista é só parte dele e o total sai.
+  const vendido = resumo.data?.vendido;
+  const totalVendido = vendido && vendido.quantidade > 0 && !busca ? [dinheiro(vendido.soma_centavos), vendido.comissao_centavos > 0 && `comissão ${dinheiro(vendido.comissao_centavos)}`].filter(Boolean).join(" · ") : undefined;
   const pend = pendentes.data?.resultados ?? [];
   const irPara = (a: Aba) => {
     paginaAbertas.voltarAoInicio();
@@ -320,7 +325,10 @@ export function ListaDeVendas() {
           <p className="m-0 mt-1.5 text-body text-ink-muted">{[comMaiuscula(mes), filial].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* No celular, "Definir metas" fica no cartão do vendido. */}
+          {/* No celular, a busca e "Definir metas" (que fica no cartão do vendido) não aparecem, como na referência. */}
+          <div className="hidden md:block [&_.wl-search]:w-[260px]">
+            <SearchField atalho={false} placeholder="Cliente, veículo ou número" value={digitado} onChange={(e) => (setDigitado(e.target.value), paginaAbertas.voltarAoInicio(), paginaVendidas.voltarAoInicio())} />
+          </div>
           {defineMetas && (
             <div className="hidden md:block">
               <Button onClick={() => setDefinindoMetas(true)}>Definir metas</Button>

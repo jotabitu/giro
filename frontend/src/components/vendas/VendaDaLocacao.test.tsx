@@ -54,9 +54,9 @@ describe("Vendas: a venda da locação com compra (VEN-29)", () => {
   const normal: Venda = { ...VEN_0179, id: 173, codigo: "VEN-0173", origem: "balcao", origem_rotulo: "Balcão", tipo_contrato: "venda", tipo_contrato_rotulo: "Venda", locacao: null, comprador_nome: "Paulo Rocha", comissao_centavos: 23700 };
   const h = () =>
     html(<TelaVendas />, (c) => {
-      c.setQueryData(["vendas", "pendentes"], lista([]));
-      c.setQueryData(["vendas", "abertas", "todas", null], lista([]));
-      c.setQueryData(["vendas", "vendidas", mes, null], lista([VEN_0179, normal]));
+      c.setQueryData(["vendas", "pendentes", ""], lista([]));
+      c.setQueryData(["vendas", "abertas", "todas", "", null], lista([]));
+      c.setQueryData(["vendas", "vendidas", mes, "", null], lista([VEN_0179, normal]));
     });
 
   it("test_ven_29_linha_com_etiqueta_valor_forma_sem_comissao_e_ver_locacao", () => {
