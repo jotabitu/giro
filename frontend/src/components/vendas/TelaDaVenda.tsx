@@ -134,7 +134,7 @@ function Passos({ atual }: { atual: number }) {
 
 /** A venda: `id` abre a que existe; sem `id`, a Nova venda. */
 export function TelaDaVenda({ id, veiculoInicial }: { id?: number; veiculoInicial?: number }) {
-  // O aviso de "Apagar dados do interessado" fica aqui: a venda recarrega e o formulário remonta.
+  // O aviso de "Apagar dados do interessado" e o texto do envio da proposta ficam aqui: a venda recarrega e o formulário remonta.
   const [aviso, setAviso] = useState<(AvisoDosDados & { vendaId: number }) | null>(null);
   const venda = useQuery({ queryKey: ["venda", id], queryFn: () => vendas.obter(id ?? 0), enabled: !!id, retry: false });
   if (id) {
@@ -222,14 +222,15 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
       if (acao === "enviar") return await vendas.enviar(id);
       return { venda: salva };
     },
-    onSuccess: async ({ venda: v }) => {
+    onSuccess: async ({ venda: v, texto }) => {
+      // VEN-19: o texto do envio vem pronto da API (com e-mail, ou "Copie o link e envie para ele"). O envio muda o último
+      // contato e remonta o formulário, então o texto sobe para a tela da venda, como o aviso dos dados.
+      if (texto) aoAvisarDosDados?.({ tom: "info", texto });
       await atualizarVendas(cliente);
       if (nova) router.replace(`/vendas/${v.id}`);
     },
   });
 
-  // VEN-19: o texto do envio vem pronto da API (com e-mail, ou "Copie o link e envie para ele"); some quando a venda muda de novo.
-  const textoDoEnvio = executar.data?.texto ?? null;
   const link = useCopiarLink(() => vendas.copiarLinkDaProposta(venda?.id ?? 0));
 
   const erroSim = (campo: string) => simulacao.data?.erros?.[campo]?.[0];
@@ -408,7 +409,6 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
         <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-6 lg:flex-[1_1_340px]">
           <Painel titulo="Resumo">
             {calculo ? <Valores linhas={linhasDoResumo(calculo)} /> : <p className="m-0 text-body text-ink-muted">Escolha o veículo para ver o preço.</p>}
-            {textoDoEnvio && <Aviso tom="info">{textoDoEnvio}</Aviso>}
             {venda && (enviadaEm || venceEm) && (
               <Valores
                 linhas={[
