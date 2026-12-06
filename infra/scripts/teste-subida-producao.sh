@@ -137,8 +137,9 @@ B=$($COMPOSE ps -q backend)
 confere "processo 1 do backend é o Gunicorn" \
   "docker exec $B sh -c 'tr \"\0\" \" \" < /proc/1/cmdline' | grep -q '^gunicorn\|/gunicorn'"
 confere "mestre com 2 workers"   "[ \$(docker exec $B cat /proc/1/task/1/children | wc -w) -eq 2 ]"
+# MSYS_NO_PATHCONV=1: no Git Bash do Windows, /app/... viraria C:/Program Files/Git/app/... no docker exec.
 confere "classe de worker gthread com 4 threads" \
-  "docker exec $B gunicorn -c /app/gunicorn.conf.py --print-config config.wsgi:application | grep -q 'worker_class *= gthread' && docker exec $B gunicorn -c /app/gunicorn.conf.py --print-config config.wsgi:application | grep -q 'threads *= 4'"
+  "MSYS_NO_PATHCONV=1 docker exec $B gunicorn -c /app/gunicorn.conf.py --print-config config.wsgi:application | grep -q 'worker_class *= gthread' && MSYS_NO_PATHCONV=1 docker exec $B gunicorn -c /app/gunicorn.conf.py --print-config config.wsgi:application | grep -q 'threads *= 4'"
 confere "backend roda sem root" "[ \$(docker exec $B id -u) -ne 0 ]"
 confere "backend sem pytest (só requirements.txt)" "! docker exec $B python -c 'import pytest'"
 CODIGO=$(curl -sk -o /dev/null -w '%{http_code}' -H "Host: admin.homolog.teste" https://127.0.0.1:18443/api/plataforma/ambiente/ || true)
@@ -235,7 +236,7 @@ verifica "giro_auth vale em /api/plataforma/auth/ (zona já esgotada pelo IP)" "
 # docker stop com requisição em curso: aplicação de 8 s atrás do mesmo gunicorn.conf.py.
 mkdir -p "$TMP/lento"
 printf 'import time\ndef app(env, resp):\n    time.sleep(8)\n    resp("200 OK", [("Content-Type", "text/plain")])\n    return [b"terminou"]\n' > "$TMP/lento/lento.py"
-docker run -d --name "$PROJETO-lento" -v "$TMPW/lento:/lento:ro" -w /lento --entrypoint gunicorn \
+MSYS_NO_PATHCONV=1 docker run -d --name "$PROJETO-lento" -v "$TMPW/lento:/lento:ro" -w /lento --entrypoint gunicorn \
   -p 18090:8000 giro-backend:producao -c /app/gunicorn.conf.py lento:app >/dev/null
 sleep 3
 ( curl -s -m 30 -o "$TMPW/resposta" -w '%{http_code}' http://127.0.0.1:18090/ > "$TMP/codigo" ) &
