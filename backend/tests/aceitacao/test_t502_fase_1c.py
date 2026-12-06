@@ -406,6 +406,7 @@ def test_ven_19_em_negociacao_e_aguardando(cenario, vendas):  # noqa: F811
         "quantidade": 3,
         "soma_centavos": 5606800,
         "aguardando_aprovacao": 1,
+        "aguardando_texto": "desconto acima de 5%",  # VEN-02, T-503
     }
     assert corpo["transferencias_pendentes"] == 8  # as 8 vendidas, nenhuma transferida
 

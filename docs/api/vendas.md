@@ -1,6 +1,6 @@
 # Vendas
 
-**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 03 dez 2026 (T-523: a locação com intenção de compra é uma venda, `VEN-29`, e a seção "Modalidade" da Nova venda; antes, 30 nov 2026, T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, VEN-29, LOC-18, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Vitrine, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16), `docs/qa/criterios/T-523.md`
+**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 05 dez 2026 (T-503: `?busca=` da lista, `vendido.comissao_centavos` e `em_negociacao.aguardando_texto` no resumo); 03 dez 2026 (T-523: a locação com intenção de compra é uma venda, `VEN-29`, e a seção "Modalidade" da Nova venda; antes, 30 nov 2026, T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, VEN-29, LOC-18, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Vitrine, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16), `docs/qa/criterios/T-523.md`
 
 Convenções gerais em `docs/api/README.md`. Modelo: item 17 (`Venda`) em `docs/decisoes/modelo-de-dados.md` e item 3 da ADR 0042.
 
@@ -156,7 +156,8 @@ O item da lista mais:
 
 ### GET /api/vendas/ · GET /api/vendas/{id}/
 
-Lista paginada (cursor) das vendas das filiais da pessoa, filtrada pela filial do `X-Filial` (`USR-07`), mais nova primeiro (com `?ordem=ultimo_contato`, da mais antiga para a mais recente pelo último contato, só as de balcão: as "Propostas para retornar" da `VEN-16`, fase 1c). Query: `?status=`, `?aba=abertas|minhas|aguardando|vendidas` (abertas = `interessado`, `proposta`, `negociacao` e `aguardando_aprovacao`), `?mes=AAAA-MM` (nas vendidas, pelo mês da venda; nas outras, pelo da criação, no fuso `America/Sao_Paulo`), `?filial=<id>`, `?origem=`, `?transferencia_pendente=true`, `?veiculo=<id>`, `?cliente=<id>`. Detalhe de outra filial ou de outro vendedor (para o vendedor): 404.
+Lista paginada (cursor) das vendas das filiais da pessoa, filtrada pela filial do `X-Filial` (`USR-07`), mais nova primeiro (com `?ordem=ultimo_contato`, da mais antiga para a mais recente pelo último contato, só as de balcão: as "Propostas para retornar" da `VEN-16`, fase 1c). Query: `?status=`, `?aba=abertas|minhas|aguardando|vendidas` (abertas = `interessado`, `proposta`, `negociacao` e `aguardando_aprovacao`), `?mes=AAAA-MM` (nas vendidas, pelo mês da venda; nas outras, pelo da criação, no fuso `America/Sao_Paulo`), `?filial=<id>`, `?origem=`, `?transferencia_pendente=true`, `?veiculo=<id>`, `?cliente=<id>`, `?busca=` (T-503). Detalhe de outra filial ou de outro vendedor (para o vendedor): 404.
+- `?busca=` (T-503, a busca "Cliente, veículo ou número" da tela `Vendas`): o texto, sem diferença de maiúsculas, em qualquer parte do nome do cliente ou do interessado sem cadastro (`VEN-14`), da marca e do modelo do veículo ("Honda CB 300F", "pop 110"), da placa (com ou sem hífen: "RTA-2C55" ou "rta2c55") ou do número da venda ("VEN-0177" ou "177"). Combina com os outros filtros e com o escopo de quem pede (o vendedor busca só nas dele). Vazio ou só espaços não filtra. O suporte Giro vê o nome do interessado mascarado (`AUD-09`) e por isso não busca por ele; o nome do cliente com cadastro, sim.
 
 ### POST /api/vendas/simular/
 
@@ -388,10 +389,14 @@ Os números da tela `Vendas` e do início do vendedor (`VEN-08`, `VEN-09`, `VEN-
   "funil": { "interessados": 12, "proposta": 6, "negociacao": 3, "vendido": 4 },
   "conversao": { "vendidas": 4, "criadas": 12, "pct": 33 },
   "vendido": {
-    "quantidade": 4, "soma_centavos": 3120000, "ticket_centavos": 780000, "vazio": null,
+    "quantidade": 4, "soma_centavos": 3120000, "ticket_centavos": 780000,
+    "comissao_centavos": 93600, "vazio": null,
     "mes_anterior": { "quantidade": 4, "soma_centavos": 5500000, "ticket_centavos": 1375000 }
   },
-  "em_negociacao": { "quantidade": 3, "soma_centavos": 5606800, "aguardando_aprovacao": 1 },
+  "em_negociacao": {
+    "quantidade": 3, "soma_centavos": 5606800, "aguardando_aprovacao": 1,
+    "aguardando_texto": "desconto acima de 5%"
+  },
   "a_venda": 9,
   "meta": {
     "valor_centavos": 5000000, "vendido_centavos": 3120000, "pct": 62, "faltam_dias": 24,
@@ -409,7 +414,8 @@ Os números da tela `Vendas` e do início do vendedor (`VEN-08`, `VEN-09`, `VEN-
 - `funil` (`VEN-08`): interessados = criadas no mês (também as que nasceram em `proposta`); proposta = primeira entrada em `proposta` no mês; negociação = primeira entrada em `negociacao` ou `aguardando_aprovacao` no mês; vendido = `vendida` no mês e ainda `vendida`.
 - `conversao`: vendidas ÷ criadas nos últimos 30 dias, inteiro para baixo; `pct` nulo sem venda criada.
 - `vendido` (`VEN-12`): número, soma dos preços finais e ticket médio (`ROUND_HALF_UP`) das vendas que viraram `vendida` no mês e continuam `vendida`; `vazio`: "Sem vendas em outubro.". É a mesma leitura do bloco "Ticket médio do mês" do início (`painel.md`, T-487), que agora conta as vendas concluídas das duas origens.
-- `em_negociacao`: soma do preço final e número das vendas `proposta`, `negociacao` e `aguardando_aprovacao` (`VEN-19`: R$ 56.068,00 em 3 propostas abertas).
+- `vendido.comissao_centavos` (`FIN-09`, T-503): o "comissão R$ 936,00" de "Vendidas em outubro", que é a soma da comissão não estornada (`pendente`, `confirmada` ou `paga`) das mesmas vendas de `quantidade` e `soma_centavos`. Outubro: 3% de R$ 31.200,00 = R$ 936,00 (`FIN-10`). A venda da locação com intenção de compra não tem comissão de venda (`VEN-29`) e não muda o total, que continua R$ 936,00 com ela dentro (CA-523-05). A comissão estornada (venda cancelada pela `VEN-07`) sai do total, e o mês sem venda dá 0. Quem vê: o mesmo escopo do resumo e da lista, que já mostra a comissão de cada venda. O vendedor vê só a soma das vendas dele (`USR-08`); o administrador, o gerente e o financeiro veem a das filiais do escopo. A `FIN-09` não diz quem vê esse total, e por isso o escopo seguiu o que a lista já faz.
+- `em_negociacao`: soma do preço final e número das vendas `proposta`, `negociacao` e `aguardando_aprovacao` (`VEN-19`: R$ 56.068,00 em 3 propostas abertas). `aguardando_texto` (`VEN-02`, T-503) é a linha do cartão "Aguardando aprovação", pronta: "desconto acima de 5%". O limite da venda é fixo em 5% (decisão do dono de 18 nov 2026); o "desconto sem aprovação" da empresa (`ConfiguracaoEmpresa.desconto_sem_aprovacao_pct`) e o do veículo (`VEI-14`) valem só para a locação e não mudam esse texto.
 - `meta` (`VEN-09`): a do vendedor (a dele nas filiais) ou a das filiais (a soma das metas dos vendedores); `pct` inteiro para baixo; `faltam_dias` = dias corridos até o fim do mês, só no mês corrente (nulo nos outros); sem meta, `valor_centavos` e `pct` nulos e `texto` "Sem meta em outubro.".
 - `transferencias_pendentes`: vendidas sem a transferência no Detran registrada (as duas origens).
 - `propostas_para_retornar` (`VEN-16`): as abertas (`interessado`, `proposta`, `negociacao`, `aguardando_aprovacao`), da mais antiga para a mais recente pelo último contato, até 10; `celular` mascarado para o suporte. `propostas_vazio`: para o vendedor sem abertas, "Você não tem propostas abertas."; nulo nos outros casos.
@@ -697,7 +703,7 @@ Sem corpo. 200 com o mostruário inteiro (o destaque anterior e o novo mudam, e 
 
 `interessado_nome` e `interessado_celular` vão mascarados (`CAMPOS_AUDITORIA`).
 
-Testes: `tests/aceitacao/test_t502_fluxo_de_venda.py`, `tests/aceitacao/test_t502b_assinatura_e_vendida.py`, `tests/aceitacao/test_t502_fase_1c.py`, `tests/aceitacao/test_t502c_resumo_com_venda_concluida.py`, `apps/vendas/tests/test_calculo.py` e `tests/aceitacao/test_t420_venda_da_quitacao.py` e `tests/aceitacao/test_t523_venda_da_locacao.py`.
+Testes: `tests/aceitacao/test_t502_fluxo_de_venda.py`, `tests/aceitacao/test_t502b_assinatura_e_vendida.py`, `tests/aceitacao/test_t502_fase_1c.py`, `tests/aceitacao/test_t502c_resumo_com_venda_concluida.py`, `apps/vendas/tests/test_calculo.py` e `tests/aceitacao/test_t420_venda_da_quitacao.py` e `tests/aceitacao/test_t523_venda_da_locacao.py` e `tests/aceitacao/test_t503_busca_e_comissao.py`.
 
 ## Interface interna
 
@@ -718,7 +724,9 @@ Testes: `tests/aceitacao/test_t502_fluxo_de_venda.py`, `tests/aceitacao/test_t50
 | `vendas.selectors.transferencias_pendentes(filiais)` | painel (`relatorios`). |
 | `vendas.selectors.vendas_do_veiculo(veiculo_id)` | histórico do veículo (ADR 0015); o interessado sem cadastro não entra. |
 | `vendas.selectors.vendidas_entre(filiais, inicio, fim, vendedor_id=None)` | `VEN-12`: número e soma das vendas concluídas (as duas origens, `VEN-29`); lida pelo ticket médio do início (`relatorios`) e pelo resumo. |
-| `vendas.resumo` | fase 1c: `resumo(usuario, filiais, mes, onde)`, `vendidas_do_mes`, `funil`, `conversao`, `em_negociacao`, `meta`, `para_retornar`, `ticket`; lido pelo início do vendedor e pelo contador `propostas` (`relatorios`). |
+| `vendas.selectors.comissao_das_vendidas_entre(filiais, inicio, fim, vendedor_id=None)` | `FIN-09` (T-503): a comissão não estornada das mesmas vendas; lida pelo resumo. |
+| `vendas.selectors.buscar(qs, busca, usuario)` | T-503: o `?busca=` da lista. |
+| `vendas.resumo` | fase 1c: `resumo(usuario, filiais, mes, onde)`, `vendidas_do_mes`, `comissao_do_mes`, `aguardando_texto`, `funil`, `conversao`, `em_negociacao`, `meta`, `para_retornar`, `ticket`; lido pelo início do vendedor e pelo contador `propostas` (`relatorios`). |
 | `vendas.envio` | fase 1c: o PDF (`pdf_da_proposta`, `gravar_pdf`), o e-mail depois do commit (`agendar_envio`, tarefa `vendas_enviar_proposta`), o texto do envio e o link público (`gerar_link`, `consultar`). |
 | `vendas.metas` | fase 1c: `definir_metas(filial, mes, pedidas, por)`, `quadro(filial, mes)`, `soma(filiais, mes, vendedor_id)`. |
 | `vendas.eventos.saiu_da_venda` | assinante de `veiculos.saiu_da_venda` (T-418): `vitrine.tirar_da_vitrine_ao_sair`, em nome do Sistema. |

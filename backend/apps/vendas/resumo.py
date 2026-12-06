@@ -22,7 +22,7 @@ from comum.classificacao import mascarar_telefone
 from comum.dinheiro import formatar_reais
 from comum.documentos import placa_com_hifen
 
-from . import metas, services
+from . import calculo, metas, services
 from .models import EM_ANDAMENTO, OrigemVenda, StatusVenda, Venda
 
 FUSO = ZoneInfo("America/Sao_Paulo")
@@ -91,6 +91,15 @@ def vendidas_do_mes(filiais: Any, mes: date, vendedor: int | None = None) -> dic
     }
 
 
+def comissao_do_mes(filiais: Any, mes: date, vendedor: int | None = None) -> int:
+    """`FIN-09`: a comissão não estornada das vendidas do mês de `vendidas_do_mes` (outubro:
+    R$ 936,00; a da locação com compra não tem comissão de venda, `VEN-29`). O vendedor vê só
+    a das vendas dele (`USR-08`), como na lista."""
+    from .selectors import comissao_das_vendidas_entre
+
+    return comissao_das_vendidas_entre(filiais, *limites_do_mes(mes), vendedor_id=vendedor)
+
+
 def ticket(quantidade: int, soma: int) -> int | None:
     """`VEN-12`: soma ÷ número, arredondado para o centavo (`ROUND_HALF_UP`); nulo sem venda."""
     if not quantidade:
@@ -134,9 +143,10 @@ def conversao(filiais: Any, vendedor: int | None = None) -> dict[str, Any]:
     }
 
 
-def em_negociacao(filiais: Any, vendedor: int | None = None) -> dict[str, int]:
+def em_negociacao(filiais: Any, vendedor: int | None = None) -> dict[str, Any]:
     """Soma do preço final e número das vendas `proposta`, `negociacao` e
-    `aguardando_aprovacao` (`VEN-19`: R$ 56.068,00 em 3 propostas abertas)."""
+    `aguardando_aprovacao` (`VEN-19`: R$ 56.068,00 em 3 propostas abertas). `aguardando_texto`
+    é a linha do cartão "Aguardando aprovação", com o limite fixo da venda (`VEN-02`)."""
     totais = (
         que_contam(filiais, vendedor)
         .filter(status__in=ABERTAS)
@@ -150,7 +160,15 @@ def em_negociacao(filiais: Any, vendedor: int | None = None) -> dict[str, int]:
         "quantidade": int(totais["quantidade"] or 0),
         "soma_centavos": int(totais["soma"] or 0),
         "aguardando_aprovacao": int(totais["aguardando"] or 0),
+        "aguardando_texto": aguardando_texto(),
     }
+
+
+def aguardando_texto() -> str:
+    """`VEN-02`: "desconto acima de 5%". O limite da venda é fixo (decisão do dono de 18 nov
+    2026); o "desconto sem aprovação" da empresa e do veículo vale só para a locação."""
+    limite = f"{calculo.LIMITE_DESCONTO_PCT.normalize():f}".replace(".", ",")
+    return f"desconto acima de {limite}%"
 
 
 def meta(filiais: Any, mes: date, vendido: int, vendedor: int | None = None) -> dict[str, Any]:
@@ -245,6 +263,7 @@ def resumo(usuario: Any, filiais: Any, mes: date, onde: str) -> dict[str, Any]:
     suporte = bool(getattr(usuario, "e_suporte", False))
     mes = mes.replace(day=1)
     vendidas = vendidas_do_mes(filiais, mes, vendedor)
+    comissao = comissao_do_mes(filiais, mes, vendedor)
     anterior = vendidas_do_mes(filiais, mes_anterior(mes), vendedor)
     nome_do_mes = MESES[mes.month - 1]
     propostas = para_retornar(filiais, vendedor, suporte)
@@ -255,6 +274,7 @@ def resumo(usuario: Any, filiais: Any, mes: date, onde: str) -> dict[str, Any]:
         "conversao": conversao(filiais, vendedor),
         "vendido": {
             **vendidas,
+            "comissao_centavos": comissao,
             "vazio": None if vendidas["quantidade"] else f"Sem vendas em {nome_do_mes}.",
             "mes_anterior": anterior,
         },

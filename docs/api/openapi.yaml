@@ -6365,7 +6365,8 @@ paths:
           - intencao_compra
         description: 'Nova locação (T-523): os veículos que ela oferece para o tipo.
           `intencao_compra`: com o plano de compra ligado, nenhum com a LOC-18 desligada.
-          `comum`: com um plano de aluguel ligado (VEI-15).'
+          `comum`: com um plano de aluguel ligado (VEI-15) e o aluguel do veículo
+          ligado (VEI-21).'
       - in: query
         name: status
         schema:
@@ -7203,6 +7204,12 @@ paths:
           - aguardando
           - minhas
           - vendidas
+      - in: query
+        name: busca
+        schema:
+          type: string
+        description: 'T-503: nome do cliente ou do interessado, marca e modelo, placa
+          (com ou sem hífen) ou número da venda'
       - in: query
         name: cliente
         schema:
@@ -13155,8 +13162,12 @@ components:
           type: integer
         aguardando_aprovacao:
           type: integer
+        aguardando_texto:
+          type: string
+          description: 'VEN-02: "desconto acima de 5%"'
       required:
       - aguardando_aprovacao
+      - aguardando_texto
       - quantidade
       - soma_centavos
     Email:
@@ -25426,6 +25437,10 @@ components:
         ticket_centavos:
           type: integer
           nullable: true
+        comissao_centavos:
+          type: integer
+          description: 'FIN-09: comissão não estornada das vendidas do mês; o vendedor,
+            só a dele'
         vazio:
           type: string
           nullable: true
@@ -25433,6 +25448,7 @@ components:
         mes_anterior:
           $ref: '#/components/schemas/VendidasDoMes'
       required:
+      - comissao_centavos
       - mes_anterior
       - quantidade
       - soma_centavos

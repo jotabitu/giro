@@ -202,9 +202,11 @@ def para_locacao(qs: QuerySet[Veiculo], tipo: str | None) -> QuerySet[Veiculo]:
     """`?para_locacao=` da Nova locação (T-523): os veículos que ela oferece para o tipo
     escolhido. `intencao_compra`: só os com o plano de compra ligado (LOC-16, VEI-16), e nenhum
     com a locação com intenção de compra desligada na empresa (LOC-18). `comum`: só os com um
-    plano de aluguel ligado; o que só tem o plano de compra aparece só para esse tipo (VEI-15),
-    e por isso some da Nova locação quando a chave desliga (LOC-18), sem mudar de status. Outro
-    valor (ou nenhum) não filtra, como a Frota."""
+    plano de aluguel ligado e o aluguel do veículo ligado (VEI-21); o que só tem o plano de
+    compra, ou tem o aluguel desligado, aparece só para a compra (VEI-15, VEI-21), e por isso
+    some da Nova locação quando a chave desliga (LOC-18), sem mudar de status. O `aviso_aluguel`
+    e o 409 `VEI-21` ficam para quem chega por uma lista desatualizada. Outro valor (ou nenhum)
+    não filtra, como a Frota."""
     if tipo == PARA_LOCACAO_COMPRA:
         if not empresas_selectors.locacao_compra_ligada():
             return qs.none()
@@ -213,7 +215,8 @@ def para_locacao(qs: QuerySet[Veiculo], tipo: str | None) -> QuerySet[Veiculo]:
         )
     if tipo == PARA_LOCACAO_COMUM:
         return qs.filter(
-            Exists(PlanoVeiculo.objects.filter(veiculo_id=OuterRef("pk"), ativo=True, ligado=True))
+            Exists(PlanoVeiculo.objects.filter(veiculo_id=OuterRef("pk"), ativo=True, ligado=True)),
+            aluguel_ligado=True,
         )
     return qs
 

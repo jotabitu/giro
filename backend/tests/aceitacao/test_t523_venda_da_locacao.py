@@ -583,6 +583,28 @@ def test_loc_18_desligada_tira_da_nova_locacao_o_veiculo_so_com_compra(
     assert _aparece(compra, compra.sak, "intencao_compra")
 
 
+def test_loc_18_vei_21_aluguel_desligado_sai_da_comum_e_some_com_a_chave(
+    compra: Cenario, plano: dict[str, Any]
+) -> None:
+    """QA #760, Produto #762: o SAK-1D39 com o aluguel desligado e a compra ligada aparece só na
+    lista da compra; com a LOC-18 desligada, em lista nenhuma da Nova locação, como o que só tem
+    o plano de compra. Na Frota continua `disponivel`."""
+    resposta = compra.moto.api("Mariana").put(
+        f"{FROTA}{compra.sak.pk}/precos/",
+        {"aluguel_ligado": False, "confirmar_juros": True},  # os juros do plano de compra (VEI-16)
+        format="json",
+    )
+    assert resposta.status_code == 200, resposta.json()
+    assert not _aparece(compra, compra.sak, "comum")
+    assert _aparece(compra, compra.sak, "intencao_compra")
+
+    empresas_services.mudar_locacao_compra(False)
+    assert not _aparece(compra, compra.sak, "comum")
+    assert not _aparece(compra, compra.sak, "intencao_compra")
+    assert _aparece(compra, compra.sak, None)
+    assert Veiculo.objects.get(pk=compra.sak.pk).status == "disponivel"
+
+
 # --- `empresas` no padrão de GIRO_MODULOS_ATIVOS (decisão do dono de 05 dez 2026, CA-523-10) ---
 
 
