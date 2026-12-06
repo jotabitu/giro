@@ -6,7 +6,9 @@ No MVP a empresa piloto nasce aqui, e a equipe vê as faturas de todas as empres
 formulário valida e grava um pedido `origem=admin` (`compra.solicitar_criacao_pelo_admin`): a
 criação nunca roda no processo web (ADR 0040, itens 1 e 6), e a página do pedido mostra o
 andamento e, se falhar, só a mensagem de falha. A ação "Reativar" chama
-`services.reativar_empresa` (PLT-06, T-365), com o motivo. Nada é gravado direto pelo Admin.
+`services.reativar_empresa` (PLT-06, T-365), com o motivo. "Entrar como suporte" (PLT-07, T-358)
+chama `services.abrir_acesso_suporte`, e "Mudar plano ou ciclo" (PLT-04), `services.mudar_plano`
+(T-525). Nada é gravado direto pelo Admin.
 """
 
 from typing import Any
@@ -16,20 +18,32 @@ from django.contrib import admin, messages
 from django.contrib.admin.helpers import ActionForm
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.template.response import TemplateResponse
 from django.urls import reverse
 
 from comum.erros import ErroDeNegocio, ErroDeValidacao
 
 from .models import (
+    DURACOES_DO_SUPORTE,
     Empresa,
     FaturaAssinatura,
     PedidoCompra,
+    PermissaoSuporte,
     Plano,
     StatusFatura,
     StatusPedidoCompra,
     UsoEmpresa,
 )
-from .services import POR_EQUIPE, Administrador, reativar_empresa, validar_criacao
+from .services import (
+    POR_EQUIPE,
+    Administrador,
+    abrir_acesso_suporte,
+    mudar_plano,
+    plano_para_mudar,
+    reativar_empresa,
+    url_de_entrada_do_suporte,
+    validar_criacao,
+)
 
 
 class CriarEmpresaForm(forms.ModelForm):  # type: ignore[type-arg]
@@ -94,6 +108,57 @@ def _so_o_dono(request: HttpRequest) -> bool:
     return bool(getattr(request.user, "funcao_plataforma", "") == "dono")
 
 
+class EntrarComoSuporteForm(forms.Form):
+    """PLT-07 (T-358): os campos da rota `acessos-suporte`; quem confere é o serviço."""
+
+    motivo = forms.CharField(
+        label="Motivo",
+        max_length=300,
+        help_text="De preferência o número do chamado.",
+        error_messages={"required": "Informe o motivo, de preferência o chamado."},
+    )
+    duracao_minutos = forms.TypedChoiceField(
+        label="Duração",
+        choices=[(m, f"{m} minutos") for m in DURACOES_DO_SUPORTE],
+        coerce=int,
+        initial=30,
+    )
+    permissao = forms.ChoiceField(
+        label="Permissão", choices=PermissaoSuporte.choices, initial=PermissaoSuporte.VER
+    )
+
+
+class MudarPlanoForm(forms.Form):
+    """PLT-04: plano, ciclo e o motivo, obrigatório pela equipe (`plataforma.md`)."""
+
+    plano = forms.ModelChoiceField(label="Plano", queryset=Plano.objects.none())
+    ciclo = forms.ChoiceField(label="Ciclo", choices=Empresa.Ciclo.choices)
+    motivo = forms.CharField(
+        label="Motivo",
+        max_length=300,
+        error_messages={"required": "Informe o motivo para mudar o plano ou o ciclo."},
+    )
+
+    def __init__(self, *args: Any, empresa: Empresa, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        campo: Any = self.fields["plano"]
+        # Os ativos, mais o atual mesmo desativado (PLT-05); a venda confere o serviço (PLT-11).
+        campo.queryset = Plano.objects.filter(Q(ativo=True) | Q(pk=empresa.plano_id)).order_by(
+            "preco_mensal_centavos"
+        )
+        self.initial.setdefault("plano", empresa.plano_id)
+        self.initial.setdefault("ciclo", empresa.ciclo)
+
+
+def _erros_no_formulario(form: forms.Form, erro: ErroDeNegocio) -> None:
+    """A recusa do serviço aparece como erro no formulário (e nada é gravado)."""
+    if isinstance(erro, ErroDeValidacao):
+        for campo, mensagens in erro.campos.items():
+            form.add_error(campo if campo in form.fields else None, mensagens)
+        return
+    form.add_error(None, erro.mensagem)
+
+
 @admin.register(Empresa)
 class EmpresaAdmin(SoLeitura):
     list_display = [
@@ -111,7 +176,7 @@ class EmpresaAdmin(SoLeitura):
     search_fields = ["nome_exibicao", "subdominio", "cnpj"]
     add_form = CriarEmpresaForm
     action_form = AcaoComMotivo
-    actions = ["reativar"]
+    actions = ["reativar", "entrar_como_suporte", "mudar_plano_ou_ciclo"]
 
     def get_form(
         self, request: HttpRequest, obj: Any = None, change: bool = False, **kwargs: Any
@@ -141,6 +206,111 @@ class EmpresaAdmin(SoLeitura):
                 self.message_user(request, f"{empresa}: {erro.mensagem}", messages.ERROR)
             else:
                 self.message_user(request, f"{empresa} reativada.", messages.SUCCESS)
+
+    def has_entrar_como_suporte_permission(self, request: HttpRequest) -> bool:
+        return _so_o_dono(request)
+
+    def has_mudar_plano_ou_ciclo_permission(self, request: HttpRequest) -> bool:
+        return _so_o_dono(request)
+
+    def _uma_empresa(self, request: HttpRequest, queryset: Any) -> Empresa | None:
+        if queryset.count() != 1:
+            self.message_user(request, "Escolha uma empresa só.", messages.ERROR)
+            return None
+        return queryset.get()  # type: ignore[no-any-return]
+
+    def _formulario(
+        self, request: HttpRequest, empresa: Empresa, acao: str, form: forms.Form, botao: str
+    ) -> TemplateResponse:
+        titulo = dict(self.get_action_choices(request)).get(acao, acao)
+        contexto = {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta,
+            "title": titulo,
+            "empresa": empresa,
+            "acao": acao,
+            "form": form,
+            "botao": botao,
+        }
+        return TemplateResponse(
+            request, "admin/plataforma/empresa/acao_com_formulario.html", contexto
+        )
+
+    @admin.action(description="Entrar como suporte", permissions=["entrar_como_suporte"])
+    def entrar_como_suporte(self, request: HttpRequest, queryset: Any) -> HttpResponse | None:
+        """PLT-07 (T-358, `plataforma.md`, "Abrir o acesso de suporte pelo Django Admin"): pelo
+        `abrir_acesso_suporte`, com o usuário do Admin como operador. O link de entrada aparece
+        uma vez, na página de resposta (`no-store`), e nunca nas mensagens, na sessão, no log
+        nem no `LogEntry`. A recusa do serviço (suporte bloqueado) fica no formulário."""
+        empresa = self._uma_empresa(request, queryset)
+        if empresa is None:
+            return None
+        acao = "entrar_como_suporte"
+        if "aplicar" not in request.POST:
+            # Vindo da lista, o motivo digitado na barra de ações já entra no formulário.
+            inicial = {"motivo": str(request.POST.get("motivo", "")).strip()}
+            form = EntrarComoSuporteForm(initial=inicial)
+            return self._formulario(request, empresa, acao, form, "Entrar como suporte")
+        form = EntrarComoSuporteForm(request.POST)
+        if form.is_valid():
+            dados = form.cleaned_data
+            try:
+                acesso, token = abrir_acesso_suporte(
+                    empresa,
+                    request.user,
+                    motivo=dados["motivo"],
+                    duracao_minutos=dados["duracao_minutos"],
+                    permissao=dados["permissao"],
+                )
+            except ErroDeNegocio as erro:
+                _erros_no_formulario(form, erro)
+            else:
+                self.log_change(request, empresa, f"Abriu acesso de suporte {acesso.pk}")
+                resposta = TemplateResponse(
+                    request,
+                    "admin/plataforma/empresa/suporte_aberto.html",
+                    {
+                        **self.admin_site.each_context(request),
+                        "opts": self.model._meta,
+                        "title": "Acesso de suporte aberto",
+                        "empresa": empresa,
+                        "permissao": acesso.get_permissao_display(),
+                        "fim": acesso.fim,
+                        "url_entrada": url_de_entrada_do_suporte(acesso, token),
+                    },
+                )
+                resposta["Cache-Control"] = "no-store"
+                return resposta
+        return self._formulario(request, empresa, acao, form, "Entrar como suporte")
+
+    @admin.action(description="Mudar plano ou ciclo", permissions=["mudar_plano_ou_ciclo"])
+    def mudar_plano_ou_ciclo(self, request: HttpRequest, queryset: Any) -> HttpResponse | None:
+        """PLT-04 (`plataforma.md`, "Faturas de todas as empresas"; `assinatura.md`, "Mudança de
+        ciclo e reativação pela equipe"): pelo `mudar_plano` com `por=POR_EQUIPE`, o único que
+        muda o ciclo, e o motivo obrigatório. As recusas do serviço ficam no formulário; a
+        auditoria (`empresa.mudar_plano` ou `empresa.mudar_ciclo`) grava o usuário do Admin."""
+        empresa = self._uma_empresa(request, queryset)
+        if empresa is None:
+            return None
+        acao = "mudar_plano_ou_ciclo"
+        if "aplicar" not in request.POST:
+            inicial = {"motivo": str(request.POST.get("motivo", "")).strip()}
+            form = MudarPlanoForm(initial=inicial, empresa=empresa)
+            return self._formulario(request, empresa, acao, form, "Mudar")
+        form = MudarPlanoForm(request.POST, empresa=empresa)
+        if form.is_valid():
+            dados = form.cleaned_data
+            try:
+                plano = plano_para_mudar(dados["plano"].pk, empresa)
+                simulacao = mudar_plano(
+                    empresa, plano, dados["ciclo"], POR_EQUIPE, dados["motivo"].strip()
+                )
+            except ErroDeNegocio as erro:
+                _erros_no_formulario(form, erro)
+            else:
+                self.message_user(request, f"{empresa}: {simulacao.mensagem}", messages.SUCCESS)
+                return None
+        return self._formulario(request, empresa, acao, form, "Mudar")
 
     @admin.display(description="schema")
     def schema_pronto(self, obj: Empresa) -> str:

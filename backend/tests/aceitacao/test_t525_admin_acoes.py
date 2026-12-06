@@ -1,0 +1,245 @@
+"""T-525 leva 0 · Ações da lista de Empresa no Django Admin (`docs/qa/criterios/T-525.md`).
+
+- CA-525-01: "Entrar como suporte" (PLT-07, T-358; `plataforma.md`, "Abrir o acesso de suporte
+  pelo Django Admin"), pelo `abrir_acesso_suporte`.
+- CA-525-02: "Mudar plano ou ciclo" (PLT-04; `assinatura.md`, "Mudança de ciclo e reativação
+  pela equipe"), pelo `mudar_plano` com `POR_EQUIPE`.
+
+Seed Moto Rápida: plano Profissional mensal, teste de 07 a 21 out 2026, FAT-0001 de R$ 160,00
+vencendo em 22 out; o anual do Profissional custa R$ 1.600,00.
+"""
+
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from django.contrib.admin.models import LogEntry
+from django.core import mail
+from django.db import connection
+from django.test import Client
+from django_tenants.utils import schema_context
+
+from apps.contas.models import Usuario
+from apps.plataforma import services
+from apps.plataforma.models import AcessoSuporte, Empresa, Plano
+from integracoes.pagamentos import falso as pagamentos
+
+from .test_t185_assinatura import MotoRapida
+from .test_t195_cancelar_pausar import _eventos
+from .test_t365_reativar_empresa import EMPRESAS_NO_ADMIN, _admin
+
+MOTIVO = "Chamado 1042"
+ASSINATURA = "/api/assinatura/"
+
+
+@pytest.fixture
+def moto(criar_empresa, relogio_jwt) -> Iterator[MotoRapida]:
+    pagamentos.limpar()
+    yield MotoRapida(criar_empresa())
+    pagamentos.limpar()
+
+
+@pytest.fixture
+def dono(equipe) -> tuple[Any, Any]:
+    pessoa, dispositivo = equipe["Você"]
+    Usuario.objects.filter(pk=pessoa.pk).update(is_staff=True, is_superuser=True)
+    pessoa.refresh_from_db()
+    return pessoa, dispositivo
+
+
+def _post(navegador: Client, dados: dict[str, Any]) -> Any:
+    resposta = navegador.post(EMPRESAS_NO_ADMIN, dados)
+    connection.set_schema_to_public()
+    return resposta
+
+
+def _suporte(navegador: Client, empresa_id: int, **campos: Any) -> Any:
+    dados = {
+        "action": "entrar_como_suporte",
+        "_selected_action": [empresa_id],
+        "aplicar": "1",
+        "motivo": MOTIVO,
+        "duracao_minutos": "30",
+        "permissao": "ver",
+    }
+    return _post(navegador, {**dados, **campos})
+
+
+def _mudar(navegador: Client, empresa_id: int, plano: Plano, ciclo: str, motivo: str) -> Any:
+    return _post(
+        navegador,
+        {
+            "action": "mudar_plano_ou_ciclo",
+            "_selected_action": [empresa_id],
+            "aplicar": "1",
+            "plano": plano.pk,
+            "ciclo": ciclo,
+            "motivo": motivo,
+        },
+    )
+
+
+def _erros(resposta: Any) -> list[str]:
+    assert resposta.status_code == 200
+    form = resposta.context["form"]
+    return [str(m) for mensagens in form.errors.values() for m in mensagens]
+
+
+def _acessos(empresa: Empresa) -> int:
+    with schema_context("public"):
+        return AcessoSuporte.objects.filter(empresa=empresa).count()
+
+
+def test_plt_07_admin_abre_suporte_pelo_servico(
+    moto, relogio, dono, django_capture_on_commit_callbacks
+):
+    """CA-525-01: o acesso nasce pelo serviço, a Mariana recebe o e-mail, o evento fica nas duas
+    auditorias, e o link aparece só na página de resposta (no-store), fora das mensagens, da
+    sessão, dos cookies e do LogEntry. Com o suporte bloqueado, a recusa fica no formulário."""
+    pessoa, dispositivo = dono
+    relogio.em("2026-10-10 15:00")
+    navegador = _admin(pessoa, dispositivo)
+    pk = moto.empresa.pk
+
+    # Da lista, a ação abre o formulário, com o motivo da barra de ações.
+    formulario = _post(
+        navegador,
+        {"action": "entrar_como_suporte", "_selected_action": [pk], "motivo": MOTIVO},
+    )
+    assert formulario.status_code == 200
+    assert formulario.context["form"].initial["motivo"] == MOTIVO
+    assert _acessos(moto.empresa) == 0
+    assert _erros(_suporte(navegador, pk, motivo="")) == [
+        "Informe o motivo, de preferência o chamado."
+    ]
+    assert _erros(_suporte(navegador, pk, duracao_minutos="45"))  # só 15, 30 ou 60
+
+    mail.outbox.clear()
+    with django_capture_on_commit_callbacks(execute=True):
+        resposta = _suporte(navegador, pk)
+    connection.set_schema_to_public()
+    assert resposta.status_code == 200
+    assert "no-store" in resposta["Cache-Control"].split(", ")
+    with schema_context("public"):
+        acesso = AcessoSuporte.objects.get(empresa=moto.empresa)
+    assert (acesso.usuario_id, acesso.motivo, acesso.permissao, acesso.status) == (
+        pessoa.pk,
+        MOTIVO,
+        "ver",
+        "ativo",
+    )
+    assert (acesso.fim - acesso.inicio).total_seconds() == 30 * 60
+    url = resposta.context["url_entrada"]
+    assert url.startswith("https://motorapida.localhost/suporte/entrar#")
+    token = url.split("#", 1)[1]
+    pagina = resposta.content.decode()
+    assert url in pagina and "Abrir" in pagina and "10/10/2026 15:30" in pagina
+
+    # E-mail ao administrador, na hora.
+    avisos = [m for m in mail.outbox if "o suporte entrou" in m.subject]
+    assert [m.to for m in avisos] == [["mariana@motorapida.com.br"]]
+    assert MOTIVO in avisos[0].body
+
+    # Auditoria: na plataforma com o Dono; na empresa com destaque (ator suporte) e o motivo.
+    publico = _eventos("suporte.entrar", "public")[-1]
+    assert (publico.ator_tipo, publico.ator_id, publico.motivo) == ("usuario", pessoa.pk, MOTIVO)
+    na_empresa = _eventos("suporte.entrar", moto.empresa.schema_name)[-1]
+    assert (na_empresa.ator_tipo, na_empresa.motivo) == ("suporte", MOTIVO)
+
+    # O link não vai para mensagens, sessão, cookies nem histórico do Admin.
+    assert list(resposta.context["messages"]) == []
+    assert token not in str(dict(navegador.session.items()))
+    assert token not in str(navegador.cookies)
+    with schema_context("public"):
+        historico = list(LogEntry.objects.values_list("change_message", flat=True))
+    assert historico == [f"Abriu acesso de suporte {acesso.pk}"]
+    assert all(token not in texto for texto in historico)
+
+    # Bloqueado pela Moto Rápida: a recusa PLT-07 no formulário e nenhum acesso novo.
+    services.definir_bloqueio_do_suporte(moto.recarregar(), bloquear=True)
+    connection.set_schema_to_public()
+    recusa = _suporte(navegador, pk, motivo="Chamado 1043")
+    assert _erros(recusa) == ["O administrador da empresa bloqueou o acesso do suporte"]
+    assert "url_entrada" not in recusa.context
+    assert _acessos(moto.empresa) == 1
+
+
+def test_plt_04_admin_muda_o_ciclo_pelo_servico(moto, relogio, dono):
+    """CA-525-02: Moto Rápida ativa, FAT-0001 paga; em 10 nov o Dono muda para o anual, com
+    motivo. Vale na próxima fatura (22 nov, anual, R$ 1.600,00), pelo `mudar_plano`, com o Dono
+    e o motivo nas duas auditorias. Sem motivo, recusada; as recusas do serviço ficam no
+    formulário."""
+    pessoa, dispositivo = dono
+    moto.pagar_fat_0001()
+    moto.estado(status="ativa")
+    relogio.em("2026-11-10 09:00")
+    navegador = _admin(pessoa, dispositivo)
+    pk = moto.empresa.pk
+    profissional = Plano.objects.get(nome="Profissional")
+
+    formulario = _post(navegador, {"action": "mudar_plano_ou_ciclo", "_selected_action": [pk]})
+    assert formulario.status_code == 200
+    assert formulario.context["form"].initial["ciclo"] == "mensal"
+    assert _erros(_mudar(navegador, pk, profissional, "anual", "")) == [
+        "Informe o motivo para mudar o plano ou o ciclo."
+    ]
+    assert _erros(_mudar(navegador, pk, profissional, "mensal", MOTIVO)) == [
+        "Este já é o seu plano."
+    ]
+    assert not moto.recarregar().ciclo_proximo
+
+    resposta = navegador.post(
+        EMPRESAS_NO_ADMIN,
+        {
+            "action": "mudar_plano_ou_ciclo",
+            "_selected_action": [pk],
+            "aplicar": "1",
+            "plano": profissional.pk,
+            "ciclo": "anual",
+            "motivo": MOTIVO,
+        },
+        follow=True,
+    )
+    connection.set_schema_to_public()
+    assert [str(m) for m in resposta.context["messages"]] == [
+        "Moto Rápida: O plano Profissional anual vale a partir de 22 nov."
+    ]
+    empresa = moto.recarregar()
+    assert (empresa.ciclo, empresa.ciclo_proximo, empresa.plano_proximo) == (
+        "mensal",
+        "anual",
+        profissional,
+    )
+    corpo = moto.api().get(ASSINATURA).json()
+    assert corpo["proxima_fatura"] == {
+        "vencimento": "2026-11-22",
+        "valor_centavos": 160000,
+        "descricao": "Plano Profissional anual · nov 2026 a nov 2027",
+    }
+    for schema in ("public", moto.empresa.schema_name):
+        evento = _eventos("empresa.mudar_ciclo", schema)[-1]
+        assert (evento.ator_id, evento.motivo, evento.regra) == (pessoa.pk, MOTIVO, "PLT-04")
+
+    # Outra mudança já agendada: a recusa do serviço, sem gravar nada.
+    assert _erros(_mudar(navegador, pk, profissional, "anual", MOTIVO)) == [
+        "Já existe uma mudança agendada para 22 nov. Desfaça antes de escolher outra."
+    ]
+
+
+def test_plt_07_plt_04_so_o_dono_ve_as_acoes(moto, relogio, equipe):
+    """Quem entra no Admin sem ser o dono não vê nem roda as ações (`plataforma.md`)."""
+    pessoa, dispositivo = equipe["Paula Andrade"]  # financeiro
+    Usuario.objects.filter(pk=pessoa.pk).update(is_staff=True, is_superuser=True)
+    pessoa.refresh_from_db()
+    relogio.em("2026-10-10 15:00")
+    navegador = _admin(pessoa, dispositivo)
+    lista = navegador.get(EMPRESAS_NO_ADMIN)
+    connection.set_schema_to_public()
+    seletor = lista.context["action_form"]
+    acoes = dict(seletor.fields["action"].choices) if seletor else {}
+    assert "entrar_como_suporte" not in acoes and "mudar_plano_ou_ciclo" not in acoes
+    resposta = _suporte(navegador, moto.empresa.pk)
+    assert "url_entrada" not in (resposta.context or {})
+    assert _acessos(moto.empresa) == 0
+    _mudar(navegador, moto.empresa.pk, Plano.objects.get(nome="Profissional"), "anual", MOTIVO)
+    assert not moto.recarregar().ciclo_proximo
