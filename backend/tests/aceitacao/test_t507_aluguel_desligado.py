@@ -108,6 +108,35 @@ def test_vei_21_ficha_e_frota_mostram_o_aluguel_desligado(cenario: Cenario) -> N
     assert [v["aluguel_ligado"] for v in lista] == [False]
 
 
+def _na_nova_locacao(cenario: Cenario, veiculo: Veiculo, tipo: str) -> bool:
+    filtros = {"status": "disponivel", "busca": veiculo.placa, "para_locacao": tipo}
+    resposta = cenario.moto.api("Bruna").get(VEICULOS, filtros)
+    assert resposta.status_code == 200, resposta.json()
+    return veiculo.pk in {v["id"] for v in resposta.json()["resultados"]}
+
+
+def test_vei_21_nova_locacao_comum_nao_lista_o_veiculo_desligado(
+    cenario: Cenario, pop: Veiculo
+) -> None:
+    """QA #760, Produto #762: com o aluguel desligado, o veículo sai da lista da comum mesmo com
+    os planos de aluguel ligados guardados; com a compra ligada, segue só na lista da compra.
+    Na Frota (sem o filtro) continua `disponivel`. Ligar de novo volta à comum."""
+    sak = cenario.sak
+    assert _na_nova_locacao(cenario, sak, "comum")
+    assert _aluguel(cenario, sak, False).status_code == 200
+    assert _ligados(sak)  # os planos de aluguel ligados continuam guardados
+    assert not _na_nova_locacao(cenario, sak, "comum")
+    frota = cenario.moto.api("Bruna").get(VEICULOS, {"busca": sak.placa}).json()["resultados"]
+    assert [v["status"] for v in frota] == ["disponivel"]
+
+    assert _aluguel(cenario, pop, False).status_code == 200
+    assert not _na_nova_locacao(cenario, pop, "comum")
+    assert _na_nova_locacao(cenario, pop, "intencao_compra")
+
+    assert _aluguel(cenario, sak, True).status_code == 200
+    assert _na_nova_locacao(cenario, sak, "comum")
+
+
 def test_vei_21_locacao_com_compra_independe_do_aluguel(cenario: Cenario, pop: Veiculo) -> None:
     """Padrão A: com o aluguel desligado, a compra ligada segue na Nova locação."""
     assert _aluguel(cenario, pop, False).status_code == 200
