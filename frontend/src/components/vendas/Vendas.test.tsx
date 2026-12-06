@@ -66,6 +66,7 @@ const VEN_0177: VendaDetalhe = {
   documentos: null,
   perder_texto: null,
   conclusao_texto: null,
+  envio_texto: null,
   calculo: {
     preco_tabela_centavos: 2290000,
     desconto_pct: "8.00",
