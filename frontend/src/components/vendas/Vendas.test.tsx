@@ -164,6 +164,18 @@ describe("Venda: recusada, enviada e perdida", () => {
     expect(t).not.toContain("Pedir aprovação do gerente");
   });
 
+  it("test_ven_19_texto_do_envio_da_api_fica_na_tela_ao_recarregar", () => {
+    const base: VendaDetalhe = { ...VEN_0177, status: "proposta", aprovacao: null, acoes: { ...NENHUMA, editar: true, enviar: true } };
+    const com = "Proposta enviada para diego@exemplo.com em 07 out. Sem resposta do cliente, ela vence em 14 out.";
+    expect(texto(html(<FormularioDaVenda venda={{ ...base, envio_texto: com }} />))).toContain(com);
+    const sem = "A proposta foi salva, mas este cliente não tem e-mail cadastrado. Copie o link e envie para ele.";
+    expect(texto(html(<FormularioDaVenda venda={{ ...base, envio_texto: sem }} />))).toContain(sem);
+    // O aviso logo depois do envio traz o mesmo texto e não duplica.
+    const h = texto(html(<FormularioDaVenda venda={{ ...base, envio_texto: com }} avisoDosDados={{ tom: "info", texto: com }} />));
+    expect(h.split(com)).toHaveLength(2);
+    expect(texto(html(<FormularioDaVenda venda={base} />))).not.toContain("Proposta enviada para");
+  });
+
   it("test_ven_13_perdida_mostra_o_motivo_sem_acoes", () => {
     const perdida: VendaDetalhe = { ...VEN_0177, status: "perdida", situacao_texto: "Perdida · proposta vencida", motivo_perda: "proposta vencida", aprovacao: null, acoes: NENHUMA };
     const t = texto(html(<FormularioDaVenda venda={perdida} />));

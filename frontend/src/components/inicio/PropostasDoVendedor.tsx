@@ -4,14 +4,14 @@ import Link from "next/link";
 import { Panel, StatusBadge } from "@/design-system";
 import { useAgora } from "@/lib/ambiente";
 import { dinheiroSemZeros } from "@/lib/formatos";
-import { linkDoWhatsApp, ultimoContato } from "@/lib/vendas";
+import { linkDoWhatsApp, tomDaVenda, ultimoContato } from "@/lib/vendas";
 import { LinhaDoPainel, ListaDoPainel, Vazio } from "./comuns";
 import { useResumoDoVendedor } from "./NumerosDoVendedor";
 
 // Referência: docs/telas/html/Vendedor-Desktop.dc.html e Vendedor-Mobile.dc.html (T-503, VEN-16, VEN-19).
 // As propostas para retornar vêm do resumo de vendas (`propostas_para_retornar`): as abertas do vendedor, da mais antiga
 // para a mais recente pelo último contato, com o celular do cliente para o WhatsApp (que não conta como contato, VEN-16).
-// O resumo não traz o estado da venda (só `situacao_texto`), então o selo é neutro. Sem o recurso de vendas no plano
+// O resumo traz o estado (`status`, só para o tom do selo), a forma (`forma_texto`) e o texto da situação. Sem o recurso de vendas no plano
 // (403 PLT-12), o bloco não aparece.
 
 export function PropostasDoVendedor() {
@@ -36,7 +36,8 @@ export function PropostasDoVendedor() {
               }
               apoio={
                 <>
-                  <span className="wl-mono">{p.codigo}</span> · {p.veiculo}
+                  <span className="wl-mono">{p.codigo}</span>
+                  {p.forma_texto && <> · {p.forma_texto}</>} · {p.veiculo}
                   {p.valor_centavos != null && (
                     <>
                       {" "}
@@ -48,7 +49,7 @@ export function PropostasDoVendedor() {
               }
               fim={
                 <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                  <StatusBadge tom="neutro" compacto>
+                  <StatusBadge tom={tomDaVenda(p.status)} compacto>
                     {p.situacao_texto}
                   </StatusBadge>
                   {p.celular && (
