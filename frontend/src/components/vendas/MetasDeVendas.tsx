@@ -27,11 +27,10 @@ export function CamposDasMetas({ quadro, aoSalvar, erro }: { quadro: QuadroDeMet
           <CampoDeDinheiro key={v.vendedor.id} cheio prefixo rotulo={v.vendedor.nome} placeholder="Sem meta" value={textos[v.vendedor.id] ?? ""} onChange={(e) => setTextos((t) => ({ ...t, [v.vendedor.id]: e.target.value }))} />
         ))}
       </div>
-      <div>
-        <div className="wl-kv">
-          <span>Meta da filial</span>
-          <span>{quadro.soma_centavos == null ? "Sem meta" : dinheiro(quadro.soma_centavos)}</span>
-        </div>
+      {/* Filho direto do form: como último filho de um bloco, o `.wl-kv` perderia a linha de baixo. */}
+      <div className="wl-kv">
+        <span>Meta da filial</span>
+        <span>{quadro.soma_centavos == null ? "Sem meta" : dinheiro(quadro.soma_centavos)}</span>
       </div>
       <p className="m-0 text-caption text-ink-muted">{quadro.ajuda}</p>
       {erroDasMetas && (

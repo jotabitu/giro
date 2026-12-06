@@ -8,6 +8,7 @@ import { Button, CelulaDupla, DataTable, Icone, SegmentedControl, StatusBadge, t
 import { Paginacao, usePaginaLocal } from "@/components/lista/Paginacao";
 import { vendas, type FiltroDeVendas, type ListaDeVendas as ListaDeVendasDaApi, type Venda } from "@/lib/api";
 import { useAgora, useAmbiente } from "@/lib/ambiente";
+import { useCelular } from "@/lib/atrasado";
 import { mensagemDoErro } from "@/lib/erros";
 import { useFilial } from "@/lib/filial-escolhida";
 import { useFiltrosNaUrl } from "@/lib/filtros-url";
@@ -283,6 +284,7 @@ export function ListaDeVendas() {
   const vendidas = useQuery({ queryKey: ["vendas", "vendidas", mesDoDia(hoje), cursorVendidas], queryFn: () => vendas.listar({ aba: "vendidas", mes: mesDoDia(hoje), cursor: cursorVendidas ?? undefined }), placeholderData: (a) => a });
   const resumo = useQuery({ queryKey: ["vendas", "resumo", mesDoDia(hoje)], queryFn: () => vendas.resumo(mesDoDia(hoje)) });
   const assumir = useAssumirVenda();
+  const celular = useCelular();
   const [definindoMetas, setDefinindoMetas] = useState(false);
   // VEN-09: quem define a meta é o gerente da filial ou o administrador (a API confere).
   const defineMetas = eu.perfil === "administrador" || eu.perfil === "gerente";
@@ -292,6 +294,23 @@ export function ListaDeVendas() {
     paginaAbertas.voltarAoInicio();
     definir({ aba: a === "todas" ? null : a });
   };
+
+  const transferencias = pend.length > 0 && (
+    <section className="wl-panel" aria-label="Transferências pendentes">
+      <div className="wl-panel__head">
+        <h2 className="wl-panel__title">Transferências pendentes</h2>
+        <span className="text-caption text-ink-muted">{pend.length} no Detran</span>
+      </div>
+      <div className="hidden overflow-x-auto md:block">
+        <DataTable colunas={COLUNAS_PENDENTES} linhas={pend} chaveDaLinha={(v) => String(v.id)} legenda="Transferências pendentes" />
+      </div>
+      <div className="flex flex-col gap-3 md:hidden">
+        {pend.map((v) => (
+          <CartaoDaVenda key={v.id} v={v} agora={agora} transferencia />
+        ))}
+      </div>
+    </section>
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -326,8 +345,9 @@ export function ListaDeVendas() {
 
       <AvisoDeAssumir erro={assumir.erro} />
 
-      {/* No desktop as transferências vêm antes das propostas; no celular, depois (as duas telas de referência). */}
-      <div className="flex flex-col gap-6">
+      {/* A ordem no DOM é a da tela: transferências antes das propostas no desktop, depois no celular. */}
+      {!celular && transferencias}
+
       <Lista
         titulo={aba === "perdidas" ? "Perdidas" : "Propostas abertas"}
         rotulo="Propostas"
@@ -350,23 +370,7 @@ export function ListaDeVendas() {
         }
       />
 
-      {pend.length > 0 && (
-        <section className="wl-panel md:order-first" aria-label="Transferências pendentes">
-          <div className="wl-panel__head">
-            <h2 className="wl-panel__title">Transferências pendentes</h2>
-            <span className="text-caption text-ink-muted">{pend.length} no Detran</span>
-          </div>
-          <div className="hidden overflow-x-auto md:block">
-            <DataTable colunas={COLUNAS_PENDENTES} linhas={pend} chaveDaLinha={(v) => String(v.id)} legenda="Transferências pendentes" />
-          </div>
-          <div className="flex flex-col gap-3 md:hidden">
-            {pend.map((v) => (
-              <CartaoDaVenda key={v.id} v={v} agora={agora} transferencia />
-            ))}
-          </div>
-        </section>
-      )}
-      </div>
+      {celular && transferencias}
 
       <Lista resumo={totalVendido} titulo={`Vendidas em ${mes}`} rotulo="Vendidas" colunas={COLUNAS_VENDIDAS} consulta={vendidas} agora={agora} comissao paginacao={{ pagina: paginaVendidas.pagina, aoIr: paginaVendidas.aoIr }} vazio={`Nenhuma venda concluída em ${mes}.`} />
 

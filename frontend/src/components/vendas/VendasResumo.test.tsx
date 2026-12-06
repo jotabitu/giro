@@ -11,7 +11,7 @@ vi.mock("@/lib/sessao", () => ({ useSessao: () => ({ eu: sessao.eu as Eu, sair: 
 vi.mock("@/lib/ambiente", () => ({ useAgora: () => new Date("2026-10-07T13:00:00Z"), useAmbiente: () => ({ hoje: "2026-10-07" }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, replace() {} }), usePathname: () => "/vendas", useSearchParams: () => new URLSearchParams("") }));
 
-import { METAS_DE_OUTUBRO, RESUMO_DE_OUTUBRO } from "@/testes/falsos/falso-vendas";
+import { METAS_DE_OUTUBRO, RESUMO_DE_OUTUBRO, VENDA_DA_QUITACAO } from "@/testes/falsos/falso-vendas";
 import { ListaDeVendas } from "./ListaDeVendas";
 import { CamposDasMetas } from "./MetasDeVendas";
 
@@ -67,6 +67,15 @@ describe("Vendas: números do mês", () => {
     const t = texto(tela("gerente", vazio));
     expect(t).toContain("Sem vendas em outubro · Sem meta em outubro.");
     expect(t).not.toContain("Vendidas em outubro|R$");
+  });
+
+  it("no desktop, as transferências vêm antes das propostas também no DOM (Tab e leitor de tela)", () => {
+    sessao.eu = { perfil: "gerente", filiais: [{ id: 1, nome: "Filial Centro" }], pode: { vendas_criar: true } };
+    const h = html(<ListaDeVendas />, (c) => c.setQueryData(["vendas", "pendentes"], { proximo: null, anterior: null, resultados: [VENDA_DA_QUITACAO] }));
+    const transferencias = h.indexOf('aria-label="Transferências pendentes"');
+    expect(transferencias).toBeGreaterThan(-1);
+    expect(transferencias).toBeLessThan(h.indexOf('aria-label="Propostas"'));
+    expect(h).not.toContain("md:order-first");
   });
 
   it("test_ven_09_campos_das_metas_com_a_soma_da_api", () => {
