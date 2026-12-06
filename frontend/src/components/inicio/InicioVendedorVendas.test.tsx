@@ -26,8 +26,8 @@ const DA_BRUNA: ResumoDeVendas = {
   vendido: { quantidade: 4, soma_centavos: 3_120_000, comissao_centavos: 93_600, ticket_centavos: 780_000, vazio: null, mes_anterior: { quantidade: 4, soma_centavos: 5_500_000, ticket_centavos: 1_375_000 } },
   meta: { valor_centavos: 5_000_000, vendido_centavos: 3_120_000, pct: 62, faltam_dias: 24, texto: "62% de R$ 50.000,00 · faltam 24 dias" },
   propostas_para_retornar: [
-    { venda_id: 170, codigo: "VEN-0170", comprador_nome: "Thiago Ramos", celular: "85999990001", veiculo: "Honda Biz 125 2024", valor_centavos: 1_320_000, situacao_texto: "Proposta enviada", ultimo_contato_em: "2026-10-06T15:00:00Z" },
-    { venda_id: 177, codigo: "VEN-0177", comprador_nome: "Diego Martins", celular: "85983332211", veiculo: "Honda CB 300F Twister", valor_centavos: 2_106_800, situacao_texto: "Aguardando gerente", ultimo_contato_em: "2026-10-07T12:00:00Z" },
+    { venda_id: 170, codigo: "VEN-0170", comprador_nome: "Thiago Ramos", celular: "85999990001", veiculo: "Honda Biz 125 2024", valor_centavos: 1_320_000, status: "proposta", forma_texto: "Pix à vista", situacao_texto: "Proposta enviada", ultimo_contato_em: "2026-10-06T15:00:00Z" },
+    { venda_id: 177, codigo: "VEN-0177", comprador_nome: "Diego Martins", celular: "85983332211", veiculo: "Honda CB 300F Twister", valor_centavos: 2_106_800, status: "aguardando_aprovacao", forma_texto: "entrada + 12×", situacao_texto: "Aguardando gerente", ultimo_contato_em: "2026-10-07T12:00:00Z" },
   ],
 };
 

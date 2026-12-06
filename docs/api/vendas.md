@@ -1,6 +1,6 @@
 # Vendas
 
-**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 05 dez 2026 (T-503: `?busca=` da lista, `vendido.comissao_centavos` e `em_negociacao.aguardando_texto` no resumo); 03 dez 2026 (T-523: a locação com intenção de compra é uma venda, `VEN-29`, e a seção "Modalidade" da Nova venda; antes, 30 nov 2026, T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, VEN-29, LOC-18, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Vitrine, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16), `docs/qa/criterios/T-523.md`
+**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 06 dez 2026 (T-503: `texto` e `email_enviado` no `POST /api/vendas/` com `enviar`, `envio_texto` no detalhe, `comissao_prevista` no resumo e `status` e `forma_texto` nas propostas para retornar); 05 dez 2026 (T-503: `?busca=` da lista, `vendido.comissao_centavos` e `em_negociacao.aguardando_texto` no resumo); 03 dez 2026 (T-523: a locação com intenção de compra é uma venda, `VEN-29`, e a seção "Modalidade" da Nova venda; antes, 30 nov 2026, T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, VEN-29, LOC-18, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Vitrine, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16), `docs/qa/criterios/T-523.md`
 
 Convenções gerais em `docs/api/README.md`. Modelo: item 17 (`Venda`) em `docs/decisoes/modelo-de-dados.md` e item 3 da ADR 0042.
 
@@ -140,7 +140,8 @@ O item da lista mais:
   },
   "documentos": null,
   "perder_texto": "A venda sai das abertas e o veículo fica livre para outra proposta.",
-  "conclusao_texto": null
+  "conclusao_texto": null,
+  "envio_texto": null
 }
 ```
 
@@ -152,6 +153,7 @@ O item da lista mais:
 - `conta_entrada` (`VEN-15`): a entrada (ou o total à vista) em Contas a receber. `texto`: "Aguardando pagamento · vence hoje", "Aguardando pagamento · venceu em 07/10/2026", "Paga em 07 out, 11:02 · Pix" (no fuso da filial; sem a forma, "Paga em 07 out, 11:02") ou "Cobrança cancelada". `pago_em` e `forma_texto` ("Pix", "Dinheiro", "Cartão de débito"...) só na paga; nulos nos outros. Nula sem assinatura.
 - `documentos` (etapa "Documentos", `VEN-14`, `VEN-19`): só em `proposta` ou `negociacao` com cliente e sem contrato. `pendencias`: os códigos de `clientes` (`CLI-03`, os mesmos do cadastro: `cnh_frente`, `consentimento`, `endereco`…); `gravidade` `alerta` ou `critica`; `texto`: "Falta completar o cadastro de Diego Martins para preparar a assinatura."; bloqueado, "Diego Martins está bloqueado e não pode comprar. A assinatura fica liberada depois do desbloqueio." (mais "Peça o desbloqueio ao gerente." para o vendedor); inativo, "Diego Martins está inativo e não pode comprar. O gerente ou o administrador reativa o cadastro."; `pode_preparar` falso em todos esses.
 - `perder_texto` (`VEN-19`): o texto do diálogo "Marcar como perdida": "A venda sai das abertas e o veículo fica livre para outra proposta."; com a entrada paga, "A entrada de R$ 5.000,00 já foi paga. O valor vira um reembolso a fazer para o cliente." (gerente e administrador) ou "Só o gerente ou o administrador marca como perdida uma venda com a entrada paga." (vendedor). Nulo nos outros casos em que a pessoa não marca, inclusive o vendedor na venda do site que ninguém assumiu (`VEN-28`).
+- `envio_texto` (`VEN-19`, T-503): o texto do estado "Proposta enviada", o mesmo do `POST /enviar/`, para não sumir ao recarregar. Em `proposta`, "Proposta enviada para diego@exemplo.com em 07 out. Sem resposta do cliente, ela vence em 14 out."; em `negociacao` a proposta não vence e fica só a primeira frase; sem e-mail no cadastro, "A proposta foi salva, mas este cliente não tem e-mail cadastrado. Copie o link e envie para ele.". Nulo nos outros estados. O suporte vê o e-mail mascarado (`AUD-09`).
 - `conclusao_texto` (`VEN-19`), na venda de balcão `vendida`: "Venda concluída. As 12 parcelas estão em Contas a receber, a comissão de R$ 632,04 foi lançada e o veículo saiu da frota de locação." (sem parcelas na venda à vista; sem a comissão sem o recurso `vendas_comissoes`).
 
 ### GET /api/vendas/ · GET /api/vendas/{id}/
@@ -184,7 +186,7 @@ A Nova venda.
 - `enviar`: cliente com CPF (400 em `cliente_id`, "Cadastre o cliente com o CPF para enviar a proposta." ou "Complete o CPF do cliente para enviar a proposta."), forma completa, desconto até o limite (400 em `desconto_pct`, "Acima de 5% precisa do gerente. Use Pedir aprovação."). Nasce em `proposta`, e o PDF e o e-mail saem como no `POST /enviar/`.
 - `pedir_aprovacao`: como `enviar`, com o desconto acima do limite (400 se não passar: "Até 5% você dá sem o gerente. Use Salvar proposta."); nasce em `aguardando_aprovacao` com o estado de antes `interessado`, abre o pedido `APR-01` e lança a comissão `pendente` (`FIN-09`). `motivo` vai para o pedido.
 - O vendedor é quem cria (`FIN-09`); a filial é a do veículo.
-- 201: o detalhe. 409 `VEN-01` (veículo fora de `a_venda` ou sem valor de venda); 409 `VEN-10` "Este veículo tem uma venda em andamento (VEN-0177)." (com `detalhes.venda_id` da venda aberta) quando a ação abre a venda (`proposta` ou `aguardando_aprovacao`) e já há outra aberta; o `interessado` não conta.
+- 201: o detalhe, mais `email_enviado` e `texto` (T-503, `VEN-15`, `VEN-19`): com `enviar`, os mesmos do `POST /enviar/` (`true` e "Proposta enviada para ... Sem resposta do cliente, ela vence em 14 out."; sem e-mail no cadastro, `false` e "A proposta foi salva, mas este cliente não tem e-mail cadastrado. Copie o link e envie para ele."); nas outras ações, os dois nulos. 409 `VEN-01` (veículo fora de `a_venda` ou sem valor de venda); 409 `VEN-10` "Este veículo tem uma venda em andamento (VEN-0177)." (com `detalhes.venda_id` da venda aberta) quando a ação abre a venda (`proposta` ou `aguardando_aprovacao`) e já há outra aberta; o `interessado` não conta.
 
 ### PATCH /api/vendas/{id}/
 
@@ -406,9 +408,11 @@ Os números da tela `Vendas` e do início do vendedor (`VEN-08`, `VEN-09`, `VEN-
   "propostas_para_retornar": [
     { "venda_id": 177, "codigo": "VEN-0177", "comprador_nome": "Diego Martins", "celular": "85983332211",
       "veiculo": "Honda CB 300F · RTA-2C55", "valor_centavos": 2106800,
+      "status": "aguardando_aprovacao", "forma_texto": "entrada + 12×",
       "situacao_texto": "Aguardando gerente", "ultimo_contato_em": "2026-10-07T12:00:00Z" }
   ],
-  "propostas_vazio": null
+  "propostas_vazio": null,
+  "comissao_prevista": { "valor_centavos": 96800, "paga_em": "2026-11-05", "texto": "paga em 05 nov" }
 }
 ```
 - `funil` (`VEN-08`): interessados = criadas no mês (também as que nasceram em `proposta`); proposta = primeira entrada em `proposta` no mês; negociação = primeira entrada em `negociacao` ou `aguardando_aprovacao` no mês; vendido = `vendida` no mês e ainda `vendida`.
@@ -418,7 +422,8 @@ Os números da tela `Vendas` e do início do vendedor (`VEN-08`, `VEN-09`, `VEN-
 - `em_negociacao`: soma do preço final e número das vendas `proposta`, `negociacao` e `aguardando_aprovacao` (`VEN-19`: R$ 56.068,00 em 3 propostas abertas). `aguardando_texto` (`VEN-02`, T-503) é a linha do cartão "Aguardando aprovação", pronta: "desconto acima de 5%". O limite da venda é fixo em 5% (decisão do dono de 18 nov 2026); o "desconto sem aprovação" da empresa (`ConfiguracaoEmpresa.desconto_sem_aprovacao_pct`) e o do veículo (`VEI-14`) valem só para a locação e não mudam esse texto.
 - `meta` (`VEN-09`): a do vendedor (a dele nas filiais) ou a das filiais (a soma das metas dos vendedores); `pct` inteiro para baixo; `faltam_dias` = dias corridos até o fim do mês, só no mês corrente (nulo nos outros); sem meta, `valor_centavos` e `pct` nulos e `texto` "Sem meta em outubro.".
 - `transferencias_pendentes`: vendidas sem a transferência no Detran registrada (as duas origens).
-- `propostas_para_retornar` (`VEN-16`): as abertas (`interessado`, `proposta`, `negociacao`, `aguardando_aprovacao`), da mais antiga para a mais recente pelo último contato, até 10; `celular` mascarado para o suporte. `propostas_vazio`: para o vendedor sem abertas, "Você não tem propostas abertas."; nulo nos outros casos.
+- `propostas_para_retornar` (`VEN-16`): as abertas (`interessado`, `proposta`, `negociacao`, `aguardando_aprovacao`), da mais antiga para a mais recente pelo último contato, até 10; `celular` mascarado para o suporte. `status` e `forma_texto` (T-503) são os mesmos do item da lista ("Pix à vista", "entrada + 12×" ou vazio sem forma).
+- `comissao_prevista` (`FIN-09`, `FIN-10`, T-503): a "Comissão prevista R$ 968 · paga em 05 nov" de "Minhas comissões" (tela `Vendedor`). `valor_centavos`: as comissões do vendedor confirmadas no mês pedido (de vendas e de locações) e ainda não pagas, as que saem no dia 5 do mês seguinte; a `pendente` (a venda esperando o gerente) fica fora. Outubro da Bruna: R$ 936,00 das 4 vendas + R$ 32,00 das 2 locações = R$ 968,00, sem os R$ 632,04 pendentes da CB 300F. `paga_em`: o dia 5 do mês seguinte; `texto`: "paga em 05 nov". Só para o vendedor (`USR-08`); nulo para os outros perfis. É outro número que `vendido.comissao_centavos`, que soma só as vendas do mês para o cartão "Vendidas em outubro" (R$ 936,00). `propostas_vazio`: para o vendedor sem abertas, "Você não tem propostas abertas."; nulo nos outros casos.
 - O início do vendedor (`GET /api/painel/inicio/`, variante `vendedor`) traz `meta`, `funil` (com `conversao`) e `propostas` (`{ "abertas", "para_retornar", "vazio" }`) deste resumo; sem o módulo de vendas (`PLT-12`), nulos. O contador `propostas` do menu é o número de abertas.
 
 ### GET /api/vendas/metas/?filial=&mes= · PUT /api/vendas/metas/ (fase 1c)

@@ -83,6 +83,7 @@ const PROPOSTA: VendaDetalhe = {
   documentos: { pendencias: [], gravidade: null, texto: null, pode_preparar: true },
   perder_texto: "A venda sai das abertas e o veículo fica livre para outra proposta.",
   conclusao_texto: null,
+  envio_texto: null,
 };
 
 const CONTRATO_ENVIADO = { id: 88, status: "enviado" as const, modelo: "Compra e venda", versao: 1, enviado_em: "2026-10-07T13:20:00Z", assinado_em: null, pdf_disponivel: true, situacao_texto: "Aguardando assinatura. O cliente assina pelo celular.", enviado_para: "diego.martins@exemplo.com.br", enviado_texto: "Contrato enviado · 07 out, 10:20 · diego.martins@exemplo.com.br" };

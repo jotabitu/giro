@@ -7295,7 +7295,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VendaDetalhe'
+                $ref: '#/components/schemas/VendaCriada'
           description: ''
   /api/vendas/{id}/:
     get:
@@ -11102,6 +11102,24 @@ components:
         * `diesel` - Diesel
         * `eletrico` - Elétrico
         * `hibrido` - Híbrido
+    ComissaoPrevista:
+      type: object
+      properties:
+        valor_centavos:
+          type: integer
+          description: 'FIN-10: confirmadas no mês (vendas e locações), ainda não
+            pagas'
+        paga_em:
+          type: string
+          format: date
+          description: 'FIN-09: dia 5 do mês seguinte'
+        texto:
+          type: string
+          description: '"paga em 05 nov"'
+      required:
+      - paga_em
+      - texto
+      - valor_centavos
     ComoPagaEnum:
       enum:
       - tudo_na_retirada
@@ -16161,7 +16179,8 @@ components:
             módulo de vendas.'
         comissao_prevista:
           nullable: true
-          description: Sempre `null` (Comissões).
+          description: 'FIN-09, FIN-10 (T-503): a `comissao_prevista` de `GET /api/vendas/resumo/`,
+            `{valor_centavos, paga_em, texto}`; `null` sem o módulo de vendas.'
         propostas:
           nullable: true
           description: 'VEN-16: `{abertas, para_retornar, vazio}`, as abertas da mais
@@ -21524,6 +21543,23 @@ components:
         valor_centavos:
           type: integer
           nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusVendaEnum'
+          description: |-
+            T-503
+
+            * `interessado` - Interessado
+            * `proposta` - Proposta
+            * `negociacao` - Negociação
+            * `aguardando_aprovacao` - Aguardando aprovação
+            * `vendida` - Vendida
+            * `perdida` - Perdida
+            * `cancelada` - Cancelada
+        forma_texto:
+          type: string
+          description: 'T-503: o mesmo da lista: "Pix à vista", "entrada + 12×" ou
+            vazio'
         situacao_texto:
           type: string
         ultimo_contato_em:
@@ -21534,7 +21570,9 @@ components:
       - celular
       - codigo
       - comprador_nome
+      - forma_texto
       - situacao_texto
+      - status
       - ultimo_contato_em
       - valor_centavos
       - veiculo
@@ -22424,8 +22462,14 @@ components:
         propostas_vazio:
           type: string
           nullable: true
+        comissao_prevista:
+          allOf:
+          - $ref: '#/components/schemas/ComissaoPrevista'
+          nullable: true
+          description: 'FIN-09, FIN-10 (T-503): só para o vendedor; nulo nos outros'
       required:
       - a_venda
+      - comissao_prevista
       - conversao
       - em_negociacao
       - funil
@@ -25189,6 +25233,202 @@ components:
       - veiculo
       - vendedor
       - vendida_em
+    VendaCriada:
+      type: object
+      description: |-
+        `POST /api/vendas/` (T-503, VEN-15, VEN-19): o detalhe e, com `acao=enviar`, o mesmo
+        `email_enviado` e `texto` do `POST /enviar/`; nas outras ações, nulos.
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        status:
+          $ref: '#/components/schemas/StatusVendaEnum'
+        origem:
+          $ref: '#/components/schemas/OrigemVendaEnum'
+        origem_rotulo:
+          type: string
+        tipo_contrato:
+          allOf:
+          - $ref: '#/components/schemas/TipoContratoEnum'
+          description: |-
+            VEN-29: a etiqueta do tipo de contrato, outra coisa que a origem.
+
+            * `venda` - Venda
+            * `locacao_compra` - Locação com compra
+        tipo_contrato_rotulo:
+          type: string
+          description: '"Venda" ou "Locação com compra".'
+        motivo_cancelamento:
+          type: string
+          nullable: true
+          description: 'Na cancelada (VEN-29: a locação encerrada antes do fim).'
+        descricao:
+          type: string
+        cliente:
+          allOf:
+          - $ref: '#/components/schemas/RefDaVenda'
+          nullable: true
+        interessado:
+          allOf:
+          - $ref: '#/components/schemas/InteressadoDaVenda'
+          nullable: true
+        comprador_nome:
+          type: string
+        comprador_celular:
+          type: string
+          description: 'VEN-16: só dígitos, do cliente ou do interessado; vazio sem
+            celular'
+        veiculo:
+          $ref: '#/components/schemas/VeiculoDaVenda'
+        filial:
+          $ref: '#/components/schemas/RefDaVenda'
+        vendedor:
+          allOf:
+          - $ref: '#/components/schemas/RefDaVenda'
+          nullable: true
+        locacao:
+          allOf:
+          - $ref: '#/components/schemas/LocacaoDaVenda'
+          nullable: true
+        valor:
+          type: integer
+        preco_final_centavos:
+          type: integer
+        forma:
+          type: string
+        forma_texto:
+          type: string
+        situacao_texto:
+          type: string
+        motivo_perda:
+          type: string
+          nullable: true
+        proposta_enviada_em:
+          type: string
+          format: date-time
+          nullable: true
+        proposta_vence_em:
+          type: string
+          format: date
+          nullable: true
+        ultimo_contato_em:
+          type: string
+          format: date-time
+          nullable: true
+        perdida_em:
+          type: string
+          format: date-time
+          nullable: true
+        vendida_em:
+          type: string
+          format: date-time
+          nullable: true
+        comissao_centavos:
+          type: integer
+          nullable: true
+        transferencia:
+          $ref: '#/components/schemas/Transferencia'
+        contrato_pdf_disponivel:
+          type: boolean
+          description: O contrato da venda tem PDF (o mesmo `contrato.pdf_disponivel`
+            do detalhe).
+        origem_site:
+          allOf:
+          - $ref: '#/components/schemas/OrigemSite'
+          nullable: true
+          description: 'VEN-28: a venda nasceu do formulário da vitrine'
+        nome_no_site:
+          type: string
+          nullable: true
+          description: 'VEN-28: o nome digitado, só quando difere do cadastro'
+        acoes:
+          $ref: '#/components/schemas/AcoesDaVenda'
+        calculo:
+          allOf:
+          - $ref: '#/components/schemas/CalculoDaVenda'
+          nullable: true
+        aprovacao:
+          allOf:
+          - $ref: '#/components/schemas/AprovacaoDaVenda'
+          nullable: true
+        contrato:
+          allOf:
+          - $ref: '#/components/schemas/ContratoDaVenda'
+          nullable: true
+        conta_entrada:
+          allOf:
+          - $ref: '#/components/schemas/ContaEntradaDaVenda'
+          nullable: true
+        documentos:
+          allOf:
+          - $ref: '#/components/schemas/DocumentosDaVenda'
+          nullable: true
+        perder_texto:
+          type: string
+          nullable: true
+        conclusao_texto:
+          type: string
+          nullable: true
+        envio_texto:
+          type: string
+          nullable: true
+          description: 'VEN-19 (T-503): o texto do envio em `proposta` ("Proposta
+            enviada para ... Sem resposta do cliente, ela vence em 14 out.") e em
+            `negociacao` (só a primeira frase), ou a variante sem e-mail; nulo nos
+            outros estados'
+        email_enviado:
+          type: boolean
+          nullable: true
+        texto:
+          type: string
+          nullable: true
+      required:
+      - acoes
+      - aprovacao
+      - calculo
+      - cliente
+      - codigo
+      - comissao_centavos
+      - comprador_celular
+      - comprador_nome
+      - conclusao_texto
+      - conta_entrada
+      - contrato
+      - contrato_pdf_disponivel
+      - descricao
+      - documentos
+      - email_enviado
+      - envio_texto
+      - filial
+      - forma
+      - forma_texto
+      - id
+      - interessado
+      - locacao
+      - motivo_cancelamento
+      - motivo_perda
+      - nome_no_site
+      - origem
+      - origem_rotulo
+      - origem_site
+      - perder_texto
+      - perdida_em
+      - preco_final_centavos
+      - proposta_enviada_em
+      - proposta_vence_em
+      - situacao_texto
+      - status
+      - texto
+      - tipo_contrato
+      - tipo_contrato_rotulo
+      - transferencia
+      - ultimo_contato_em
+      - valor
+      - veiculo
+      - vendedor
+      - vendida_em
     VendaDaCompra:
       type: object
       description: 'VEN-11: a venda de R$ 0,00 da quitação, fornecida por `vendas`
@@ -25343,6 +25583,13 @@ components:
         conclusao_texto:
           type: string
           nullable: true
+        envio_texto:
+          type: string
+          nullable: true
+          description: 'VEN-19 (T-503): o texto do envio em `proposta` ("Proposta
+            enviada para ... Sem resposta do cliente, ela vence em 14 out.") e em
+            `negociacao` (só a primeira frase), ou a variante sem e-mail; nulo nos
+            outros estados'
       required:
       - acoes
       - aprovacao
@@ -25358,6 +25605,7 @@ components:
       - contrato_pdf_disponivel
       - descricao
       - documentos
+      - envio_texto
       - filial
       - forma
       - forma_texto

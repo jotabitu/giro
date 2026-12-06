@@ -53,6 +53,7 @@ from .serializers import (
     SimularVendaSerializer,
     TransferenciaEntradaSerializer,
     TrocarVendedorSerializer,
+    VendaCriadaSerializer,
     VendaDetalheSerializer,
     VendaEnviadaSerializer,
     VendaSerializer,
@@ -154,7 +155,7 @@ class VendasView(ViewDeVendas):
 
     @extend_schema(
         request=CriarVendaSerializer,
-        responses={201: VendaDetalheSerializer},
+        responses={201: VendaCriadaSerializer},
         summary="Nova venda: interessado, proposta ou pedido de aprovação (VEN-01, VEN-02, VEN-10,"
         " VEN-13, VEN-14)",
     )
@@ -162,8 +163,18 @@ class VendasView(ViewDeVendas):
         entrada = CriarVendaSerializer(data=request.data)
         entrada.is_valid(raise_exception=True)
         dados = dict(entrada.validated_data)
-        venda = services.criar(dados, request.user, dados.pop("acao"))
-        return Response(_detalhe(venda, request), status=status.HTTP_201_CREATED)
+        acao = dados.pop("acao")
+        venda = services.criar(dados, request.user, acao)
+        detalhe = _detalhe(venda, request)
+        enviada = acao == services.Acao.ENVIAR  # VEN-19: o mesmo retorno do POST /enviar/
+        return Response(
+            {
+                **detalhe,
+                "email_enviado": envio.tem_email(venda) if enviada else None,
+                "texto": envio.texto_do_envio(venda) if enviada else None,
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class SimularView(ViewDeAcao):

@@ -43,7 +43,7 @@ Convenções gerais em `docs/api/README.md`. A estrutura do menu e a variante do
 | `em_manutencao` | `valor: null` (fase 2) | — |
 | **`vendedor`** `kpis`, `parcelas_atrasadas`, `precisam_acao` | sim | `locacoes` (`Locacao.vendedor`), `financeiro` |
 | `meta`, `funil`, `propostas` | do resumo das vendas (T-502, fase 1c); `null` sem o módulo de vendas | `vendas.resumo.resumo` |
-| `comissao_prevista` | `null` (tela Comissões) | — |
+| `comissao_prevista` | sim (T-503): do resumo das vendas; `null` sem o módulo de vendas | `vendas.resumo.comissao_prevista` (`financeiro.selectors.comissoes_confirmadas_centavos`) |
 | **`vistoriador`** inteira | sim | `vistorias.selectors` (o mesmo corpo da agenda) |
 | **`financeiro`** `entra_hoje`, `em_atraso` | sim | `financeiro.selectors` (`FIN-15`, `FIN-01`) |
 | `sai_hoje` | sim (T-017) | `financeiro.selectors` (despesas `a_pagar` com vencimento hoje) |
@@ -223,12 +223,12 @@ Só para **administrador** (variante `geral`) e **gerente** (variante `gerente`)
   "precisam_acao": [ { "locacao_id": 2856, "codigo": "LOC-2856", "cliente": "Lucas Ferreira", "situacao": { "rotulo": "Aguardando assinatura", "tom": "alerta" } } ],
   "meta": { "valor_centavos": 5000000, "vendido_centavos": 3120000, "pct": 62, "faltam_dias": 24, "texto": "62% de R$ 50.000,00 · faltam 24 dias" },
   "funil": { "interessados": 12, "proposta": 6, "negociacao": 3, "vendido": 4, "conversao": { "vendidas": 4, "criadas": 12, "pct": 33 } },
-  "comissao_prevista": null,
-  "propostas": { "abertas": 3, "para_retornar": [ { "venda_id": 177, "codigo": "VEN-0177", "comprador_nome": "Diego Martins", "celular": "85983332211", "veiculo": "Honda CB 300F · RTA-2C55", "valor_centavos": 2106800, "situacao_texto": "Aguardando gerente", "ultimo_contato_em": "2026-10-07T12:00:00Z" } ], "vazio": null }
+  "comissao_prevista": { "valor_centavos": 96800, "paga_em": "2026-11-05", "texto": "paga em 05 nov" },
+  "propostas": { "abertas": 3, "para_retornar": [ { "venda_id": 177, "codigo": "VEN-0177", "comprador_nome": "Diego Martins", "celular": "85983332211", "veiculo": "Honda CB 300F · RTA-2C55", "valor_centavos": 2106800, "status": "aguardando_aprovacao", "forma_texto": "entrada + 12×", "situacao_texto": "Aguardando gerente", "ultimo_contato_em": "2026-10-07T12:00:00Z" } ], "vazio": null }
 }
 ```
 - "Meus" (`USR-08`): as locações que o vendedor criou (`Locacao.vendedor`). `parcelas_atrasadas`: contas atrasadas dessas locações.
-- `meta` (`VEN-09`), `funil` (`VEN-08`, com a `conversao` dos últimos 30 dias) e `propostas` (`VEN-16`: as abertas da mais antiga para a mais recente pelo último contato; `vazio` "Você não tem propostas abertas.") vêm de `GET /api/vendas/resumo/` (`vendas.md`, T-502 fase 1c), só com os números da vendedora; sem o módulo de vendas (`PLT-12`), `null`. `comissao_prevista` segue `null` até a tela Comissões.
+- `meta` (`VEN-09`), `funil` (`VEN-08`, com a `conversao` dos últimos 30 dias) e `propostas` (`VEN-16`: as abertas da mais antiga para a mais recente pelo último contato; `vazio` "Você não tem propostas abertas.") vêm de `GET /api/vendas/resumo/` (`vendas.md`, T-502 fase 1c), só com os números da vendedora; sem o módulo de vendas (`PLT-12`), `null`. `comissao_prevista` (`FIN-09`, `FIN-10`, T-503) é a "Comissão prevista R$ 968 · paga em 05 nov" de "Minhas comissões", também do resumo das vendas (ver `vendas.md`).
 
 ### Variante `vistoriador` (tela `Vistoriador`)
 

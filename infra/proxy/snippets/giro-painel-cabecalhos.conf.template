@@ -1,0 +1,12 @@
+# Cabeçalhos do host da plataforma (T-525, ADR 0046, item 1; parecer da Segurança M3 e B1).
+# Valem para o host admin inteiro: Next, API e Django Admin. O nginx não herda `add_header` num
+# `location` que declara o seu, então este arquivo é incluído no `server` e em cada `location`
+# do host admin que tem `add_header` próprio. Incluído por giro.conf.template.
+add_header X-Robots-Tag "noindex, nofollow" always;
+add_header Content-Security-Policy "frame-ancestors 'none'" always;
+add_header X-Frame-Options "DENY" always;
+add_header Referrer-Policy "no-referrer" always;
+# O Django e o Next mandam os seus: saem do upstream para o cabeçalho não sair duas vezes. O
+# `proxy_hide_header` também não é herdado por `location` que declara o seu (como o Cache-Control).
+proxy_hide_header X-Frame-Options;
+proxy_hide_header Referrer-Policy;

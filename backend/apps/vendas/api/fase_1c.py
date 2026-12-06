@@ -33,6 +33,7 @@ from comum.permissoes import (
 from comum.rede import ip_do_cliente
 
 from .. import envio, metas, resumo, services
+from ..models import StatusVenda
 from .views import LEEM, ViewDeAcao, ViewDeVendas, _venda
 
 DEFINEM: list[type[BasePermission]] = com_padrao(exige_perfil("administrador", "gerente"))
@@ -164,8 +165,20 @@ class PropostaParaRetornarSerializer(serializers.Serializer[Any]):
     celular = serializers.CharField()
     veiculo = serializers.CharField()
     valor_centavos = serializers.IntegerField(allow_null=True)
+    status = serializers.ChoiceField(choices=StatusVenda.choices, help_text="T-503")
+    forma_texto = serializers.CharField(
+        help_text='T-503: o mesmo da lista: "Pix à vista", "entrada + 12×" ou vazio'
+    )
     situacao_texto = serializers.CharField()
     ultimo_contato_em = serializers.DateTimeField(allow_null=True)
+
+
+class ComissaoPrevistaSerializer(serializers.Serializer[Any]):
+    valor_centavos = serializers.IntegerField(
+        help_text="FIN-10: confirmadas no mês (vendas e locações), ainda não pagas"
+    )
+    paga_em = serializers.DateField(help_text="FIN-09: dia 5 do mês seguinte")
+    texto = serializers.CharField(help_text='"paga em 05 nov"')
 
 
 class ResumoDeVendasSerializer(serializers.Serializer[Any]):
@@ -180,6 +193,9 @@ class ResumoDeVendasSerializer(serializers.Serializer[Any]):
     transferencias_pendentes = serializers.IntegerField()
     propostas_para_retornar = PropostaParaRetornarSerializer(many=True)
     propostas_vazio = serializers.CharField(allow_null=True)
+    comissao_prevista = ComissaoPrevistaSerializer(
+        allow_null=True, help_text="FIN-09, FIN-10 (T-503): só para o vendedor; nulo nos outros"
+    )
 
 
 class RefDaMetaSerializer(serializers.Serializer[Any]):

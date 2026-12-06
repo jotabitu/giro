@@ -601,7 +601,10 @@ def representacao(
 
 def detalhe(venda: Venda, usuario: Any) -> dict[str, Any]:
     """A venda inteira: o item da lista, o `calculo`, a `aprovacao` e, da fase 1b, o
-    `contrato`, a `conta_entrada`, os `documentos` e os textos da etapa (ADR 0042, item 14)."""
+    `contrato`, a `conta_entrada`, os `documentos` e os textos da etapa (ADR 0042, item 14).
+    `envio_texto` (T-503, `VEN-19`): o texto do estado "Proposta enviada"."""
+    from . import envio
+
     comissao = comissoes([venda]).get(venda.pk)
     item = representacao(venda, usuario, comissao)
     item["acoes"]["apagar_dados_interessado"] = _apagar_dados(venda, usuario, com_janela=True)
@@ -615,6 +618,7 @@ def detalhe(venda: Venda, usuario: Any) -> dict[str, Any]:
         "documentos": _documentos(venda, usuario),
         "perder_texto": _texto_de_perder(venda, usuario),
         "conclusao_texto": _conclusao(venda, comissao),
+        "envio_texto": envio.texto_do_detalhe(venda, _suporte(usuario)),
     }
 
 

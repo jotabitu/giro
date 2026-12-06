@@ -100,7 +100,7 @@ Para o filtro "Pessoa": usuários que aparecem como ator no período, mais "Sist
 ### GET /api/plataforma/auditoria/eventos/
 Função: dono. Eventos do schema `public` (equipe interna, acessos de suporte, cobrança da assinatura, planos, segurança do login da plataforma). Mesma representação, mais `"empresa": { "id", "nome_exibicao", "cnpj", "apagada" }` (onde a ação aconteceu, ou `null`). Da empresa apagada (`AUD-08`), `nome_exibicao` vem `null` e a tela mostra "Dados apagados" com o CNPJ; depois de o CNPJ sair (fim do prazo de guarda das faturas), `cnpj` também vem `null`. Os campos de dados da empresa vêm como "alterado" (seção "Dados da empresa no `public`").
 Query: as mesmas da empresa, mais `?empresa=<id>`. A aba "Acessos de suporte" é `?categoria=suporte`; "Cobrança" é `?categoria=financeiro`.
-200 com `indicadores`: `{ "acessos_suporte_30d": 14, "acessos_suporte_com_edicao_30d": 3, "logins_bloqueados_hoje": 1, "mudancas_de_preco_7d": 1 }`.
+200 com `indicadores`: `{ "acessos_suporte_30d": 14, "acessos_suporte_com_edicao_30d": 3, "logins_bloqueados_hoje": 1, "mudancas_de_preco_7d": 1, "ultimo_login_bloqueado_em": "2026-10-07T11:02:00Z", "ultima_mudanca_de_preco_em": "2026-10-06T19:10:00Z" }`. Os dois momentos (T-525, leva 1, `plataforma.md`) são o evento mais novo de cada contagem, ou `null`.
 - Não lê os schemas das empresas (CA-018-16): ações de dentro da empresa, como "Bruna fez sangria", não aparecem.
 - Login bloqueado por códigos errados (`PLT-08`) aparece com ator "Desconhecido" quando o e-mail não existe, e com o IP mascarado (`177.84.x.x`).
 

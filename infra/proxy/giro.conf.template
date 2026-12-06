@@ -42,6 +42,14 @@ geo $admin_permitido {
     include /etc/nginx/admin-ips.conf;
 }
 
+# Painel da plataforma (T-525, ADR 0046, item 1): /plataforma e /api/plataforma/ atendem qualquer IP
+# (a lista acima vale só para /admin/). Este bloco fica pronto para fechar o painel sem mudar
+# código: troque `default 1` por `default 0` e liste as redes `203.0.113.0/24 1;`. Fechar por
+# padrão pede ADR nova. Fora da lista, 404.
+geo $painel_permitido {
+    default 1;
+}
+
 # Host desconhecido não chega ao Django.
 server {
     listen 80 default_server;
@@ -137,17 +145,22 @@ server {
     include /etc/nginx/conf.d/snippets/giro-locais.conf;
 }
 
-# Host da plataforma (nome exato vence o curinga): as mesmas rotas e o Django Admin em /admin/.
+# Host da plataforma (nome exato vence o curinga): as mesmas rotas, o Django Admin em /admin/ e o
+# painel da plataforma (T-525, ADR 0046): páginas em /plataforma (Next) e API em /api/plataforma/.
 server {
     listen 443 ssl;
     http2 on;
     server_name ${SUBDOMINIO_PLATAFORMA}.${DOMINIO_BASE};
 
+    # Cabeçalhos do host inteiro (ADR 0046, item 1). Um CSP do Next, se houver, soma-se a este.
+    include /etc/nginx/conf.d/snippets/giro-painel-cabecalhos.conf;
+
     # Fora da lista de IPs, 404 (e não 403, para não confirmar que o Admin existe). Os dois
-    # `if` só fazem `return`, o uso seguro do `if` no nginx.
+    # `if` só fazem `return`, o uso seguro do `if` no nginx. A lista vale SÓ para /admin/: o
+    # painel atende qualquer IP (ADR 0046, item 1).
     location /admin/ {
         if ($admin_permitido = 0) { return 404; }
-        add_header X-Robots-Tag "noindex, nofollow" always;
+        include /etc/nginx/conf.d/snippets/giro-painel-cabecalhos.conf;
         proxy_read_timeout 60s;
         proxy_pass http://$giro_backend;
     }
@@ -155,7 +168,45 @@ server {
     # Login do Admin com o mesmo limite de /api/auth/ (10 por minuto por IP).
     location = /admin/login/ {
         if ($admin_permitido = 0) { return 404; }
-        add_header X-Robots-Tag "noindex, nofollow" always;
+        include /etc/nginx/conf.d/snippets/giro-painel-cabecalhos.conf;
+        limit_req zone=giro_auth burst=10 nodelay;
+        proxy_pass http://$giro_backend;
+    }
+
+    # Nenhum robô indexa o host da plataforma.
+    location = /robots.txt {
+        default_type text/plain;
+        include /etc/nginx/conf.d/snippets/giro-painel-cabecalhos.conf;
+        return 200 "User-agent: *
+Disallow: /
+";
+    }
+
+    # Páginas do painel (Next). $painel_permitido está aberto por padrão (geo no alto do arquivo).
+    location /plataforma {
+        if ($painel_permitido = 0) { return 404; }
+        include /etc/nginx/conf.d/snippets/giro-painel-cabecalhos.conf;
+        proxy_pass http://$giro_frontend;
+    }
+
+    # API do painel: nunca em cache (ADR 0046, item 1). O Cache-Control do Django sai e entra o
+    # no-store. Mais específico que /api/plataforma/ (vence pelo prefixo mais longo).
+    location /api/plataforma/ {
+        if ($painel_permitido = 0) { return 404; }
+        include /etc/nginx/conf.d/snippets/giro-painel-cabecalhos.conf;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "no-store" always;
+        proxy_read_timeout 60s;
+        proxy_pass http://$giro_backend;
+    }
+
+    # Login e convite da equipe com o mesmo limite de /api/auth/ (10 por minuto por IP). Os
+    # cabeçalhos e o `if` são repetidos porque o nginx não herda `add_header` nem `if` do pai.
+    location ~ ^/api/plataforma/(auth|convites)/ {
+        if ($painel_permitido = 0) { return 404; }
+        include /etc/nginx/conf.d/snippets/giro-painel-cabecalhos.conf;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "no-store" always;
         limit_req zone=giro_auth burst=10 nodelay;
         proxy_pass http://$giro_backend;
     }
