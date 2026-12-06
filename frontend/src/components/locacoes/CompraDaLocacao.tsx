@@ -59,9 +59,9 @@ export function AndamentoDaCompra({ l }: { l: LocacaoCompleta }) {
 /** VEN-29: a linha "Venda" da ficha, desde a retirada. */
 function LinhaDaVenda({ venda }: { venda: NonNullable<NonNullable<LocacaoCompleta["compra"]>["venda"]> }) {
   return (
-    <p className="m-0 flex flex-wrap items-center justify-between gap-2 text-body">
-      <span className="text-ink-muted">Venda</span>
-      <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+    <p className="m-0 flex items-center justify-between gap-3 text-body">
+      <span className="shrink-0 text-ink-muted">Venda</span>
+      <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
         <Link href={`/vendas/${venda.id}`} className="font-medium text-ink underline">
           Venda <span className="wl-mono">{venda.codigo}</span>
         </Link>
