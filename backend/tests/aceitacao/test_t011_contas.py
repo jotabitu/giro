@@ -1921,14 +1921,14 @@ def test_usr_05_menu_completo_do_vistoriador(adm, settings):
 
 def test_usr_05_menu_do_administrador_tem_auditoria(adm):
     """T-180: com os módulos padrão, a Mariana vê "Auditoria" na Administração (a tela da
-    T-171). Configurações vem pela chave `configuracoes` (T-181); Empresa e marca fica fora
-    até a tela existir (`empresas`)."""
+    T-171). Configurações vem pela chave `configuracoes` (T-181); Empresa e marca, pelo
+    `empresas`, que entrou no padrão em 05 dez 2026 (decisão do dono, T-523)."""
     from django.conf import settings as configuracao
 
     assert "auditoria" in configuracao.GIRO_MODULOS_ATIVOS
     mariana = _navegacao(adm, "Mariana")
     administracao = dict(_chaves(mariana["menu_completo"]))["Administração"]
-    assert administracao == ["config", "filiais", "usuarios", "assinatura", "auditoria"]
+    assert administracao == ["config", "marca", "filiais", "usuarios", "assinatura", "auditoria"]
     item = mariana["menu_completo"][-1]["itens"][-1]
     assert (item["chave"], item["rotulo"]) == ("auditoria", "Auditoria")
     # Só o administrador: o gerente e o financeiro não veem.

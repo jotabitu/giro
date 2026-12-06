@@ -191,6 +191,33 @@ def com_movimentacao(
     return qs
 
 
+# Os tipos da locação (`Locacao.tipo`, LOC-16) que o `?para_locacao=` aceita, sem importar o app
+# `locacoes` (ele é quem lê o veículo).
+PARA_LOCACAO_COMUM = "comum"
+PARA_LOCACAO_COMPRA = "intencao_compra"
+PARA_LOCACAO = (PARA_LOCACAO_COMUM, PARA_LOCACAO_COMPRA)
+
+
+def para_locacao(qs: QuerySet[Veiculo], tipo: str | None) -> QuerySet[Veiculo]:
+    """`?para_locacao=` da Nova locação (T-523): os veículos que ela oferece para o tipo
+    escolhido. `intencao_compra`: só os com o plano de compra ligado (LOC-16, VEI-16), e nenhum
+    com a locação com intenção de compra desligada na empresa (LOC-18). `comum`: só os com um
+    plano de aluguel ligado; o que só tem o plano de compra aparece só para esse tipo (VEI-15),
+    e por isso some da Nova locação quando a chave desliga (LOC-18), sem mudar de status. Outro
+    valor (ou nenhum) não filtra, como a Frota."""
+    if tipo == PARA_LOCACAO_COMPRA:
+        if not empresas_selectors.locacao_compra_ligada():
+            return qs.none()
+        return qs.filter(
+            Exists(PlanoCompraVeiculo.objects.filter(veiculo_id=OuterRef("pk"), ligado=True))
+        )
+    if tipo == PARA_LOCACAO_COMUM:
+        return qs.filter(
+            Exists(PlanoVeiculo.objects.filter(veiculo_id=OuterRef("pk"), ativo=True, ligado=True))
+        )
+    return qs
+
+
 def do_tipo(qs: QuerySet[Veiculo], tipo_veiculo: str | None) -> QuerySet[Veiculo]:
     if tipo_veiculo in TipoVeiculo.values:
         return qs.filter(tipo_veiculo=tipo_veiculo)  # VEI-11: o tipo é do veículo (ADR 0043)

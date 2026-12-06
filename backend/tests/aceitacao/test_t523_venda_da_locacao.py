@@ -21,7 +21,7 @@ from apps.empresas import services as empresas_services
 from apps.financeiro.models import Comissao, ContaReceber
 from apps.locacoes import services as locacoes_services
 from apps.locacoes.models import Locacao
-from apps.veiculos.models import Veiculo
+from apps.veiculos.models import PlanoVeiculo, Veiculo
 from apps.vendas import resumo, selectors, services
 from apps.vendas.models import Venda
 from comum import relogio
@@ -32,6 +32,7 @@ from .test_t015_locacoes import LISTA, Cenario
 from .test_t015_locacoes import cenario as cenario
 from .test_t181_configuracoes import moto_rapida as moto_rapida
 from .test_t420_locacao_com_compra import (
+    _compra,
     _confirmada,
     _corpo,
     _criar_plano,
@@ -96,6 +97,29 @@ def test_ven_29_retirada_cria_a_venda_vendida(compra: Cenario, plano: dict[str, 
     assert Veiculo.objects.get(pk=locacao.veiculo_id).status == "alugado"
     evento = EventoAuditoria.objects.get(acao="venda.criar_da_locacao")
     assert (evento.ator_tipo, evento.regra, evento.objeto_id) == ("sistema", "VEN-29", venda.pk)
+
+
+def test_ven_29_ficha_da_locacao_mostra_a_venda_desde_a_retirada(
+    compra: Cenario, plano: dict[str, Any]
+) -> None:
+    """CA-523-05: a ficha da locação ativa mostra "Venda VEN-x" desde a retirada (`compra.venda`
+    no detalhe), sem a transferência pendente nem o botão antes da quitação; o andamento segue o
+    das parcelas. Antes da retirada, não há venda."""
+    confirmada = _confirmada(compra, plano["id"])
+    assert _compra(compra, confirmada, "Rodrigo")["venda"] is None
+    ativa = _retirada(confirmada)
+    bloco = _compra(compra, ativa, "Rodrigo")
+    venda = _venda(ativa)
+    assert (bloco["venda"]["id"], bloco["venda"]["codigo"]) == (venda.pk, venda.codigo)
+    assert bloco["venda"]["transferencia"] == {
+        "feita_em": None,
+        "registrada_por": None,
+        "pendente": False,
+    }
+    assert bloco["venda"]["acoes"] == {"registrar_transferencia": False}
+    assert bloco["quitada_em"] is None
+    assert bloco["andamento"] == "Parcela 1 de 24 · faltam 23 para a transferência"
+    assert _compra(compra, ativa, "Bruna")["venda"]["codigo"] == venda.codigo
 
 
 def test_ven_29_sem_comissao_de_venda(ativa: Locacao) -> None:
@@ -463,3 +487,117 @@ def ativa_e_rascunho(compra: Cenario, plano: dict[str, Any]) -> tuple[Locacao, i
     criado = compra.moto.api("Bruna").post(LISTA, corpo, format="json")
     assert criado.status_code == 201, criado.json()
     return ativa, int(criado.json()["id"])
+
+
+# --- A lista da Nova locação pelo tipo: `?para_locacao=` (CA-523-01 e 12) ---
+
+FROTA = "/api/veiculos/"
+
+
+@pytest.fixture
+def so_compra(compra: Cenario, plano: dict[str, Any]) -> Veiculo:
+    """Outra moto `disponivel` só com o plano de compra, o da TBC-5H21 do caso de teste (semanal,
+    104 parcelas de R$ 191,01), com os planos de aluguel desligados."""
+    outro = compra.veiculo(compra.frota.grupos[compra.sak.pk], exceto=("SAK1D39",))
+    _criar_plano(compra, outro, periodicidade="semanal", parcelas=104, valor_parcela_centavos=19101)
+    PlanoVeiculo.objects.filter(veiculo=outro).update(ligado=False)
+    outro.refresh_from_db()
+    assert outro.status == "disponivel"
+    return outro
+
+
+def _so_aluguel(compra: Cenario) -> Veiculo:
+    """Uma moto `disponivel` com plano de aluguel e sem o de compra."""
+    veiculo = (
+        Veiculo.objects.filter(status="disponivel", planos__ligado=True, planos__ativo=True)
+        .exclude(plano_compra__ligado=True)
+        .order_by("placa")
+        .first()
+    )
+    assert veiculo is not None
+    return veiculo
+
+
+def _aparece(compra: Cenario, veiculo: Veiculo, para_locacao: str | None) -> bool:
+    filtros = {"status": "disponivel", "busca": veiculo.placa}
+    if para_locacao:
+        filtros["para_locacao"] = para_locacao
+    resposta = compra.moto.api("Bruna").get(FROTA, filtros)
+    assert resposta.status_code == 200, resposta.json()
+    return veiculo.pk in {v["id"] for v in resposta.json()["resultados"]}
+
+
+def test_loc_16_nova_locacao_com_compra_lista_so_os_com_plano_de_compra(
+    compra: Cenario, so_compra: Veiculo
+) -> None:
+    """CA-523-01: com o tipo "Com intenção de compra", a lista da Nova locação traz só os
+    disponíveis com o plano de compra ligado. Na comum, o que só tem o plano de compra não
+    aparece (VEI-15); o com aluguel aparece."""
+    aluguel = _so_aluguel(compra)
+    assert _aparece(compra, so_compra, "intencao_compra")
+    assert _aparece(compra, compra.sak, "intencao_compra")
+    assert not _aparece(compra, aluguel, "intencao_compra")
+    assert not _aparece(compra, so_compra, "comum")
+    assert _aparece(compra, compra.sak, "comum")
+    assert _aparece(compra, aluguel, "comum")
+    # Sem o filtro (a Frota), todos aparecem.
+    assert _aparece(compra, so_compra, None)
+
+
+def test_loc_18_desligada_tira_da_nova_locacao_o_veiculo_so_com_compra(
+    compra: Cenario, so_compra: Veiculo
+) -> None:
+    """CA-523-12 e 13: desligada, a lista da compra vem vazia e a moto só com o plano de compra
+    não aparece na Nova locação, mas continua `disponivel` na Frota, com o plano guardado. Ligar
+    de novo volta tudo."""
+    empresas_services.mudar_locacao_compra(False)
+    assert not _aparece(compra, so_compra, "intencao_compra")
+    assert not _aparece(compra, compra.sak, "intencao_compra")
+    assert not _aparece(compra, so_compra, "comum")
+    assert _aparece(compra, compra.sak, "comum")
+    so_compra.refresh_from_db()
+    assert so_compra.status == "disponivel"
+    assert so_compra.plano_compra.ligado is True
+    assert _aparece(compra, so_compra, None)
+
+    empresas_services.mudar_locacao_compra(True)
+    assert _aparece(compra, so_compra, "intencao_compra")
+    assert _aparece(compra, compra.sak, "intencao_compra")
+
+
+# --- `empresas` no padrão de GIRO_MODULOS_ATIVOS (decisão do dono de 05 dez 2026, CA-523-10) ---
+
+
+def _administracao(cenario: Cenario, quem: str) -> list[str]:
+    eu = cenario.moto.api(quem).get("/api/auth/eu/").json()
+    return next(
+        (
+            [i["chave"] for i in g["itens"]]
+            for g in eu["navegacao"]["menu_completo"]
+            if g["grupo"] == "Administração"
+        ),
+        [],
+    )
+
+
+def test_loc_18_empresas_no_padrao_dos_modulos(cenario: Cenario) -> None:
+    """Com a lista padrão (sem sobrescrever), o administrador vê em Configurações os cartões
+    Empresa e marca, O que a empresa faz e Regras de negócio, e o item "Empresa e marca" do menu;
+    as rotas de `empresas` respondem. O gerente não tem nada disso (403 em Configurações)."""
+    from config.settings import base
+
+    assert "empresas" in base.GIRO_MODULOS_ATIVOS
+    mariana = cenario.moto.api("Mariana")
+    configuracoes = mariana.get("/api/configuracoes/")
+    assert configuracoes.status_code == 200, configuracoes.json()
+    chaves = [c["chave"] for c in configuracoes.json()["cartoes"]]
+    assert chaves[:3] == ["marca", "ramo", "regras_negocio"]
+    assert "marca" in _administracao(cenario, "Mariana")
+    for rota in ("/api/marca/", "/api/ramo/", REGRAS):
+        resposta = mariana.get(rota)
+        assert resposta.status_code == 200, (rota, resposta.json())
+
+    rodrigo = cenario.moto.api("Rodrigo")
+    assert rodrigo.get("/api/configuracoes/").status_code == 403
+    assert "marca" not in _administracao(cenario, "Rodrigo")
+    assert rodrigo.get(REGRAS).status_code == 403

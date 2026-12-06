@@ -518,7 +518,9 @@ A linha da lista e o detalhe ganham `tipo` (`comum` ou `intencao_compra`) e `tip
   "andamento": "Parcela 1 de 24 · faltam 23 para a transferência",
   "falta_para_quitar": [],
   "quitada_em": null,
-  "venda": null
+  "venda": { "id": 19, "codigo": "VEN-0179",
+             "transferencia": { "feita_em": null, "registrada_por": null, "pendente": false },
+             "acoes": { "registrar_transferencia": false } }
 }
 ```
 
@@ -530,7 +532,7 @@ A linha da lista e o detalhe ganham `tipo` (`comum` ou `intencao_compra`) e `tip
   - quitada, com `venda.transferencia.pendente`: "Quitada em 10/10/2028 · falta a transferência no Detran"; com a transferência registrada: "Quitada em 10/10/2028 · transferência feita em 15/10/2028" (datas no fuso da filial);
   - antes da 1ª parcela paga (`rascunho`, `aguardando_retirada`): `null`.
 - `falta_para_quitar` (CA-420-13): as outras contas da locação abertas, de `financeiro.selectors`: `[ { "conta_id": 9120, "rotulo": "Avaria · Retrovisor direito", "valor_centavos": 12000 } ]`, com o valor do dia (`FIN-03`). Vazia enquanto ainda há parcela a pagar (as parcelas não entram na lista). A caução em aberto entra como as outras contas; sem conta da caução para receber (caução que não entrou), o item é `{ "conta_id": null, "rotulo": "Caução não paga", "valor_centavos": 30000 }` (M-01 da segurança, T-420).
-- `quitada_em` e `venda` depois da quitação: `{ "id": 18, "codigo": "VEN-0178", "transferencia": { "feita_em": null, "registrada_por": null, "pendente": true }, "acoes": { "registrar_transferencia": true } }`, a venda da `VEN-11`, fornecida por `vendas` (`vendas.md`). "Transferência feita" chama `POST /api/locacoes/{id}/transferencia/` (`vendas.md`).
+- `venda` desde a retirada (`VEN-29`, T-523, CA-523-05: a ficha da LOC-2910 mostra "Venda VEN-0179"), com `transferencia.pendente` e `acoes.registrar_transferencia` em `false` até a quitação; antes da retirada (`rascunho`, `aguardando_retirada`), `null`. `quitada_em` e `venda` depois da quitação: `{ "id": 18, "codigo": "VEN-0178", "transferencia": { "feita_em": null, "registrada_por": null, "pendente": true }, "acoes": { "registrar_transferencia": true } }`, a venda da `VEN-11`, fornecida por `vendas` (`vendas.md`). "Transferência feita" chama `POST /api/locacoes/{id}/transferencia/` (`vendas.md`).
   - Como chega (T-420, combinado com o Backend 2): `vendas` registra no `ready()` a leitura `comum.leituras.registrar_anotacao("locacoes.Locacao", "compra_venda", ...)`, que devolve `vendas.selectors.venda_da_locacao(locacao_id)` (`{ id, codigo, transferencia }`); `locacoes` lê com `leituras.bloco` e põe as `acoes` (`registrar_transferencia`: transferência pendente, administrador ou gerente, fora do modo suporte). Sem o fornecedor, `venda` é `null`.
 - O vistoriador recebe `compra` sem os campos `_centavos` (`USR-09`).
 - `situacao` e `sinais`: `devolve_hoje` nunca acende neste tipo, e a locação não chega a `devolucao_atrasada` pela data (`LOC-10` não vale, CA-420-10). Encerrada pela quitação, `situacao` é `{ "codigo": "quitada", "rotulo": "Quitada", "tom": "sucesso" }`.

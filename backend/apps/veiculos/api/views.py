@@ -133,6 +133,15 @@ class VeiculosView(APIView):
             OpenApiParameter("ordem", enum=list(selectors.ORDENS)),
             OpenApiParameter("em_movimentacao", bool),
             OpenApiParameter("movimentavel", bool),
+            OpenApiParameter(
+                "para_locacao",
+                enum=list(selectors.PARA_LOCACAO),
+                description=(
+                    "Nova locação (T-523): os veículos que ela oferece para o tipo. "
+                    "`intencao_compra`: com o plano de compra ligado, nenhum com a LOC-18 "
+                    "desligada. `comum`: com um plano de aluguel ligado (VEI-15)."
+                ),
+            ),
         ],
         summary="Frota (VEI-06, VEI-18)",
     )
@@ -154,6 +163,7 @@ class VeiculosView(APIView):
             em_movimentacao=parametros.get("em_movimentacao") == "true",
             movimentavel=parametros.get("movimentavel") == "true",
         )
+        qs = selectors.para_locacao(qs, parametros.get("para_locacao"))
         paginacao = PaginacaoPorCursor()
         # VEI-18: com o filtro "À venda", a ordem de saída é a do tempo em estoque.
         padrao = "em_estoque" if parametros.get("status") == "a_venda" else "placa"
