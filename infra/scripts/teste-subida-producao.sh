@@ -169,8 +169,9 @@ recusa_sem_senha CELERY_BROKER_URL "redis://redis:6379/1" "CELERY_BROKER_URL sem
 # aberto só para o IP que entra na lista, e o Next intacto nos hosts das empresas.
 PLAT="admin.homolog.teste"
 EMP="motorapida.homolog.teste"
-IPCLIENTE=$($COMPOSE logs proxy 2>/dev/null | grep -m1 'GET /api/plataforma/ambiente/' \
-  | sed -E 's/.*\| +([0-9a-fA-F:.]+) - -.*/\1/')
+# O acesso sai em JSON (formato `painel`, T-506): {"t":...,"ip":"172.x.x.x","m":"GET","u":"/api/...
+IPCLIENTE=$($COMPOSE logs proxy 2>/dev/null | grep -m1 '"u":"/api/plataforma/ambiente/"' \
+  | sed -E 's/.*"ip":"([0-9a-fA-F:.]+)".*/\1/')
 http() { # host, caminho: devolve o código; corpo em $TMP/corpo e cabeçalhos em $TMP/cab
   curl -sk -o "$TMPW/corpo" -D "$TMPW/cab" -w '%{http_code}' -H "Host: $1" "https://127.0.0.1:18443$2" || true
 }
@@ -194,6 +195,42 @@ verifica "host da empresa continua no Next com o IP na lista" "$(http $EMP /admi
 $COMPOSE exec -T proxy nginx -s reload >/dev/null 2>&1
 sleep 2
 verifica "lista esvaziada de novo: /admin/login/ volta a dar 404" "$(http $PLAT /admin/login/)" 404
+
+# Painel da plataforma no host admin (T-525, ADR 0046, item 1; parecer da Segurança M3, B1): fora
+# da lista de IPs, com cabeçalhos no host inteiro, robots.txt, no-store na API e giro_auth no login.
+cabecalhos_do_painel() { # descrição, caminho
+  http $PLAT "$2" >/dev/null
+  confere "$1: X-Robots-Tag noindex, nofollow" "grep -qi '^x-robots-tag: noindex, nofollow' $TMP/cab"
+  confere "$1: frame-ancestors 'none'" "grep -i '^content-security-policy:' $TMP/cab | grep -q \"frame-ancestors 'none'\""
+  confere "$1: X-Frame-Options DENY (uma vez)" "[ \$(grep -ci '^x-frame-options: DENY' $TMP/cab) -eq 1 ]"
+  confere "$1: Referrer-Policy no-referrer (uma vez)" "[ \$(grep -ci '^referrer-policy: no-referrer' $TMP/cab) -eq 1 ]"
+}
+cabecalhos_do_painel "painel /plataforma/entrar" /plataforma/entrar
+cabecalhos_do_painel "API /api/plataforma/auth/eu/" /api/plataforma/auth/eu/
+cabecalhos_do_painel "host admin /" /
+cabecalhos_do_painel "Admin com a lista vazia" /admin/
+verifica "painel atende o IP fora da lista de IPs: /plataforma/entrar dá 200" "$(http $PLAT /plataforma/entrar)" 200
+http $PLAT /api/plataforma/auth/eu/ >/dev/null
+confere "API do painel: Cache-Control no-store (uma vez)"   "[ \$(grep -ci '^cache-control:' $TMP/cab) -eq 1 ] && grep -qi '^cache-control: no-store' $TMP/cab"
+verifica "robots.txt do host admin: 200" "$(http $PLAT /robots.txt)" 200
+confere "robots.txt do host admin: Disallow: /" "grep -q 'Disallow: /' $TMP/corpo && grep -q 'User-agent: \*' $TMP/corpo"
+http $EMP /entrar >/dev/null
+confere "host da empresa não ganha os cabeçalhos do painel" "! grep -qi '^x-frame-options' $TMP/cab"
+
+# giro_auth no login do painel e no convite da equipe: zonas zeradas, 8 chamadas alternadas passam,
+# e depois de mais chamadas o proxy responde 429 nas duas rotas (a zona é uma só, por IP).
+$COMPOSE restart proxy >/dev/null 2>&1
+sleep 3
+RUIM=0
+for i in 1 2 3 4; do
+  [ "$(http $PLAT /api/plataforma/auth/eu/)" = 429 ] && RUIM=1
+  [ "$(http $PLAT /api/plataforma/convites/x/)" = 429 ] && RUIM=1
+done
+verifica "giro_auth: 8 chamadas seguidas ainda passam" "$RUIM" 0
+LIMITOU_CONVITE=0
+for i in 1 2 3 4 5 6 7 8; do [ "$(http $PLAT /api/plataforma/convites/x/)" = 429 ] && LIMITOU_CONVITE=1; done
+verifica "giro_auth vale em /api/plataforma/convites/ (429 depois da rajada)" "$LIMITOU_CONVITE" 1
+verifica "giro_auth vale em /api/plataforma/auth/ (zona já esgotada pelo IP)" "$(http $PLAT /api/plataforma/auth/eu/)" 429
 
 # docker stop com requisição em curso: aplicação de 8 s atrás do mesmo gunicorn.conf.py.
 mkdir -p "$TMP/lento"
