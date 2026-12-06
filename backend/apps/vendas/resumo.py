@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 from django.db.models import Count, Q, QuerySet, Sum
 
 from apps.veiculos.models import StatusVeiculo, Veiculo
-from comum import relogio
+from comum import aprovacoes, relogio
 from comum.classificacao import mascarar_telefone
 from comum.dinheiro import formatar_reais
 from comum.documentos import placa_com_hifen
@@ -89,6 +89,32 @@ def vendidas_do_mes(filiais: Any, mes: date, vendedor: int | None = None) -> dic
         "soma_centavos": soma,
         "ticket_centavos": ticket(quantidade, soma),
     }
+
+
+DIA_DO_PAGAMENTO = 5  # FIN-09: a comissão confirmada é paga no dia 5 do mês seguinte
+
+
+def comissao_prevista(vendedor: int | None, mes: date) -> dict[str, Any] | None:
+    """`FIN-09`, `FIN-10` (T-503): a "Comissão prevista · paga em 05 nov" de "Minhas comissões"
+    do vendedor. As comissões dele confirmadas no mês (vendas e locações), ainda não pagas, que
+    saem no dia 5 do mês seguinte; a pendente (a venda esperando o gerente) fica fora. Outubro da
+    Bruna: R$ 936,00 das vendas + R$ 32,00 das locações = R$ 968,00, sem os R$ 632,04 pendentes
+    da CB 300F. Só para o vendedor (`USR-08`); nulo para os outros perfis."""
+    from apps.financeiro.selectors import comissoes_confirmadas_centavos
+
+    if vendedor is None:
+        return None
+    seguinte = mes_seguinte(mes)
+    paga_em = seguinte.replace(day=DIA_DO_PAGAMENTO)
+    return {
+        "valor_centavos": comissoes_confirmadas_centavos(vendedor, mes),
+        "paga_em": paga_em,
+        "texto": f"paga em {aprovacoes.dia_curto(paga_em)}",
+    }
+
+
+def mes_seguinte(mes: date) -> date:
+    return date(mes.year + 1, 1, 1) if mes.month == 12 else date(mes.year, mes.month + 1, 1)
 
 
 def comissao_do_mes(filiais: Any, mes: date, vendedor: int | None = None) -> int:
@@ -235,6 +261,8 @@ def para_retornar(
                     f"{placa_com_hifen(venda.veiculo.placa)}"
                 ),
                 "valor_centavos": venda.preco_final_centavos,
+                "status": venda.status,
+                "forma_texto": services.forma_texto(venda),
                 "situacao_texto": services.situacao_texto(venda),
                 "ultimo_contato_em": venda.ultimo_contato_em,
             }
@@ -286,4 +314,5 @@ def resumo(usuario: Any, filiais: Any, mes: date, onde: str) -> dict[str, Any]:
         "propostas_vazio": (
             None if propostas else "Você não tem propostas abertas." if vendedor else None
         ),
+        "comissao_prevista": comissao_prevista(vendedor, mes),
     }

@@ -35,6 +35,7 @@ from apps.contratos import selectors as contratos_selectors
 from apps.financeiro.services import remetente
 from comum import aprovacoes, enderecos, relogio
 from comum.auditoria import ATOR_SISTEMA, Categoria, registrar_evento, usar_ator
+from comum.classificacao import mascarar_email
 from comum.conexao import schema_atual
 from comum.dinheiro import formatar_reais
 from comum.documentos import placa_com_hifen
@@ -217,15 +218,18 @@ def texto_do_email(venda: Venda, nome_da_marca: str) -> str:
     return texto
 
 
-def texto_do_envio(venda: Venda) -> str:
+def texto_do_envio(venda: Venda, suporte: bool = False) -> str:
     """`VEN-19`: "Proposta enviada para diego@exemplo.com em 07 out. Sem resposta do cliente,
     ela vence em 14 out." Sem e-mail: "A proposta foi salva, mas este cliente não tem e-mail
-    cadastrado. Copie o link e envie para ele." Em `negociacao`, a proposta não vence."""
+    cadastrado. Copie o link e envie para ele." Em `negociacao`, a proposta não vence e fica só a
+    primeira frase. Sai só de dados da venda: o envio, a criação com `enviar` e o detalhe (T-503)
+    dão o mesmo texto. O suporte vê o e-mail mascarado (`AUD-09`)."""
     cliente = venda.cliente
     if cliente is None or not cliente.email or venda.proposta_enviada_em is None:
         return SEM_EMAIL
     dia = aprovacoes.dia_curto(_dia(venda, venda.proposta_enviada_em))
-    texto = f"Proposta enviada para {cliente.email} em {dia}."
+    email = mascarar_email(cliente.email) if suporte else cliente.email
+    texto = f"Proposta enviada para {email} em {dia}."
     vence = services.vence_em(venda)
     if vence is not None:
         texto += f" Sem resposta do cliente, ela vence em {aprovacoes.dia_curto(vence)}."
@@ -233,6 +237,12 @@ def texto_do_envio(venda: Venda) -> str:
 
 
 # --- O link público (S-15) ---
+
+
+def texto_do_detalhe(venda: Venda, suporte: bool = False) -> str | None:
+    """`envio_texto` do detalhe (`VEN-19`, T-503): o texto do envio enquanto a proposta enviada
+    vale (`proposta` e `negociacao`), para não sumir ao recarregar; nulo nos outros estados."""
+    return texto_do_envio(venda, suporte) if venda.status in COM_PROPOSTA else None
 
 
 def proposta_publica_ligada() -> bool:
