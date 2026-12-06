@@ -282,5 +282,9 @@ describe("T-523 ficha: a venda existe desde a retirada", () => {
     expect(texto(html)).toContain("Locação com compra");
     expect(texto(html)).not.toContain("Transferência no Detran");
     expect(html).toContain('href="/vendas/164"');
+    // O cartão "Venda" fica entre Pagamentos e Contrato (desktop é a primeira cópia na página).
+    const t = texto(html);
+    expect(t.indexOf("VEN-0164")).toBeGreaterThan(t.indexOf("Pagamentos"));
+    expect(t.indexOf("VEN-0164")).toBeLessThan(t.indexOf("Contrato", t.indexOf("VEN-0164")));
   });
 });

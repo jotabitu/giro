@@ -52,7 +52,7 @@ export function DetalheDaVendaDaLocacao({ venda }: { venda: VendaDetalhe }) {
             <Linha rotulo="Locação">
               <span className="flex flex-wrap items-center justify-end gap-2.5">
                 <span className="wl-mono">{venda.locacao.codigo}</span>
-                <Link href={`/locacoes/${venda.locacao.id}`} className="wl-btn wl-btn--sm min-h-[44px] no-underline md:min-h-0">
+                <Link href={`/locacoes/${venda.locacao.id}`} className="wl-btn wl-btn--sm wl-btn--quiet min-h-[44px] no-underline md:min-h-0">
                   Ver locação
                 </Link>
               </span>

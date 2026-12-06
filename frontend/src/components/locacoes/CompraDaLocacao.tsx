@@ -61,8 +61,8 @@ function LinhaDaVenda({ venda }: { venda: NonNullable<NonNullable<LocacaoComplet
   return (
     <p className="m-0 flex flex-wrap items-center justify-between gap-2 text-body">
       <span className="text-ink-muted">Venda</span>
-      <span className="flex flex-wrap items-center gap-2">
-        <Link href={`/vendas/${venda.id}`} className="font-medium text-ink">
+      <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <Link href={`/vendas/${venda.id}`} className="font-medium text-ink underline">
           Venda <span className="wl-mono">{venda.codigo}</span>
         </Link>
         <StatusBadge tom="info" compacto>
@@ -70,6 +70,17 @@ function LinhaDaVenda({ venda }: { venda: NonNullable<NonNullable<LocacaoComplet
         </StatusBadge>
       </span>
     </p>
+  );
+}
+
+/** O cartão "Venda" antes da quitação, entre Pagamentos e Contrato; depois, a venda vai dentro da transferência. */
+export function VendaAntesDaQuitacao({ l }: { l: LocacaoCompleta }) {
+  const venda = l.compra?.venda;
+  if (!venda || l.compra?.quitada_em) return null;
+  return (
+    <section className="wl-panel" aria-label="Venda">
+      <LinhaDaVenda venda={venda} />
+    </section>
   );
 }
 
@@ -87,13 +98,8 @@ export function TransferenciaDaCompra({ l, aoConcluir }: { l: LocacaoCompleta; a
     },
   });
   if (!l.compra || !venda) return null;
-  // Antes da quitação a venda já existe (VEN-29), mas não há transferência a fazer.
-  if (!l.compra.quitada_em)
-    return (
-      <section className="wl-panel" aria-label="Venda">
-        <LinhaDaVenda venda={venda} />
-      </section>
-    );
+  // Antes da quitação a venda já existe (VEN-29), mas não há transferência a fazer: ela fica no cartão "Venda".
+  if (!l.compra.quitada_em) return null;
   const t = venda.transferencia;
   return (
     <Panel

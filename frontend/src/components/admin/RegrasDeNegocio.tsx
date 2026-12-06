@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Lock } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Aviso, Button, Dialogo, Icone, LigaDesliga } from "@/design-system";
@@ -93,6 +93,9 @@ export function RegrasDeNegocio() {
           <div className="text-caption text-ink-muted md:text-body">
             <span className="md:hidden">Configurações</span>
             <span className="hidden md:inline">
+              <span className="mr-1 inline-flex align-[-2px]">
+                <Icone de={Lock} />
+              </span>
               Administração /{" "}
               <Link href="/admin/configuracoes" className="underline">
                 Configurações

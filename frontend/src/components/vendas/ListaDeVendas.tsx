@@ -35,9 +35,12 @@ const ABAS: { valor: Aba; rotulo: string; curto: string; filtro: FiltroDeVendas 
 
 const abaDaUrl = (v: string | null): Aba => (ABAS.some((a) => a.valor === v) ? (v as Aba) : "todas"); // "propostas" (menu) = todas
 
-function Situacao({ v }: { v: Venda }) {
+/** No cartão cinza do celular, a etiqueta neutra usa o fundo `surface` para não sumir. */
+const noCartaoCinza = (tom: ReturnType<typeof tomDaVenda>) => (tom === "neutro" ? "superficie" : tom);
+
+function Situacao({ v, noCartao }: { v: Venda; noCartao?: boolean }) {
   return (
-    <StatusBadge tom={tomDaVenda(v.status)} compacto>
+    <StatusBadge tom={noCartao ? noCartaoCinza(tomDaVenda(v.status)) : tomDaVenda(v.status)} compacto>
       {v.situacao_texto}
     </StatusBadge>
   );
@@ -66,9 +69,9 @@ function Abrir({ v, rotulo, quieto }: { v: Venda; rotulo: string; quieto?: boole
 const daLocacao = (v: Venda) => v.tipo_contrato === "locacao_compra";
 
 /** A etiqueta do tipo de contrato, com o texto da API; outra coisa que a origem (balcão ou site). */
-function TipoDeContrato({ v }: { v: Venda }) {
+function TipoDeContrato({ v, noCartao }: { v: Venda; noCartao?: boolean }) {
   return (
-    <StatusBadge tom={daLocacao(v) ? "info" : "neutro"} compacto>
+    <StatusBadge tom={daLocacao(v) ? "info" : noCartao ? "superficie" : "neutro"} compacto>
       {v.tipo_contrato_rotulo}
     </StatusBadge>
   );
@@ -80,7 +83,7 @@ const celulaCliente = (v: Venda) => (
     // VEN-29: na venda da locação com compra, o detalhe abre pelo nome.
     principal={
       daLocacao(v) ? (
-        <Link href={`/vendas/${v.id}`} className="text-ink">
+        <Link href={`/vendas/${v.id}`} className="text-ink underline">
           {v.comprador_nome}
         </Link>
       ) : (
@@ -178,7 +181,18 @@ function CartaoDaVenda({ v, agora, comissao, transferencia, assumir }: { v: Vend
           <div>
             <div className="text-body font-medium">{v.comprador_nome}</div>
             <div className="text-caption text-ink-muted">
-              {v.veiculo.modelo} · <span className="wl-mono">{v.locacao ? `${v.codigo} · ${v.locacao.codigo}` : v.codigo}</span>
+              {daLocacao(v) ? (
+                <>
+                  <span className="block">
+                    {v.veiculo.modelo} <span className="wl-mono">{placa(v.veiculo.placa)}</span>
+                  </span>
+                  <span className="wl-mono block">{v.locacao ? `${v.codigo} · ${v.locacao.codigo}` : v.codigo}</span>
+                </>
+              ) : (
+                <>
+                  {v.veiculo.modelo} · <span className="wl-mono">{v.locacao ? `${v.codigo} · ${v.locacao.codigo}` : v.codigo}</span>
+                </>
+              )}
             </div>
             {v.nome_no_site && <div className="text-caption text-ink-muted">Nome no site: {v.nome_no_site}</div>}
             {v.origem_site && <div className="text-caption text-ink-muted">Site · {v.origem_site.texto}</div>}
@@ -189,9 +203,9 @@ function CartaoDaVenda({ v, agora, comissao, transferencia, assumir }: { v: Vend
                 {situacaoDaTransferencia(v)}
               </StatusBadge>
             ) : (
-              <Situacao v={v} />
+              <Situacao v={v} noCartao />
             )}
-            <TipoDeContrato v={v} />
+            <TipoDeContrato v={v} noCartao />
           </div>
         </div>
         <div className="shrink-0 text-right">
