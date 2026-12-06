@@ -3,7 +3,7 @@
 // Fase 1b: assinatura (contrato e entrada), link e reenvio do contrato, PDF e transferência no Detran.
 import { chamarArquivo, http } from "./http";
 import type { LinkDoContrato } from "./tipos-locacoes";
-import type { CartaoDoMostruario, DadosApagados, VendedorTrocado, ConfiguracaoDaVitrine, EdicaoDaVenda, EdicaoDaVitrine, FaixaDaVitrine, Mostruario, SelecaoDaVitrine, FiltroDeVendas, ListaDeVendas, ModalidadesDaVenda, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
+import type { CartaoDoMostruario, DadosApagados, VendedorTrocado, ConfiguracaoDaVitrine, EdicaoDaVenda, EdicaoDaVitrine, FaixaDaVitrine, Mostruario, SelecaoDaVitrine, FiltroDeVendas, ListaDeVendas, DefinirMetas, ModalidadesDaVenda, QuadroDeMetas, ResumoDeVendas, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
 
 export const vendasApi = {
   listar(f: FiltroDeVendas = {}): Promise<ListaDeVendas> {
@@ -14,8 +14,24 @@ export const vendasApi = {
       status: f.status,
       mes: f.mes,
       veiculo: f.veiculo === undefined ? undefined : String(f.veiculo),
+      busca: f.busca || undefined,
       cursor: f.cursor,
     });
+  },
+
+  /** Números do topo, funil, conversão, vendido e meta do mês (AAAA-MM), nas filiais do `X-Filial`. */
+  resumo(mes: string): Promise<ResumoDeVendas> {
+    return http.get("/api/vendas/resumo/", { mes });
+  },
+
+  /** VEN-09: gerente e administrador. Sem `filial`, vale a única do `X-Filial`; com "Todas as filiais", a API responde 400. */
+  metas(mes: string, filial?: number): Promise<QuadroDeMetas> {
+    return http.get("/api/vendas/metas/", { mes, filial: filial === undefined ? undefined : String(filial) });
+  },
+
+  /** `valor_centavos: null` deixa o vendedor sem meta. */
+  definirMetas(corpo: DefinirMetas): Promise<QuadroDeMetas> {
+    return http.put("/api/vendas/metas/", corpo);
   },
 
   /** VEN-29: a seção "Modalidade" da Nova venda; `mostrar: false` com a LOC-18 desligada. */

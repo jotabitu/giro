@@ -68,9 +68,9 @@ describe("Vendas (lista) · venda do site", () => {
   const lucas: Venda = { ...DO_SITE, id: 182, codigo: "VEN-0182", cliente: { id: 1206, nome: "Lucas Ferreira" }, interessado: null, comprador_nome: "Lucas Ferreira", nome_no_site: "Lucas F.", origem_site: { texto: "Contato pelo site em 07 out, 11:30" } };
   const assumida: Venda = { ...DO_SITE, id: 183, codigo: "VEN-0183", vendedor: { id: 3, nome: "Bruna Alves" }, acoes: { ...NENHUMA, editar: true } };
   const semear = (c: QueryClient) => {
-    c.setQueryData(["vendas", "pendentes"], lista([]));
-    c.setQueryData(["vendas", "abertas", "todas", null], lista([DO_SITE, lucas, assumida]));
-    c.setQueryData(["vendas", "vendidas", hoje.slice(0, 7), null], lista([]));
+    c.setQueryData(["vendas", "pendentes", ""], lista([]));
+    c.setQueryData(["vendas", "abertas", "todas", "", null], lista([DO_SITE, lucas, assumida]));
+    c.setQueryData(["vendas", "vendidas", hoje.slice(0, 7), "", null], lista([]));
   };
 
   it("test_ven_28_lista_mostra_origem_site_nome_no_site_e_sem_vendedor", () => {

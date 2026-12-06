@@ -229,9 +229,9 @@ describe("Vendas (lista) na 1b", () => {
 
   it("test_ven_17_vendida_de_balcao_com_contrato_e_transferencia_pendente", () => {
     const h = html(<TelaVendas />, (c) => {
-      c.setQueryData(["vendas", "pendentes"], lista([vendida]));
-      c.setQueryData(["vendas", "abertas", "todas", null], lista([PROPOSTA]));
-      c.setQueryData(["vendas", "vendidas", hoje.slice(0, 7), null], lista([vendida]));
+      c.setQueryData(["vendas", "pendentes", ""], lista([vendida]));
+      c.setQueryData(["vendas", "abertas", "todas", "", null], lista([PROPOSTA]));
+      c.setQueryData(["vendas", "vendidas", hoje.slice(0, 7), "", null], lista([vendida]));
     });
     const t = texto(h);
     expect(t).toContain("Transferências pendentes");

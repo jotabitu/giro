@@ -1,6 +1,6 @@
 // Vendas sem backend: a venda da locação com intenção de compra, já quitada (VEN-29, docs/api/vendas.md). Só ./api-falsa.ts importa este arquivo.
 import { ErroApi } from "@/lib/api/tipos";
-import type { FiltroDeVendas, ListaDeVendas, ModalidadesDaVenda, Venda } from "@/lib/api/tipos-vendas";
+import type { DefinirMetas, FiltroDeVendas, ListaDeVendas, ModalidadesDaVenda, QuadroDeMetas, ResumoDeVendas, Venda } from "@/lib/api/tipos-vendas";
 import { pausa, perfilAtualFalso } from "./falso";
 
 export const VENDA_DA_QUITACAO: Venda = {
@@ -55,7 +55,47 @@ export const VENDA_DA_QUITACAO: Venda = {
   },
 };
 
+/** O caso de outubro de docs/regras/dados-de-teste.md, com a venda da locação com compra (VEN-29). */
+export const RESUMO_DE_OUTUBRO: ResumoDeVendas = {
+  mes: "2026-10-01",
+  subtitulo: "Vendas de outubro · Filial Centro",
+  funil: { interessados: 13, proposta: 6, negociacao: 3, vendido: 5 },
+  conversao: { vendidas: 5, criadas: 13, pct: 38 },
+  vendido: { quantidade: 5, soma_centavos: 4710000, comissao_centavos: 93600, ticket_centavos: 942000, vazio: null, mes_anterior: { quantidade: 4, soma_centavos: 5500000, ticket_centavos: 1375000 } },
+  em_negociacao: { quantidade: 3, soma_centavos: 5606800, aguardando_aprovacao: 1, aguardando_texto: "desconto acima de 5%" },
+  a_venda: 12,
+  meta: { valor_centavos: 5000000, vendido_centavos: 4710000, pct: 94, faltam_dias: 24, texto: "94% de R$ 50.000,00 · faltam 24 dias" },
+  transferencias_pendentes: 1,
+  propostas_para_retornar: [],
+  propostas_vazio: null,
+};
+
+export const METAS_DE_OUTUBRO: QuadroDeMetas = {
+  filial: { id: 1, nome: "Filial Centro" },
+  mes: "2026-10-01",
+  vendedores: [
+    { vendedor: { id: 3, nome: "Bruna Alves" }, valor_centavos: 5000000 },
+    { vendedor: { id: 4, nome: "Felipe Nunes" }, valor_centavos: null },
+  ],
+  soma_centavos: 5000000,
+  texto: "Defina a meta de cada vendedor da Filial Centro. Deixe em branco para ficar sem meta.",
+  ajuda: "A meta da filial é a soma das metas dos vendedores e se atualiza ao salvar.",
+};
+
 export const vendasFalso = {
+  async resumo(): Promise<ResumoDeVendas> {
+    await pausa(100);
+    return RESUMO_DE_OUTUBRO;
+  },
+  async metas(): Promise<QuadroDeMetas> {
+    await pausa(100);
+    return METAS_DE_OUTUBRO;
+  },
+  async definirMetas(corpo: DefinirMetas): Promise<QuadroDeMetas> {
+    await pausa(100);
+    const vendedores = METAS_DE_OUTUBRO.vendedores.map((v) => ({ ...v, valor_centavos: corpo.metas.find((m) => m.vendedor_id === v.vendedor.id)?.valor_centavos ?? null }));
+    return { ...METAS_DE_OUTUBRO, vendedores };
+  },
   async modalidades(): Promise<ModalidadesDaVenda> {
     await pausa(100);
     return {
