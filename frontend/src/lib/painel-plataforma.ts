@@ -94,3 +94,19 @@ export function mesPorExtenso(iso: string): string {
   const t = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", month: "long", year: "numeric" }).format(new Date(`${iso}T12:00:00-03:00`));
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** "150 veículos · 3 filiais · 10 usuários": os limites do plano como a API mandou; sem limite (`null`), "sem limite de {coisa}". */
+export function limitesDoPlano(l: { veiculos: number | null; filiais: number | null; usuarios: number | null }): string {
+  return [
+    l.veiculos === null ? "sem limite de veículos" : plural(l.veiculos, "veículo", "veículos"),
+    l.filiais === null ? "sem limite de filiais" : plural(l.filiais, "filial", "filiais"),
+    l.usuarios === null ? "sem limite de usuários" : plural(l.usuarios, "usuário", "usuários"),
+  ].join(" · ");
+}
+
+export const ROTULO_DO_CICLO = { mensal: "Mensal", anual: "Anual" } as const;
+
+/** "R$ 160,00 por mês" / "R$ 1.600,00 por ano": o preço que a API mandou, com o período do ciclo. */
+export const precoNoCiclo = (centavos: number, ciclo: "mensal" | "anual", formatar: (c: number) => string): string => `${formatar(centavos)} ${ciclo === "anual" ? "por ano" : "por mês"}`;
