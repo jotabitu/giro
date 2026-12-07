@@ -94,7 +94,7 @@ export function useSessaoDoPainel(): Sessao {
 }
 
 /** Números do menu, de 60 em 60 segundos enquanto a pessoa usa a tela. Parado, não chama a API e não segura a sessão. */
-export function useContadoresDoPainel(): Record<string, number> {
+export function useContadoresDoPainel(): Partial<Record<string, number>> {
   const emUso = useEmUso();
   const { data } = useQuery({
     queryKey: CHAVE_DOS_CONTADORES,

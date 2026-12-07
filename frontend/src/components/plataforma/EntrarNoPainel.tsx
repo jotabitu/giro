@@ -26,7 +26,7 @@ export const API_2FA_DA_PLATAFORMA: Api2fa<UsuarioPlataforma> = {
   configurar: (tokenPre) => plataforma.configurar2fa(tokenPre),
   verificar: async (tokenPre, corpo) => {
     const r = await plataforma.verificar2fa(tokenPre, corpo);
-    if (r.etapa !== "pronto") throw new Error("etapa inesperada");
+    if (!("access" in r)) throw new Error("etapa inesperada");
     return r;
   },
 };
@@ -60,7 +60,7 @@ export function EntrarNoPainel() {
     setErro(null);
     try {
       const r = await plataforma.entrar({ email: v.email.trim(), senha: v.senha, ...corpo });
-      if (r.etapa === "pronto") concluir();
+      if ("access" in r) concluir();
       else setTokenPre(r.token_pre_2fa);
     } catch (e) {
       setErro(mensagemDoErro(e));
