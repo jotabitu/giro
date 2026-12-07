@@ -930,6 +930,7 @@ O detalhe da `Plat-Fatura`:
 - A fatura `aberta` nunca entra (CA-525-10).
 
 - **Lote grande:** o `POST` aceita até 200 faturas (400 `validacao` acima disso, ou com item que não é inteiro). Um `id` repetido conta uma vez. Um `id` que não existe vai em `ignoradas` com `codigo: null` e `motivo: "nao_encontrada"`. O envio repetido de uma fatura em até 60 segundos vai em `ignoradas` com `motivo: "enviada_agora"`.
+- **Motivos de `ignoradas`:** `paga`, `cancelada`, `enviada_agora` e `nao_encontrada`. A frase de cada um, que a tela mostra depois do envio, está na `PLT-19`.
 
 Testes: `test_plt_19_cobrar_uma_fatura` (CA-525-09: canais, sem mudar o vencimento nem o D+7, "Já enviado", evento), `test_plt_19_cobrar_todas_atrasadas` (CA-525-10), `test_plt_19_paga_ou_cancelada_409`, `test_plt_09_faturas_so_dono_e_financeiro`, `test_plt_02_whatsapp_so_com_aceite`.
 
@@ -977,12 +978,12 @@ Query: `?mes=AAAA-MM` (padrão, o mês de hoje). O seletor da tela mostra o mês
 | `saindo[].motivo` | `motivo_cancelamento`, com o rótulo de `cancelamento.md` | `PLT-06` |
 | `por_que_cancelam`, `quando_saem` | os cancelamentos dos 12 meses que terminam no mês pedido (o mês e os 11 anteriores, por `cancelada_em` em `America/Sao_Paulo`), contados como os `cancelamentos.no_mes` da `PLT-10`: sem quem nunca pagou uma fatura | `PLT-10` |
 | `motivos` | sempre os cinco da `PLT-06`, nesta ordem, também com 0 | `PLT-06` |
-| `faixas` | tempo de casa de `cliente_desde` até `cancelada_em`: até 3 meses (inclusive); mais de 3 e até 12; mais de 12 | — |
+| `faixas` | tempo de casa de `cliente_desde` até `cancelada_em`, em meses completos: `ate_3_meses` com menos de 3; `3_a_12_meses` de 3 a 11; `mais_de_12_meses` com 12 ou mais | `PLT-10` |
 | `percentual` | `empresas` ÷ `cancelamentos` × 100, 2 casas, `ROUND_HALF_UP`, em texto decimal; com 0 cancelamentos, `null` | — |
 
 - A linha de "Saindo" tem só "Abrir", que leva ao detalhe da empresa (`/empresas/{id}`).
 - **Saem da tela:** "Ligar" e "Exportar" (decisão do dono, ponto T-525 · P12; `AUD-07`); o "Difícil de usar" e os rótulos da tela, que dão lugar aos cinco motivos da `PLT-06` (divergência 4 de `docs/plano-painel-plataforma.md`); e, pelo ponto L2-3, "Ficaram após a oferta", a coluna "Oferta · recusou", a frase do cliente entre aspas e a "Média de 12 meses". A frase final da tela ("O motivo é obrigatório no cancelamento...") fica.
-- O texto "45% saem nos 3 primeiros meses" da tela sai pronto da API só se o Produto escrever o texto; até lá, a tela mostra só as faixas.
+- A frase do bloco "Quando saem" fica (`PLT-10`): "{percentual} saem nos 3 primeiros meses.", com o `percentual` da faixa `ate_3_meses` como a API manda, também com 0,00%; com 0 cancelamentos (`percentual` `null`), a frase não aparece. A tela só monta o texto; a conta é a da API.
 - 400 `validacao` com `?mes=` fora do formato ou fora dos 12 meses do seletor.
 - Testes: `test_plt_10_cancelamentos_do_mes_e_12_meses` (quem nunca pagou fica fora; apagada conta nos 12 meses; percentuais), `test_plt_06_saindo_e_receita_que_sai` (mensal e anual), `test_plt_09_cancelamentos_so_dono_e_financeiro`.
 
