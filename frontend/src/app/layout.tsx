@@ -1,8 +1,10 @@
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { AmbienteDaTela } from "@/components/casca/FaixaDataSimulada";
+import { escopoDaRota } from "@/lib/host-plataforma";
 import { cssDaMarca, ID_ESTILO_MARCA, MARCA_PADRAO } from "@/design-system/marca";
 import { cssDosTemas } from "@/design-system/tokens";
 import { Provedores } from "@/lib/provedores";
@@ -15,7 +17,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Giro" };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const escopo = escopoDaRota((await headers()).get("host"));
   return (
     <html lang="pt-BR" data-theme="light" className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <head>
@@ -25,7 +28,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <style id={ID_ESTILO_MARCA} dangerouslySetInnerHTML={{ __html: cssDaMarca(MARCA_PADRAO) }} />
       </head>
       <body>
-        <AmbienteDaTela />
+        <AmbienteDaTela escopo={escopo} />
         <Provedores>{children}</Provedores>
       </body>
     </html>

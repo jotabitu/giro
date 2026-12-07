@@ -47,7 +47,7 @@ function Moldura({ titulo, descricao, children }: { titulo: string; descricao?: 
 }
 
 /**
- * Aceite do convite da equipe (`/plataforma/convite#<token>`, ADR 0046, item 3). O token vem do fragmento, que a página apaga da barra
+ * Aceite do convite da equipe (`/convite#<token>`, ADR 0046, item 3). O token vem do fragmento, que a página apaga da barra
  * e guarda só em memória (T-072); a API o recebe sempre no corpo. Depois da senha, segue para configurar o autenticador.
  */
 export function AceitarConvitePlataforma() {
@@ -68,7 +68,7 @@ export function AceitarConvitePlataforma() {
 
   function concluir() {
     cliente.removeQueries({ queryKey: ["plataforma"] });
-    router.replace("/plataforma");
+    router.replace("/");
   }
 
   async function criar(v: Campos) {
@@ -91,7 +91,7 @@ export function AceitarConvitePlataforma() {
     return (
       <Moldura titulo="Convite não encontrado">
         <Aviso tipo="erro">Este link não tem o convite. Abra o link completo do e-mail ou peça um novo ao Dono da plataforma.</Aviso>
-        <Link href="/plataforma/entrar" className="text-caption font-medium underline">
+        <Link href="/entrar" className="text-caption font-medium underline">
           Ir para entrar
         </Link>
       </Moldura>
@@ -113,7 +113,7 @@ export function AceitarConvitePlataforma() {
     return (
       <Moldura titulo={vencido ? "Convite vencido" : "Convite não encontrado"}>
         <Aviso tipo="erro">{mensagemDoErro(convite.error)}</Aviso>
-        <Link href="/plataforma/entrar" className="text-caption font-medium underline">
+        <Link href="/entrar" className="text-caption font-medium underline">
           Ir para entrar
         </Link>
       </Moldura>

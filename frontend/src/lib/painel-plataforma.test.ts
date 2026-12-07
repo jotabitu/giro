@@ -17,7 +17,7 @@ describe("textos do painel da plataforma", () => {
   });
 
   it("cada cartão da Visão geral abre a lista filtrada pelo mesmo código (PLT-10)", () => {
-    expect(hrefDoCartao("fatura_atrasada")).toBe("/plataforma/empresas?codigo=fatura_atrasada");
+    expect(hrefDoCartao("fatura_atrasada")).toBe("/empresas?codigo=fatura_atrasada");
   });
 
   it("a taxa de cancelamento vem em texto decimal; sem foto do mês, traço (PLT-10)", () => {

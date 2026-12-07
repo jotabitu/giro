@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { agoraDaTela, agoraNoDia, definirAmbiente, escopoDaRota } from "./ambiente";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { agoraDaTela, agoraNoDia, definirAmbiente } from "./ambiente";
 import { diaDe } from "./formatos";
+import { escopoDaRota } from "./host-plataforma";
 import { periodoDaLocacao } from "./locacoes";
 import { horarioDaAgenda } from "./painel";
 
@@ -28,10 +29,13 @@ describe("ambiente (ADR 0021)", () => {
     expect(horarioDaAgenda("2026-10-07T09:30:00-03:00")).toBe("09:30");
   });
 
-  it("rotas da plataforma leem o ambiente da plataforma", () => {
-    expect(escopoDaRota("/plataforma")).toBe("plataforma");
-    expect(escopoDaRota("/plataforma/empresas")).toBe("plataforma");
-    expect(escopoDaRota("/plataformas")).toBe("empresa");
-    expect(escopoDaRota("/entrar")).toBe("empresa");
+  it("o host admin lê o ambiente da plataforma, qualquer que seja o caminho", () => {
+    vi.stubEnv("DOMINIO_BASE", "giro.ceo");
+    vi.stubEnv("SUBDOMINIO_PLATAFORMA", "admin");
+    expect(escopoDaRota("admin.giro.ceo")).toBe("plataforma");
+    expect(escopoDaRota("motorapida.giro.ceo")).toBe("empresa");
+    expect(escopoDaRota("giro.ceo")).toBe("empresa");
+    expect(escopoDaRota(null)).toBe("empresa");
+    vi.unstubAllEnvs();
   });
 });

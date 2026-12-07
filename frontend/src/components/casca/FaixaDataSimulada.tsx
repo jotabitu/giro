@@ -1,11 +1,10 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Icone } from "@/design-system";
-import { ambiente as ambienteApi, type Ambiente } from "@/lib/api";
-import { definirAmbiente, escopoDaRota, useAmbiente } from "@/lib/ambiente";
+import { ambiente as ambienteApi, type Ambiente, type EscopoDoAmbiente } from "@/lib/api";
+import { definirAmbiente, useAmbiente } from "@/lib/ambiente";
 import { dataCompleta } from "@/lib/formatos";
 
 /** Faixa fixa no topo, sem fechar, enquanto a API diz que a data é simulada (ADR 0021). */
@@ -21,9 +20,8 @@ export function FaixaDataSimulada({ ambiente }: { ambiente: Ambiente | null }) {
 
 const RENOVAR_EM = 5 * 60_000;
 
-/** Lê o ambiente da API (uma vez por escopo e a cada 5 min), publica o "hoje" para as telas e mostra a faixa. */
-export function AmbienteDaTela() {
-  const escopo = escopoDaRota(usePathname() ?? "/");
+/** Lê o ambiente da API (uma vez por escopo e a cada 5 min), publica o "hoje" para as telas e mostra a faixa. O escopo vem do host, decidido no layout. */
+export function AmbienteDaTela({ escopo }: { escopo: EscopoDoAmbiente }) {
   const ambiente = useAmbiente();
   useEffect(() => {
     let vivo = true;

@@ -53,7 +53,7 @@ export function ultimoAcesso(iso: string | null, agora: Date = new Date()): stri
 }
 
 /** Cada cartão de "Precisam de você" abre a lista filtrada pelo mesmo código (o número do cartão bate com a lista). */
-export const hrefDoCartao = (codigo: string): string => `/plataforma/empresas?codigo=${encodeURIComponent(codigo)}`;
+export const hrefDoCartao = (codigo: string): string => `/empresas?codigo=${encodeURIComponent(codigo)}`;
 
 /** Cartão e `tom` do número: perigo para fatura atrasada, alerta para os outros. */
 export const TOM_DO_CARTAO: Record<string, TomStatus> = { implantacao_parada: "alerta", fatura_atrasada: "critico", perto_do_limite: "alerta" };

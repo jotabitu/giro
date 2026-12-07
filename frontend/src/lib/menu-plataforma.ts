@@ -20,18 +20,18 @@ import type { GrupoMenuPlataforma, NavegacaoPlataforma } from "@/lib/api";
  * ordem vêm da API (PLT-09); a tela só liga a chave à rota. Chave que a tela ainda não conhece fica de fora.
  */
 const DESTINOS: Record<string, { href: string; icone: LucideIcon }> = {
-  visao_geral: { href: "/plataforma", icone: LayoutGrid },
-  empresas: { href: "/plataforma/empresas", icone: Building2 },
-  implantacoes: { href: "/plataforma/implantacoes", icone: Rocket },
-  cancelamentos: { href: "/plataforma/cancelamentos", icone: UserMinus },
-  cobranca: { href: "/plataforma/cobranca", icone: CreditCard },
-  financeiro: { href: "/plataforma/financeiro", icone: Landmark },
-  despesas: { href: "/plataforma/despesas", icone: Receipt },
-  notas: { href: "/plataforma/notas", icone: FileText },
-  planos: { href: "/plataforma/planos", icone: Tag },
-  equipe: { href: "/plataforma/equipe", icone: UserCog },
-  auditoria: { href: "/plataforma/auditoria", icone: ShieldCheck },
-  configuracoes: { href: "/plataforma/configuracoes", icone: Settings },
+  visao_geral: { href: "/", icone: LayoutGrid },
+  empresas: { href: "/empresas", icone: Building2 },
+  implantacoes: { href: "/implantacoes", icone: Rocket },
+  cancelamentos: { href: "/cancelamentos", icone: UserMinus },
+  cobranca: { href: "/cobranca", icone: CreditCard },
+  financeiro: { href: "/financeiro", icone: Landmark },
+  despesas: { href: "/despesas", icone: Receipt },
+  notas: { href: "/notas", icone: FileText },
+  planos: { href: "/planos", icone: Tag },
+  equipe: { href: "/equipe", icone: UserCog },
+  auditoria: { href: "/auditoria", icone: ShieldCheck },
+  configuracoes: { href: "/configuracoes", icone: Settings },
 };
 
 export type ItemDaPlataforma = { chave: string; rotulo: string; href: string; icone: LucideIcon; ativo: boolean; total?: number };
