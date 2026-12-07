@@ -99,7 +99,7 @@ class AbrirAcessoSuporteView(APIView):
         dados = AbrirAcessoSerializer(data=request.data)
         dados.is_valid(raise_exception=True)
         empresa = get_object_or_404(Empresa.objects.prontas().exclude(schema_name="public"), pk=pk)
-        acesso, token = services.abrir_acesso_suporte(
+        acesso, codigo = services.abrir_acesso_suporte(
             empresa,
             request.user,
             motivo=dados.validated_data["motivo"],
@@ -110,7 +110,7 @@ class AbrirAcessoSuporteView(APIView):
             {
                 "acesso_suporte_id": acesso.pk,
                 "fim": acesso.fim,
-                "url_entrada": services.url_de_entrada_do_suporte(acesso, token),
+                "url_entrada": services.url_de_entrada_do_suporte(acesso, codigo),
             },
             status=status.HTTP_201_CREATED,
         )

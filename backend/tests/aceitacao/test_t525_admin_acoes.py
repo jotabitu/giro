@@ -11,6 +11,7 @@ Seed Moto Rápida: plano Profissional mensal, teste de 07 a 21 out 2026, FAT-000
 vencendo em 22 out; o anual do Profissional custa R$ 1.600,00.
 """
 
+import hashlib
 from collections.abc import Iterator
 from datetime import date
 from typing import Any
@@ -145,9 +146,13 @@ def test_plt_07_admin_abre_suporte_pelo_servico(
     assert (acesso.fim - acesso.inicio).total_seconds() == 30 * 60
     url = resposta.context["url_entrada"]
     assert url.startswith("https://motorapida.localhost/suporte/entrar#")
-    token = url.split("#", 1)[1]
+    codigo = url.split("#", 1)[1]
     pagina = resposta.content.decode()
     assert url in pagina and "Abrir" in pagina and "10/10/2026 15:30" in pagina
+    # PLT-07, link de uso único: o banco guarda só o hash do código, e a página avisa.
+    assert "O link vale para uma entrada só." in pagina
+    assert acesso.codigo_entrada_hash == hashlib.sha256(codigo.encode()).hexdigest()
+    assert (acesso.entrada_usada_em, acesso.token_jti) == (None, None)
 
     # E-mail ao administrador, na hora.
     avisos = [m for m in mail.outbox if "o suporte entrou" in m.subject]
@@ -162,12 +167,12 @@ def test_plt_07_admin_abre_suporte_pelo_servico(
 
     # O link não vai para mensagens, sessão, cookies nem histórico do Admin.
     assert list(resposta.context["messages"]) == []
-    assert token not in str(dict(navegador.session.items()))
-    assert token not in str(navegador.cookies)
+    assert codigo not in str(dict(navegador.session.items()))
+    assert codigo not in str(navegador.cookies)
     with schema_context("public"):
         historico = list(LogEntry.objects.values_list("change_message", flat=True))
     assert historico == [f"Abriu acesso de suporte {acesso.pk}"]
-    assert all(token not in texto for texto in historico)
+    assert all(codigo not in texto for texto in historico)
 
     # Bloqueado pela Moto Rápida: a recusa PLT-07 no formulário e nenhum acesso novo.
     services.definir_bloqueio_do_suporte(moto.recarregar(), bloquear=True)

@@ -39,12 +39,12 @@ describe("Entrada do suporte", () => {
     expect(pagina()).toContain("Você saiu do modo suporte");
   });
 
-  it("com token no fragmento, mostra 'Entrando no modo suporte…' enquanto confere", () => {
-    estado.link = { pronto: true, token: "suporte-valido" };
+  it("com o código no fragmento, mostra 'Entrando no modo suporte…' enquanto confere", () => {
+    estado.link = { pronto: true, token: "codigo-valido" };
     estado.saiu = null;
     const h = pagina();
     expect(h).toContain("Entrando no modo suporte…");
-    expect(h).not.toContain("suporte-valido");
+    expect(h).not.toContain("codigo-valido");
   });
 
   it("antes de ler o fragmento no navegador, não decide nada", () => {

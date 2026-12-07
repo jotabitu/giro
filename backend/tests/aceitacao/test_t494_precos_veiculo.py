@@ -19,7 +19,6 @@ from apps.auditoria.models import EventoAuditoria
 from apps.contas.models import Usuario
 from apps.financeiro.models import Despesa
 from apps.plataforma.models import Empresa
-from apps.plataforma.services import abrir_acesso_suporte
 from apps.veiculos import selectors, services
 from apps.veiculos.models import (
     HistoricoPrecoVeiculo,
@@ -31,6 +30,7 @@ from apps.veiculos.models import (
     Veiculo,
 )
 from comum.erros import TransicaoInvalida
+from tests.suporte import abrir_e_entrar_como_suporte
 
 from .conftest import cliente as cliente_http
 from .frota import Frota, com_planos_do_grupo, criar_categorias, criar_veiculo, montar_frota
@@ -623,7 +623,7 @@ def _suporte(moto: MotoRapida, frota: Frota, permissao: str) -> Any:
                 nome="Diego Santos",
                 funcao_plataforma="suporte",
             )
-    _, token = abrir_acesso_suporte(
+    _, token = abrir_e_entrar_como_suporte(
         Empresa.objects.get(pk=moto.empresa.pk),
         diego,
         motivo="Chamado #1042",

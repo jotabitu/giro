@@ -338,6 +338,28 @@ describe("401 atrasado da sessão que acabou (T-161)", () => {
 describe("modo suporte (PLT-07, ADR 0013)", () => {
   const euComSuporte = { id: 1, suporte: { acesso_suporte_id: 31, nome: "Diego Santos", permissao: "ver", fim: "2026-10-07T15:30:00Z", motivo: "Chamado #1042" } };
 
+  it("troca o código do link pelo token sem mandar sessão nem cookie (PLT-07, uso único)", async () => {
+    definirAccess("access-de-outra-aba");
+    responder({ corpo: { access: "tok-suporte" } });
+    const token = await contasApi.trocarCodigoDoSuporte("codigo-do-link");
+    const [url, init] = chamada(0);
+    expect(url).toBe("/api/auth/suporte/entrar/");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({ codigo: "codigo-do-link" });
+    expect(init.headers.Authorization).toBeUndefined();
+    expect(token).toBe("tok-suporte");
+    expect(accessAtual()).toBe("access-de-outra-aba");
+  });
+
+  it("410 link_usado na troca devolve a mensagem da API, sem renovar", async () => {
+    responder({ status: 410, corpo: { codigo: "link_usado", mensagem: "Este link já foi usado. Abra um novo acesso de suporte." } });
+    const erro = await falha(contasApi.trocarCodigoDoSuporte("codigo-do-link"));
+    expect(erro.codigo).toBe("link_usado");
+    expect(erro.status).toBe(410);
+    expect(erro.message).toBe("Este link já foi usado. Abra um novo acesso de suporte.");
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("entra com o token do link, manda como Bearer e não usa o cookie de refresh", async () => {
     responder({ corpo: euComSuporte });
     const eu = await contasApi.entrarComoSuporte("tok-suporte");

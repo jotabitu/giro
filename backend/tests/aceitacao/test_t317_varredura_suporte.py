@@ -28,7 +28,7 @@ from apps.contas.models import Usuario
 from apps.financeiro import services as financeiro
 from apps.financeiro.models import Reembolso
 from apps.plataforma.models import Empresa
-from apps.plataforma.services import abrir_acesso_suporte
+from tests.suporte import abrir_e_entrar_como_suporte
 
 from .conftest import cliente as cliente_http
 from .test_t012_filiais import HOST
@@ -112,7 +112,7 @@ def _suporte(cenario: Cenario) -> APIClient:
                 nome="Diego Santos",
                 funcao_plataforma="suporte",
             )
-    _, token = abrir_acesso_suporte(
+    _, token = abrir_e_entrar_como_suporte(
         Empresa.objects.get(pk=cenario.moto.empresa.pk),
         diego,
         motivo="Chamado #1042",

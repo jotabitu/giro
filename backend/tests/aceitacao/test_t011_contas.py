@@ -1285,7 +1285,8 @@ def _abrir_suporte(
     duracao: int = 30,
     motivo: str = "Chamado #1042",
 ) -> tuple[APIClient, dict[str, Any]]:
-    """Diego abre o acesso pela plataforma; devolve o cliente com o token do fragmento."""
+    """Diego abre o acesso pela plataforma e entra pelo link, como a página de entrada: troca o
+    código do fragmento pelo token (PLT-07, link de uso único); devolve o cliente com o token."""
     plataforma = cliente(HOST_PLATAFORMA, _token_do_diego(moto, equipe))
     resposta = plataforma.post(
         f"/api/plataforma/empresas/{moto.empresa.pk}/acessos-suporte/",
@@ -1297,7 +1298,10 @@ def _abrir_suporte(
     url = resposta.json()["url_entrada"]
     assert url.startswith("https://empresa-a.localhost/suporte/entrar#")
     api = moto.cliente()
-    api.credentials(HTTP_AUTHORIZATION=f"Bearer {url.split('#', 1)[1]}")
+    troca = api.post("/api/auth/suporte/entrar/", {"codigo": url.split("#", 1)[1]}, format="json")
+    connection.set_tenant(moto.empresa)
+    assert troca.status_code == 200, troca.json()
+    api.credentials(HTTP_AUTHORIZATION=f"Bearer {troca.json()['access']}")
     return api, resposta.json()
 
 

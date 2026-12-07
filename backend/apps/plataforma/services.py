@@ -6,10 +6,12 @@ Os apps da empresa usam só `exigir_limite`, `vagas_no_plano` (importação), `a
 `registrar_contador` (contrato da plataforma, "Interface interna").
 """
 
+import hashlib
 import hmac
 import logging
 import re
 import secrets
+import uuid
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
@@ -21,7 +23,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, models, transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from django_tenants.utils import (
     get_public_schema_name,
@@ -53,6 +55,7 @@ from comum.erros import (
     ErroDeNegocio,
     ErroDeRegra,
     ErroDeValidacao,
+    Expirado,
     LimiteDoPlano,
     NaoAutenticado,
     NaoEncontrado,
@@ -682,6 +685,7 @@ def registrar_acesso(empresa: Empresa | None = None) -> None:
 # roda em `schema_context(public)`. Cada fato vai para as duas auditorias (PLT-07).
 
 SUPORTE_BLOQUEADO = ("PLT-07", "O administrador da empresa bloqueou o acesso do suporte")
+LINK_DO_SUPORTE_USADO = ("link_usado", "Este link já foi usado. Abra um novo acesso de suporte.")
 # T-199, M-02: o pedido de dados da cancelada é atendido pela equipe (AUD-08), sem o suporte.
 SUPORTE_NA_CANCELADA = (
     "empresa_cancelada",
@@ -734,7 +738,9 @@ def _auditar_na_empresa(
 def abrir_acesso_suporte(
     empresa: Empresa, usuario: Any, *, motivo: str, duracao_minutos: int, permissao: str
 ) -> tuple[AcessoSuporte, str]:
-    """Entrar como suporte (PLT-07). Devolve o acesso e o token, que vence no `fim`.
+    """Entrar como suporte (PLT-07). Devolve o acesso e o código de entrada de uso único, que
+    vai no link (`url_de_entrada_do_suporte`); o banco guarda só o hash dele. O token sai da troca
+    do código (`trocar_codigo_do_suporte`; ADR 0013, adendo de 06 dez 2026).
 
     Empresa com o suporte bloqueado: 422 `PLT-07`. O administrador recebe e-mail na hora.
     """
@@ -754,6 +760,7 @@ def abrir_acesso_suporte(
         if empresa.suporte_bloqueado:
             raise ErroDeRegra(*SUPORTE_BLOQUEADO)
         agora = relogio.agora()
+        codigo = secrets.token_urlsafe(32)
         acesso = AcessoSuporte.objects.create(
             usuario=usuario,
             empresa=empresa,
@@ -761,6 +768,7 @@ def abrir_acesso_suporte(
             permissao=permissao,
             inicio=agora,
             fim=agora + timedelta(minutes=duracao_minutos),
+            codigo_entrada_hash=_hash_do_codigo(codigo),
         )
         acesso.refresh_from_db(fields=["inicio", "fim"])  # em UTC, como o resto da API
         registrar_evento(
@@ -772,29 +780,99 @@ def abrir_acesso_suporte(
             regra="PLT-07",
         )
         _auditar_na_empresa(acesso, "suporte.entrar", motivo=acesso.motivo, pelo_suporte=True)
-        token = emitir_token_suporte(
-            acesso_suporte_id=acesso.pk,
-            permissao=permissao,
-            fim=acesso.fim,
-            schema=empresa.schema_name,
-            empresa_id=empresa.pk,
-        )
         from .tasks import plataforma_avisar_entrada_do_suporte
 
         schema, acesso_id = empresa.schema_name, acesso.pk
         transaction.on_commit(lambda: plataforma_avisar_entrada_do_suporte.delay(schema, acesso_id))
-    return acesso, str(token)
+    return acesso, codigo
 
 
-def url_de_entrada_do_suporte(acesso: AcessoSuporte, token: str) -> str:
-    """O token no fragmento: não vai ao servidor nem ao proxy (contrato da plataforma)."""
+def _hash_do_codigo(codigo: str) -> str:
+    """SHA-256, como o do convite: o código tem 256 bits aleatórios, não precisa de sal."""
+    return hashlib.sha256(codigo.encode()).hexdigest()
+
+
+def url_de_entrada_do_suporte(acesso: AcessoSuporte, codigo: str) -> str:
+    """O código no fragmento: não vai ao servidor nem ao proxy (contrato da plataforma)."""
     with no_publico():
         dominio = Dominio.objects.get(tenant_id=acesso.empresa_id, is_primary=True).domain
-    return enderecos.link(dominio, f"/suporte/entrar#{token}")
+    return enderecos.link(dominio, f"/suporte/entrar#{codigo}")
 
 
-def conferir_acesso_suporte(acesso_suporte_id: int, empresa_id: int) -> AtorSuporte:
-    """A cada requisição com token de suporte (registrada em `comum.autenticacao`)."""
+def _auditar_o_link(acesso: AcessoSuporte, acao: str, depois: dict[str, Any]) -> None:
+    """`suporte.link_usado` e `suporte.link_reusado` nas duas auditorias, com o suporte do acesso
+    como ator e o IP e o aparelho da requisição. Nunca com o código, o hash nem o token."""
+    ator = _ator_do_suporte(acesso)
+    with no_publico(), usar_ator(ator):
+        registrar_evento(acao, Categoria.SUPORTE, objeto=acesso, depois=depois, regra="PLT-07")
+    with no_schema_da_empresa(acesso.empresa), usar_ator(ator):
+        registrar_evento(acao, Categoria.SUPORTE, objeto=acesso, depois=depois, regra="PLT-07")
+
+
+def trocar_codigo_do_suporte(codigo: str, empresa_id: int) -> str:
+    """`POST /api/auth/suporte/entrar/`: troca o código do link pelo token de suporte, uma vez só
+    (PLT-07, "Link de entrada de uso único"; ADR 0013, adendo de 06 dez 2026).
+
+    Um `UPDATE` condicional decide: só a primeira troca pega a linha, e o código de outra empresa
+    não pega nem queima (a empresa do host está no `WHERE`). As condições ficam na própria tabela
+    (o bloqueio da empresa por `EXISTS`, sem junção), para o Postgres conferi-las de novo na linha
+    já gravada pela troca concorrente. Não muda `status`, então não passa por `transicionar`.
+    Devolve o token; 410 `link_usado` se o código desta empresa já foi trocado; 401 `PLT-07` em
+    qualquer outro caso.
+    """
+    if not codigo:
+        raise NaoAutenticado(*SUPORTE_TERMINOU)
+    codigo_hash = _hash_do_codigo(codigo)
+    jti = uuid.uuid4().hex
+    with no_publico(), transaction.atomic():
+        agora = relogio.agora()
+        pegou = AcessoSuporte.objects.filter(
+            Exists(
+                Empresa.objects.prontas().filter(pk=OuterRef("empresa_id"), suporte_bloqueado=False)
+            ),
+            codigo_entrada_hash=codigo_hash,
+            empresa_id=empresa_id,
+            entrada_usada_em__isnull=True,
+            status=StatusAcessoSuporte.ATIVO,
+            fim__gt=agora,
+        ).update(entrada_usada_em=agora, token_jti=jti, atualizado_em=timezone.now())
+        if pegou == 1:
+            acesso = AcessoSuporte.objects.select_related("usuario", "empresa").get(
+                codigo_entrada_hash=codigo_hash
+            )
+            _auditar_o_link(
+                acesso,
+                "suporte.link_usado",
+                {"status": acesso.status, "entrada_usada_em": acesso.entrada_usada_em},
+            )
+            token = emitir_token_suporte(
+                acesso_suporte_id=acesso.pk,
+                permissao=acesso.permissao,
+                fim=acesso.fim,
+                schema=acesso.empresa.schema_name,
+                empresa_id=acesso.empresa_id,
+                jti=jti,
+            )
+            return str(token)
+        usado = (
+            AcessoSuporte.objects.select_related("usuario", "empresa")
+            .filter(
+                codigo_entrada_hash=codigo_hash,
+                empresa_id=empresa_id,
+                entrada_usada_em__isnull=False,
+            )
+            .first()
+        )
+        if usado is not None:
+            _auditar_o_link(usado, "suporte.link_reusado", {"status": usado.status})
+    if usado is not None:
+        raise Expirado(*LINK_DO_SUPORTE_USADO)
+    raise NaoAutenticado(*SUPORTE_TERMINOU)
+
+
+def conferir_acesso_suporte(acesso_suporte_id: int, empresa_id: int, jti: str) -> AtorSuporte:
+    """A cada requisição com token de suporte (registrada em `comum.autenticacao`). O token só
+    vale com o `jti` gravado na troca do código: o de antes do adendo (nulo) não entra mais."""
     with no_publico():
         acesso = (
             AcessoSuporte.objects.select_related("usuario", "empresa")
@@ -806,6 +884,8 @@ def conferir_acesso_suporte(acesso_suporte_id: int, empresa_id: int) -> AtorSupo
             or acesso.status != StatusAcessoSuporte.ATIVO
             or acesso.fim <= relogio.agora()
             or acesso.empresa.suporte_bloqueado
+            or not acesso.token_jti
+            or not hmac.compare_digest(acesso.token_jti, jti)
         ):
             raise NaoAutenticado(*SUPORTE_TERMINOU)
         return AtorSuporte(

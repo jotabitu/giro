@@ -2,7 +2,8 @@
 {% comment %}
 O link de entrada do suporte aparece só aqui, uma vez (PLT-07, T-358): a resposta vai com
 Cache-Control: no-store, e o link não passa pelas mensagens do Django, pela sessão, pelo log nem
-pelo LogEntry. Para ter outro link, abre-se outro acesso.
+pelo LogEntry. Para ter outro link, abre-se outro acesso. O link leva o código de entrada de uso
+único (ADR 0013, adendo de 06 dez 2026): abre uma vez só.
 {% endcomment %}
 
 {% block breadcrumbs %}
@@ -16,6 +17,7 @@ pelo LogEntry. Para ter outro link, abre-se outro acesso.
 {% block content %}
 <div id="content-main">
   <p>Acesso de suporte aberto na <strong>{{ empresa }}</strong>, com a permissão "{{ permissao }}", até {{ fim|date:"d/m/Y H:i" }}.</p>
+  <p>O link vale para uma entrada só.</p>
   <p>O link aparece só nesta página. Para ter outro link, abra outro acesso.</p>
   <p><a class="button" href="{{ url_entrada }}" target="_blank" rel="noopener noreferrer">Abrir</a></p>
   <p><a href="{% url 'admin:plataforma_empresa_changelist' %}">Voltar para as empresas</a></p>

@@ -44,7 +44,16 @@ export const contasApi = {
     }
   },
 
-  /** Guarda o token do link de suporte só em memória (sem refresh) e lê quem é (`eu.suporte`). Se falhar, o token não fica. */
+  /**
+   * Troca o código de uso único do link `/suporte/entrar#<codigo>` pelo token de suporte (PLT-07; ADR 0013, adendo de 06 dez 2026).
+   * Sem sessão: nenhum token vai no cabeçalho. A 2ª troca do mesmo código responde 410 `link_usado`.
+   */
+  async trocarCodigoDoSuporte(codigo: string): Promise<string> {
+    const { access } = await http.post<{ access: string }>("/api/auth/suporte/entrar/", { codigo }, { semSessao: true });
+    return access;
+  },
+
+  /** Guarda o token de suporte (da troca do código) só em memória, sem refresh, e lê quem é (`eu.suporte`). Se falhar, o token não fica. */
   async entrarComoSuporte(token: string): Promise<Eu> {
     definirAccessDeSuporte(token);
     try {
