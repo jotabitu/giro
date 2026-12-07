@@ -14,6 +14,7 @@ class PlanoSerializer(serializers.ModelSerializer[Plano]):
     preco_anual_centavos = serializers.IntegerField(read_only=True)
     empresas_no_plano = serializers.IntegerField(read_only=True)
     recursos = serializers.ListField(child=serializers.CharField())
+    a_venda = serializers.SerializerMethodField()
 
     class Meta:
         model = Plano
@@ -30,7 +31,12 @@ class PlanoSerializer(serializers.ModelSerializer[Plano]):
             "limite_usuarios",
             "recursos",
             "empresas_no_plano",
+            "a_venda",
         ]
+
+    def get_a_venda(self, plano: Plano) -> bool:
+        """PLT-11: o que a compra vende (o mesmo filtro de `compra.catalogo_a_venda`)."""
+        return bool(plano.ativo and plano.a_venda)
 
 
 class SituacaoSerializer(serializers.Serializer[Any]):
