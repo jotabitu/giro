@@ -390,6 +390,18 @@ class AcessoSuporte(MaquinaDeEstados, ModeloBase):
     status = models.CharField(
         max_length=10, choices=StatusAcessoSuporte.choices, default=StatusAcessoSuporte.ATIVO
     )
+    # Link de entrada de uso único (PLT-07; ADR 0013, adendo de 06 dez 2026): só o hash do
+    # código; a troca grava quando entrou e o `jti` do token que saiu dela. Nulos nos acessos de
+    # antes do adendo.
+    codigo_entrada_hash = models.CharField(max_length=64, null=True, blank=True)  # noqa: DJ001
+    entrada_usada_em = models.DateTimeField(null=True, blank=True)
+    token_jti = models.CharField(max_length=64, null=True, blank=True)  # noqa: DJ001
+
+    # O hash do código e o `jti` nunca vão para a auditoria (ADR 0013, adendo, item 4).
+    FORA_DO_RETRATO: ClassVar[tuple[str, ...]] = ("codigo_entrada_hash", "token_jti")
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {
+        "omitir": ["codigo_entrada_hash", "token_jti"]
+    }
 
     TRANSICOES: ClassVar[dict[str, set[str]]] = {
         "ativo": {"encerrado", "revogado"},
@@ -405,6 +417,11 @@ class AcessoSuporte(MaquinaDeEstados, ModeloBase):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(fim__gt=models.F("inicio")), name="acesso_suporte_fim_depois"
+            ),
+            models.UniqueConstraint(
+                fields=["codigo_entrada_hash"],
+                condition=models.Q(codigo_entrada_hash__isnull=False),
+                name="acesso_suporte_codigo_unico",
             ),
         ]
         indexes = [
@@ -842,3 +859,21 @@ class PedidoCompra(MaquinaDeEstados, ModeloBase):
 
     def __str__(self) -> str:
         return f"Pedido de compra {self.chave}"
+
+
+class FotoMensalPlataforma(ModeloBase):
+    """ "Início do mês" da `PLT-10` (ADR 0046, item 4): pagantes e receita do dia em que a foto foi
+    tirada, pela mesma função da Visão geral. Uma por mês, nunca reescrita; `tirada_em` mostra o
+    atraso quando a tarefa não rodou no dia 1."""
+
+    mes = models.DateField(unique=True)  # dia 1
+    empresas_pagantes = models.PositiveIntegerField()
+    receita_recorrente_centavos = CentavosField()
+    tirada_em = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "foto mensal da plataforma"
+        ordering = ["-mes"]
+
+    def __str__(self) -> str:
+        return f"Foto de {self.mes:%m/%Y}"

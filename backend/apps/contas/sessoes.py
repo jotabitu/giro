@@ -7,6 +7,9 @@
   na revogação: revogar derruba o access na requisição seguinte.
 - Cada sessão guarda o `jti` do refresh vigente. Um refresh da sessão que não é o vigente (usado
   de novo, roubado ou duas renovações ao mesmo tempo) revoga a sessão inteira.
+- Painel da plataforma (ADR 0046, item 2, sem a USR-06): 1 hora sem uso e, em qualquer caso,
+  12 horas depois do login (`teto_em`). Trocar a senha ou desativar alguém da equipe encerra as
+  sessões do painel e as do Django no `public`, que são as do Admin (M4).
 """
 
 import ipaddress
@@ -32,7 +35,15 @@ from comum.autenticacao import (
 )
 from comum.erros import NaoAutenticado
 
-from .models import DURACAO_DA_SESSAO, MotivoRevogacao, Sessao, TipoSessao, Usuario
+from .models import (
+    DURACAO_DA_SESSAO,
+    TETO_DA_SESSAO_DO_PAINEL,
+    MotivoRevogacao,
+    Sessao,
+    StatusUsuario,
+    TipoSessao,
+    Usuario,
+)
 
 CACHE_DA_SESSAO = timedelta(seconds=30)
 ATUALIZAR_ULTIMO_USO = timedelta(minutes=5)
@@ -98,6 +109,7 @@ class SessoesDoGiro:
             ip=ator.ip,
             ultimo_uso=agora,
             expira_em=agora + DURACAO_DA_SESSAO[tipo],
+            teto_em=agora + TETO_DA_SESSAO_DO_PAINEL if tipo == TipoSessao.PAINEL else None,
         )
         return int(sessao.pk)
 
@@ -127,6 +139,8 @@ def registrar() -> None:
 def _usar(sessao: Sessao, agora: datetime) -> None:
     sessao.ultimo_uso = agora
     sessao.expira_em = agora + sessao.duracao
+    if sessao.teto_em is not None:  # painel: o uso não passa do teto (ADR 0046, item 2)
+        sessao.expira_em = min(sessao.expira_em, sessao.teto_em)
     Sessao.objects.filter(pk=sessao.pk, revogada_em__isnull=True).update(
         ultimo_uso=sessao.ultimo_uso, expira_em=sessao.expira_em
     )
@@ -149,6 +163,14 @@ def _bloquear_refresh(jti: str) -> None:
         BlacklistedToken.objects.get_or_create(token=token)
 
 
+def _regra_da_revogacao(sessao: Sessao, motivo: str) -> str:
+    """A equipe da plataforma segue a `PLT-08` (ADR 0046, item 2, sem a USR-06); a locadora, a
+    USR-04 na desativação e a USR-06 nos outros casos."""
+    if sessao.usuario.da_plataforma:
+        return "PLT-08"
+    return "USR-04" if motivo == MotivoRevogacao.USUARIO_DESATIVADO else "USR-06"
+
+
 def revogar(sessao: Sessao, motivo: str, por: Usuario | None = None) -> None:
     """Revoga a sessão, bloqueia o refresh vigente e grava o evento de segurança."""
     if sessao.revogada_em is not None:
@@ -168,7 +190,7 @@ def revogar(sessao: Sessao, motivo: str, por: Usuario | None = None) -> None:
             objeto=sessao,
             depois={"motivo_revogacao": motivo},
             motivo=MotivoRevogacao(motivo).label,
-            regra="USR-04" if motivo == MotivoRevogacao.USUARIO_DESATIVADO else "USR-06",
+            regra=_regra_da_revogacao(sessao, motivo),
         )
     transaction.on_commit(lambda: cache.delete(_chave_do_cache(int(sessao.pk))))
     cache.delete(_chave_do_cache(int(sessao.pk)))
@@ -250,3 +272,72 @@ def sid_da_requisicao(request: Request) -> int | None:
     token = getattr(request, "auth", None)
     sid = token.get(CLAIM_SESSAO) if token is not None else None
     return sid if isinstance(sid, int) else None
+
+
+# --- Equipe da plataforma: trocar a senha ou desativar encerra painel e Admin (M4) ---
+
+
+def encerrar_sessoes_do_admin(usuario: Usuario) -> int:
+    """Apaga as sessões do Django da pessoa no `public`, que são as do Admin (ADR 0029).
+    Devolve quantas. A sessão do Django guarda o id em texto, por isso a conferência é aqui."""
+    from django.contrib.auth import SESSION_KEY
+    from django.contrib.sessions.models import Session
+    from django.utils import timezone
+
+    dela = [
+        sessao.pk
+        for sessao in Session.objects.filter(expire_date__gt=timezone.now()).iterator()
+        if str(sessao.get_decoded().get(SESSION_KEY, "")) == str(usuario.pk)
+    ]
+    Session.objects.filter(pk__in=dela).delete()
+    return len(dela)
+
+
+def encerrar_painel_e_admin(usuario: Usuario, motivo: str) -> None:
+    """M4 (ADR 0046, item 2): as sessões do painel, com o evento de cada uma, e as do Admin."""
+    revogar_todas(usuario, motivo)
+    encerrar_sessoes_do_admin(usuario)
+
+
+def _mudou_senha_ou_saiu(
+    sender: Any, instance: Usuario, update_fields: Any = None, **_: Any
+) -> None:
+    """`pre_save` do `Usuario` no `public`: senha nova, ou a pessoa deixou de estar ativa.
+
+    Vale para qualquer caminho (Admin, `changepassword`, serviço), porque a equipe ainda não tem
+    tela para isso (leva 3). O encerramento roda depois do commit."""
+    from django_tenants.utils import get_public_schema_name, schema_context
+
+    from comum.conexao import schema_atual
+
+    if instance.pk is None or not instance.da_plataforma:
+        return
+    if schema_atual() != get_public_schema_name():
+        return
+    if update_fields is not None and not {"password", "status"} & set(update_fields):
+        return
+    antes = Usuario.objects.filter(pk=instance.pk).values("password", "status").first()
+    if antes is None:
+        return
+    if antes["password"] != instance.password:
+        motivo = MotivoRevogacao.SENHA_ALTERADA
+    elif antes["status"] == StatusUsuario.ATIVO and instance.status != StatusUsuario.ATIVO:
+        motivo = MotivoRevogacao.USUARIO_DESATIVADO
+    else:
+        return
+    usuario_id = instance.pk
+
+    def encerrar() -> None:
+        # O on_commit pode rodar com a conexão já em outro schema (B1 da revisão da segurança).
+        with schema_context(get_public_schema_name()):
+            usuario = Usuario.objects.filter(pk=usuario_id).first()
+            if usuario is not None:
+                encerrar_painel_e_admin(usuario, motivo)
+
+    transaction.on_commit(encerrar)
+
+
+def ligar_encerramento_da_equipe() -> None:
+    from django.db.models.signals import pre_save
+
+    pre_save.connect(_mudou_senha_ou_saiu, sender=Usuario, dispatch_uid="contas_m4_equipe")

@@ -3,9 +3,18 @@
 from django.urls import URLPattern, path
 
 from . import assinatura, auditoria, recebimentos, suporte
-from .views import AssinaturaView, EmpresaDetalheView, EmpresasView, PlanosView
+from .views import (
+    AssinaturaView,
+    ContadoresView,
+    EmpresaDetalheView,
+    EmpresasView,
+    PlanosView,
+    VisaoGeralView,
+)
 
 urls_plataforma: list[URLPattern] = [
+    path("visao-geral/", VisaoGeralView.as_view(), name="plataforma-visao-geral"),
+    path("contadores/", ContadoresView.as_view(), name="plataforma-contadores"),
     path("planos/", PlanosView.as_view(), name="plataforma-planos"),
     path("empresas/", EmpresasView.as_view(), name="plataforma-empresas"),
     path("empresas/<int:pk>/", EmpresaDetalheView.as_view(), name="plataforma-empresa"),

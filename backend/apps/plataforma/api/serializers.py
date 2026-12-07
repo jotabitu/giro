@@ -53,13 +53,16 @@ class UsoNaListaSerializer(serializers.Serializer[Any]):
 
 class EmpresaListaSerializer(serializers.Serializer[Any]):
     id = serializers.IntegerField()
-    nome_exibicao = serializers.CharField()
+    nome_exibicao = serializers.CharField(allow_null=True)  # nulo na apagada (AUD-08)
+    cnpj = serializers.CharField(allow_null=True)
     subdominio = serializers.CharField()
     cidade = serializers.CharField()
     uf = serializers.CharField()
+    apagada = serializers.BooleanField()
+    ja_foi_cliente = serializers.BooleanField()  # PLT-16
     plano = PlanoResumoSerializer(allow_null=True)
     status = serializers.CharField()
-    uso = UsoNaListaSerializer()
+    uso = UsoNaListaSerializer(allow_null=True)
     situacao = SituacaoSerializer()
     ultimo_acesso_em = serializers.DateTimeField(allow_null=True)
 
@@ -116,6 +119,12 @@ class AcoesSerializer(serializers.Serializer[Any]):
     estender_teste = serializers.BooleanField()
     mudar_plano = serializers.BooleanField()
     suspender = serializers.BooleanField()
+    reativar = serializers.BooleanField()
+
+
+class JaFoiClienteSerializer(serializers.Serializer[Any]):
+    empresa_id = serializers.IntegerField()
+    apagada_em = serializers.DateField(allow_null=True)
 
 
 class FaturaRecenteSerializer(serializers.Serializer[Any]):
@@ -128,25 +137,26 @@ class FaturaRecenteSerializer(serializers.Serializer[Any]):
 
 class EmpresaDetalheSerializer(serializers.Serializer[Any]):
     id = serializers.IntegerField()
-    razao_social = serializers.CharField()
-    nome_exibicao = serializers.CharField()
+    razao_social = serializers.CharField(allow_null=True)
+    nome_exibicao = serializers.CharField(allow_null=True)
     cnpj = serializers.CharField(allow_null=True)
     subdominio = serializers.CharField(allow_null=True)
     endereco_acesso = serializers.CharField()
     cidade = serializers.CharField()
     uf = serializers.CharField()
-    responsavel = ResponsavelSerializer()
+    responsavel = ResponsavelSerializer(allow_null=True)
     cliente_desde = serializers.DateField(allow_null=True)
+    apagada = serializers.BooleanField()
+    ja_foi_cliente = JaFoiClienteSerializer(allow_null=True)
     plano = PlanoResumoSerializer(allow_null=True)
     ciclo = serializers.CharField()
     preco_contratado_centavos = serializers.IntegerField()
     status = serializers.CharField()
     situacao = SituacaoSerializer()
     teste = TesteSerializer()
-    uso = UsoDetalheSerializer()
-    implantacao = ImplantacaoSerializer()
+    uso = UsoDetalheSerializer(allow_null=True)
+    implantacao = ImplantacaoSerializer(allow_null=True)
     locacoes_total = serializers.IntegerField()
-    chamados_abertos = serializers.IntegerField()
     suporte_bloqueado = serializers.BooleanField()
     faturas_recentes = FaturaRecenteSerializer(many=True)
     acoes = AcoesSerializer()
@@ -317,3 +327,66 @@ class AndamentoDoAssistenteSerializer(serializers.Serializer[Any]):
     feitos = serializers.IntegerField()
     proximo = serializers.CharField(allow_null=True)
     passos = PassoDoAssistenteSerializer(many=True)
+
+
+# --- Visão geral e contadores do painel (T-525, leva 1) ---
+
+
+class ReceitaRecorrenteSerializer(serializers.Serializer[Any]):
+    valor_centavos = serializers.IntegerField()
+    empresas_pagantes = serializers.IntegerField()
+
+
+class EmTesteSerializer(serializers.Serializer[Any]):
+    empresas = serializers.IntegerField()
+    com_primeira_locacao = serializers.IntegerField()
+
+
+class InadimplentesSerializer(serializers.Serializer[Any]):
+    empresas = serializers.IntegerField()
+    suspendem_em_3_dias = serializers.IntegerField()
+
+
+class CancelamentosSerializer(serializers.Serializer[Any]):
+    no_mes = serializers.IntegerField()
+    taxa_percentual = serializers.CharField(allow_null=True)
+
+
+class EtapaDoFunilSerializer(serializers.Serializer[Any]):
+    etapa = serializers.CharField()
+    rotulo = serializers.CharField()
+    empresas = serializers.IntegerField()
+
+
+class FunilDaPlataformaSerializer(serializers.Serializer[Any]):
+    empresas = serializers.IntegerField()
+    etapas = EtapaDoFunilSerializer(many=True)
+
+
+class CartaoPrecisamDeVoceSerializer(serializers.Serializer[Any]):
+    codigo = serializers.ChoiceField(
+        choices=["implantacao_parada", "fatura_atrasada", "perto_do_limite"]
+    )
+    rotulo = serializers.CharField()
+    detalhe = serializers.CharField(allow_null=True)
+    empresas = serializers.IntegerField()
+
+
+class VisaoGeralSerializer(serializers.Serializer[Any]):
+    mes = serializers.DateField()
+    atualizado_em = serializers.DateTimeField()
+    receita_recorrente = ReceitaRecorrenteSerializer(allow_null=True)
+    em_teste = EmTesteSerializer()
+    inadimplentes = InadimplentesSerializer(allow_null=True)
+    cancelamentos = CancelamentosSerializer(allow_null=True)
+    funil = FunilDaPlataformaSerializer()
+    precisam_de_voce = CartaoPrecisamDeVoceSerializer(many=True)
+
+
+class ContadoresDoMenuSerializer(serializers.Serializer[Any]):
+    empresas = serializers.IntegerField(required=False)
+
+
+class ContadoresDaPlataformaSerializer(serializers.Serializer[Any]):
+    contadores = ContadoresDoMenuSerializer()
+    atualizado_em = serializers.DateTimeField()

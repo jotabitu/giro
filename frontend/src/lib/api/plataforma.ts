@@ -8,11 +8,20 @@ import type {
   ConvitePlataforma,
   EuPlataforma,
   RespostaEntrarPlataforma,
+  AcessoDeSuporteAberto,
+  DetalheDaEmpresa,
+  FiltroDaAuditoriaDaPlataforma,
+  FiltroDeEmpresas,
+  ListaDeEmpresas,
+  ListaDeEventosDaPlataforma,
+  PedidoDeAcessoDeSuporte,
+  PlanoDaPlataforma,
+  VisaoGeralPlataforma,
 } from "./tipos-plataforma";
 
-/** Guarda o access de quem terminou o login (o refresh já foi para o cookie). */
+/** O login pronto traz `access` e não traz `etapa` (só a configuração das 2 etapas traz); guarda o access de quem terminou o login (o refresh já foi para o cookie). */
 function guardar(r: RespostaEntrarPlataforma): RespostaEntrarPlataforma {
-  if (r.etapa === "pronto") definirAccessDoPainel(r.access);
+  if ("access" in r) definirAccessDoPainel(r.access);
   return r;
 }
 
@@ -67,6 +76,31 @@ export const plataformaApi = {
 
   contadores(): Promise<ContadoresPlataforma> {
     return httpPainel.get<ContadoresPlataforma>("/api/plataforma/contadores/");
+  },
+
+  visaoGeral(): Promise<VisaoGeralPlataforma> {
+    return httpPainel.get<VisaoGeralPlataforma>("/api/plataforma/visao-geral/");
+  },
+
+  empresas(f: FiltroDeEmpresas = {}): Promise<ListaDeEmpresas> {
+    return httpPainel.get<ListaDeEmpresas>("/api/plataforma/empresas/", { ...f });
+  },
+
+  async planos(): Promise<PlanoDaPlataforma[]> {
+    return (await httpPainel.get<{ resultados: PlanoDaPlataforma[] }>("/api/plataforma/planos/")).resultados;
+  },
+
+  empresa(id: number): Promise<DetalheDaEmpresa> {
+    return httpPainel.get<DetalheDaEmpresa>(`/api/plataforma/empresas/${id}/`);
+  },
+
+  /** O `url_entrada` volta uma vez e vale para uma entrada só (PLT-07): quem chama abre e não guarda. */
+  abrirAcessoDeSuporte(id: number, corpo: PedidoDeAcessoDeSuporte): Promise<AcessoDeSuporteAberto> {
+    return httpPainel.post<AcessoDeSuporteAberto>(`/api/plataforma/empresas/${id}/acessos-suporte/`, corpo);
+  },
+
+  auditoria(f: FiltroDaAuditoriaDaPlataforma = {}): Promise<ListaDeEventosDaPlataforma> {
+    return httpPainel.get<ListaDeEventosDaPlataforma>("/api/plataforma/auditoria/eventos/", { ...f });
   },
 
   consultarConvite(corpo: { token: string }): Promise<ConvitePlataforma> {

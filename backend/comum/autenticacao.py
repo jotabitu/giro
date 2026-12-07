@@ -242,8 +242,9 @@ def suporte_so_ver(usuario: Any) -> bool:
 
 
 class ConferenciaDeSuporte(Protocol):
-    def __call__(self, acesso_suporte_id: int, empresa_id: int) -> AtorSuporte:
-        """`AcessoSuporte` ativo, no prazo, da empresa e sem bloqueio; senão 401 `PLT-07`."""
+    def __call__(self, acesso_suporte_id: int, empresa_id: int, jti: str) -> AtorSuporte:
+        """`AcessoSuporte` ativo, no prazo, da empresa, sem bloqueio e com o `jti` gravado na troca
+        do código (ADR 0013, adendo de 06 dez 2026); senão 401 `PLT-07`."""
         ...
 
 
@@ -257,7 +258,13 @@ def registrar_suporte(funcao: ConferenciaDeSuporte) -> None:
 
 
 def emitir_token_suporte(
-    *, acesso_suporte_id: int, permissao: str, fim: datetime, schema: str, empresa_id: int
+    *,
+    acesso_suporte_id: int,
+    permissao: str,
+    fim: datetime,
+    schema: str,
+    empresa_id: int,
+    jti: str,
 ) -> TokenSuporte:
     """Emitido no `public` para a empresa do acesso: o token vence no `fim`.
 
@@ -271,6 +278,7 @@ def emitir_token_suporte(
     token[CLAIM_EMPRESA] = empresa_id
     token[CLAIM_ACESSO_SUPORTE] = acesso_suporte_id
     token[CLAIM_PERMISSAO] = permissao
+    token[api_settings.JTI_CLAIM] = jti  # o gravado em `AcessoSuporte.token_jti` na troca
     return token
 
 
@@ -331,9 +339,10 @@ def _autenticar_suporte(request: Request, bruto: bytes) -> tuple[AtorSuporte, To
     except AuthenticationFailed as erro:
         raise NaoAutenticado(*SUPORTE_TERMINOU) from erro
     acesso_id = token.get(CLAIM_ACESSO_SUPORTE)
-    if _conferir_suporte is None or not isinstance(acesso_id, int):
+    jti = token.get(api_settings.JTI_CLAIM)
+    if _conferir_suporte is None or not isinstance(acesso_id, int) or not isinstance(jti, str):
         raise NaoAutenticado(*SUPORTE_TERMINOU)
-    ator = _conferir_suporte(acesso_id, int(token[CLAIM_EMPRESA]))
+    ator = _conferir_suporte(acesso_id, int(token[CLAIM_EMPRESA]), jti)
     conferir_rota_do_suporte(request, ator)
     return ator, token
 

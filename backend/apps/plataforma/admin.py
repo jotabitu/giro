@@ -7,8 +7,9 @@ formulário valida e grava um pedido `origem=admin` (`compra.solicitar_criacao_p
 criação nunca roda no processo web (ADR 0040, itens 1 e 6), e a página do pedido mostra o
 andamento e, se falhar, só a mensagem de falha. A ação "Reativar" chama
 `services.reativar_empresa` (PLT-06, T-365), com o motivo. "Entrar como suporte" (PLT-07, T-358)
-chama `services.abrir_acesso_suporte`, e "Mudar plano ou ciclo" (PLT-04), `services.mudar_plano`
-(T-525). Nada é gravado direto pelo Admin.
+chama `services.abrir_acesso_suporte`, e "Mudar plano ou ciclo" (PLT-04),
+`services.mudar_plano_pela_equipe` (T-525), que também desfaz o ciclo agendado. Nada é gravado
+direto pelo Admin.
 """
 
 import secrets
@@ -24,6 +25,7 @@ from django.urls import reverse
 
 from comum.erros import ErroDeNegocio, ErroDeValidacao
 
+from .calendario import dia_e_mes
 from .models import (
     DURACOES_DO_SUPORTE,
     Empresa,
@@ -36,10 +38,12 @@ from .models import (
     UsoEmpresa,
 )
 from .services import (
+    MOTIVO_DA_EQUIPE,
     POR_EQUIPE,
     Administrador,
     abrir_acesso_suporte,
-    mudar_plano,
+    ciclo_agendado,
+    mudar_plano_pela_equipe,
     plano_para_mudar,
     reativar_empresa,
     url_de_entrada_do_suporte,
@@ -130,14 +134,16 @@ class EntrarComoSuporteForm(forms.Form):
 
 
 class MudarPlanoForm(forms.Form):
-    """PLT-04: plano, ciclo e o motivo, obrigatório pela equipe (`plataforma.md`)."""
+    """PLT-04: plano, ciclo e o motivo, obrigatório pela equipe (`plataforma.md`). Com um ciclo
+    agendado, o formulário diz qual e desde quando, e abre nele; escolher o ciclo de hoje o
+    desfaz ("Desfazer o ciclo agendado")."""
 
     plano = forms.ModelChoiceField(label="Plano", queryset=Plano.objects.none())
     ciclo = forms.ChoiceField(label="Ciclo", choices=Empresa.Ciclo.choices)
     motivo = forms.CharField(
         label="Motivo",
         max_length=300,
-        error_messages={"required": "Informe o motivo para mudar o plano ou o ciclo."},
+        error_messages={"required": MOTIVO_DA_EQUIPE},
     )
 
     def __init__(self, *args: Any, empresa: Empresa, **kwargs: Any) -> None:
@@ -147,6 +153,15 @@ class MudarPlanoForm(forms.Form):
         campo.queryset = Plano.objects.filter(Q(ativo=True) | Q(pk=empresa.plano_id)).order_by(
             "preco_mensal_centavos"
         )
+        agendado = ciclo_agendado(empresa)
+        self.agendado = ""
+        if agendado is not None:
+            self.agendado = (
+                f"Ciclo {agendado.ciclo} agendado a partir de {dia_e_mes(agendado.vale_em)}."
+            )
+            if agendado.plano.pk in set(campo.queryset.values_list("pk", flat=True)):
+                self.initial.setdefault("plano", agendado.plano.pk)
+            self.initial.setdefault("ciclo", agendado.ciclo)
         self.initial.setdefault("plano", empresa.plano_id)
         self.initial.setdefault("ciclo", empresa.ciclo)
 
@@ -294,7 +309,7 @@ class EmpresaAdmin(SoLeitura):
         if form.is_valid():
             dados = form.cleaned_data
             try:
-                acesso, token = abrir_acesso_suporte(
+                acesso, codigo = abrir_acesso_suporte(
                     empresa,
                     request.user,
                     motivo=dados["motivo"],
@@ -315,7 +330,7 @@ class EmpresaAdmin(SoLeitura):
                         "empresa": empresa,
                         "permissao": acesso.get_permissao_display(),
                         "fim": acesso.fim,
-                        "url_entrada": url_de_entrada_do_suporte(acesso, token),
+                        "url_entrada": url_de_entrada_do_suporte(acesso, codigo),
                     },
                 )
                 resposta["Cache-Control"] = "no-store"
@@ -325,9 +340,10 @@ class EmpresaAdmin(SoLeitura):
     @admin.action(description="Mudar plano ou ciclo", permissions=["mudar_plano_ou_ciclo"])
     def mudar_plano_ou_ciclo(self, request: HttpRequest, queryset: Any) -> HttpResponse | None:
         """PLT-04 (`plataforma.md`, "Faturas de todas as empresas"; `assinatura.md`, "Mudança de
-        ciclo e reativação pela equipe"): pelo `mudar_plano` com `por=POR_EQUIPE`, o único que
-        muda o ciclo, e o motivo obrigatório. As recusas do serviço ficam no formulário; a
-        auditoria (`empresa.mudar_plano` ou `empresa.mudar_ciclo`) grava o usuário do Admin."""
+        ciclo e reativação pela equipe"): pelo `mudar_plano_pela_equipe`, o único que muda o
+        ciclo e que desfaz o ciclo agendado, com o motivo obrigatório. As recusas do serviço ficam
+        no formulário; a auditoria (`empresa.mudar_plano`, `empresa.mudar_ciclo` ou
+        `empresa.desfazer_ciclo`) grava o usuário do Admin."""
         empresa = self._uma_empresa(request, queryset)
         if empresa is None:
             return None
@@ -345,13 +361,11 @@ class EmpresaAdmin(SoLeitura):
             dados = form.cleaned_data
             try:
                 plano = plano_para_mudar(dados["plano"].pk, empresa)
-                simulacao = mudar_plano(
-                    empresa, plano, dados["ciclo"], POR_EQUIPE, dados["motivo"].strip()
-                )
+                mensagem = mudar_plano_pela_equipe(empresa, plano, dados["ciclo"], dados["motivo"])
             except ErroDeNegocio as erro:
                 _erros_no_formulario(form, erro)
             else:
-                self.message_user(request, f"{empresa}: {simulacao.mensagem}", messages.SUCCESS)
+                self.message_user(request, f"{empresa}: {mensagem}", messages.SUCCESS)
                 return None
         return self._formulario(request, empresa, acao, form, "Mudar")
 

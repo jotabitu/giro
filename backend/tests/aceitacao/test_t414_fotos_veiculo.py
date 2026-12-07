@@ -25,7 +25,6 @@ from apps.auditoria.models import EventoAuditoria
 from apps.contas.models import Usuario
 from apps.locacoes.models import Locacao
 from apps.plataforma.models import Empresa
-from apps.plataforma.services import abrir_acesso_suporte
 from apps.veiculos import selectors as veiculos_selectors
 from apps.veiculos import services as veiculos_services
 from apps.veiculos.models import (
@@ -41,6 +40,7 @@ from comum.arquivos_dev import servir
 from comum.autenticacao import AMR_SENHA_E_CODIGO, emitir_tokens
 from comum.erros import ErroDeValidacao
 from seed import fotos as fotos_do_seed
+from tests.suporte import abrir_e_entrar_como_suporte
 
 from . import carteira
 from .conftest import cliente as cliente_http
@@ -643,7 +643,7 @@ def _suporte_no_modo(moto: MotoRapida, centro: Any, permissao: str) -> Any:
                 nome="Diego Santos",
                 funcao_plataforma="suporte",
             )
-    _, token = abrir_acesso_suporte(
+    _, token = abrir_e_entrar_como_suporte(
         Empresa.objects.get(pk=moto.empresa.pk),
         diego,
         motivo="Chamado #1042",

@@ -16,18 +16,21 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from comum.erros import ErroDeValidacao
 from comum.paginacao import PaginacaoPorCursor, envelope_sem_paginas
 
-from .. import selectors
+from .. import navegacao, selectors
 from ..models import Plano
 from ..permissoes import exige_permissao
 from .serializers import (
     AssinaturaSerializer,
+    ContadoresDaPlataformaSerializer,
     EmpresaDetalheSerializer,
     EmpresaListaSerializer,
     ListaDeEmpresasSerializer,
     ListaDePlanosSerializer,
     PlanoSerializer,
+    VisaoGeralSerializer,
     representar_assinatura,
 )
 
@@ -68,6 +71,7 @@ class EmpresasView(SoFase1):
         summary="Empresas da plataforma (IMP-05)",
         parameters=[
             OpenApiParameter("situacao", enum=list(selectors.SITUACOES_FILTRAVEIS)),
+            OpenApiParameter("codigo", enum=list(selectors.TOM)),
             OpenApiParameter("plano", int),
             OpenApiParameter("status", str),
             OpenApiParameter("busca", str),
@@ -76,7 +80,11 @@ class EmpresasView(SoFase1):
     )
     def get(self, request: Request) -> Response:
         params = request.query_params
+        codigo = params.get("codigo") or None
+        if codigo is not None and codigo not in selectors.TOM:
+            raise ErroDeValidacao({"codigo": ["Use um dos códigos da situação."]})
         qs = selectors.filtrar_empresas(
+            codigo=codigo,
             situacao_aba=params.get("situacao"),
             plano=params.get("plano"),
             status=params.get("status"),
@@ -97,7 +105,8 @@ class EmpresaDetalheView(SoFase1):
     @extend_schema(responses=EmpresaDetalheSerializer, summary="Detalhe da empresa (PLT-01)")
     def get(self, request: Request, pk: int) -> Response:
         empresa = get_object_or_404(selectors.com_situacao(), pk=pk)
-        return Response(EmpresaDetalheSerializer(selectors.detalhe_empresa(empresa)).data)
+        detalhe = selectors.detalhe_empresa(empresa, request.user)
+        return Response(EmpresaDetalheSerializer(detalhe).data)
 
 
 class AssinaturaView(SoFase1):
@@ -109,3 +118,26 @@ class AssinaturaView(SoFase1):
     @extend_schema(responses=AssinaturaSerializer, summary="Assinatura e uso do plano (PLT-03)")
     def get(self, request: Request) -> Response:
         return Response(representar_assinatura(selectors.assinatura(usuario=request.user)))
+
+
+class VisaoGeralView(SoFase1):
+    """Tela `Plataforma` (T-525, leva 1). Sem cache; lê só o `public`."""
+
+    permission_classes = [IsAuthenticated, exige_permissao("ver_empresas")]
+
+    @extend_schema(responses=VisaoGeralSerializer, summary="Visão geral da plataforma (PLT-10)")
+    def get(self, request: Request) -> Response:
+        return Response(VisaoGeralSerializer(selectors.visao_geral(request.user)).data)
+
+
+class ContadoresView(SoFase1):
+    """Os números do menu, só das chaves que o `eu` montou para a pessoa (T-525, leva 1)."""
+
+    permission_classes = [IsAuthenticated, exige_permissao("ver_empresas")]
+
+    @extend_schema(
+        responses=ContadoresDaPlataformaSerializer, summary="Contadores do menu da plataforma"
+    )
+    def get(self, request: Request) -> Response:
+        funcao = getattr(request.user, "funcao_plataforma", "")
+        return Response(ContadoresDaPlataformaSerializer(navegacao.contadores(funcao)).data)

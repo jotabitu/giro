@@ -220,6 +220,11 @@ class Convite(ModeloBase):
 class TipoSessao(models.TextChoices):
     DESKTOP = "desktop", "Desktop"
     CELULAR = "celular", "Celular"
+    PAINEL = "painel", "Painel da plataforma"
+
+
+# O `aparelho` que o login da empresa aceita; o painel não escolhe (ADR 0046, item 2).
+APARELHOS_DA_EMPRESA = [(TipoSessao.DESKTOP, "Desktop"), (TipoSessao.CELULAR, "Celular")]
 
 
 class MotivoRevogacao(models.TextChoices):
@@ -236,7 +241,11 @@ class MotivoRevogacao(models.TextChoices):
 DURACAO_DA_SESSAO = {
     "desktop": timedelta(hours=12),
     "celular": timedelta(days=30),
+    # Painel da plataforma, sem a USR-06 (ADR 0046, item 2): 1 hora sem uso...
+    "painel": timedelta(hours=1),
 }
+# ... e, em qualquer caso, 12 horas depois do login, sem se estender com o `renovar`.
+TETO_DA_SESSAO_DO_PAINEL = timedelta(hours=12)
 
 
 class Sessao(ModeloBase):
@@ -248,6 +257,8 @@ class Sessao(ModeloBase):
     ip = models.GenericIPAddressField(null=True, blank=True)
     ultimo_uso = models.DateTimeField()
     expira_em = models.DateTimeField()
+    # Só no painel: o fim absoluto, que o uso não estende (ADR 0046, item 2).
+    teto_em = models.DateTimeField(null=True, blank=True)
     # `jti` do refresh vigente: outro refresh da mesma sessão é reuso (P-07 da T-057).
     refresh_jti = models.CharField(max_length=64, blank=True, default="")
     revogada_em = models.DateTimeField(null=True, blank=True)

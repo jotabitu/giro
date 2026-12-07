@@ -36,9 +36,9 @@ const USUARIO = { id: 1, nome: "Você", email: "dono@giro.example", funcao: "don
 
 describe("entrar", () => {
   it("manda e-mail, senha e código juntos, sem aparelho, e guarda o access só do painel", async () => {
-    responder({ corpo: { etapa: "pronto", access: "painel-1", usuario: USUARIO } });
+    responder({ corpo: { access: "painel-1", usuario: USUARIO } });
     const r = await plataformaApi.entrar({ email: "dono@giro.example", senha: "x", codigo: "123456" });
-    expect(r.etapa).toBe("pronto");
+    expect("access" in r).toBe(true);
     const [url, init] = chamada(0);
     expect(url).toBe("/api/plataforma/auth/entrar/");
     expect(JSON.parse(init.body as string)).toEqual({ email: "dono@giro.example", senha: "x", codigo: "123456" });
@@ -48,7 +48,7 @@ describe("entrar", () => {
   });
 
   it("com código de recuperação, é o mesmo corpo com o outro campo", async () => {
-    responder({ corpo: { etapa: "pronto", access: "p", usuario: USUARIO } });
+    responder({ corpo: { access: "p", usuario: USUARIO } });
     await plataformaApi.entrar({ email: "a@b.c", senha: "x", codigo_recuperacao: "K7QF-29XM" });
     expect(JSON.parse(chamada(0)[1].body as string)).toEqual({ email: "a@b.c", senha: "x", codigo_recuperacao: "K7QF-29XM" });
   });
@@ -81,9 +81,9 @@ describe("configurar o autenticador", () => {
   });
 
   it("verificar guarda o access e devolve os códigos de recuperação", async () => {
-    responder({ corpo: { etapa: "pronto", access: "painel-2", usuario: USUARIO, codigos_recuperacao: ["aaaa-bbbb"] } });
+    responder({ corpo: { access: "painel-2", usuario: USUARIO, codigos_recuperacao: ["aaaa-bbbb"] } });
     const r = await plataformaApi.verificar2fa("pre-token", { codigo: "123456" });
-    expect(r.etapa === "pronto" && r.codigos_recuperacao).toEqual(["aaaa-bbbb"]);
+    expect("access" in r && r.codigos_recuperacao).toEqual(["aaaa-bbbb"]);
     expect(accessDoPainel()).toBe("painel-2");
   });
 });

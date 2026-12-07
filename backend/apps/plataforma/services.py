@@ -6,10 +6,12 @@ Os apps da empresa usam só `exigir_limite`, `vagas_no_plano` (importação), `a
 `registrar_contador` (contrato da plataforma, "Interface interna").
 """
 
+import hashlib
 import hmac
 import logging
 import re
 import secrets
+import uuid
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
@@ -21,7 +23,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, models, transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from django_tenants.utils import (
     get_public_schema_name,
@@ -53,6 +55,7 @@ from comum.erros import (
     ErroDeNegocio,
     ErroDeRegra,
     ErroDeValidacao,
+    Expirado,
     LimiteDoPlano,
     NaoAutenticado,
     NaoEncontrado,
@@ -682,6 +685,7 @@ def registrar_acesso(empresa: Empresa | None = None) -> None:
 # roda em `schema_context(public)`. Cada fato vai para as duas auditorias (PLT-07).
 
 SUPORTE_BLOQUEADO = ("PLT-07", "O administrador da empresa bloqueou o acesso do suporte")
+LINK_DO_SUPORTE_USADO = ("link_usado", "Este link já foi usado. Abra um novo acesso de suporte.")
 # T-199, M-02: o pedido de dados da cancelada é atendido pela equipe (AUD-08), sem o suporte.
 SUPORTE_NA_CANCELADA = (
     "empresa_cancelada",
@@ -734,7 +738,9 @@ def _auditar_na_empresa(
 def abrir_acesso_suporte(
     empresa: Empresa, usuario: Any, *, motivo: str, duracao_minutos: int, permissao: str
 ) -> tuple[AcessoSuporte, str]:
-    """Entrar como suporte (PLT-07). Devolve o acesso e o token, que vence no `fim`.
+    """Entrar como suporte (PLT-07). Devolve o acesso e o código de entrada de uso único, que
+    vai no link (`url_de_entrada_do_suporte`); o banco guarda só o hash dele. O token sai da troca
+    do código (`trocar_codigo_do_suporte`; ADR 0013, adendo de 06 dez 2026).
 
     Empresa com o suporte bloqueado: 422 `PLT-07`. O administrador recebe e-mail na hora.
     """
@@ -754,6 +760,7 @@ def abrir_acesso_suporte(
         if empresa.suporte_bloqueado:
             raise ErroDeRegra(*SUPORTE_BLOQUEADO)
         agora = relogio.agora()
+        codigo = secrets.token_urlsafe(32)
         acesso = AcessoSuporte.objects.create(
             usuario=usuario,
             empresa=empresa,
@@ -761,6 +768,7 @@ def abrir_acesso_suporte(
             permissao=permissao,
             inicio=agora,
             fim=agora + timedelta(minutes=duracao_minutos),
+            codigo_entrada_hash=_hash_do_codigo(codigo),
         )
         acesso.refresh_from_db(fields=["inicio", "fim"])  # em UTC, como o resto da API
         registrar_evento(
@@ -772,29 +780,99 @@ def abrir_acesso_suporte(
             regra="PLT-07",
         )
         _auditar_na_empresa(acesso, "suporte.entrar", motivo=acesso.motivo, pelo_suporte=True)
-        token = emitir_token_suporte(
-            acesso_suporte_id=acesso.pk,
-            permissao=permissao,
-            fim=acesso.fim,
-            schema=empresa.schema_name,
-            empresa_id=empresa.pk,
-        )
         from .tasks import plataforma_avisar_entrada_do_suporte
 
         schema, acesso_id = empresa.schema_name, acesso.pk
         transaction.on_commit(lambda: plataforma_avisar_entrada_do_suporte.delay(schema, acesso_id))
-    return acesso, str(token)
+    return acesso, codigo
 
 
-def url_de_entrada_do_suporte(acesso: AcessoSuporte, token: str) -> str:
-    """O token no fragmento: não vai ao servidor nem ao proxy (contrato da plataforma)."""
+def _hash_do_codigo(codigo: str) -> str:
+    """SHA-256, como o do convite: o código tem 256 bits aleatórios, não precisa de sal."""
+    return hashlib.sha256(codigo.encode()).hexdigest()
+
+
+def url_de_entrada_do_suporte(acesso: AcessoSuporte, codigo: str) -> str:
+    """O código no fragmento: não vai ao servidor nem ao proxy (contrato da plataforma)."""
     with no_publico():
         dominio = Dominio.objects.get(tenant_id=acesso.empresa_id, is_primary=True).domain
-    return enderecos.link(dominio, f"/suporte/entrar#{token}")
+    return enderecos.link(dominio, f"/suporte/entrar#{codigo}")
 
 
-def conferir_acesso_suporte(acesso_suporte_id: int, empresa_id: int) -> AtorSuporte:
-    """A cada requisição com token de suporte (registrada em `comum.autenticacao`)."""
+def _auditar_o_link(acesso: AcessoSuporte, acao: str, depois: dict[str, Any]) -> None:
+    """`suporte.link_usado` e `suporte.link_reusado` nas duas auditorias, com o suporte do acesso
+    como ator e o IP e o aparelho da requisição. Nunca com o código, o hash nem o token."""
+    ator = _ator_do_suporte(acesso)
+    with no_publico(), usar_ator(ator):
+        registrar_evento(acao, Categoria.SUPORTE, objeto=acesso, depois=depois, regra="PLT-07")
+    with no_schema_da_empresa(acesso.empresa), usar_ator(ator):
+        registrar_evento(acao, Categoria.SUPORTE, objeto=acesso, depois=depois, regra="PLT-07")
+
+
+def trocar_codigo_do_suporte(codigo: str, empresa_id: int) -> str:
+    """`POST /api/auth/suporte/entrar/`: troca o código do link pelo token de suporte, uma vez só
+    (PLT-07, "Link de entrada de uso único"; ADR 0013, adendo de 06 dez 2026).
+
+    Um `UPDATE` condicional decide: só a primeira troca pega a linha, e o código de outra empresa
+    não pega nem queima (a empresa do host está no `WHERE`). As condições ficam na própria tabela
+    (o bloqueio da empresa por `EXISTS`, sem junção), para o Postgres conferi-las de novo na linha
+    já gravada pela troca concorrente. Não muda `status`, então não passa por `transicionar`.
+    Devolve o token; 410 `link_usado` se o código desta empresa já foi trocado; 401 `PLT-07` em
+    qualquer outro caso.
+    """
+    if not codigo:
+        raise NaoAutenticado(*SUPORTE_TERMINOU)
+    codigo_hash = _hash_do_codigo(codigo)
+    jti = uuid.uuid4().hex
+    with no_publico(), transaction.atomic():
+        agora = relogio.agora()
+        pegou = AcessoSuporte.objects.filter(
+            Exists(
+                Empresa.objects.prontas().filter(pk=OuterRef("empresa_id"), suporte_bloqueado=False)
+            ),
+            codigo_entrada_hash=codigo_hash,
+            empresa_id=empresa_id,
+            entrada_usada_em__isnull=True,
+            status=StatusAcessoSuporte.ATIVO,
+            fim__gt=agora,
+        ).update(entrada_usada_em=agora, token_jti=jti, atualizado_em=timezone.now())
+        if pegou == 1:
+            acesso = AcessoSuporte.objects.select_related("usuario", "empresa").get(
+                codigo_entrada_hash=codigo_hash
+            )
+            _auditar_o_link(
+                acesso,
+                "suporte.link_usado",
+                {"status": acesso.status, "entrada_usada_em": acesso.entrada_usada_em},
+            )
+            token = emitir_token_suporte(
+                acesso_suporte_id=acesso.pk,
+                permissao=acesso.permissao,
+                fim=acesso.fim,
+                schema=acesso.empresa.schema_name,
+                empresa_id=acesso.empresa_id,
+                jti=jti,
+            )
+            return str(token)
+        usado = (
+            AcessoSuporte.objects.select_related("usuario", "empresa")
+            .filter(
+                codigo_entrada_hash=codigo_hash,
+                empresa_id=empresa_id,
+                entrada_usada_em__isnull=False,
+            )
+            .first()
+        )
+        if usado is not None:
+            _auditar_o_link(usado, "suporte.link_reusado", {"status": usado.status})
+    if usado is not None:
+        raise Expirado(*LINK_DO_SUPORTE_USADO)
+    raise NaoAutenticado(*SUPORTE_TERMINOU)
+
+
+def conferir_acesso_suporte(acesso_suporte_id: int, empresa_id: int, jti: str) -> AtorSuporte:
+    """A cada requisição com token de suporte (registrada em `comum.autenticacao`). O token só
+    vale com o `jti` gravado na troca do código: o de antes do adendo (nulo) não entra mais."""
     with no_publico():
         acesso = (
             AcessoSuporte.objects.select_related("usuario", "empresa")
@@ -806,6 +884,8 @@ def conferir_acesso_suporte(acesso_suporte_id: int, empresa_id: int) -> AtorSupo
             or acesso.status != StatusAcessoSuporte.ATIVO
             or acesso.fim <= relogio.agora()
             or acesso.empresa.suporte_bloqueado
+            or not acesso.token_jti
+            or not hmac.compare_digest(acesso.token_jti, jti)
         ):
             raise NaoAutenticado(*SUPORTE_TERMINOU)
         return AtorSuporte(
@@ -1562,6 +1642,44 @@ def proxima_mensalidade(empresa: Empresa) -> ProximaMensalidade | None:
     )
 
 
+def _vencimento_da_proxima_gerada(empresa: Empresa) -> date | None:
+    """O vencimento da próxima mensalidade que a `gerar_fatura_do_periodo` ainda vai gerar: o dia
+    seguinte ao fim do último período faturado. É nela que o ciclo agendado passa a valer (no
+    teste, a da 2ª fatura: a 1ª já nasceu no ciclo de hoje)."""
+    ultima = _mensalidades(empresa).order_by("-periodo_fim").first()
+    return ultima.periodo_fim + timedelta(days=1) if ultima else None
+
+
+@dataclass(frozen=True)
+class CicloAgendado:
+    """A mudança de ciclo agendada pela equipe (PLT-04): o plano e o ciclo que valem a partir de
+    `vale_em`, pelo preço de tabela. `fatura_saiu`: a fatura de `vale_em` já foi gerada no ciclo
+    agendado, e a mudança não se desfaz mais."""
+
+    plano: Plano
+    ciclo: str
+    vale_em: date
+    valor_centavos: int
+    fatura_saiu: bool
+
+
+def ciclo_agendado(empresa: Empresa) -> CicloAgendado | None:
+    """PLT-04, "Desfazer o ciclo agendado": `None` sem mudança de ciclo agendada."""
+    if not empresa.ciclo_proximo or empresa.plano is None:
+        return None
+    plano = empresa.plano_proximo or empresa.plano
+    ciclo = empresa.ciclo_proximo
+    ultima = _mensalidades(empresa).order_by("-periodo_fim").first()
+    # O ciclo agendado é sempre outro que o de hoje: a última fatura nele é a da virada.
+    saiu = ultima is not None and ultima.ciclo == ciclo
+    if ultima is not None:
+        vale_em = ultima.vencimento if saiu else ultima.periodo_fim + timedelta(days=1)
+    else:
+        proxima = proxima_mensalidade(empresa)
+        vale_em = proxima.vencimento if proxima else relogio.hoje()
+    return CicloAgendado(plano, ciclo, vale_em, preco_no_ciclo(plano, ciclo), saiu)
+
+
 def _juntar(textos: list[str], conector: str) -> str:
     """ "a, b e c" (ou "a ou b")."""
     if len(textos) <= 1:
@@ -1723,6 +1841,12 @@ def _simular(
     muda_ciclo = ciclo != empresa.ciclo
     if muda_ciclo and por != POR_EQUIPE:
         raise ErroDeRegra(*MUDANCA_CICLO)
+    agendado = ciclo_agendado(empresa)
+    if agendado is not None and (plano.pk, ciclo) == (agendado.plano.pk, agendado.ciclo):
+        raise Conflito(
+            "transicao_empresa",
+            f"O ciclo {ciclo} já está agendado a partir de {dia_e_mes(agendado.vale_em)}.",
+        )
     if plano.pk == atual.pk and not muda_ciclo:
         raise ErroDeRegra(*MESMO_PLANO)
     preco_novo = preco_no_ciclo(plano, ciclo)
@@ -1754,12 +1878,16 @@ def _simular(
         )
 
     vale_em = proxima.vencimento if proxima else hoje
-    if (empresa.plano_proximo_id is not None and tipo != "upgrade") or empresa.ciclo_proximo:
+    if (empresa.plano_proximo_id is not None and tipo != "upgrade") or agendado is not None:
+        quando = agendado.vale_em if agendado is not None else vale_em
         raise Conflito(
             "transicao_empresa",
-            f"Já existe uma mudança agendada para {dia_e_mes(vale_em)}. "
+            f"Já existe uma mudança agendada para {dia_e_mes(quando)}. "
             "Desfaça antes de escolher outra.",
         )
+    if muda_ciclo:
+        # O ciclo novo vale na próxima fatura ainda não gerada: a que já saiu fica como está.
+        vale_em = _vencimento_da_proxima_gerada(empresa) or vale_em
     if tipo == "upgrade":
         fatura = _diferenca_do_upgrade(empresa, plano, ciclo, preco_novo, hoje)
         mensagem = f"O plano {plano.nome} vale agora."
@@ -1774,7 +1902,8 @@ def _simular(
         )
     if nova is not None and muda_ciclo:
         dia = empresa.dia_vencimento or vale_em.day
-        nova = replace(nova, periodo=proximo_periodo(dia, ciclo, vale_em))
+        periodo = proximo_periodo(dia, ciclo, vale_em)
+        nova = replace(nova, vencimento=vale_em, periodo=periodo, fatura=None)
     if tipo == "ciclo":
         mensagem = f"O plano {plano.nome} {ciclo} vale a partir de {dia_e_mes(vale_em)}."
     else:
@@ -2037,6 +2166,68 @@ def desfazer_mudanca_plano(empresa: Empresa) -> None:
             categoria_publica=Categoria.FINANCEIRO,
             regra="PLT-04",
         )
+
+
+MOTIVO_DA_EQUIPE = "Informe o motivo para mudar o plano ou o ciclo."
+
+
+def desfazer_ciclo(empresa: Empresa, motivo: str) -> str:
+    """PLT-04, "Desfazer o ciclo agendado": a equipe desfaz a mudança de ciclo agendada até a
+    fatura do período seguinte sair no ciclo agendado (`gerar_fatura_do_periodo`, 5 dias antes
+    do vencimento). Nenhuma fatura muda: antes de ela sair, não há o que refazer. Devolve o texto
+    do formulário. Sem ciclo agendado: "Este já é o seu plano."."""
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ErroDeValidacao({"motivo": [MOTIVO_DA_EQUIPE]})
+    with no_publico(), transaction.atomic():
+        # A `Empresa` travada: a geração da fatura também a trava, e uma espera a outra.
+        empresa = _empresa_travada(empresa)
+        _conferir_estado(empresa)
+        agendado, atual = ciclo_agendado(empresa), empresa.plano
+        if agendado is None or atual is None:
+            raise ErroDeRegra(*MESMO_PLANO)
+        if agendado.fatura_saiu:
+            raise Conflito(
+                "transicao_empresa",
+                f"A fatura de {dia_e_mes(agendado.vale_em)} já saiu no ciclo {agendado.ciclo}. "
+                "A mudança não se desfaz mais.",
+            )
+        empresa.plano_proximo = None
+        empresa.ciclo_proximo = ""
+        empresa.save(update_fields=["plano_proximo", "ciclo_proximo", "atualizado_em"])
+        _registrar_nos_dois(
+            empresa,
+            "empresa.desfazer_ciclo",
+            antes={
+                "plano": agendado.plano.nome,
+                "ciclo": agendado.ciclo,
+                "vale_em": agendado.vale_em.isoformat(),
+                "preco_centavos": agendado.valor_centavos,
+            },
+            depois={
+                "plano": atual.nome,
+                "ciclo": empresa.ciclo,
+                "preco_contratado_centavos": int(empresa.preco_contratado_centavos),
+            },
+            categoria_publica=Categoria.FINANCEIRO,
+            motivo=motivo,
+            regra="PLT-04",
+        )
+    return f"A mudança para o {agendado.ciclo} foi desfeita. A empresa continua no {empresa.ciclo}."
+
+
+def mudar_plano_pela_equipe(empresa: Empresa, plano: Plano, ciclo: str, motivo: str) -> str:
+    """O "Mudar plano ou ciclo" do Admin (PLT-04): com um ciclo agendado, pedir o plano e o ciclo
+    de hoje desfaz o agendado (`desfazer_ciclo`); o resto vai ao `mudar_plano` com
+    `POR_EQUIPE`. Devolve o texto do formulário."""
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ErroDeValidacao({"motivo": [MOTIVO_DA_EQUIPE]})
+    with no_publico():
+        atual = Empresa.objects.prontas().get(pk=empresa.pk)
+    if atual.ciclo_proximo and (plano.pk, ciclo) == (atual.plano_id, atual.ciclo):
+        return desfazer_ciclo(atual, motivo)
+    return mudar_plano(atual, plano, ciclo, POR_EQUIPE, motivo).mensagem
 
 
 def _validar_endereco(endereco: Any, erros: dict[str, list[str]]) -> dict[str, str]:
@@ -2487,15 +2678,23 @@ def estado_do_dia(empresa: Empresa, hoje: date) -> str | None:
 
 
 def virar_estado_da_empresa(empresa_id: int, hoje: date) -> str | None:
-    """Aplica `estado_do_dia` com a `Empresa` travada. Devolve o estado novo, se mudou."""
+    """Aplica `estado_do_dia` com a `Empresa` travada até não haver o que mudar e devolve o
+    estado final, se mudou. Uma rodada leva a empresa até onde as datas já mandam: a virada que
+    não rodou (beat parado, relógio que salta) não deixa a `ativa` com a atrasada de mais de 15
+    dias só `inadimplente` até o dia seguinte (PLT-02: D+15 → `suspensa`). Cada passo grava o
+    seu evento; rodar de novo no mesmo dia não muda nada."""
+    final: str | None = None
     with schema_context(get_public_schema_name()), transaction.atomic():
         empresa = Empresa.objects.prontas().select_for_update(of=("self",)).get(pk=empresa_id)
-        novo = estado_do_dia(empresa, hoje)
-        if novo is None:
-            return None
-        with usar_ator(ATOR_SISTEMA):
-            transicionar_empresa(empresa, novo, regra="PLT-02")
-    return novo
+        # em_teste → ativa → inadimplente → suspensa: no máximo 3 passos.
+        for _ in range(3):
+            novo = estado_do_dia(empresa, hoje)
+            if novo is None:
+                break
+            with usar_ator(ATOR_SISTEMA):
+                transicionar_empresa(empresa, novo, regra="PLT-02")
+            final = novo
+    return final
 
 
 def voltar_a_ativa_ao_pagar(empresa: Empresa, hoje: date) -> bool:
@@ -4118,3 +4317,29 @@ def apagar_empresas(hoje: date | None = None) -> int:
             continue
         apagadas += 1
     return apagadas
+
+
+# --- Foto do início do mês da PLT-10 (ADR 0046, item 4) ---
+
+
+def fotografar_mes() -> tuple[Any, bool]:
+    """A foto do mês corrente, se ainda não existe; nunca reescreve. Pagantes e receita pela
+    mesma função da Visão geral (`selectors.indicadores`). Devolve a foto e se foi tirada agora."""
+    from .models import FotoMensalPlataforma
+    from .selectors import indicadores
+
+    mes = relogio.hoje().replace(day=1)
+    with schema_context(get_public_schema_name()), transaction.atomic():
+        existente = FotoMensalPlataforma.objects.filter(mes=mes).first()
+        if existente is not None:
+            return existente, False
+        numeros = indicadores()
+        foto, criada = FotoMensalPlataforma.objects.get_or_create(
+            mes=mes,
+            defaults={
+                "empresas_pagantes": numeros.empresas_pagantes,
+                "receita_recorrente_centavos": numeros.receita_recorrente_centavos,
+                "tirada_em": relogio.agora(),
+            },
+        )
+    return foto, criada

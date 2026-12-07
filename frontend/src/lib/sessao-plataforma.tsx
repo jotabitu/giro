@@ -47,10 +47,11 @@ export function SessaoDoPainelProvider({ children }: { children: ReactNode }) {
   }, [cliente, router]);
 
   const sair = useCallback(async () => {
-    await plataforma.sair();
+    // Sem rede o POST falha, mas a pessoa pediu para sair: a tela sai do mesmo jeito.
+    await plataforma.sair().catch(() => undefined);
     await cliente.cancelQueries();
     cliente.clear();
-    router.replace("/plataforma/entrar");
+    router.replace("/entrar");
   }, [cliente, router]);
 
   // Sessão que acaba no meio do uso (renovação recusada, 401 `sessao_encerrada`): volta ao login.
@@ -94,7 +95,7 @@ export function useSessaoDoPainel(): Sessao {
 }
 
 /** Números do menu, de 60 em 60 segundos enquanto a pessoa usa a tela. Parado, não chama a API e não segura a sessão. */
-export function useContadoresDoPainel(): Record<string, number> {
+export function useContadoresDoPainel(): Partial<Record<string, number>> {
   const emUso = useEmUso();
   const { data } = useQuery({
     queryKey: CHAVE_DOS_CONTADORES,

@@ -42,7 +42,7 @@ O token de suporte não consulta a auditoria da empresa (403 `PLT-07`): o suport
 
 | Tom | Quando | Seed (CA-018-09) |
 | --- | --- | --- |
-| `alerta` | evento ligado a um acesso de suporte (`suporte` preenchido ou `ator.tipo` `suporte`): entrada, saída e cada escrita feita no acesso (`AUD-03`, o destaque do suporte) | "Diego Santos entrou como suporte", "Diego Santos saiu do modo suporte" |
+| `alerta` | evento ligado a um acesso de suporte (`suporte` preenchido ou `ator.tipo` `suporte`): entrada, saída e cada escrita feita no acesso (`AUD-03`, o destaque do suporte). No `public`, também o `suporte.entrar`, gravado com o atendente como usuário, e o `suporte.link_usado` e o `suporte.link_reusado` (T-525, leva 1) | "Diego Santos entrou como suporte", "Diego Santos saiu do modo suporte" |
 | `perigo` | as ações da lista `ACOES_PERIGO` em `auditoria/textos.py`; no MVP, só `usuario.bloqueado` (login bloqueado por senhas erradas, na empresa e na plataforma, `USR-06` e `PLT-08`) | "Login bloqueado" |
 | `info` | qualquer outro evento de `configuracoes` ou `seguranca` | "Convidou João Silva", "Mudou a tabela de preço" |
 | `null` | o resto (`financeiro`, `operacao`) | "Fez sangria de R$ 500,00", "Criou a locação LOC-2856" |

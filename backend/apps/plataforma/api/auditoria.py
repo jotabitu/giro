@@ -28,7 +28,9 @@ from ..permissoes import SoDono
 
 class EmpresaDoEventoSerializer(serializers.Serializer[Any]):
     id = serializers.IntegerField()
-    nome_exibicao = serializers.CharField()
+    nome_exibicao = serializers.CharField(allow_null=True)
+    cnpj = serializers.CharField(allow_null=True)
+    apagada = serializers.BooleanField()
 
 
 class EventoDaPlataformaSerializer(EventoSerializer):
@@ -39,7 +41,9 @@ class IndicadoresDaAuditoriaSerializer(serializers.Serializer[Any]):
     acessos_suporte_30d = serializers.IntegerField()
     acessos_suporte_com_edicao_30d = serializers.IntegerField()
     logins_bloqueados_hoje = serializers.IntegerField()
+    ultimo_login_bloqueado_em = serializers.DateTimeField(allow_null=True)
     mudancas_de_preco_7d = serializers.IntegerField()
+    ultima_mudanca_de_preco_em = serializers.DateTimeField(allow_null=True)
 
 
 class ListaDeEventosDaPlataformaSerializer(serializers.Serializer[Any]):

@@ -126,11 +126,15 @@ def registrar_evento(
     regra: str = "",
     filial_id: int | None = None,
     codigo: str = "",
+    contexto: dict[str, str] | None = None,
 ) -> Any:
     """Grava um evento. Para ações sem objeto (login, exportação), omita `objeto`.
 
     `codigo` é o código legível do objeto quando o model não tem `codigo` (a placa do veículo,
     T-460); sem ele, vale o `codigo` do objeto.
+
+    `contexto`: valores fixos do sistema, sem dado pessoal (o `canal` do login, ADR 0046), que
+    entram no `depois` mesmo sem objeto e sem passar pela classificação.
 
     Com `objeto`, `antes` e `depois` passam pela classificação do model (ADR 0014, item 3):
     passe os valores reais, nunca já mascarados. A filial do evento é `filial_id`, quando vier
@@ -161,7 +165,7 @@ def registrar_evento(
         objeto_codigo=codigo or getattr(objeto, "codigo", "") or "",
         filial_id=filial_id if filial_id is not None else getattr(objeto, "filial_id", None),
         antes=antes or {},
-        depois=depois or {},
+        depois={**(depois or {}), **(contexto or {})},
         motivo=motivo,
         ip=ator.ip,
         aparelho=ator.aparelho,
