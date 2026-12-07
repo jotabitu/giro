@@ -32,6 +32,11 @@ describe("componentes", () => {
     expect(html).toContain('type="button"');
   });
 
+  it("Button critico usa a classe wl-btn--critical", () => {
+    const html = renderToStaticMarkup(<Button variante="critico">Suspender empresa</Button>);
+    expect(html).toContain("wl-btn wl-btn--critical");
+  });
+
   it("IconButton leva aria-label", () => {
     expect(renderToStaticMarkup(<IconButton aria-label="Filtros" icone={<i />} notificacao />)).toContain('aria-label="Filtros"');
   });
