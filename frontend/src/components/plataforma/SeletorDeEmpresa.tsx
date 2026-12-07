@@ -152,7 +152,7 @@ export function SeletorDeEmpresa({
       {aberto && (
         <div
           id={painel}
-          className="wl-panel absolute right-0 z-20 mt-2 w-80 shadow-lg"
+          className="absolute right-0 z-20 mt-2 w-80 rounded-lg border border-line bg-surface p-3 shadow-lg"
         >
           <Busca
             empresaId={empresaId}
