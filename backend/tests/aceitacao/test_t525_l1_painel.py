@@ -273,6 +273,7 @@ def test_plt_07_suporte_pede_2fa_recente(equipe, criar_empresa, relogio, relogio
     novo = _api(access).post(RECONFIRMAR, {"codigo": codigo_atual(dispositivo)}, format="json")
     aberto = _api(novo.json()["access"]).post(rota, {**corpo, "chamado_id": 7}, format="json")
     assert aberto.status_code == 201, aberto.content
+    assert aberto["Cache-Control"] == "no-store"  # o link de uso único (achado do QA, T-525)
 
 
 def test_plt_07_acesso_sem_chamado_id():

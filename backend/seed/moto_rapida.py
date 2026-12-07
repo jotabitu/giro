@@ -8,7 +8,7 @@ verdade). O financeiro de 07 out (caixa, despesas, caução) vem de `seed/financ
 
 import json
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from django.db import transaction
@@ -41,6 +41,7 @@ from apps.plataforma.services import (
     marcar_faturas_atrasadas,
     pagar_fatura,
     processar_webhook_fatura,
+    recalcular_uso,
     registrar_passo_implantacao,
     registrar_webhook_principal,
     virar_estado_da_empresa,
@@ -52,7 +53,7 @@ from integracoes.pagamentos.falso import PagamentosFalso, simular_pagamento
 
 from . import carteira, estoque, fotos, frota, precos, vitrine
 from . import financeiro as financeiro_do_seed
-from .relogio import RelogioDoSeed
+from .relogio import FUSO, RelogioDoSeed
 
 SUBDOMINIO = "motorapida"
 CNPJ = "12.345.678/0001-95"
@@ -209,6 +210,7 @@ def _outras_empresas(relogio: RelogioDoSeed, criado: list[str]) -> None:
     for numero, (subdominio, (nome, inicio, pagas)) in enumerate(OUTRAS_EMPRESAS.items(), 1):
         with schema_context(get_public_schema_name()):
             if Empresa.objects.filter(subdominio=subdominio).exists():
+                _cliente_desde(subdominio, f"{inicio} 09:00")
                 continue
         with transaction.atomic():
             relogio.em(f"{inicio} 09:00")
@@ -230,7 +232,18 @@ def _outras_empresas(relogio: RelogioDoSeed, criado: list[str]) -> None:
                     {**CENTRO, "nome": "Filial Matriz", "cnpj": None}, administrador
                 )
             _andar_os_dias(empresa, relogio, date.fromisoformat(inicio), pagas)
+        _cliente_desde(subdominio, f"{inicio} 09:00")
         criado.append(f"empresa {subdominio}")
+
+
+def _cliente_desde(subdominio: str, quando: str) -> None:
+    """`criado_em` é `auto_now_add` (hora real): a empresa do seed passa a ter nascido no dia do
+    relógio do seed, o "Cliente desde" do painel (T-525). Idempotente: acerta também a base que
+    o seed antigo criou com a data real."""
+    with schema_context(get_public_schema_name()):
+        Empresa.objects.filter(subdominio=subdominio).update(
+            criado_em=datetime.fromisoformat(quando).replace(tzinfo=FUSO)
+        )
 
 
 @dataclass
@@ -299,6 +312,7 @@ def semear() -> Resultado:
     existente: list[str] = []
     with RelogioDoSeed(INICIO) as relogio:
         empresa = _empresa(relogio, criado, existente)
+        _cliente_desde(SUBDOMINIO, INICIO)
         with tenant_context(empresa):
             with transaction.atomic():
                 mariana = Usuario.objects.get(email=PESSOAS["Mariana Costa"][0])
@@ -311,6 +325,8 @@ def semear() -> Resultado:
                     criado.append("filial")
                 pessoas = _pessoas(mariana, centro, criado)
             carregar_negocio(empresa, centro, pessoas, relogio, criado, existente)
+        # O resumo do painel com as locações do seed (`locacoes_total`, IMP-05, T-525).
+        recalcular_uso(empresa)
     with RelogioDoSeed(INICIO) as relogio:
         _dono_da_plataforma(criado)
         _equipe_da_plataforma(criado)

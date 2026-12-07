@@ -854,7 +854,8 @@ def detalhe_empresa(empresa: Empresa, usuario: Any = None) -> dict[str, Any]:
             "email": empresa.responsavel_email,
             "telefone": empresa.responsavel_telefone,
         },
-        "cliente_desde": empresa.criado_em.date() if empresa.criado_em else None,
+        # O dia em America/Sao_Paulo: a empresa criada às 22:00 não vira "cliente" no dia seguinte.
+        "cliente_desde": timezone.localdate(empresa.criado_em) if empresa.criado_em else None,
         "apagada": apagada,
         "ja_foi_cliente": _ja_foi_cliente(empresa),
         "plano": {"id": empresa.plano.pk, "nome": empresa.plano.nome} if empresa.plano else None,
@@ -862,10 +863,14 @@ def detalhe_empresa(empresa: Empresa, usuario: Any = None) -> dict[str, Any]:
         "preco_contratado_centavos": empresa.preco_contratado_centavos,
         "status": empresa.status,
         "situacao": situacao(empresa),
+        # PLT-01: os dias de teste só correm na empresa `em_teste`; nas outras, `dias_restantes`
+        # vem `null` e a tela não mostra o bloco (achado do QA, T-525). Início e fim ficam.
         "teste": {
             "inicio": empresa.teste_inicio,
             "fim": empresa.teste_fim,
-            "dias_restantes": dias_restantes(empresa),
+            "dias_restantes": dias_restantes(empresa)
+            if empresa.status == Empresa.Status.EM_TESTE
+            else None,
         },
         "uso": None
         if apagada
