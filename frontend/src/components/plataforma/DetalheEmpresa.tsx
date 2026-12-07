@@ -163,7 +163,7 @@ export function DetalheEmpresa({ id }: { id: number }) {
             <div>
               {e.responsavel && <Linha rotulo="Responsável">{e.responsavel.nome}</Linha>}
               {e.responsavel && <Linha rotulo="E-mail">{e.responsavel.email}</Linha>}
-              {e.responsavel && <Linha rotulo="Telefone">{celular(e.responsavel.telefone)}</Linha>}
+              {e.responsavel && <Linha rotulo="Telefone">{e.responsavel.telefone ? celular(e.responsavel.telefone) : "—"}</Linha>}
               {e.cnpj && (
                 <Linha rotulo="CNPJ">
                   <span className="wl-mono">{mascaraCnpj(e.cnpj)}</span>

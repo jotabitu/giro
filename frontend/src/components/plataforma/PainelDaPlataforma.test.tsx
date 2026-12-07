@@ -71,6 +71,16 @@ describe("Visão geral (PLT-10, IMP-05)", () => {
     sem(h, /[Cc]hamados de suporte/, /Oferecer upgrade/, /Ligar/, /Exportar/);
   });
 
+  it("o rodapé de Precisam de você avisa que entrar na conta do cliente fica na auditoria dele (PLT-07)", () => {
+    expect(com()).toContain("Entrar na conta de um cliente para dar suporte exige o motivo e fica registrado na auditoria dele.");
+  });
+
+  it("a coluna Abrir da lista fica fixa à direita na rolagem horizontal", () => {
+    const h = com();
+    expect(h).toContain("[&amp;_td:last-child]:sticky");
+    expect(h).not.toContain("min-w-[720px]");
+  });
+
   it("sem cobranca_e_faturas a API manda os números financeiros nulos e a tela não mostra o cartão (PLT-09)", () => {
     const h = com({ ...visaoGeralFalsa, receita_recorrente: null, inadimplentes: null, cancelamentos: null, precisam_de_voce: visaoGeralFalsa.precisam_de_voce.filter((c) => c.codigo !== "fatura_atrasada") });
     sem(h, /Receita recorrente/, /Inadimplentes/, /Cancelamentos/, /R\$ 290/, /Assinaturas atrasadas/);
@@ -96,6 +106,7 @@ describe("Empresas (Plat-Empresas)", () => {
     expect(h).toContain("5 assinantes · 2 pagantes · 3 em teste");
     expect(h).toContain("pagando em dia");
     expect(h).toContain("cancelamento marcado");
+    expect(h).toContain("Estado: todos");
     for (const aba of ["Todas 5", "Em teste 3", "Com problema 4", "Saindo 0"]) expect(h).toContain(aba);
     expect(h).toContain("Mostrando 5 de 5");
     expect(h).toContain("Parada no passo 2");
@@ -123,6 +134,11 @@ describe("Empresas (Plat-Empresas)", () => {
 
 describe("Detalhe da empresa (Plat-Empresa-Detalhe)", () => {
   const com = (d = detalheFalso) => renderizar(<DetalheEmpresa id={12} />, (c) => c.setQueryData(["plataforma", "empresa", 12], d));
+
+  it("telefone vazio do responsável mostra o travessão", () => {
+    const h = com({ ...detalheFalso, responsavel: { ...detalheFalso.responsavel!, telefone: "" } });
+    expect(h).toMatch(/Telefone<\/[^>]+>\s*<[^>]+>—</);
+  });
 
   it("mostra teste, implantação, dados, uso e a fatura como a API mandou", () => {
     const h = com();
