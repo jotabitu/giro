@@ -96,7 +96,7 @@ export function CobrarFatura({ id }: { id: number }) {
           </section>
           <section aria-label="Mensagem" className="flex flex-col gap-2">
             <h2 className="m-0 text-caption font-semibold uppercase tracking-wide text-ink-muted">Mensagem</h2>
-            <p className="m-0 rounded-lg bg-surface-sunken p-4 text-body">{c.mensagem}</p>
+            <p className="m-0 rounded-lg bg-surface-sunken p-4 text-body [overflow-wrap:anywhere]">{c.mensagem}</p>
             <p className="m-0 text-caption text-ink-muted">O texto é fixo. A cobrança não muda o vencimento nem a régua.</p>
           </section>
           {c.ja_enviado.length > 0 && (
