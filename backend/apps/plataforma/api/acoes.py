@@ -24,9 +24,11 @@ from comum.limites import ChecarEmpresaPorUsuario
 from .. import compra, selectors, services
 from ..models import Empresa, Origem
 from ..permissoes import exige_permissao
+from .assinatura import SimulacaoSerializer, _simulacao
 from .compra import (
     AndamentoDoPedidoSerializer,
     CnpjEntradaSerializer,
+    EmpresaDoPedidoSerializer,
     SituacaoDoCnpjSerializer,
     SubdominioEntradaSerializer,
     SubdominioSerializer,
@@ -214,6 +216,17 @@ class PedidoCriadoNoPainelSerializer(serializers.Serializer[Any]):
     pedido = PedidoDoPainelSerializer()
 
 
+class EmpresaDoPedidoDoPainelSerializer(EmpresaDoPedidoSerializer):
+    id = serializers.IntegerField()
+
+
+class AndamentoDoPainelSerializer(AndamentoDoPedidoSerializer):
+    """S1: no painel, o `pronto` traz o `id` da empresa e nunca `acessar`."""
+
+    empresa = EmpresaDoPedidoDoPainelSerializer(required=False)
+    acessar = None  # type: ignore[assignment]
+
+
 # --- Estender o teste (PLT-18) ---
 
 
@@ -327,12 +340,10 @@ class SimularMudarPlanoView(APIView):
 
     @extend_schema(
         request=MudancaEntradaSerializer,
-        responses=None,
+        responses=SimulacaoSerializer,
         summary="Simular a mudança pela equipe, sem gravar (PLT-04, ADR 0005)",
     )
     def post(self, request: Request, pk: int) -> Response:
-        from .assinatura import SimulacaoSerializer, _simulacao
-
         empresa = _empresa(pk)
         dados = MudancaEntradaSerializer(data=request.data)
         dados.is_valid(raise_exception=True)
@@ -359,7 +370,7 @@ class PedidoDoPainelView(APIView):
     permission_classes = CRIAR
 
     @extend_schema(
-        responses=AndamentoDoPedidoSerializer,
+        responses=AndamentoDoPainelSerializer,
         summary="Andamento da criação pelo painel, sem convite a mais (S1)",
     )
     def get(self, request: Request, chave: str) -> Response:

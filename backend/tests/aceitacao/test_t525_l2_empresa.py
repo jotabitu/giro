@@ -430,6 +430,16 @@ def test_plt_11_painel_sem_plano_fora_da_venda(moto, equipe, relogio, planos):
     assert recusa.json()["campos"]["plano_id"] == ["O plano Completo ainda não está à venda."]
 
 
+def test_plt_11_planos_trazem_a_venda(equipe, planos, relogio):
+    """PLT-11 (leva 2): `GET planos/` diz o que a compra vende; a tela Criar empresa filtra
+    por ele. Catálogo da fase 1: Essencial e Profissional; o Completo não."""
+    relogio.em("2026-10-07 09:00")
+    resposta = _api(equipe, "Você").get("/api/plataforma/planos/")
+    assert resposta.status_code == 200
+    a_venda = {p["nome"]: p["a_venda"] for p in resposta.json()["resultados"]}
+    assert a_venda == {"Essencial": True, "Profissional": True, "Completo": False}
+
+
 def test_plt_09_quem_nao_muda_plano(moto, equipe, relogio):
     for nome in ("Paula Andrade", "Diego Santos"):
         recusa = _api(equipe, nome).get(_rota(moto, "mudar-plano"))
@@ -580,7 +590,7 @@ def test_plt_01_tarefa_recusa_pedido_do_painel_sem_dono_ativo(equipe, planos, re
     assert _eventos("compra.solicitante_recusado")[-1].depois["motivo"] == "sem_funcao"
 
 
-def test_plt_01_andamento_do_painel_nao_gera_convite(moto, equipe, planos, relogio):
+def test_plt_01_andamento_do_painel_nao_gera_convite(monkeypatch, moto, equipe, planos, relogio):
     """S1: o pedido `pronto` lido duas vezes pelo painel não cria convite a mais nem grava
     `acesso_entregue_em`; vem o `id` da empresa e não vem `acessar`. Pedido da compra: 404."""
     dono, _ = equipe["Você"]
@@ -594,7 +604,7 @@ def test_plt_01_andamento_do_painel_nao_gera_convite(moto, equipe, planos, relog
         chamadas.append(email)
         return "x"
 
-    compra._LINK_DO_CONVITE[:] = [convite]
+    monkeypatch.setattr(compra, "_LINK_DO_CONVITE", [convite])
     api = _api(equipe, "Você")
     rota = f"{EMPRESAS}pedidos/{pedido.chave}/"
     for _ in range(2):
@@ -605,6 +615,38 @@ def test_plt_01_andamento_do_painel_nao_gera_convite(moto, equipe, planos, relog
     assert pedido.acesso_entregue_em is None and chamadas == []
     PedidoCompra.objects.filter(pk=pedido.pk).update(origem=Origem.COMPRA)
     assert api.get(rota).status_code == 404
+
+
+@pytest.mark.parametrize("origem", [Origem.PAINEL, Origem.ADMIN])
+def test_plt_01_rotas_publicas_da_compra_so_leem_pedido_da_compra(
+    moto, equipe, planos, relogio, origem, monkeypatch
+):
+    """Segurança (#818, ALTO): sem login, a chave de um pedido do painel ou do Admin não abre o
+    andamento, o confirmar nem o reenviar da compra pública: o mesmo 404, sem convite e sem
+    `acesso_entregue_em`. O pedido da compra continua lido normalmente."""
+    dono, _ = equipe["Você"]
+    pedido = _pedido_do_painel(planos, relogio, dono)
+    PedidoCompra._base_manager.filter(pk=pedido.pk).update(
+        status="pronto", empresa=moto.empresa, pronto_em=relogio.agora, origem=origem
+    )
+    chamadas: list[str] = []
+
+    def convite(email: str) -> str:
+        chamadas.append(email)
+        return "x"
+
+    monkeypatch.setattr(compra, "_LINK_DO_CONVITE", [convite])
+    publico = cliente(HOST_PLATAFORMA)
+    base = f"/api/publico/compra/pedidos/{pedido.chave}/"
+    assert publico.get(base).status_code == 404
+    confirmar = publico.post(f"{base}confirmar/", {"codigo": "123456"}, format="json")
+    assert confirmar.status_code == 404
+    assert publico.post(f"{base}reenviar-codigo/").status_code == 404
+    pedido.refresh_from_db()
+    assert pedido.acesso_entregue_em is None and chamadas == []
+
+    PedidoCompra._base_manager.filter(pk=pedido.pk).update(origem=Origem.COMPRA)
+    assert publico.get(base).json()["status"] == "pronto"
 
 
 def test_plt_01_checar_empresa_limite_por_usuario(equipe, relogio, relogio_jwt, settings):

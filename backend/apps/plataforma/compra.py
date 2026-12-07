@@ -591,14 +591,16 @@ def criar_pedido_compra(corpo: Any, ip: str | None) -> dict[str, Any]:
 # --- Confirmar e reenviar o código ---
 
 
-def _pedido_travado(chave: Any) -> PedidoCompra:
-    """O pedido vivo pela chave, com a linha travada. Expirado ou desconhecido: o mesmo 404."""
+def _pedido_travado(chave: Any, origem: str = Origem.COMPRA) -> PedidoCompra:
+    """O pedido vivo pela chave, com a linha travada. Expirado, desconhecido ou de outra origem:
+    o mesmo 404. As rotas públicas só leem o pedido da compra: a chave de um pedido do painel
+    ou do Admin não dá o convite do administrador a quem não entrou (Segurança, #818)."""
     try:
         chave_uuid = UUID(str(chave))
     except ValueError as erro:
         raise PedidoNaoEncontrado from erro
     pedido: PedidoCompra | None = (
-        PedidoCompra.objects.select_for_update().filter(chave=chave_uuid).first()
+        PedidoCompra.objects.select_for_update().filter(chave=chave_uuid, origem=origem).first()
     )
     if pedido is None or pedido.status == StatusPedidoCompra.EXPIRADO:
         raise PedidoNaoEncontrado
@@ -764,20 +766,19 @@ def _link_de_acesso(pedido: PedidoCompra) -> str | None:
 
 
 def andamento_do_pedido(
-    chave: Any, *, com_acesso: bool = True, origem: str | None = None
+    chave: Any, *, com_acesso: bool = True, origem: str = Origem.COMPRA
 ) -> dict[str, Any]:
     """`GET pedidos/{chave}/`. Antes de `confirmado`, só o status. Depois do `pronto`, responde
     por 24 h.
 
     O painel (`origem=painel`, `com_acesso=False`; S1 da Segurança, T-525 leva 2) lê sem gerar
     convite e sem gravar `acesso_entregue_em`: o único convite é o do e-mail (USR-01). Sem
-    `acessar`, e com o `id` da empresa no `pronto`. Pedido de outra origem: o mesmo 404."""
+    `acessar`, e com o `id` da empresa no `pronto`. Pedido de outra origem: o mesmo 404; sem
+    `origem`, só o da compra pública."""
     from .services import endereco_de_acesso
 
     with schema_context(get_public_schema_name()), transaction.atomic():
-        pedido = _pedido_travado(chave)
-        if origem is not None and pedido.origem != origem:
-            raise PedidoNaoEncontrado
+        pedido = _pedido_travado(chave, origem)
         agora = relogio.agora()
         if (
             pedido.status == StatusPedidoCompra.PRONTO

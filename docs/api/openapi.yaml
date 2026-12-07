@@ -5526,7 +5526,11 @@ paths:
       - jwtAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Simulacao'
+          description: ''
   /api/plataforma/empresas/{id}/reativar/:
     post:
       operationId: plataforma_empresas_reativar_create
@@ -5685,7 +5689,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AndamentoDoPedido'
+                $ref: '#/components/schemas/AndamentoDoPainel'
           description: ''
   /api/plataforma/planos/:
     get:
@@ -9756,6 +9760,24 @@ components:
       - passos
       - proximo
       - total
+    AndamentoDoPainel:
+      type: object
+      description: 'S1: no painel, o `pronto` traz o `id` da empresa e nunca `acessar`.'
+      properties:
+        status:
+          $ref: '#/components/schemas/AndamentoDoPedidoStatusEnum'
+        mensagem:
+          type: string
+        administrador:
+          $ref: '#/components/schemas/AdministradorDoPedido'
+        empresa:
+          $ref: '#/components/schemas/EmpresaDoPedidoDoPainel'
+        passos:
+          type: array
+          items:
+            $ref: '#/components/schemas/PassoDaCriacao'
+      required:
+      - status
     AndamentoDoPedido:
       type: object
       properties:
@@ -14071,6 +14093,19 @@ components:
           type: string
       required:
       - endereco
+      - nome_exibicao
+    EmpresaDoPedidoDoPainel:
+      type: object
+      properties:
+        nome_exibicao:
+          type: string
+        endereco:
+          type: string
+        id:
+          type: integer
+      required:
+      - endereco
+      - id
       - nome_exibicao
     EmpresaDoRecibo:
       type: object
@@ -21586,7 +21621,12 @@ components:
         empresas_no_plano:
           type: integer
           readOnly: true
+        a_venda:
+          type: boolean
+          description: 'PLT-11: o que a compra vende (o mesmo filtro de `compra.catalogo_a_venda`).'
+          readOnly: true
       required:
+      - a_venda
       - empresas_no_plano
       - id
       - nome
@@ -23657,7 +23697,7 @@ components:
       type: object
       properties:
         tipo:
-          $ref: '#/components/schemas/MudancaDePlanoEnum'
+          $ref: '#/components/schemas/SimulacaoTipoEnum'
         vale_em:
           type: string
           format: date
@@ -23902,6 +23942,18 @@ components:
       - periodos
       - total_centavos
       - valor_periodo_centavos
+    SimulacaoTipoEnum:
+      enum:
+      - upgrade
+      - downgrade
+      - ciclo
+      - desfazer_ciclo
+      type: string
+      description: |-
+        * `upgrade` - upgrade
+        * `downgrade` - downgrade
+        * `ciclo` - ciclo
+        * `desfazer_ciclo` - desfazer_ciclo
     SimularCancelamento:
       type: object
       properties:
