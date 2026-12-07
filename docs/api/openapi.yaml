@@ -21797,6 +21797,8 @@ components:
           type: boolean
         preco_centavos:
           $ref: '#/components/schemas/PrecoNosCiclos'
+        meses_cobrados_no_anual:
+          type: integer
         limites:
           $ref: '#/components/schemas/Limites'
         cabe:
@@ -21809,6 +21811,7 @@ components:
       - cabe
       - id
       - limites
+      - meses_cobrados_no_anual
       - nao_cabe
       - nome
       - preco_centavos

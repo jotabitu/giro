@@ -156,6 +156,7 @@ class PlanoDaMudancaSerializer(serializers.Serializer[Any]):
     nome = serializers.CharField()
     atual = serializers.BooleanField()
     preco_centavos = PrecoNosCiclosSerializer()
+    meses_cobrados_no_anual = serializers.IntegerField()
     limites = LimitesSerializer()
     cabe = serializers.BooleanField()
     nao_cabe = serializers.CharField(allow_null=True)
