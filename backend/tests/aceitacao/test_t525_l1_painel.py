@@ -305,7 +305,8 @@ def _menu(token: str) -> list[str]:
 def test_plt_09_menu_da_plataforma(equipe, relogio, relogio_jwt):
     relogio.em("2026-10-07 09:00")
     dono = entrar(*equipe["Você"])
-    # As telas da leva 1; as da leva 2 (`cobranca`, `cancelamentos`) estão em test_plt_09_menu_da_leva_2.
+    # As telas da leva 1; as da leva 2 (`cobranca`, `cancelamentos`) estão em
+    # test_plt_09_menu_da_leva_2.
     with override_settings(GIRO_TELAS_PLATAFORMA=["visao_geral", "empresas", "auditoria"]):
         assert _menu(dono) == ["visao_geral", "empresas", "auditoria"]
         assert _menu(entrar(*equipe["Diego Santos"])) == ["visao_geral", "empresas"]
