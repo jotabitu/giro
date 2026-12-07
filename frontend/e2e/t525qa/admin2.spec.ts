@@ -1,0 +1,20 @@
+import { test } from "@playwright/test";
+const OUT = "C:/Users/Jota/Documents/giro-qa/tarefas/handoffs/anexos/T-525/qa";
+test("admin msgs", async ({ browser }) => {
+  const ctx = await browser.newContext({ storageState: ".t525qa-estado/estado-admin.json", viewport: { width: 1440, height: 900 }, locale: "pt-BR", baseURL: "http://localhost:8000" });
+  const page = await ctx.newPage();
+  const ir = async () => { await page.goto("/admin/plataforma/empresa/"); await page.locator("tr", { hasText: "Pedalada" }).locator("input[type=checkbox]").check(); await page.locator("select[name=action]").selectOption({ label: "Mudar plano ou ciclo" }); await page.getByRole("button", { name: /^(Ir|Go)$/ }).click(); await page.waitForLoadState("networkidle"); };
+  const msg = async () => (await page.locator("#content, .messagelist, .errorlist").allInnerTexts()).join(" | ").replace(/\n+/g, " ").slice(0, 500);
+  await ir();
+  await page.locator("select[name=ciclo]").selectOption("anual"); await page.fill("[name=motivo]", "QA T-525 agendar");
+  await page.locator("form[method=post] [type=submit]").last().click(); await page.waitForLoadState("networkidle");
+  console.log("AGENDAR:", await page.locator(".messagelist").innerText());
+  await ir(); await page.locator("select[name=ciclo]").selectOption("mensal"); await page.fill("[name=motivo]", "QA T-525 desfazer");
+  await page.locator("form[method=post] [type=submit]").last().click(); await page.waitForLoadState("networkidle");
+  console.log("DESFAZER:", await page.locator(".messagelist").innerText());
+  await ir(); await page.locator("select[name=ciclo]").selectOption("mensal"); await page.fill("[name=motivo]", "QA T-525 de novo");
+  await page.locator("form[method=post] [type=submit]").last().click(); await page.waitForLoadState("networkidle");
+  console.log("SEM AGENDADO:", await page.locator(".errorlist, .messagelist").allInnerTexts());
+  await page.screenshot({ path: `${OUT}/admin-desfazer-sem-agendado.png`, fullPage: true });
+  await ctx.close();
+});
