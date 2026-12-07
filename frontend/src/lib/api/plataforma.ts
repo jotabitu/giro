@@ -10,6 +10,14 @@ import type {
   RespostaEntrarPlataforma,
   AcessoDeSuporteAberto,
   AndamentoDoPedidoDoPainel,
+  CancelamentosDoMes,
+  CobrancaDaFaturaDaPlataforma,
+  CobrancaEnviada,
+  DetalheDaFatura,
+  FiltroDeFaturas,
+  ListaDeFaturasDaPlataforma,
+  LoteCobrado,
+  PreviaDoLote,
   DetalheDaEmpresa,
   EnderecoDaNovaEmpresa,
   FiltroDaAuditoriaDaPlataforma,
@@ -153,6 +161,30 @@ export const plataformaApi = {
   },
   pedidoDaNovaEmpresa(chave: string): Promise<AndamentoDoPedidoDoPainel> {
     return httpPainel.get<AndamentoDoPedidoDoPainel>(`/api/plataforma/empresas/pedidos/${encodeURIComponent(chave)}/`);
+  },
+
+  // Faturas e cobrança, leva 2 (PLT-14, PLT-19). Só o Cobrar todas atrasadas pede 2 etapas recentes: quem chama envolve em `executarComReconfirmacao`.
+  faturas(f: FiltroDeFaturas = {}): Promise<ListaDeFaturasDaPlataforma> {
+    return httpPainel.get<ListaDeFaturasDaPlataforma>("/api/plataforma/faturas/", { ...f });
+  },
+  fatura(id: number): Promise<DetalheDaFatura> {
+    return httpPainel.get<DetalheDaFatura>(`/api/plataforma/faturas/${id}/`);
+  },
+  cobrancaDaFatura(id: number): Promise<CobrancaDaFaturaDaPlataforma> {
+    return httpPainel.get<CobrancaDaFaturaDaPlataforma>(`/api/plataforma/faturas/${id}/cobrar/`);
+  },
+  cobrarFatura(id: number): Promise<CobrancaEnviada> {
+    return httpPainel.post<CobrancaEnviada>(`/api/plataforma/faturas/${id}/cobrar/`);
+  },
+  atrasadasParaCobrar(): Promise<PreviaDoLote> {
+    return httpPainel.get<PreviaDoLote>("/api/plataforma/faturas/cobrar-atrasadas/");
+  },
+  cobrarAtrasadas(ids: number[]): Promise<LoteCobrado> {
+    return httpPainel.post<LoteCobrado>("/api/plataforma/faturas/cobrar-atrasadas/", { faturas: ids });
+  },
+
+  cancelamentos(mes?: string): Promise<CancelamentosDoMes> {
+    return httpPainel.get<CancelamentosDoMes>("/api/plataforma/cancelamentos/", mes ? { mes } : {});
   },
 
   auditoria(f: FiltroDaAuditoriaDaPlataforma = {}): Promise<ListaDeEventosDaPlataforma> {

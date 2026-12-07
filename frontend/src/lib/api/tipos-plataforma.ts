@@ -89,3 +89,18 @@ export type PedidoDeEmpresaCriado = S["PedidoCriadoNoPainel"];
 export type AndamentoDoPedidoDoPainel = S["AndamentoDoPainel"];
 export type SituacaoDoCnpjDoPainel = S["SituacaoDoCnpj"];
 export type EnderecoDaNovaEmpresa = S["Subdominio"];
+
+// Faturas e cobrança (T-525 leva 2), do OpenAPI do PR #825. Cancelamentos ainda é provisório (PR 3 do Backend), mais abaixo.
+export type AbaDeFaturas = "todas" | "atrasadas" | "abertas" | "pagas";
+export type FiltroDeFaturas = NonNullable<operations["plataforma_faturas_list"]["parameters"]["query"]> & { cursor?: string };
+export type FaturaDaLista = S["FaturaNaCobranca"];
+export type ResumoDeFaturas = S["ResumoDaCobranca"];
+export type ListaDeFaturasDaPlataforma = S["ListaDeFaturasDoPainel"];
+export type DetalheDaFatura = S["FaturaDoPainel"];
+export type CobrancaDaFaturaDaPlataforma = S["TelaDoCobrar"];
+export type CobrancaEnviada = S["CobrancaEnviada"];
+export type PreviaDoLote = S["TelaDoLote"];
+export type LoteCobrado = S["LoteEnviado"];
+
+// Cancelamentos (T-525 leva 2, PLT-06 e PLT-10), do OpenAPI do #828.
+export type CancelamentosDoMes = S["TelaDosCancelamentos"];
