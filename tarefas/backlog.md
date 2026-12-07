@@ -723,3 +723,12 @@ Hoje o backend só tem a venda da quitação (`VEN-11`), a transferência e o ca
 - **Agente:** backend · **Regras:** `PLT-01`, `PLT-16` · **Depende de:** T-525.
 - **O problema:** o limite de 3 pedidos por dia da compra pública (`apps/plataforma/compra.py`, perto da linha 507, `criado_em__gte` com o agora simulado) conta todo pedido como recente quando a data simulada está no passado; o selector perto da linha 1395 de `apps/plataforma/selectors.py` (`criado_em__lt`) tem a mesma mistura. Só aparece no desenvolvimento, no QA e na homologação com data simulada.
 - **Pronto quando:** as duas contas usam o mesmo relógio dos dois lados, com teste com data simulada e o código da regra no nome.
+
+#### T-529 · Ajustes baixos da Segurança na cobrança do painel
+- **Origem:** parecer da Segurança no #825 (T-525, leva 2, faturas e cobrança), em 07 dez 2026: aprovado sem alto nem médio, com três baixas. Entrou no backlog com o aval do dono em 07 dez 2026; fica para depois da T-525.
+- **Agente:** backend (com a Segurança na revisão; o item 2 passa antes pelo Produto) · **Regras:** `PLT-09`, `PLT-19`, `AUD-02`, `AUD-09`.
+- **O que fazer:**
+  1. A tarefa do "Cobrar todas atrasadas" recebe pela fila o ator (nome, id e IP) e grava a auditoria em nome dele. Mandar só o id e conferir no banco quem pediu, como a tarefa da criação de empresa pelo painel.
+  2. O `GET faturas/{id}/cobrar/` mostra os e-mails completos dos administradores da locadora. O Produto decide se mascara (e como); se a regra não cobrir, leva ao dono com as opções.
+  3. Os `POST` de cobrar não têm limite por usuário, só a trava de 60 s por fatura. Definir o limite com a Segurança.
+- **Pronto quando:** os três itens resolvidos (ou o 2 decidido como está), com teste com o código da regra no nome.
