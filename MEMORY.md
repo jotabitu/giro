@@ -262,3 +262,7 @@ Favicon: o ícone do Giro aparece em todas as abas do navegador, inclusive no si
 ### [2026-12-07] Painel da plataforma: textos da auditoria e `locacoes_total` (achados do QA, T-525)
 - Textos dos eventos da plataforma ficam em `apps/plataforma/textos.py` e os de usuário em `apps/contas/textos.py`, registrados no `ready()`. Ação nova sem texto cai no genérico ("Criou o fatura assinatura"): peça a linha ao Produto (`auditoria-e-lgpd.md`, "Textos dos eventos").
 - `UsoEmpresa.locacoes_total` não era mantido (ficava 0). Agora `contar_locacao` soma na confirmação e o contador `locacoes_total` entra no `recalcular_uso`; o seed recalcula depois das locações e grava `criado_em` das empresas pelo relógio do seed.
+
+### [2026-12-07] Painel da plataforma, leva 2: criar empresa e aceite do WhatsApp (T-525)
+- Criar empresa pelo painel não é síncrono: grava `PedidoCompra` com `origem=painel` e vai à fila `banco` (ADR 0040). A tarefa confere no banco que quem pediu ainda é dono ativo com autenticador (item 10); o painel não tem `is_staff`, então não reaproveita a checagem do Admin.
+- A `Empresa` ganhou `aceita_whatsapp`. Antes o aceite ficava só no pedido e a régua mandava WhatsApp a qualquer `responsavel_telefone`. Só existe o provedor `falso`: em produção o Cobrar mostra o canal como "ainda não está ligado".
