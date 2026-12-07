@@ -5712,6 +5712,167 @@ paths:
               schema:
                 $ref: '#/components/schemas/AndamentoDoPainel'
           description: ''
+  /api/plataforma/faturas/:
+    get:
+      operationId: plataforma_faturas_list
+      summary: Cobrança das assinaturas (PLT-14)
+      parameters:
+      - in: query
+        name: aba
+        schema:
+          type: string
+          enum:
+          - abertas
+          - atrasadas
+          - pagas
+          - todas
+      - in: query
+        name: busca
+        schema:
+          type: string
+      - in: query
+        name: empresa
+        schema:
+          type: integer
+      - in: query
+        name: forma
+        schema:
+          type: string
+          enum:
+          - boleto
+          - cartao
+          - pix_automatico
+      - in: query
+        name: mes
+        schema:
+          type: string
+        description: AAAA-MM
+      - in: query
+        name: nota
+        schema:
+          type: string
+          enum:
+          - pendente
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelada
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListaDeFaturasDoPainel'
+          description: ''
+  /api/plataforma/faturas/{id}/:
+    get:
+      operationId: plataforma_fatura_detalhe
+      summary: Fatura da assinatura (PLT-14)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaturaDoPainel'
+          description: ''
+  /api/plataforma/faturas/{id}/cobrar/:
+    get:
+      operationId: plataforma_fatura_cobrar_tela
+      summary: 'Cobrar uma fatura: canais e mensagem (PLT-19)'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelaDoCobrar'
+          description: ''
+    post:
+      operationId: plataforma_fatura_cobrar
+      summary: Enviar a cobrança da fatura (PLT-19)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CobrancaEnviada'
+          description: ''
+  /api/plataforma/faturas/cobrar-atrasadas/:
+    get:
+      operationId: plataforma_faturas_cobrar_atrasadas_tela
+      summary: 'Cobrar todas atrasadas: a lista (PLT-19)'
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelaDoLote'
+          description: ''
+    post:
+      operationId: plataforma_faturas_cobrar_atrasadas
+      summary: 'Cobrar todas atrasadas: uma cobrança por fatura (PLT-19)'
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoteEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoteEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoteEntrada'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoteEnviado'
+          description: ''
   /api/plataforma/planos/:
     get:
       operationId: plataforma_planos_list
@@ -9231,6 +9392,16 @@ components:
       - nota_fiscal
       - pagar
       - recibo
+    AcoesDaFaturaDoPainel:
+      type: object
+      properties:
+        cobrar:
+          type: boolean
+        recibo:
+          type: boolean
+      required:
+      - cobrar
+      - recibo
     AcoesDaFicha:
       type: object
       properties:
@@ -10608,6 +10779,33 @@ components:
       - marca
       - modelo
       - renavam
+    CanalDaCobrancaEnum:
+      enum:
+      - email
+      - whatsapp
+      type: string
+      description: |-
+        * `email` - email
+        * `whatsapp` - whatsapp
+    CanalDoCobrar:
+      type: object
+      properties:
+        canal:
+          $ref: '#/components/schemas/CanalDaCobrancaEnum'
+        destinatarios:
+          type: array
+          items:
+            type: string
+        destino:
+          type: string
+          nullable: true
+        vai:
+          type: boolean
+        motivo:
+          type: string
+          nullable: true
+      required:
+      - canal
     CancelamentoLocacao:
       type: object
       properties:
@@ -11533,6 +11731,24 @@ components:
       description: |-
         * `por_periodo` - Por período
         * `unica` - Única
+    CobrancaEnviada:
+      type: object
+      properties:
+        enviado_em:
+          type: string
+          format: date-time
+        canais:
+          type: array
+          items:
+            $ref: '#/components/schemas/CanalDaCobrancaEnum'
+        ja_enviado:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinhaDoHistorico'
+      required:
+      - canais
+      - enviado_em
+      - ja_enviado
     Codigo:
       type: object
       properties:
@@ -12382,6 +12598,8 @@ components:
       properties:
         empresas:
           type: integer
+        cobranca:
+          type: integer
         cancelamentos:
           type: integer
     ContadoresInternos:
@@ -12505,6 +12723,22 @@ components:
       - inativos
       - incompletos
       - todos
+    ContagensDaCobranca:
+      type: object
+      properties:
+        todas:
+          type: integer
+        atrasadas:
+          type: integer
+        abertas:
+          type: integer
+        pagas:
+          type: integer
+      required:
+      - abertas
+      - atrasadas
+      - pagas
+      - todas
     ContagensDaFrota:
       type: object
       properties:
@@ -13903,6 +14137,16 @@ components:
           format: email
       required:
       - email
+    EmpresaCurta:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome_exibicao:
+          type: string
+      required:
+      - id
+      - nome_exibicao
     EmpresaDaAssinatura:
       type: object
       properties:
@@ -13940,6 +14184,22 @@ components:
       - razao_social
       - subdominio
       - uf
+    EmpresaDaFatura:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome_exibicao:
+          type: string
+        cnpj:
+          type: string
+        apagada:
+          type: boolean
+      required:
+      - apagada
+      - cnpj
+      - id
+      - nome_exibicao
     EmpresaDaMudanca:
       type: object
       properties:
@@ -15426,9 +15686,142 @@ components:
       - tipo
       - valor_centavos
       - vencimento
+    FaturaDoLote:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        empresa:
+          $ref: '#/components/schemas/EmpresaCurta'
+        dias_atraso:
+          type: integer
+        valor_centavos:
+          type: integer
+      required:
+      - codigo
+      - dias_atraso
+      - empresa
+      - id
+      - valor_centavos
+    FaturaDoPainel:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        empresa:
+          $ref: '#/components/schemas/EmpresaDaFatura'
+        plano:
+          $ref: '#/components/schemas/PlanoDaFatura'
+        descricao:
+          type: string
+        vencimento:
+          type: string
+          format: date
+        valor_centavos:
+          type: integer
+        status:
+          $ref: '#/components/schemas/FaturaRecenteStatusEnum'
+        situacao:
+          $ref: '#/components/schemas/SituacaoDaFatura'
+        pagamento:
+          allOf:
+          - $ref: '#/components/schemas/PagamentoDaFatura'
+          nullable: true
+        nota:
+          allOf:
+          - $ref: '#/components/schemas/NotaDaFatura'
+          nullable: true
+        historico:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinhaDoHistorico'
+        acoes:
+          $ref: '#/components/schemas/AcoesDaFaturaDoPainel'
+      required:
+      - acoes
+      - codigo
+      - descricao
+      - empresa
+      - historico
+      - id
+      - nota
+      - pagamento
+      - plano
+      - situacao
+      - status
+      - valor_centavos
+      - vencimento
+    FaturaNaCobranca:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        empresa:
+          $ref: '#/components/schemas/EmpresaDaFatura'
+        plano:
+          $ref: '#/components/schemas/PlanoDaFatura'
+        tipo:
+          $ref: '#/components/schemas/FaturaNaCobrancaTipoEnum'
+        descricao:
+          type: string
+        vencimento:
+          type: string
+          format: date
+        valor_centavos:
+          type: integer
+        status:
+          $ref: '#/components/schemas/FaturaRecenteStatusEnum'
+        forma:
+          type: string
+          nullable: true
+        forma_rotulo:
+          type: string
+          nullable: true
+        cartao_recusado:
+          type: boolean
+        situacao:
+          $ref: '#/components/schemas/SituacaoDaFatura'
+        pago_em:
+          type: string
+          format: date-time
+          nullable: true
+        acoes:
+          $ref: '#/components/schemas/AcoesDaFaturaDoPainel'
+      required:
+      - acoes
+      - cartao_recusado
+      - codigo
+      - descricao
+      - empresa
+      - forma
+      - forma_rotulo
+      - id
+      - pago_em
+      - plano
+      - situacao
+      - status
+      - tipo
+      - valor_centavos
+      - vencimento
+    FaturaNaCobrancaTipoEnum:
+      enum:
+      - mensalidade
+      - diferenca_plano
+      type: string
+      description: |-
+        * `mensalidade` - mensalidade
+        * `diferenca_plano` - diferenca_plano
     FaturaRecente:
       type: object
       properties:
+        id:
+          type: integer
         codigo:
           type: string
         vencimento:
@@ -15443,6 +15836,7 @@ components:
           nullable: true
       required:
       - codigo
+      - id
       - observacao
       - status
       - valor_centavos
@@ -16492,6 +16886,34 @@ components:
       required:
       - id
       - nome
+    Ignorada:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+          nullable: true
+        motivo:
+          $ref: '#/components/schemas/IgnoradaMotivoEnum'
+      required:
+      - codigo
+      - id
+      - motivo
+    IgnoradaMotivoEnum:
+      enum:
+      - paga
+      - cancelada
+      - enviada_agora
+      - nao_encontrada
+      - apagada_sem_link
+      type: string
+      description: |-
+        * `paga` - paga
+        * `cancelada` - cancelada
+        * `enviada_agora` - enviada_agora
+        * `nao_encontrada` - nao_encontrada
+        * `apagada_sem_link` - apagada_sem_link
     Implantacao:
       type: object
       properties:
@@ -17791,6 +18213,17 @@ components:
       - placa
       - situacao
       - veiculo
+    LinhaDoHistorico:
+      type: object
+      properties:
+        em:
+          type: string
+          format: date-time
+        rotulo:
+          type: string
+      required:
+      - em
+      - rotulo
     LinhaDoQueAcontece:
       type: object
       properties:
@@ -18114,6 +18547,33 @@ components:
       - anterior
       - proximo
       - resultados
+    ListaDeFaturasDoPainel:
+      type: object
+      properties:
+        mes:
+          type: string
+          format: date
+        resumo:
+          $ref: '#/components/schemas/ResumoDaCobranca'
+        contagens:
+          $ref: '#/components/schemas/ContagensDaCobranca'
+        resultados:
+          type: array
+          items:
+            $ref: '#/components/schemas/FaturaNaCobranca'
+        proximo:
+          type: string
+          nullable: true
+        anterior:
+          type: string
+          nullable: true
+      required:
+      - anterior
+      - contagens
+      - mes
+      - proximo
+      - resultados
+      - resumo
     ListaDeFeriados:
       type: object
       properties:
@@ -18843,6 +19303,29 @@ components:
           type: integer
       required:
       - enviadas
+    LoteEntrada:
+      type: object
+      properties:
+        faturas:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 200
+      required:
+      - faturas
+    LoteEnviado:
+      type: object
+      properties:
+        enviadas:
+          type: integer
+        ignoradas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ignorada'
+      required:
+      - enviadas
+      - ignoradas
     Marca:
       type: object
       properties:
@@ -19693,6 +20176,32 @@ components:
       required:
       - url
       - url_expira_em
+    NotaDaFatura:
+      type: object
+      properties:
+        situacao:
+          $ref: '#/components/schemas/NotaDaFaturaSituacaoEnum'
+        rotulo:
+          type: string
+        numero:
+          type: string
+        url:
+          type: string
+      required:
+      - numero
+      - rotulo
+      - situacao
+      - url
+    NotaDaFaturaSituacaoEnum:
+      enum:
+      - processando
+      - emitida
+      - erro
+      type: string
+      description: |-
+        * `processando` - processando
+        * `emitida` - emitida
+        * `erro` - erro
     NotaFiscal:
       type: object
       properties:
@@ -20104,6 +20613,27 @@ components:
       description: |-
         * `balcao` - Balcão
         * `locacao_compra` - Locação com compra
+    PagamentoDaFatura:
+      type: object
+      properties:
+        forma:
+          type: string
+          nullable: true
+        forma_rotulo:
+          type: string
+          nullable: true
+        pago_em:
+          type: string
+          format: date-time
+          nullable: true
+        recibo_url:
+          type: string
+          nullable: true
+      required:
+      - forma
+      - forma_rotulo
+      - pago_em
+      - recibo_url
     PagamentoLocacao:
       type: object
       properties:
@@ -21848,6 +22378,16 @@ components:
       - id
       - nome
       - preco_contratado_centavos
+    PlanoDaFatura:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+      required:
+      - id
+      - nome
     PlanoDaImportacao:
       type: object
       properties:
@@ -22119,6 +22659,13 @@ components:
           nullable: true
         ativo:
           type: boolean
+    PlanoNome:
+      type: object
+      properties:
+        nome:
+          type: string
+      required:
+      - nome
     PlanoParaMudar:
       type: object
       properties:
@@ -23609,6 +24156,34 @@ components:
       - gaveta
       - por_forma
       - recebimentos
+    ResumoDaCobranca:
+      type: object
+      properties:
+        recebido_centavos:
+          type: integer
+        faturas_pagas:
+          type: integer
+        faturas_do_mes:
+          type: integer
+        em_aberto:
+          type: integer
+        atrasadas:
+          type: integer
+        suspendem_em_3_dias:
+          type: integer
+        cartao_recusado:
+          type: integer
+        nova_tentativa_amanha:
+          type: integer
+      required:
+      - atrasadas
+      - cartao_recusado
+      - em_aberto
+      - faturas_do_mes
+      - faturas_pagas
+      - nova_tentativa_amanha
+      - recebido_centavos
+      - suspendem_em_3_dias
     ResumoDeVendas:
       type: object
       properties:
@@ -24211,6 +24786,20 @@ components:
       required:
       - rotulo
       - tom
+    SituacaoDaFatura:
+      type: object
+      properties:
+        rotulo:
+          type: string
+        detalhe:
+          type: string
+          nullable: true
+        tom:
+          type: string
+      required:
+      - detalhe
+      - rotulo
+      - tom
     SituacaoDaPausaEnum:
       enum:
       - agendada
@@ -24695,6 +25284,62 @@ components:
       - motivos
       - o_que_acontece
       - plano_resumo
+    TelaDoCobrar:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        empresa:
+          $ref: '#/components/schemas/EmpresaCurta'
+        plano:
+          $ref: '#/components/schemas/PlanoNome'
+        valor_centavos:
+          type: integer
+        vencimento:
+          type: string
+          format: date
+        dias_atraso:
+          type: integer
+        suspensao_automatica_em:
+          type: string
+          format: date
+          nullable: true
+        canais:
+          type: array
+          items:
+            $ref: '#/components/schemas/CanalDoCobrar'
+        mensagem:
+          type: string
+        ja_enviado:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinhaDoHistorico'
+      required:
+      - canais
+      - codigo
+      - dias_atraso
+      - empresa
+      - id
+      - ja_enviado
+      - mensagem
+      - plano
+      - suspensao_automatica_em
+      - valor_centavos
+      - vencimento
+    TelaDoLote:
+      type: object
+      properties:
+        faturas:
+          type: array
+          items:
+            $ref: '#/components/schemas/FaturaDoLote'
+        total_centavos:
+          type: integer
+      required:
+      - faturas
+      - total_centavos
     TelaDosCancelamentos:
       type: object
       properties:

@@ -420,3 +420,34 @@ def plataforma_reemitir_fatura(fatura_id: int) -> str:
     from .services import reemitir_fatura
 
     return reemitir_fatura(fatura_id)
+
+
+@shared_task(name="plataforma_enviar_cobranca")
+def plataforma_enviar_cobranca(evento_id: int) -> int:
+    """PLT-19: o e-mail e o WhatsApp de uma cobrança à mão, depois do commit do evento
+    `fatura_assinatura.cobrar`. Não leva dado pessoal na fila: só o id do evento."""
+    from .cobranca import enviar_cobranca
+
+    return enviar_cobranca(evento_id)
+
+
+@shared_task(
+    name="plataforma_cobrar_fatura",
+    autoretry_for=(ParceiroForaDoAr,),
+    retry_backoff=60,
+    max_retries=5,
+)
+def plataforma_cobrar_fatura(fatura_id: int, ator: dict[str, Any]) -> str:
+    """PLT-19, "Cobrar todas atrasadas": a cobrança de uma fatura, com o seu evento, em nome de
+    quem pediu. A que deixou de estar `atrasada` (paga entre a tela e a tarefa) fica de fora."""
+    from comum.auditoria import Ator, usar_ator
+    from comum.erros import Conflito
+
+    from .cobranca import cobrar_fatura
+
+    with usar_ator(Ator(**ator)):
+        try:
+            cobranca = cobrar_fatura(fatura_id, so_atrasada=True)
+        except Conflito:
+            return "ignorada"
+    return "repetida" if cobranca.repetida else "enviada"

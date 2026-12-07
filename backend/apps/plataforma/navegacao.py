@@ -56,7 +56,17 @@ MENU: list[tuple[str | None, list[Item]]] = [
             ),
         ],
     ),
-    ("Finanças", [Item("cobranca", "Cobrança das assinaturas", _com("cobranca_e_faturas"))]),
+    (
+        "Finanças",
+        [
+            Item(
+                "cobranca",
+                "Cobrança das assinaturas",
+                _com("cobranca_e_faturas"),
+                "cobranca",
+            )
+        ],
+    ),
     (
         "Configurar",
         [
@@ -99,6 +109,10 @@ def _contar(chave: str) -> int:
         return int(contagens_das_empresas()["todas"])
     if chave == "cancelamentos":  # T-525 leva 2: o `contagens.saindo` de `GET empresas/`
         return int(contagens_das_empresas()["saindo"])
+    if chave == "cobranca":  # T-525 leva 2: o `resumo.atrasadas` de `GET faturas/`
+        from .cobranca import quantas_atrasadas
+
+        return quantas_atrasadas()
     raise ValueError(f"Contador sem cálculo: {chave}")
 
 

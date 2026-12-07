@@ -33,7 +33,8 @@ def moto(criar_empresa, relogio_jwt) -> Iterator[MotoRapida]:
     pagamentos.limpar()
     whatsapp.caixa_de_saida.clear()
     moto = MotoRapida(criar_empresa())
-    moto.estado(email_cobranca=COBRANCA, responsavel_telefone=CELULAR)
+    # PLT-02: o WhatsApp da régua só com o aceite do responsável (T-525 leva 2).
+    moto.estado(email_cobranca=COBRANCA, responsavel_telefone=CELULAR, aceita_whatsapp=True)
     with schema_context("public"):
         Usuario.objects.create_user(
             EQUIPE, "senha-forte-123", nome="Lucas Prado", funcao_plataforma="financeiro"

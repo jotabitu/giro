@@ -311,7 +311,7 @@ def test_plt_09_menu_da_leva_2(equipe, planos, relogio, relogio_jwt):
     }
     assert (menu[1]["grupo"], menu[1]["itens"][0]["chave"]) == ("Finanças", "cobranca")
     contadores = dono.get("/api/plataforma/contadores/").json()["contadores"]
-    assert contadores["cancelamentos"] == 1
+    assert (contadores["cancelamentos"], contadores["cobranca"]) == (1, 0)
     sucesso = cliente(HOST_PLATAFORMA, entrar(*equipe["Caio Ribeiro"]))
     menu = sucesso.get("/api/plataforma/auth/eu/").json()["navegacao"]["menu"]
     chaves = [i["chave"] for g in menu for i in g["itens"]]
