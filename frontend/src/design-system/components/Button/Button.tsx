@@ -1,10 +1,10 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cx } from "../../cx";
 
-export type VarianteBotao = "solido" | "marca" | "padrao" | "quieto";
+export type VarianteBotao = "solido" | "marca" | "padrao" | "quieto" | "critico";
 
 export type BotaoProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className"> & {
-  /** solido: ação principal (uma por área). marca: destaque em card escuro. padrao: sobre o canvas. quieto: dentro de painel. */
+  /** solido: ação principal (uma por área). marca: destaque em card escuro. padrao: sobre o canvas. quieto: dentro de painel. critico: só a confirmação de ação destrutiva em diálogo. */
   variante?: VarianteBotao;
   /** Compacto de 36px, para tabelas e cards. */
   compacto?: boolean;
@@ -17,6 +17,7 @@ const CLASSE: Record<VarianteBotao, string | false> = {
   marca: "wl-btn--brand",
   padrao: false,
   quieto: "wl-btn--quiet",
+  critico: "wl-btn--critical",
 };
 
 export function Button({ variante = "padrao", compacto, icone, type = "button", children, ...resto }: BotaoProps) {

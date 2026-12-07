@@ -6,6 +6,7 @@ Pílula de 48px para ações; a sólida (`solid`) é a ação principal da tela 
 - **Cor do cliente** (`wl-btn--brand`): destaque secundário dentro de um card escuro ou para chamar atenção a alertas. No máximo um por tela; o texto é `on-brand`.
 - **Padrão** (`wl-btn`, fundo `surface`): ações sobre o canvas, ao lado da busca.
 - **Quieto** (`wl-btn--quiet`, fundo `surface-sunken`): ações dentro de um painel branco, como "Cancelar" e "Detalhes".
+- **Crítico** (`wl-btn--critical`, fundo `critical`, texto `on-critical`): só a confirmação de uma ação destrutiva ou irreversível dentro de um diálogo, como "Suspender empresa". Vem ao lado de um "Cancelar" padrão. Nas telas de referência aparece como `btn-crit`. O botão que abre o diálogo (o "Suspender" do topo) é o quieto com texto `critical-ink`, não o crítico.
 - **Compacto** (`wl-btn--sm`, 36px): dentro de tabelas e cards.
 - **Botão de ícone** (`wl-icon-btn`): círculo de 48px (ou 40px com `--sm`); sempre com `aria-label`. `wl-notify` adiciona o ponto `critical` de notificação.
 
@@ -23,7 +24,7 @@ import { Bell, Plus } from "lucide-react";
 <IconButton aria-label="Notificações" icone={<Icone de={Bell} />} notificacao />
 ```
 
-`Button`: `variante` (`solido`, `marca`, `padrao`, `quieto`), `compacto`, `icone`, além dos atributos de `<button>`; o tipo padrão é `button`. `IconButton`: `aria-label` obrigatório, `icone`, `quieto`, `compacto` e `notificacao`.
+`Button`: `variante` (`solido`, `marca`, `padrao`, `quieto`, `critico`), `compacto`, `icone`, além dos atributos de `<button>`; o tipo padrão é `button`. `IconButton`: `aria-label` obrigatório, `icone`, `quieto`, `compacto` e `notificacao`.
 
 
 ## Compacto e alvo de toque
