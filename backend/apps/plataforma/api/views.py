@@ -69,7 +69,7 @@ class EmpresasView(SoFase1):
     def get_permissions(self) -> list[Any]:
         if self.request.method == "POST":  # criar empresa: só o Dono (PLT-09, leva 2)
             return [IsAuthenticated(), exige_permissao("criar_empresa")()]
-        return super().get_permissions()
+        return list(super().get_permissions())
 
     @extend_schema(
         request=acoes.CriarEmpresaEntradaSerializer,

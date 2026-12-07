@@ -499,13 +499,7 @@ def test_plt_07_acao_entrar_como_suporte_no_detalhe(equipe, planos, relogio, rel
         resultado: dict[str, bool] = _api(token).get(rota).json()["acoes"]
         return resultado
 
-    assert acoes(dono) == {
-        "entrar_como_suporte": True,
-        "estender_teste": False,
-        "mudar_plano": False,
-        "suspender": False,
-        "reativar": False,
-    }
+    assert acoes(dono)["entrar_como_suporte"] is True  # as outras: leva 2
     assert not acoes(entrar(*equipe["Paula Andrade"]))["entrar_como_suporte"]  # financeiro
     Empresa.objects.filter(pk=empresa.pk).update(suporte_bloqueado=True)
     assert not acoes(dono)["entrar_como_suporte"]

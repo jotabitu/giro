@@ -4747,7 +4747,11 @@ def suspender_empresa(
             raise ErroDeRegra(*NOME_NAO_CONFERE)
         antigo = empresa.status
         transicionar_empresa(
-            empresa, Empresa.Status.SUSPENSA, regra="PLT-17", motivo=detalhe, suspensao_motivo=motivo
+            empresa,
+            Empresa.Status.SUSPENSA,
+            regra="PLT-17",
+            motivo=detalhe,
+            suspensao_motivo=motivo,
         )
         _registrar_nos_dois(
             empresa,

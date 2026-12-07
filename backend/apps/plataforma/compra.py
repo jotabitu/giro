@@ -1118,7 +1118,8 @@ def _executar(pedido_id: int) -> str:
                     objeto=pedido,
                     depois={
                         "pedido_id": pedido.pk,
-                        "motivo": _recusa_do_painel(pedido) if pedido.solicitado_por_id
+                        "motivo": _recusa_do_painel(pedido)
+                        if pedido.solicitado_por_id
                         else "inativo",
                     },
                     regra="PLT-09",

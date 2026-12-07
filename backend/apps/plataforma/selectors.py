@@ -30,7 +30,7 @@ from comum import empresa as comum_empresa
 from comum import relogio
 from comum.conexao import conexao
 from comum.dinheiro import formatar_reais
-from comum.erros import SemPermissao
+from comum.erros import Conflito, SemPermissao
 
 from . import catalogo
 from .calendario import MESES_DE_PAUSA, dia_e_mes, dia_mes_e_ano, periodo_da_pausa
@@ -856,11 +856,13 @@ def recusa_da_acao(empresa: Empresa, acao: str, hoje: date) -> tuple[str, str] |
     if acao == "mudar_plano":
         try:
             services._conferir_estado(empresa)
-        except services.Conflito as erro:
+        except Conflito as erro:
             return (erro.codigo, erro.mensagem)
         return None
     if acao == "suspender":
-        return None if status in STATUS_QUE_SUSPENDEM else SO_SUSPENDE_EM_TESTE_ATIVA_OU_INADIMPLENTE
+        if status in STATUS_QUE_SUSPENDEM:
+            return None
+        return SO_SUSPENDE_EM_TESTE_ATIVA_OU_INADIMPLENTE
     if acao == "reativar":
         if status == Empresa.Status.CANCELADA:
             if empresa.apagar_em is None or empresa.apagar_em <= hoje:
@@ -889,9 +891,7 @@ def acoes_da_empresa(empresa: Empresa, usuario: Any) -> dict[str, bool]:
     acoes = {"entrar_como_suporte": entrar}
     for acao, permissao in PERMISSAO_DA_ACAO.items():
         acoes[acao] = (
-            permissoes[permissao]
-            and not apagada
-            and recusa_da_acao(empresa, acao, hoje) is None
+            permissoes[permissao] and not apagada and recusa_da_acao(empresa, acao, hoje) is None
         )
     return acoes
 

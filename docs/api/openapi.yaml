@@ -5311,6 +5311,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/ListaDeEmpresas'
           description: ''
+    post:
+      operationId: plataforma_empresas_criar
+      summary: 'Criar empresa pelo painel: grava o pedido e enfileira (PLT-01, ADR
+        0040)'
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CriarEmpresaEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CriarEmpresaEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CriarEmpresaEntrada'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoCriadoNoPainel'
+          description: ''
   /api/plataforma/empresas/{id}/:
     get:
       operationId: plataforma_empresas_retrieve
@@ -5364,6 +5391,301 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AcessoAberto'
+          description: ''
+  /api/plataforma/empresas/{id}/estender-teste/:
+    get:
+      operationId: plataforma_empresas_estender_teste_retrieve
+      summary: Opções de estender (PLT-18)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpcoesDeEstender'
+          description: ''
+    post:
+      operationId: plataforma_empresas_estender_teste_create
+      summary: Estender o teste (PLT-18)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstenderEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EstenderEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EstenderEntrada'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmpresaDetalhe'
+          description: ''
+  /api/plataforma/empresas/{id}/mudar-plano/:
+    get:
+      operationId: plataforma_empresas_mudar_plano_retrieve
+      summary: Opções de mudar plano
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpcoesDeMudarPlano'
+          description: ''
+    post:
+      operationId: plataforma_empresas_mudar_plano_create
+      summary: Mudar plano ou ciclo pela equipe (PLT-04)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmarMudancaEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmarMudancaEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmarMudancaEntrada'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MudancaFeita'
+          description: ''
+  /api/plataforma/empresas/{id}/mudar-plano/simular/:
+    post:
+      operationId: plataforma_empresas_mudar_plano_simular_create
+      summary: Simular a mudança pela equipe, sem gravar (PLT-04, ADR 0005)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MudancaEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MudancaEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MudancaEntrada'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/plataforma/empresas/{id}/reativar/:
+    post:
+      operationId: plataforma_empresas_reativar_create
+      summary: Reativar a suspensa ou a cancelada (PLT-17, PLT-06)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReativarEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReativarEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReativarEntrada'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmpresaDetalhe'
+          description: ''
+  /api/plataforma/empresas/{id}/suspender/:
+    get:
+      operationId: plataforma_empresas_suspender_retrieve
+      summary: Opções de suspender (PLT-17)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpcoesDeSuspender'
+          description: ''
+    post:
+      operationId: plataforma_empresas_suspender_create
+      summary: Suspender a empresa (PLT-17)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuspenderEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SuspenderEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SuspenderEntrada'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmpresaDetalhe'
+          description: ''
+  /api/plataforma/empresas/checar-cnpj/:
+    post:
+      operationId: plataforma_empresas_checar_cnpj
+      summary: Checagem do CNPJ para criar pelo painel (PLT-16)
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CnpjEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CnpjEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CnpjEntrada'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SituacaoDoCnpj'
+          description: ''
+  /api/plataforma/empresas/checar-subdominio/:
+    post:
+      operationId: plataforma_empresas_checar_subdominio
+      summary: Endereço de acesso para criar pelo painel
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubdominioEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SubdominioEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubdominioEntrada'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subdominio'
+          description: ''
+  /api/plataforma/empresas/pedidos/{chave}/:
+    get:
+      operationId: plataforma_empresas_pedidos_retrieve
+      summary: Andamento da criação pelo painel, sem convite a mais (S1)
+      parameters:
+      - in: path
+        name: chave
+        schema:
+          type: string
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AndamentoDoPedido'
           description: ''
   /api/plataforma/planos/:
     get:
@@ -9244,6 +9566,21 @@ components:
       required:
       - email
       - nome
+    AdministradorEntrada:
+      type: object
+      properties:
+        nome:
+          type: string
+        email:
+          type: string
+        celular:
+          type: string
+        aceita_whatsapp:
+          type: boolean
+      required:
+      - celular
+      - email
+      - nome
     Agenda:
       type: object
       properties:
@@ -9725,6 +10062,19 @@ components:
       - iniciais
       - nome
       - tipo
+    AtualDaMudanca:
+      type: object
+      properties:
+        plano:
+          $ref: '#/components/schemas/PlanoResumo'
+        ciclo:
+          type: string
+        preco_contratado_centavos:
+          type: integer
+      required:
+      - ciclo
+      - plano
+      - preco_contratado_centavos
     Avaria:
       type: object
       properties:
@@ -10652,6 +11002,23 @@ components:
           nullable: true
       required:
       - km
+    CicloAgendado:
+      type: object
+      properties:
+        plano:
+          $ref: '#/components/schemas/PlanoResumo'
+        ciclo:
+          type: string
+        vale_em:
+          type: string
+          format: date
+        texto:
+          type: string
+      required:
+      - ciclo
+      - plano
+      - texto
+      - vale_em
     CicloEnum:
       enum:
       - mensal
@@ -11554,6 +11921,13 @@ components:
           type: string
       required:
       - nome
+    ConfirmacaoPeloNome:
+      type: object
+      properties:
+        nome:
+          type: string
+      required:
+      - nome
     ConfirmarLocacao:
       type: object
       properties:
@@ -11574,6 +11948,24 @@ components:
       required:
       - ciclo
       - confirmar_valor_centavos
+      - plano_id
+    ConfirmarMudancaEntrada:
+      type: object
+      properties:
+        plano_id:
+          type: integer
+        ciclo:
+          $ref: '#/components/schemas/CicloEnum'
+        motivo:
+          type: string
+          maxLength: 500
+        confirmar_valor_centavos:
+          type: integer
+          minimum: 0
+      required:
+      - ciclo
+      - confirmar_valor_centavos
+      - motivo
       - plano_id
     ConfirmarSenha:
       type: object
@@ -12555,6 +12947,37 @@ components:
       required:
       - semanas
       - valor_centavos
+    CriarEmpresaEntrada:
+      type: object
+      description: |-
+        Só descreve o corpo: a validação é a de `compra._ler_pedido_do_painel`, que junta os
+        erros num 400. `origem` e afins no corpo são ignorados.
+      properties:
+        razao_social:
+          type: string
+        nome_exibicao:
+          type: string
+        cnpj:
+          type: string
+        subdominio:
+          type: string
+        cidade:
+          type: string
+        uf:
+          type: string
+        plano_id:
+          type: integer
+        ciclo:
+          $ref: '#/components/schemas/CicloEnum'
+        administrador:
+          $ref: '#/components/schemas/AdministradorEntrada'
+      required:
+      - administrador
+      - cnpj
+      - nome_exibicao
+      - plano_id
+      - razao_social
+      - subdominio
     CriarVenda:
       type: object
       description: Os campos da proposta que a pessoa digita (VEN-02, VEN-03, VEN-04).
@@ -13114,6 +13537,16 @@ components:
       - confirmar
       - texto
       - titulo
+    DiasEnum:
+      enum:
+      - 3
+      - 7
+      - 14
+      type: integer
+      description: |-
+        * `3` - 3
+        * `7` - 7
+        * `14` - 14
     DicasDaLeitura:
       type: object
       properties:
@@ -13428,6 +13861,19 @@ components:
       - razao_social
       - subdominio
       - uf
+    EmpresaDaMudanca:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome_exibicao:
+          type: string
+        status:
+          type: string
+      required:
+      - id
+      - nome_exibicao
+      - status
     EmpresaDaProposta:
       type: object
       properties:
@@ -13531,6 +13977,13 @@ components:
             $ref: '#/components/schemas/FaturaRecente'
         acoes:
           $ref: '#/components/schemas/Acoes'
+        suspensao:
+          allOf:
+          - $ref: '#/components/schemas/Suspensao'
+          nullable: true
+        reativar_recusa:
+          type: string
+          nullable: true
       required:
       - acoes
       - apagada
@@ -13548,11 +14001,13 @@ components:
       - plano
       - preco_contratado_centavos
       - razao_social
+      - reativar_recusa
       - responsavel
       - situacao
       - status
       - subdominio
       - suporte_bloqueado
+      - suspensao
       - teste
       - uf
       - uso
@@ -13956,6 +14411,32 @@ components:
       - contexto
       - mais_antigo_em
       - quantidade
+    EstenderEntrada:
+      type: object
+      properties:
+        dias:
+          $ref: '#/components/schemas/DiasEnum'
+        motivo:
+          $ref: '#/components/schemas/EstenderEntradaMotivoEnum'
+        detalhe:
+          type: string
+          maxLength: 500
+      required:
+      - detalhe
+      - dias
+      - motivo
+    EstenderEntradaMotivoEnum:
+      enum:
+      - implantacao_parada
+      - esperando_dados
+      - pedido_comercial
+      - problema_no_giro
+      type: string
+      description: |-
+        * `implantacao_parada` - implantacao_parada
+        * `esperando_dados` - esperando_dados
+        * `pedido_comercial` - pedido_comercial
+        * `problema_no_giro` - problema_no_giro
     EstoqueAVenda:
       type: object
       description: VEI-20. Só para administrador e gerente; ausente para os outros
@@ -17031,6 +17512,22 @@ components:
       required:
       - limite
       - usado
+    Limites:
+      type: object
+      properties:
+        veiculos:
+          type: integer
+          nullable: true
+        filiais:
+          type: integer
+          nullable: true
+        usuarios:
+          type: integer
+          nullable: true
+      required:
+      - filiais
+      - usuarios
+      - veiculos
     LimitesDoPlano:
       type: object
       properties:
@@ -18719,6 +19216,16 @@ components:
           type: string
       required:
       - motivo
+    MotivoDaAcao:
+      type: object
+      properties:
+        codigo:
+          type: string
+        rotulo:
+          type: string
+      required:
+      - codigo
+      - rotulo
     MotivoDaRedefinicao:
       type: object
       properties:
@@ -18964,6 +19471,26 @@ components:
       description: |-
         * `upgrade` - upgrade
         * `downgrade` - downgrade
+    MudancaEntrada:
+      type: object
+      properties:
+        plano_id:
+          type: integer
+        ciclo:
+          $ref: '#/components/schemas/CicloEnum'
+      required:
+      - ciclo
+      - plano_id
+    MudancaFeita:
+      type: object
+      properties:
+        mensagem:
+          type: string
+        empresa:
+          $ref: '#/components/schemas/EmpresaDetalhe'
+      required:
+      - empresa
+      - mensagem
     MudarRamo:
       type: object
       properties:
@@ -19202,6 +19729,20 @@ components:
       - itens
       - plano
       - titulo
+    OpcaoDeEstender:
+      type: object
+      properties:
+        dias:
+          type: integer
+        novo_fim:
+          type: string
+          format: date
+        primeira_fatura:
+          $ref: '#/components/schemas/PrimeiraFatura'
+      required:
+      - dias
+      - novo_fim
+      - primeira_fatura
     OpcaoDeModalidade:
       type: object
       properties:
@@ -19239,6 +19780,62 @@ components:
       required:
       - codigo
       - rotulo
+    OpcoesDeEstender:
+      type: object
+      properties:
+        teste_fim:
+          type: string
+          format: date
+        opcoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcaoDeEstender'
+        motivos:
+          type: array
+          items:
+            $ref: '#/components/schemas/MotivoDaAcao'
+      required:
+      - motivos
+      - opcoes
+      - teste_fim
+    OpcoesDeMudarPlano:
+      type: object
+      properties:
+        empresa:
+          $ref: '#/components/schemas/EmpresaDaMudanca'
+        atual:
+          $ref: '#/components/schemas/AtualDaMudanca'
+        resumo:
+          type: string
+        ciclo_agendado:
+          allOf:
+          - $ref: '#/components/schemas/CicloAgendado'
+          nullable: true
+        planos:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanoDaMudanca'
+        aviso:
+          type: string
+      required:
+      - atual
+      - aviso
+      - ciclo_agendado
+      - empresa
+      - planos
+      - resumo
+    OpcoesDeSuspender:
+      type: object
+      properties:
+        motivos:
+          type: array
+          items:
+            $ref: '#/components/schemas/MotivoDaAcao'
+        confirmacao:
+          $ref: '#/components/schemas/ConfirmacaoPeloNome'
+      required:
+      - confirmacao
+      - motivos
     Origem:
       type: object
       properties:
@@ -20515,6 +21112,13 @@ components:
       - email
       - mensagem
       - status
+    PedidoCriadoNoPainel:
+      type: object
+      properties:
+        pedido:
+          $ref: '#/components/schemas/PedidoDoPainel'
+      required:
+      - pedido
     PedidoDeCancelamento:
       type: object
       properties:
@@ -20558,6 +21162,17 @@ components:
           type: integer
       required:
       - meses
+    PedidoDoPainel:
+      type: object
+      properties:
+        chave:
+          type: string
+          format: uuid
+        status:
+          type: string
+      required:
+      - chave
+      - status
     PedidoEntrada:
       type: object
       properties:
@@ -21131,6 +21746,32 @@ components:
       - cabem
       - limite
       - usado
+    PlanoDaMudanca:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+        atual:
+          type: boolean
+        preco_centavos:
+          $ref: '#/components/schemas/PrecoNosCiclos'
+        limites:
+          $ref: '#/components/schemas/Limites'
+        cabe:
+          type: boolean
+        nao_cabe:
+          type: string
+          nullable: true
+      required:
+      - atual
+      - cabe
+      - id
+      - limites
+      - nao_cabe
+      - nome
+      - preco_centavos
     PlanoDaOferta:
       type: object
       properties:
@@ -21468,8 +22109,11 @@ components:
           type: boolean
         equipe_interna:
           type: boolean
+        criar_empresa:
+          type: boolean
       required:
       - cobranca_e_faturas
+      - criar_empresa
       - entrar_como_suporte
       - equipe_interna
       - estender_teste_e_mudar_plano
@@ -21630,6 +22274,16 @@ components:
       - diaria_centavos
       - preco_do_dia
       - valor_periodo_centavos
+    PrecoNosCiclos:
+      type: object
+      properties:
+        mensal:
+          type: integer
+        anual:
+          type: integer
+      required:
+      - anual
+      - mensal
     PrecosDoVeiculo:
       type: object
       properties:
@@ -21805,6 +22459,17 @@ components:
         venda_id:
           type: integer
           nullable: true
+    PrimeiraFatura:
+      type: object
+      properties:
+        vencimento:
+          type: string
+          format: date
+        valor_centavos:
+          type: integer
+      required:
+      - valor_centavos
+      - vencimento
     PrimeirosPassos:
       type: object
       properties:
@@ -22083,6 +22748,14 @@ components:
           type: string
           nullable: true
           maxLength: 60
+    ReativarEntrada:
+      type: object
+      properties:
+        motivo:
+          type: string
+          maxLength: 500
+      required:
+      - motivo
     Receber:
       type: object
       properties:
@@ -23718,6 +24391,46 @@ components:
           description: 'Token de suporte: sem refresh, vence no fim'
       required:
       - access
+    SuspenderEntrada:
+      type: object
+      properties:
+        motivo:
+          $ref: '#/components/schemas/SuspenderEntradaMotivoEnum'
+        detalhe:
+          type: string
+          maxLength: 500
+        nome_confirmacao:
+          type: string
+          maxLength: 150
+      required:
+      - detalhe
+      - motivo
+      - nome_confirmacao
+    SuspenderEntradaMotivoEnum:
+      enum:
+      - inadimplencia
+      - uso_indevido
+      type: string
+      description: |-
+        * `inadimplencia` - inadimplencia
+        * `uso_indevido` - uso_indevido
+    Suspensao:
+      type: object
+      properties:
+        motivo:
+          type: string
+          nullable: true
+        rotulo:
+          type: string
+          nullable: true
+        desde:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - desde
+      - motivo
+      - rotulo
     TelaDoCancelamento:
       type: object
       properties:

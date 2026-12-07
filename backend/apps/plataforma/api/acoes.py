@@ -12,13 +12,13 @@ from typing import Any
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from comum.autenticacao import CLAIM_AUTH_TIME, dois_fatores_recente, token_da_requisicao
-from comum.erros import SemPermissao
+from comum.erros import ErroDeValidacao, SemPermissao
 from comum.limites import ChecarEmpresaPorUsuario
 
 from .. import compra, selectors, services
@@ -34,9 +34,13 @@ from .compra import (
 from .serializers import EmpresaDetalheSerializer, PlanoResumoSerializer
 from .suporte import SUPORTE_PEDE_2_ETAPAS
 
-ESTENDER_E_MUDAR = [IsAuthenticated, exige_permissao("estender_teste_e_mudar_plano")]
-SUSPENDER_E_REATIVAR = [IsAuthenticated, exige_permissao("suspender_empresa")]
-CRIAR = [IsAuthenticated, exige_permissao("criar_empresa")]
+Permissoes = list[type[BasePermission]]
+ESTENDER_E_MUDAR: Permissoes = [
+    IsAuthenticated,
+    exige_permissao("estender_teste_e_mudar_plano"),
+]
+SUSPENDER_E_REATIVAR: Permissoes = [IsAuthenticated, exige_permissao("suspender_empresa")]
+CRIAR: Permissoes = [IsAuthenticated, exige_permissao("criar_empresa")]
 
 
 def exigir_2_etapas_recentes(request: Request) -> None:
@@ -48,10 +52,11 @@ def exigir_2_etapas_recentes(request: Request) -> None:
 
 def _empresa(pk: int) -> Empresa:
     """A empresa pronta e não apagada; a apagada e a que não existe dão o mesmo 404."""
-    return get_object_or_404(
+    empresa: Empresa = get_object_or_404(
         Empresa.objects.prontas().exclude(schema_name="public").filter(apagada_em__isnull=True),
         pk=pk,
     )
+    return empresa
 
 
 def _detalhe(request: Request, pk: int) -> dict[str, Any]:
@@ -78,7 +83,7 @@ class OpcaoDeEstenderSerializer(serializers.Serializer[Any]):
     primeira_fatura = PrimeiraFaturaSerializer()
 
 
-class MotivoSerializer(serializers.Serializer[Any]):
+class MotivoDaAcaoSerializer(serializers.Serializer[Any]):
     codigo = serializers.CharField()
     rotulo = serializers.CharField()
 
@@ -86,7 +91,7 @@ class MotivoSerializer(serializers.Serializer[Any]):
 class OpcoesDeEstenderSerializer(serializers.Serializer[Any]):
     teste_fim = serializers.DateField()
     opcoes = OpcaoDeEstenderSerializer(many=True)
-    motivos = MotivoSerializer(many=True)
+    motivos = MotivoDaAcaoSerializer(many=True)
 
 
 class EstenderEntradaSerializer(serializers.Serializer[Any]):
@@ -95,13 +100,13 @@ class EstenderEntradaSerializer(serializers.Serializer[Any]):
     detalhe = TextoCurto(error_messages={"blank": "Escreva o detalhe."})
 
 
-class ConfirmacaoSerializer(serializers.Serializer[Any]):
+class ConfirmacaoPeloNomeSerializer(serializers.Serializer[Any]):
     nome = serializers.CharField()
 
 
 class OpcoesDeSuspenderSerializer(serializers.Serializer[Any]):
-    motivos = MotivoSerializer(many=True)
-    confirmacao = ConfirmacaoSerializer()
+    motivos = MotivoDaAcaoSerializer(many=True)
+    confirmacao = ConfirmacaoPeloNomeSerializer()
 
 
 class SuspenderEntradaSerializer(serializers.Serializer[Any]):
@@ -165,7 +170,7 @@ class OpcoesDeMudarPlanoSerializer(serializers.Serializer[Any]):
 
 class MudancaEntradaSerializer(serializers.Serializer[Any]):
     plano_id = serializers.IntegerField()
-    ciclo = serializers.ChoiceField(choices=Empresa.Ciclo.values)
+    ciclo = serializers.ChoiceField(choices=Empresa.Ciclo.choices)
 
 
 class ConfirmarMudancaEntradaSerializer(MudancaEntradaSerializer):
@@ -196,7 +201,7 @@ class CriarEmpresaEntradaSerializer(serializers.Serializer[Any]):
     cidade = serializers.CharField(required=False)
     uf = serializers.CharField(required=False)
     plano_id = serializers.IntegerField()
-    ciclo = serializers.ChoiceField(choices=Empresa.Ciclo.values, required=False)
+    ciclo = serializers.ChoiceField(choices=Empresa.Ciclo.choices, required=False)
     administrador = AdministradorEntradaSerializer()
 
 
@@ -283,7 +288,7 @@ def _plano(empresa: Empresa, plano_id: int) -> Any:
     try:
         return services.plano_para_mudar(plano_id, empresa)
     except services.PlanoForaDaVenda as erro:
-        raise services.ErroDeValidacao({"plano_id": [erro.mensagem]}) from erro
+        raise ErroDeValidacao({"plano_id": [erro.mensagem]}) from erro
 
 
 class MudarPlanoView(APIView):
@@ -347,9 +352,7 @@ def criar_empresa(request: Request) -> Response:
     resposta = compra.solicitar_criacao_pelo_painel(
         usuario=request.user, verificado_em=verificado_em, corpo=request.data
     )
-    return Response(
-        PedidoCriadoNoPainelSerializer(resposta).data, status=status.HTTP_202_ACCEPTED
-    )
+    return Response(PedidoCriadoNoPainelSerializer(resposta).data, status=status.HTTP_202_ACCEPTED)
 
 
 class PedidoDoPainelView(APIView):
@@ -360,9 +363,7 @@ class PedidoDoPainelView(APIView):
         summary="Andamento da criação pelo painel, sem convite a mais (S1)",
     )
     def get(self, request: Request, chave: str) -> Response:
-        return Response(
-            compra.andamento_do_pedido(chave, com_acesso=False, origem=Origem.PAINEL)
-        )
+        return Response(compra.andamento_do_pedido(chave, com_acesso=False, origem=Origem.PAINEL))
 
 
 class ChecarCnpjView(APIView):
@@ -393,4 +394,3 @@ class ChecarSubdominioView(APIView):
     def post(self, request: Request) -> Response:
         corpo = request.data if isinstance(request.data, dict) else {}
         return Response(compra.checar_subdominio(corpo))
-
