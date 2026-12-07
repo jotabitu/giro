@@ -95,7 +95,8 @@ services:
       timeout: 3s
       retries: 20
   frontend:
-    # Next de mentira: qualquer GET responde "NEXT", para ver o que o proxy manda para o frontend.
+    # Next de mentira: qualquer GET responde "NEXT" e devolve o caminho recebido em X-Caminho, para
+    # ver o que o proxy manda para o frontend (o proxy não pode reescrever nem tirar o prefixo).
     image: python:3.12-slim-bookworm
     command:
       - python
@@ -104,7 +105,7 @@ services:
         import http.server
         class H(http.server.BaseHTTPRequestHandler):
             def do_GET(s):
-                s.send_response(200); s.end_headers(); s.wfile.write(b"NEXT")
+                s.send_response(200); s.send_header("X-Caminho", s.path); s.end_headers(); s.wfile.write(b"NEXT")
             def log_message(*a): pass
         http.server.ThreadingHTTPServer(("0.0.0.0", 3000), H).serve_forever()
   proxy:
@@ -206,15 +207,34 @@ cabecalhos_do_painel() { # descrição, caminho
   confere "$1: X-Frame-Options DENY (uma vez)" "[ \$(grep -ci '^x-frame-options: DENY' $TMP/cab) -eq 1 ]"
   confere "$1: Referrer-Policy no-referrer (uma vez)" "[ \$(grep -ci '^referrer-policy: no-referrer' $TMP/cab) -eq 1 ]"
 }
-cabecalhos_do_painel "painel /plataforma/entrar" /plataforma/entrar
+cabecalhos_do_painel "painel /entrar" /entrar
+cabecalhos_do_painel "link antigo /plataforma/empresas" /plataforma/empresas
 cabecalhos_do_painel "API /api/plataforma/auth/eu/" /api/plataforma/auth/eu/
 cabecalhos_do_painel "host admin /" /
 cabecalhos_do_painel "Admin com a lista vazia" /admin/
-verifica "painel atende o IP fora da lista de IPs: /plataforma/entrar dá 200" "$(http $PLAT /plataforma/entrar)" 200
+# Rotas do painel sem o prefixo (ADR 0046, adendo): o proxy leva o `/` do host admin ao Next com o
+# caminho intacto. O 308 de /plataforma/... para a rota sem o prefixo é do middleware do Next
+# (frontend); aqui só se confere que o proxy repassa o pedido sem mexer.
+verifica "painel atende o IP fora da lista de IPs: / dá 200 e vai ao Next" "$(http $PLAT /; cat "$TMP/corpo")" "200NEXT"
+verifica "painel: /entrar dá 200" "$(http $PLAT /entrar)" 200
+verifica "painel: /empresas/12 chega ao Next com o caminho intacto" "$(http $PLAT /empresas/12 >/dev/null; tr -d '' < "$TMP/cab" | sed -n 's/^[Xx]-[Cc]aminho: //p')" "/empresas/12"
+verifica "painel: /plataforma/empresas?busca=x chega ao Next como veio (o 308 é dele)" "$(http $PLAT '/plataforma/empresas?busca=x' >/dev/null; tr -d '' < "$TMP/cab" | sed -n 's/^[Xx]-[Cc]aminho: //p')" "/plataforma/empresas?busca=x"
+verifica "painel: /locacoes também vai ao Next (o 404 é dele, pelo host)" "$(http $PLAT /locacoes; cat "$TMP/corpo")" "200NEXT"
 http $PLAT /api/plataforma/auth/eu/ >/dev/null
 confere "API do painel: Cache-Control no-store (uma vez)"   "[ \$(grep -ci '^cache-control:' $TMP/cab) -eq 1 ] && grep -qi '^cache-control: no-store' $TMP/cab"
 verifica "robots.txt do host admin: 200" "$(http $PLAT /robots.txt)" 200
 confere "robots.txt do host admin: Disallow: /" "grep -q 'Disallow: /' $TMP/corpo && grep -q 'User-agent: \*' $TMP/corpo"
+# $painel_permitido fecha as telas no `/` (e a API), não só /plataforma: geo com `default 0` no
+# arquivo gerado, recarrega, confere o 404 e devolve ao padrão aberto.
+$COMPOSE exec -T proxy sh -c "sed -i '/^geo \$painel_permitido/,/^}/ s/default 1;/default 0;/' /etc/nginx/conf.d/giro.conf && nginx -s reload" >/dev/null 2>&1
+sleep 2
+verifica "painel fechado por rede: / dá 404" "$(http $PLAT /)" 404
+verifica "painel fechado por rede: /entrar dá 404" "$(http $PLAT /entrar)" 404
+verifica "painel fechado por rede: /api/plataforma/auth/eu/ dá 404" "$(http $PLAT /api/plataforma/auth/eu/)" 404
+verifica "painel fechado por rede: host da empresa segue no Next" "$(http $EMP /entrar; cat "$TMP/corpo")" "200NEXT"
+$COMPOSE exec -T proxy sh -c "sed -i '/^geo \$painel_permitido/,/^}/ s/default 0;/default 1;/' /etc/nginx/conf.d/giro.conf && nginx -s reload" >/dev/null 2>&1
+sleep 2
+verifica "painel reaberto: / volta a dar 200" "$(http $PLAT /)" 200
 http $EMP /entrar >/dev/null
 confere "host da empresa não ganha os cabeçalhos do painel" "! grep -qi '^x-frame-options' $TMP/cab"
 
