@@ -16,9 +16,9 @@ from rest_framework_simplejwt.tokens import aware_utcnow
 
 from apps.contas.models import Usuario
 from apps.plataforma.models import Empresa
-from apps.plataforma.services import abrir_acesso_suporte
 from comum import relogio
 from comum.autenticacao import TokenSuporte
+from tests.suporte import abrir_e_entrar_como_suporte
 
 HOST = "empresa-a.localhost"
 EU = "/api/auth/eu/"
@@ -32,7 +32,7 @@ def _abrir(empresa_a, duracao_minutos: int = 30) -> tuple[str, int]:
             nome="Diego Santos",
             funcao_plataforma="suporte",
         )
-        acesso, token = abrir_acesso_suporte(
+        acesso, token = abrir_e_entrar_como_suporte(
             Empresa.objects.get(pk=empresa_a.pk),
             diego,
             motivo="Chamado #1042",

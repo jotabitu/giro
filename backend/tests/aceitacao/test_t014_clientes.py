@@ -26,10 +26,10 @@ from apps.contas.models import Usuario
 from apps.financeiro import leituras as financeiro_leituras
 from apps.locacoes import leituras as locacoes_leituras
 from apps.plataforma.models import Empresa
-from apps.plataforma.services import abrir_acesso_suporte
 from comum import arquivos, eventos, leituras
 from comum.erros import SemPermissao
 from comum.permissoes import filiais_permitidas
+from tests.suporte import abrir_e_entrar_como_suporte
 
 from .conftest import cliente as cliente_http
 from .test_t012_filiais import HOST, MotoRapida
@@ -347,7 +347,7 @@ def _suporte(moto: MotoRapida, permissao: str):
                 nome="Diego Santos",
                 funcao_plataforma="suporte",
             )
-    _, token = abrir_acesso_suporte(
+    _, token = abrir_e_entrar_como_suporte(
         Empresa.objects.get(pk=moto.empresa.pk),
         diego,
         motivo="Chamado #1042",

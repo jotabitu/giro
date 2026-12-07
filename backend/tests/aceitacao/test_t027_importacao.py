@@ -24,9 +24,9 @@ from apps.importacao import selectors, services
 from apps.importacao.models import Importacao, LinhaImportacao
 from apps.notificacoes.models import Notificacao
 from apps.plataforma.models import Empresa, UsoEmpresa
-from apps.plataforma.services import abrir_acesso_suporte
 from apps.veiculos.models import HistoricoStatusVeiculo, Veiculo
 from comum import arquivos, relogio
+from tests.suporte import abrir_e_entrar_como_suporte
 
 from .conftest import cliente as cliente_http
 from .frota import criar_veiculo
@@ -157,7 +157,7 @@ def _suporte(moto: MotoRapida, permissao: str):
                 nome="Diego Santos",
                 funcao_plataforma="suporte",
             )
-    _, token = abrir_acesso_suporte(
+    _, token = abrir_e_entrar_como_suporte(
         Empresa.objects.get(pk=moto.empresa.pk),
         diego,
         motivo="Chamado #1042",

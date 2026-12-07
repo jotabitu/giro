@@ -294,7 +294,7 @@ class EmpresaAdmin(SoLeitura):
         if form.is_valid():
             dados = form.cleaned_data
             try:
-                acesso, token = abrir_acesso_suporte(
+                acesso, codigo = abrir_acesso_suporte(
                     empresa,
                     request.user,
                     motivo=dados["motivo"],
@@ -315,7 +315,7 @@ class EmpresaAdmin(SoLeitura):
                         "empresa": empresa,
                         "permissao": acesso.get_permissao_display(),
                         "fim": acesso.fim,
-                        "url_entrada": url_de_entrada_do_suporte(acesso, token),
+                        "url_entrada": url_de_entrada_do_suporte(acesso, codigo),
                     },
                 )
                 resposta["Cache-Control"] = "no-store"
