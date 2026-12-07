@@ -120,8 +120,13 @@ def test_plt_08_trocar_senha_encerra_painel_e_admin(
     with django_capture_on_commit_callbacks(execute=True):
         pessoa.set_password("outra-senha-forte-2026")
         pessoa.save()
+        # B1 (revisão da segurança): no commit, a conexão pode estar no schema de uma empresa.
+        connection.set_tenant(Empresa.objects.get(schema_name="empresa_a"))
+    connection.set_schema_to_public()
     assert not Sessao.objects.filter(usuario=pessoa, revogada_em__isnull=True).exists()
-    assert _ultimo("sessao.encerrar").depois["motivo_revogacao"] == "senha_alterada"
+    encerrar = _ultimo("sessao.encerrar")
+    assert encerrar.depois["motivo_revogacao"] == "senha_alterada"
+    assert encerrar.regra == "PLT-08"  # B3: a equipe da plataforma não segue a USR-06
     assert not Session.objects.filter(pk=admin.session_key).exists()
 
     diego, dispositivo_diego = equipe["Diego Santos"]
@@ -129,6 +134,7 @@ def test_plt_08_trocar_senha_encerra_painel_e_admin(
     with django_capture_on_commit_callbacks(execute=True):
         transicionar(diego, StatusUsuario.DESATIVADO, acao="usuario.desativar", regra="USR-04")
     assert not Sessao.objects.filter(usuario=diego, revogada_em__isnull=True).exists()
+    assert _ultimo("sessao.encerrar").regra == "PLT-08"
 
 
 def _errar_codigo(pessoa: Any, vezes: int) -> Any:
@@ -191,9 +197,16 @@ def test_plt_08_bloqueio_avisa_o_dono(equipe, relogio, django_capture_on_commit_
         assert _errar_codigo(diego, 3).json()["codigo"] == "PLT-08"
     avisos = [m for m in mail.outbox if "bloqueado" in m.subject]
     assert [m.to for m in avisos] == [["dono@girolocadoras.com.br"]]
-    corpo = avisos[0].body
-    assert diego.email in corpo and "painel da plataforma" in corpo
-    assert "10.0.0.0/24" in corpo and "07/10/2026 09:15" in corpo
+    assert avisos[0].subject == "Giro: acesso da equipe bloqueado por tentativas erradas"
+    assert avisos[0].body.splitlines() == [
+        f"O acesso de {diego.email} foi bloqueado por 15 minutos.",
+        "Onde: painel da plataforma",
+        "IP: 10.0.0.0/24",
+        "Bloqueado até: 07/10/2026 09:15",
+        "Se não foi essa pessoa tentando entrar, confira a auditoria da plataforma. Para destravar "
+        "antes dos 15 minutos, rode no servidor: python manage.py destravar_login_plataforma "
+        f"{diego.email}.",
+    ]
 
 
 def test_plt_08_destravar_pelo_servidor(equipe, relogio):

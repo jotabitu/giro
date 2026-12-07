@@ -163,6 +163,14 @@ def _bloquear_refresh(jti: str) -> None:
         BlacklistedToken.objects.get_or_create(token=token)
 
 
+def _regra_da_revogacao(sessao: Sessao, motivo: str) -> str:
+    """A equipe da plataforma segue a `PLT-08` (ADR 0046, item 2, sem a USR-06); a locadora, a
+    USR-04 na desativação e a USR-06 nos outros casos."""
+    if sessao.usuario.da_plataforma:
+        return "PLT-08"
+    return "USR-04" if motivo == MotivoRevogacao.USUARIO_DESATIVADO else "USR-06"
+
+
 def revogar(sessao: Sessao, motivo: str, por: Usuario | None = None) -> None:
     """Revoga a sessão, bloqueia o refresh vigente e grava o evento de segurança."""
     if sessao.revogada_em is not None:
@@ -182,7 +190,7 @@ def revogar(sessao: Sessao, motivo: str, por: Usuario | None = None) -> None:
             objeto=sessao,
             depois={"motivo_revogacao": motivo},
             motivo=MotivoRevogacao(motivo).label,
-            regra="USR-04" if motivo == MotivoRevogacao.USUARIO_DESATIVADO else "USR-06",
+            regra=_regra_da_revogacao(sessao, motivo),
         )
     transaction.on_commit(lambda: cache.delete(_chave_do_cache(int(sessao.pk))))
     cache.delete(_chave_do_cache(int(sessao.pk)))
@@ -298,7 +306,7 @@ def _mudou_senha_ou_saiu(
 
     Vale para qualquer caminho (Admin, `changepassword`, serviço), porque a equipe ainda não tem
     tela para isso (leva 3). O encerramento roda depois do commit."""
-    from django_tenants.utils import get_public_schema_name
+    from django_tenants.utils import get_public_schema_name, schema_context
 
     from comum.conexao import schema_atual
 
@@ -320,9 +328,11 @@ def _mudou_senha_ou_saiu(
     usuario_id = instance.pk
 
     def encerrar() -> None:
-        usuario = Usuario.objects.filter(pk=usuario_id).first()
-        if usuario is not None:
-            encerrar_painel_e_admin(usuario, motivo)
+        # O on_commit pode rodar com a conexão já em outro schema (B1 da revisão da segurança).
+        with schema_context(get_public_schema_name()):
+            usuario = Usuario.objects.filter(pk=usuario_id).first()
+            if usuario is not None:
+                encerrar_painel_e_admin(usuario, motivo)
 
     transaction.on_commit(encerrar)
 

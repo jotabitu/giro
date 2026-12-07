@@ -132,8 +132,9 @@ def contas_avisar_bloqueio_da_equipe(usuario_id: int, canal: str, ip_mascarado: 
                 f"Onde: {CANAIS_DE_LOGIN.get(canal, canal or 'painel da plataforma')}\n"
                 f"IP: {ip_mascarado or 'desconhecido'}\n"
                 f"Bloqueado até: {fim}\n"
-                "Se não foi a pessoa, confira a auditoria da plataforma. Para destravar antes, "
-                "use o comando destravar_login_plataforma no servidor."
+                "Se não foi essa pessoa tentando entrar, confira a auditoria da plataforma. "
+                "Para destravar antes dos 15 minutos, rode no servidor: "
+                f"python manage.py destravar_login_plataforma {usuario.email}."
             ),
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=donos,
