@@ -17,6 +17,7 @@ formulário: o reenvio (F5, voltar e reenviar) não chama o serviço de novo.
 {% block content %}
 <div id="content-main">
   <p>Empresa: <strong>{{ empresa }}</strong></p>
+  {% if form.agendado %}<p>{{ form.agendado }}</p>{% endif %}
   <form method="post">
     {% csrf_token %}
     <input type="hidden" name="action" value="{{ acao }}">
