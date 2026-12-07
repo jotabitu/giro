@@ -98,7 +98,7 @@ Corpo: `{ token }`. Só lê o convite para a tela.
 Corpo: `{ token, senha }`. Senha validada pelos validadores do Django.
 200: `{ "etapa": "configurar_2fa", "token_pre_2fa": "<jwt, 5 min>" }`. O convite fica usado; a pessoa só vira `ativo` ao confirmar o código em `2fa/verificar/`. Se o token pré-2FA vencer, ela entra por `entrar` com e-mail e senha e recebe outro.
 
-**Endereço do convite (T-525, ADR 0046, item 3).** O link passa a ser `https://admin.<dominio>/plataforma/convite#<token>`; `/convite` é a página da locadora e chama a API dela. Teste: `test_plt_09_link_do_convite_da_equipe`.
+**Endereço do convite (T-525, ADR 0046, item 3 e adendo de 07 dez 2026).** O link é `https://admin.<dominio>/convite#<token>`. No host admin, `/convite` é a página do painel; no host da empresa, a da locadora. Convite enviado antes com `/plataforma/convite#<token>` continua abrindo: o Next redireciona (308) e o navegador mantém o fragmento. Teste: `test_plt_09_link_do_convite_da_equipe`.
 
 ---
 
@@ -108,7 +108,7 @@ Só o Dono usa o painel na leva 1 (decisão 6 da T-525). As rotas e as telas já
 
 ### Host, login e sessão (ADR 0046)
 
-- **Onde:** páginas do Next em `admin.<dominio>/plataforma/...` (no desenvolvimento, `admin.localhost`). Login em `/plataforma/entrar`, convite em `/plataforma/convite`. No host admin, `/` vai para `/plataforma`, e `/entrar` vai para `/plataforma/entrar`. Em qualquer outro host, `/plataforma/...` responde 404.
+- **Onde** (adendo de 07 dez 2026 à ADR 0046): páginas do Next na raiz de `admin.<dominio>` (no desenvolvimento, `admin.localhost`), sem prefixo. `/` é a Visão geral, `/entrar` o login, `/convite#<token>` o convite, e `/empresas`, `/empresas/{id}`, `/empresas/{id}/suporte` e `/auditoria` as outras telas. No host admin, `/plataforma/...` dá 308 para a mesma rota sem o prefixo, e as telas da locadora respondem 404. Em qualquer outro host, `/plataforma/...` responde 404, e `/entrar` e `/convite` são os da locadora. A API continua em `/api/plataforma/`.
 - **Painel e Django Admin** (`OTPAdminSite`, ADR 0029):
   - o mesmo `Usuario` do `public`, o mesmo autenticador e os mesmos códigos de recuperação;
   - a mesma contagem de tentativas: 3 códigos ou 5 senhas errados, em qualquer um dos dois, bloqueiam os dois por 15 minutos (`PLT-08`);
@@ -117,12 +117,12 @@ Só o Dono usa o painel na leva 1 (decisão 6 da T-525). As rotas e as telas já
   - o painel não pede `is_staff`, e nada nele o marca.
 - **Fluxo da tela `Plat-Login`:**
   1. Um formulário com e-mail, senha e código chama `POST auth/entrar/`.
-  2. **200 com `access`:** vai para `/plataforma`, ou para o `?proximo=`. O `?proximo=` só vale se, depois de decodificado, for um caminho que começa com `/plataforma/`, sem `..`, sem `\`, sem esquema (`algo:`) e sem `//`; qualquer outro valor é ignorado.
+  2. **200 com `access`:** vai para `/`, ou para o `?proximo=`. Um `/plataforma` na frente sai (link antigo). Depois disso, o `?proximo=` só vale se, como veio e depois de decodificado, for um caminho que começa com uma barra só, sem `..`, sem `\`, sem caractere de controle, sem `//` e sem `:` em segmento; `/entrar`, `/convite`, `/api/...` e `/_next/...` não valem. Qualquer outro valor é ignorado (ADR 0046, adendo, item 4).
   3. **200 com `etapa: "configurar_2fa"`:** passo "Configure o autenticador". Chama `2fa/configurar/`, mostra o QR code feito no navegador a partir da `otpauth_uri` e pede o código, que vai para `2fa/verificar/`. Os `codigos_recuperacao` aparecem uma vez, e a pessoa confirma que guardou antes de seguir. A tela não guarda nem manda os códigos para lugar nenhum.
   4. **"Perdi o acesso ao autenticador"** (`Plat-Login-Recuperar`) troca o campo do código pelo `codigo_recuperacao`, na mesma chamada. Abaixo, a tela diz "Não tem os códigos? Fale com o Dono da plataforma." (`PLT-08`), sem o e-mail de segurança da referência.
   5. **Erros:** a tela mostra a `mensagem` da API para `credenciais_invalidas`, `PLT-08` (com `tentar_de_novo_em`), `muitas_requisicoes`, `usuario_inativo` e `convite_expirado`.
 - **Sessão no frontend** (um cliente próprio, separado do da empresa):
-  - ao abrir uma página `/plataforma/...` sem access em memória, chama `POST auth/renovar/` com `X-Requested-With: giro`. Com 200, chama `GET auth/eu/`; com 401, vai para `/plataforma/entrar?proximo=<caminho>`;
+  - ao abrir uma página do painel sem access em memória, chama `POST auth/renovar/` com `X-Requested-With: giro`. Com 200, chama `GET auth/eu/`; com 401, vai para `/entrar?proximo=<caminho>`;
   - 401 `sessao_encerrada` em qualquer rota leva ao login;
   - "Sair" chama `POST auth/sair/` e vai para o login.
 - **Recusas que já existem:** token emitido para o schema de uma empresa recebe 401, e o token de suporte recebe 403 `PLT-07` em toda rota daqui.
@@ -171,7 +171,7 @@ Como o `eu` da empresa (`contas.md`, "Menu e início"): a API manda o menu pront
 
 ```json
 "navegacao": {
-  "inicio": { "rota": "/plataforma" },
+  "inicio": { "rota": "/" },
   "menu": [
     { "grupo": null, "itens": [
         { "chave": "visao_geral", "rotulo": "Visão geral", "contador": null },
@@ -256,7 +256,7 @@ Definições. Todas contam só as empresas não apagadas (`apagada_em` nulo), e 
 | `cancelamentos.no_mes` | empresas que viraram `cancelada` no mês (`cancelada_em` no mês, em `America/Sao_Paulo`), sem as que cancelaram no teste sem ter pago a 1ª fatura (`PLT-10`) | `PLT-10`, `PLT-06` |
 | `cancelamentos.taxa_percentual` | `no_mes` ÷ `empresas_pagantes` da `FotoMensalPlataforma` do mês × 100, com 2 casas (`ROUND_HALF_UP`), em texto decimal. `null` sem a foto do mês ou com 0 pagantes nela (a tela mostra "—") | `PLT-10`, ADR 0046, item 4 |
 | `funil` | empresas `em_teste`; cada etapa conta as que já concluíram aquela etapa do funil, isto é, as que estão numa etapa posterior. Conta = todas; 1ª locação = as da etapa `concluida`, o mesmo número de `com_primeira_locacao` | `IMP-05` (seed: 23 → 19 → 17 → 11 → 8) |
-| `precisam_de_voce[].empresas` | empresas cuja `situacao.codigo` (a primeira que vale, tabela de `GET empresas/`) é o `codigo` do cartão. Assim, o número bate com a lista filtrada por `?codigo=`, e o cartão leva a `/plataforma/empresas?codigo=<codigo>`. Por isso, o cartão `fatura_atrasada` pode ser menor que `inadimplentes.empresas`, quando a inadimplente também marcou o cancelamento (`cancelando` vem antes) | `IMP-05`, `PLT-03` |
+| `precisam_de_voce[].empresas` | empresas cuja `situacao.codigo` (a primeira que vale, tabela de `GET empresas/`) é o `codigo` do cartão. Assim, o número bate com a lista filtrada por `?codigo=`, e o cartão leva a `/empresas?codigo=<codigo>`. Por isso, o cartão `fatura_atrasada` pode ser menor que `inadimplentes.empresas`, quando a inadimplente também marcou o cancelamento (`cancelando` vem antes) | `IMP-05`, `PLT-03` |
 | `precisam_de_voce[].detalhe` | `fatura_atrasada`: "N serão suspensas em 3 dias", contado como em `suspendem_em_3_dias` sobre as empresas do cartão (`null` com 0). Os outros têm texto fixo | — |
 
 - **Os três cartões de `precisam_de_voce` vêm sempre**, mesmo com 0, nesta ordem. O cartão "Chamados de suporte abertos" da tela não existe (`PLT-07`, CA-525-03).
@@ -392,7 +392,7 @@ Funções: todas.
   - o detalhe não manda `apagada` nem `ja_foi_cliente`;
   - com a empresa apagada, `nome_exibicao` `null` precisa passar pelos serializers (hoje `CharField` sem `allow_null`);
   - em `GET auditoria/eventos/`, `empresa` não manda `cnpj` nem `apagada` (`auditoria.md`).
-- **"Últimas atividades"** (`GET empresas/{id}/atividades/`) fica fora das levas 1 e 2 (decisão do dono, ponto T-525 · P6). A rota lê a auditoria do schema da empresa, com nomes de pessoas da locadora, e depende da revisão da segurança (T-032). O "Ver auditoria" do bloco leva a `/plataforma/auditoria?empresa=<id>`, que mostra os eventos do `public` daquela empresa.
+- **"Últimas atividades"** (`GET empresas/{id}/atividades/`) fica fora das levas 1 e 2 (decisão do dono, ponto T-525 · P6). A rota lê a auditoria do schema da empresa, com nomes de pessoas da locadora, e depende da revisão da segurança (T-032). O "Ver auditoria" do bloco leva a `/auditoria?empresa=<id>`, que mostra os eventos do `public` daquela empresa.
 - **Botões da tela sem regra:** "Exportar" (Empresas), "Oferecer upgrade" e "Ligar" (Visão geral) não têm rota e saem das telas (decisão do dono, ponto T-525 · P12; a exportação da plataforma é da fase 2, `AUD-07`). "Criar empresa" é da leva 2 (`POST empresas/`).
 - **Cartão "Saindo · cancelam até 31 out":** a API não manda a data. O cartão fica com "cancelamento marcado", sem data.
 - **"Mostrando 8 de 148":** o total é o da aba escolhida, em `contagens`. A paginação continua por cursor.
@@ -527,7 +527,7 @@ Função com `entrar_como_suporte`. Corpo: `{ motivo, duracao_minutos: 15|30|60,
 Efeitos: e-mail aos administradores da empresa na hora; evento `suporte.entrar` nas duas auditorias (a abertura). A entrada efetiva pelo link grava `suporte.link_usado`, e a tentativa de usar de novo, `suporte.link_reusado` (`contas.md`, "Página de entrada").
 O código e o token nunca vão para log, auditoria nem Sentry. A resposta 201 sai com `Cache-Control: no-store`.
 
-**Leva 1: tela `Plat-Suporte-Acesso`** (`/plataforma/empresas/{id}/suporte`, CA-525-03):
+**Leva 1: tela `Plat-Suporte-Acesso`** (`/empresas/{id}/suporte`, CA-525-03):
 - Lê o nome da empresa e as `acoes` de `GET empresas/{id}/`. Sem `acoes.entrar_como_suporte`, a página volta ao detalhe.
 - **O motivo é um campo de texto** com a dica "Se houver, o número do chamado.". As opções prontas da referência ("Chamado #1042 · ...", "Ajudar na implantação", "Investigar erro relatado") e o "Detalhe (opcional)" viram esse campo único.
 - **O aviso** diz "Os administradores da empresa recebem um aviso por e-mail agora.", porque o e-mail vai a todos os administradores, e não só à responsável da compra.

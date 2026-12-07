@@ -249,3 +249,7 @@ Favicon: o ícone do Giro aparece em todas as abas do navegador, inclusive no si
 
 ### [2026-12-03] Data simulada não vale para `criado_em` (conferência da T-483)
 - `criado_em` é `auto_now_add` (relógio real): com `GIRO_DATA_REFERENCIA`, o que se cria pela tela fica fora das contagens por mês de criação (o funil de outubro mostra 0 interessados). Só em desenvolvimento.
+
+### [2026-12-07] Painel da plataforma sem o prefixo `/plataforma` (adendo à ADR 0046)
+- No host admin, as telas ficam na raiz (`/`, `/entrar`, `/convite#token`, `/empresas`). As pastas continuam em `(plataforma)/plataforma/`: o middleware reescreve pelo host, e `/plataforma/...` dá 308 para a rota sem prefixo. Duas pastas não podem servir a mesma URL no App Router, então `/entrar` e `/convite` se resolvem pelo host, nunca por pasta.
+- O `matcher` do middleware precisa rodar também no prefetch, senão o roteador guarda a tela errada. O painel se reconhece pelo host, não pelo caminho. A API `/api/plataforma/` não mudou.
