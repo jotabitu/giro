@@ -4,9 +4,9 @@ Histórico e contexto do projeto, consultado sob demanda. Regras fixas ficam no 
 
 ## Decisões de Design
 
-### [2026-12-06] Suíte do backend: schema por cópia e seed uma vez por worker (T-526)
-- Nos testes, o schema de toda empresa nasce por cópia do `base_testes` (`TENANT_BASE_SCHEMA` em `config/settings/test.py`), migrado uma vez por sessão; o `criar_schema` de produção não muda, o `backend/conftest.py` troca o schema vazio pela cópia antes do `migrate_schemas` de verdade. Fora disso (alias `migracao`, `SET ROLE`, retomada), segue pelas migrações.
-- O `clone_schema` copia o `SET search_path` das funções apontando para a base: o conftest reescreve (senão o `auditoria_expurgar` apaga na base). Função nova com `search_path` fixo é coberta; outro nome de schema embutido em SQL de migração (`current_schema()` gravado em texto) precisa do mesmo cuidado.
+### [2026-12-07] Suíte do backend: schema de reserva e seed uma vez por worker (T-526)
+- Nos testes, o schema que o `plataforma.banco.criar_schema` cria é uma das 6 reservas (`reserva_t526_N`, migradas de verdade uma vez por sessão no `backend/conftest.py`), renomeada com `ALTER SCHEMA ... RENAME` na transação do teste; o rollback devolve a reserva. O código de produção não muda e o `migrate_schemas` de verdade roda em seguida. Fora disso (alias `migracao`, `SET ROLE`, retomada, reservas esgotadas no teste), segue pelas migrações.
+- **Não use o `clone_schema` do django-tenants (`TENANT_BASE_SCHEMA`):** no CI ele levou ~222 s por empresa, contra ~15 s da migração, e deixou a suíte em 2 h 34 min (#792, primeiro commit). O `SET search_path` de função é texto e não acompanha nem cópia nem rename: o conftest reescreve (senão o `auditoria_expurgar` apaga na reserva). Outro nome de schema gravado em texto por migração precisa do mesmo cuidado.
 - O seed roda uma vez por worker num banco cópia (`<banco>_seed`, `CREATE DATABASE ... TEMPLATE`, fixture `banco_semeado` em `tests/aceitacao/conftest.py`); cada módulo entra nele numa transação que volta. Use `semeado`/`seed` como antes; o `on_commit` do seed é descartado.
 
 ### [2026-11-30] Veículo de cada modelo começa em Moto pela API (T-522 B2, ADR 0043)

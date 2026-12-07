@@ -37,13 +37,6 @@ GIRO_VITRINE_PISO_DO_CONTATO_MS = 0
 # (os testes do sandbox criam o cliente deles).
 GIRO_PROVEDOR_PAGAMENTOS = "falso"
 
-# T-526: o schema de cada empresa de teste nasce por cópia de um schema base já migrado (criado
-# uma vez por sessão no `django_db_setup` do conftest), não pelas migrações. O `Empresa.save()`
-# usa estas opções do django-tenants; o `plataforma.banco.criar_schema` usa a mesma base por um
-# gancho do conftest. Código de produção não muda.
-TENANT_BASE_SCHEMA = "base_testes"
-TENANT_CREATION_FAKES_MIGRATIONS = True
-
 # App só de teste com um model que usa ModeloComCodigo e MaquinaDeEstados.
 TENANT_APPS = [*TENANT_APPS, "tests.app_exemplo"]
 INSTALLED_APPS = list(SHARED_APPS) + [app for app in TENANT_APPS if app not in SHARED_APPS]
