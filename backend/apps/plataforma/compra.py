@@ -763,13 +763,21 @@ def _link_de_acesso(pedido: PedidoCompra) -> str | None:
         return _LINK_DO_CONVITE[0](pedido.administrador_email)
 
 
-def andamento_do_pedido(chave: Any) -> dict[str, Any]:
+def andamento_do_pedido(
+    chave: Any, *, com_acesso: bool = True, origem: str | None = None
+) -> dict[str, Any]:
     """`GET pedidos/{chave}/`. Antes de `confirmado`, só o status. Depois do `pronto`, responde
-    por 24 h."""
+    por 24 h.
+
+    O painel (`origem=painel`, `com_acesso=False`; S1 da Segurança, T-525 leva 2) lê sem gerar
+    convite e sem gravar `acesso_entregue_em`: o único convite é o do e-mail (USR-01). Sem
+    `acessar`, e com o `id` da empresa no `pronto`. Pedido de outra origem: o mesmo 404."""
     from .services import endereco_de_acesso
 
     with schema_context(get_public_schema_name()), transaction.atomic():
         pedido = _pedido_travado(chave)
+        if origem is not None and pedido.origem != origem:
+            raise PedidoNaoEncontrado
         agora = relogio.agora()
         if (
             pedido.status == StatusPedidoCompra.PRONTO
@@ -800,6 +808,10 @@ def andamento_do_pedido(chave: Any) -> dict[str, Any]:
                 texto = _texto_da_assinatura(empresa) if empresa else "Assinatura do plano"
             passos.append({"passo": passo, "texto": texto, "feito_em": pedido.andamento.get(passo)})
         resposta["passos"] = passos
+        if not com_acesso:
+            if pedido.status == StatusPedidoCompra.PRONTO:
+                resposta["empresa"]["id"] = pedido.empresa_id
+            return resposta
         acessar = None
         if pedido.status == StatusPedidoCompra.PRONTO:
             url = _link_de_acesso(pedido)
@@ -869,15 +881,178 @@ def solicitar_criacao_pelo_admin(
     return pedido
 
 
+def _ler_pedido_do_painel(corpo: Any) -> DadosDoPedido:
+    """O corpo do `POST empresas/` (T-525 leva 2): o do checkout da compra, plano por `plano_id`,
+    sem `forma_pagamento` e sem `aceite_termos`, com `cidade` e `uf` opcionais. `origem`,
+    `solicitado_por`, `situacao_cnpj` e `forma_pagamento` no corpo são ignorados (S3)."""
+    from .services import fora_da_venda
+
+    if not isinstance(corpo, dict):
+        raise ErroDeValidacao({"corpo": ["Envie os dados da empresa."]})
+    erros: dict[str, list[str]] = {}
+    plano_id = corpo.get("plano_id")
+    plano = None
+    if isinstance(plano_id, int) and not isinstance(plano_id, bool):
+        with schema_context(get_public_schema_name()):
+            plano = Plano.objects.filter(pk=plano_id, ativo=True).first()
+    if plano is None:
+        erros["plano_id"] = ["Escolha um dos planos da lista."]
+    elif not plano.a_venda:
+        erros["plano_id"] = [fora_da_venda(plano)]
+    ciclo = corpo.get("ciclo") or Empresa.Ciclo.MENSAL
+    if ciclo not in Empresa.Ciclo.values:
+        erros["ciclo"] = ["Escolha mensal ou anual."]
+    bruto = corpo.get("administrador")
+    administrador: dict[str, Any] = bruto if isinstance(bruto, dict) else {}
+    nome = _texto(administrador, "nome")
+    if not nome or len(nome) > 150 or "\n" in nome or "\r" in nome:
+        erros["administrador.nome"] = ["Preencha este campo."]
+    email = _texto(administrador, "email").lower()
+    try:
+        validate_email(email)
+    except DjangoValidationError:
+        erros["administrador.email"] = ["Confira o e-mail."]
+    celular = so_digitos(_texto(administrador, "celular"))
+    if len(celular) not in (10, 11):
+        erros["administrador.celular"] = ["Confira o celular com DDD."]
+    cnpj = so_digitos(_texto(corpo, "cnpj"))
+    if not cnpj_valido(cnpj):
+        erros["cnpj"] = ["Confira o CNPJ. Os números não batem."]
+    textos: dict[str, str] = {}
+    for campo, limite in (("razao_social", 150), ("nome_exibicao", 80)):
+        valor = _texto(corpo, campo)
+        if not valor:
+            erros[campo] = ["Preencha este campo."]
+        elif len(valor) > limite:
+            erros[campo] = [f"Use até {limite} caracteres."]
+        else:
+            try:
+                validar_nome_sem_quebra(valor)
+            except DjangoValidationError as erro:
+                erros[campo] = list(erro.messages)
+        textos[campo] = valor
+    cidade = _texto(corpo, "cidade")
+    if len(cidade) > 80:
+        erros["cidade"] = ["Use até 80 caracteres."]
+    uf = _texto(corpo, "uf").upper()
+    if uf and uf not in UFS:
+        erros["uf"] = ["Escolha a UF."]
+    subdominio = _texto(corpo, "subdominio").lower()
+    erro_subdominio = _formato_do_subdominio(subdominio)
+    if erro_subdominio:
+        erros["subdominio"] = [erro_subdominio]
+    if erros or plano is None:
+        raise ErroDeValidacao(erros)
+    return DadosDoPedido(
+        plano=plano,
+        ciclo=str(ciclo),
+        forma_pagamento="",
+        nome=nome,
+        email=email,
+        celular=celular,
+        aceita_whatsapp=administrador.get("aceita_whatsapp") is True,
+        cnpj=cnpj,
+        razao_social=textos["razao_social"],
+        nome_exibicao=textos["nome_exibicao"],
+        cidade=cidade,
+        uf=uf,
+        subdominio=subdominio,
+    )
+
+
+def solicitar_criacao_pelo_painel(
+    *, usuario: Any, verificado_em: Any, corpo: Any
+) -> dict[str, Any]:
+    """`POST /api/plataforma/empresas/` (T-525 leva 2; ADR 0040, itens 1, 6 e 10; L2-4): grava
+    um pedido `origem=painel` em `criando`, com quem pediu e o momento das 2 etapas (o
+    `auth_time` do token), audita `empresa.solicitar_criacao` e enfileira
+    `plataforma.criar_empresa` na fila `banco`. A view já conferiu a função e as 2 etapas."""
+    dados = _ler_pedido_do_painel(corpo)
+    agora = relogio.agora()
+    with schema_context(get_public_schema_name()), transaction.atomic():
+        _conferir_cnpj_e_subdominio(dados.cnpj, dados.subdominio)
+        pedido = PedidoCompra.objects.create(
+            status=StatusPedidoCompra.CONFIRMADO,
+            origem=Origem.PAINEL,
+            solicitado_por_id=usuario.pk,
+            solicitado_verificado_em=verificado_em,
+            plano=dados.plano,
+            ciclo=dados.ciclo,
+            administrador_nome=dados.nome,
+            administrador_email=dados.email,
+            administrador_celular=dados.celular,
+            aceita_whatsapp=dados.aceita_whatsapp,
+            cnpj=dados.cnpj,
+            razao_social=dados.razao_social,
+            nome_exibicao=dados.nome_exibicao,
+            cidade=dados.cidade,
+            uf=dados.uf,
+            subdominio=dados.subdominio,
+            expira_em=agora,
+        )
+        registrar_evento(
+            "empresa.solicitar_criacao",
+            Categoria.CONFIGURACOES,
+            objeto=pedido,
+            depois={
+                "chave": str(pedido.chave),
+                "origem": Origem.PAINEL,
+                "solicitado_por_id": usuario.pk,
+                # LGPD, art. 8º, § 2º (S4): o aceite e quem o marcou.
+                "aceita_whatsapp": dados.aceita_whatsapp,
+            },
+            contexto={"canal": "painel"},
+            regra="PLT-01",
+        )
+        transicionar(pedido, StatusPedidoCompra.CRIANDO, acao="compra.criar_empresa")
+        _agendar_criacao_no_banco(pedido)
+    return {"pedido": {"chave": pedido.chave, "status": pedido.status}}
+
+
+def _agendar_criacao_no_banco(pedido: PedidoCompra) -> None:
+    from .tasks import plataforma_criar_empresa
+
+    pedido_id = pedido.pk
+    transaction.on_commit(lambda: plataforma_criar_empresa.delay(pedido_id))
+
+
 def _verificado(usuario: Any) -> bool:
     """A sessão do Admin passou pelas 2 etapas (`OTPAdminSite`)."""
     conferir = getattr(usuario, "is_verified", None)
     return bool(conferir()) if callable(conferir) else False
 
 
+def _recusa_do_painel(pedido: PedidoCompra) -> str | None:
+    """L2-4, com o parecer da Segurança (S3): quem pediu pelo painel ainda está ativo, tem a
+    função com `criar_empresa` (a mesma tabela da view), tem autenticador confirmado e passou
+    pelas 2 etapas no máximo 15 minutos antes do pedido. Devolve o motivo da recusa."""
+    from django.contrib.auth import get_user_model
+    from django_otp import devices_for_user
+
+    from comum.autenticacao import DOIS_FATORES_RECENTE
+
+    from .permissoes import PODE
+
+    usuario = get_user_model().objects.filter(pk=pedido.solicitado_por_id).first()
+    if usuario is None or not usuario.is_active:
+        return "inativo"
+    if getattr(usuario, "funcao_plataforma", "") not in PODE["criar_empresa"]:
+        return "sem_funcao"
+    if not any(True for _ in devices_for_user(usuario, confirmed=True)):
+        return "sem_autenticador"
+    verificado = pedido.solicitado_verificado_em
+    if verificado is None or not (
+        timedelta(0) <= pedido.criado_em - verificado <= DOIS_FATORES_RECENTE
+    ):
+        return "verificacao_vencida"
+    return None
+
+
 def _solicitante_valido(pedido: PedidoCompra) -> bool:
     """ADR 0040, item 10: a fila não prova autorização (quem tem o Redis enfileira). A tarefa
     confere no banco de onde o pedido veio."""
+    if pedido.origem == Origem.PAINEL:
+        return bool(pedido.solicitado_por_id) and _recusa_do_painel(pedido) is None
     if pedido.origem == Origem.COMPRA:
         # Confirmada pelo código: o código foi enviado e o hash saiu na confirmação.
         return pedido.codigo_enviado_em is not None and not pedido.codigo_hash
@@ -935,6 +1110,19 @@ def _executar(pedido_id: int) -> str:
         if not _solicitante_valido(pedido):
             logger.error("ADR 0040: pedido %s sem origem válida; criação recusada.", pedido_id)
             valido = False
+            if pedido.origem == Origem.PAINEL:
+                # Sem dado pessoal: o id do pedido e o motivo (S3 da Segurança, L2-4).
+                registrar_evento(
+                    "compra.solicitante_recusado",
+                    Categoria.SEGURANCA,
+                    objeto=pedido,
+                    depois={
+                        "pedido_id": pedido.pk,
+                        "motivo": _recusa_do_painel(pedido) if pedido.solicitado_por_id
+                        else "inativo",
+                    },
+                    regra="PLT-09",
+                )
         else:
             valido = True
     if not valido:  # recusado antes de gravar qualquer coisa no pedido

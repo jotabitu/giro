@@ -385,3 +385,38 @@ def plataforma_fotografar_mes(**_: Any) -> bool:
     from .services import fotografar_mes
 
     return fotografar_mes()[1]
+
+
+@shared_task(name="plataforma_avisar_administradores")
+def plataforma_avisar_administradores(
+    empresa_id: int, assunto: str, texto: str, com_cobranca: bool = False
+) -> int:
+    """T-525 leva 2: o e-mail das ações da equipe (estender o teste, suspender, mudar plano ou
+    ciclo) aos administradores ativos da empresa e, com `com_cobranca`, ao e-mail de cobrança
+    (PLT-04, PLT-15, PLT-17, PLT-18). Um e-mail por endereço; nunca leva o detalhe da equipe."""
+    from .services import _administradores_ativos, destinatarios_da_cobranca, enviar_a_cada_um
+
+    with schema_context(get_public_schema_name()):
+        empresa = Empresa.objects.prontas().get(pk=empresa_id)
+        if empresa.apagada_em is not None:
+            return 0
+        destinatarios = (
+            destinatarios_da_cobranca(empresa) if com_cobranca else _administradores_ativos(empresa)
+        )
+    return enviar_a_cada_um(destinatarios, assunto, texto)
+
+
+@shared_task(
+    name="plataforma_reemitir_fatura",
+    autoretry_for=(ParceiroForaDoAr,),
+    retry_backoff=60,
+    retry_backoff_max=60 * 60,
+    max_retries=24,
+)
+def plataforma_reemitir_fatura(fatura_id: int) -> str:
+    """PLT-18: a 1ª fatura com o vencimento novo da extensão do teste. Cancela a cobrança antiga
+    no parceiro e emite a nova se a data de emissão já chegou. Parceiro fora do ar: tenta de
+    novo mais tarde."""
+    from .services import reemitir_fatura
+
+    return reemitir_fatura(fatura_id)

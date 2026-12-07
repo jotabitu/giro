@@ -223,6 +223,7 @@ REST_FRAMEWORK = {
         "entrar_email_hora": "50/hour",
         "acesso_ip": "30/min",
         "cep_usuario": "30/min",
+        "checar_empresa_usuario": "30/min",
         # Marca e logo, públicas; prévia e escrita, por usuário (docs/api/empresas.md).
         "marca_ip": "120/min",
         "marca_simular_usuario": "120/min",
