@@ -5180,6 +5180,27 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/plataforma/cancelamentos/:
+    get:
+      operationId: plataforma_cancelamentos
+      summary: Cancelamentos (PLT-10, PLT-06)
+      parameters:
+      - in: query
+        name: mes
+        schema:
+          type: string
+        description: AAAA-MM
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelaDosCancelamentos'
+          description: ''
   /api/plataforma/contadores/:
     get:
       operationId: plataforma_contadores_retrieve
@@ -12361,6 +12382,8 @@ components:
       properties:
         empresas:
           type: integer
+        cancelamentos:
+          type: integer
     ContadoresInternos:
       type: object
       description: Só vêm as chaves dos itens que a pessoa vê; `null` = módulo ainda
@@ -12402,6 +12425,40 @@ components:
         propostas:
           type: integer
           nullable: true
+    ContagemDaFaixa:
+      type: object
+      properties:
+        faixa:
+          type: string
+        rotulo:
+          type: string
+        empresas:
+          type: integer
+        percentual:
+          type: string
+          nullable: true
+      required:
+      - empresas
+      - faixa
+      - percentual
+      - rotulo
+    ContagemDoMotivo:
+      type: object
+      properties:
+        codigo:
+          type: string
+        rotulo:
+          type: string
+        empresas:
+          type: integer
+        percentual:
+          type: string
+          nullable: true
+      required:
+      - codigo
+      - empresas
+      - percentual
+      - rotulo
     Contagens:
       type: object
       properties:
@@ -14173,6 +14230,16 @@ components:
       - uf
       - ultimo_acesso_em
       - uso
+    EmpresaQueSai:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome_exibicao:
+          type: string
+      required:
+      - id
+      - nome_exibicao
     EncerrarPorAtraso:
       type: object
       description: 'LOC-16: o encerramento da locação com intenção de compra pela
@@ -19269,6 +19336,16 @@ components:
           maxLength: 500
       required:
       - motivo
+    MotivoDoCancelamento:
+      type: object
+      properties:
+        codigo:
+          type: string
+        rotulo:
+          type: string
+      required:
+      - codigo
+      - rotulo
     MotivoDoSuporte:
       type: object
       properties:
@@ -22113,6 +22190,16 @@ components:
       - id
       - nome
       - vale_em
+    PlanoQueSai:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+      required:
+      - id
+      - nome
     PlanoResumo:
       type: object
       properties:
@@ -22274,6 +22361,18 @@ components:
       - cartao
       - dinheiro
       - pix
+    PorQueCancelam:
+      type: object
+      properties:
+        cancelamentos:
+          type: integer
+        motivos:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContagemDoMotivo'
+      required:
+      - cancelamentos
+      - motivos
     PosicaoDaChegadaEnum:
       enum:
       - frente
@@ -22736,6 +22835,18 @@ components:
       - soma_centavos
       - texto
       - vendedores
+    QuandoSaem:
+      type: object
+      properties:
+        cancelamentos:
+          type: integer
+        faixas:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContagemDaFaixa'
+      required:
+      - cancelamentos
+      - faixas
     Ramo:
       type: object
       properties:
@@ -22858,6 +22969,16 @@ components:
         * `pendente` - pendente
         * `aprovada` - aprovada
         * `recusada` - recusada
+    ReceitaQueSai:
+      type: object
+      properties:
+        valor_centavos:
+          type: integer
+        empresas:
+          type: integer
+      required:
+      - empresas
+      - valor_centavos
     ReceitaRecorrente:
       type: object
       properties:
@@ -23595,6 +23716,37 @@ components:
           nullable: true
       required:
       - valor_pago_centavos
+    Saindo:
+      type: object
+      properties:
+        empresa:
+          $ref: '#/components/schemas/EmpresaQueSai'
+        plano:
+          allOf:
+          - $ref: '#/components/schemas/PlanoQueSai'
+          nullable: true
+        meses_de_casa:
+          type: integer
+        cancela_em:
+          type: string
+          format: date
+        rotulo:
+          type: string
+        valor_mensal_centavos:
+          type: integer
+          nullable: true
+        motivo:
+          allOf:
+          - $ref: '#/components/schemas/MotivoDoCancelamento'
+          nullable: true
+      required:
+      - cancela_em
+      - empresa
+      - meses_de_casa
+      - motivo
+      - plano
+      - rotulo
+      - valor_mensal_centavos
     Sangria:
       type: object
       properties:
@@ -24486,6 +24638,21 @@ components:
       - desde
       - motivo
       - rotulo
+    TaxaDoMes:
+      type: object
+      properties:
+        taxa_percentual:
+          type: string
+          nullable: true
+        cancelamentos:
+          type: integer
+        empresas_pagantes:
+          type: integer
+          nullable: true
+      required:
+      - cancelamentos
+      - empresas_pagantes
+      - taxa_percentual
     TelaDoCancelamento:
       type: object
       properties:
@@ -24528,6 +24695,31 @@ components:
       - motivos
       - o_que_acontece
       - plano_resumo
+    TelaDosCancelamentos:
+      type: object
+      properties:
+        mes:
+          type: string
+          format: date
+        taxa:
+          $ref: '#/components/schemas/TaxaDoMes'
+        receita_que_sai:
+          $ref: '#/components/schemas/ReceitaQueSai'
+        saindo:
+          type: array
+          items:
+            $ref: '#/components/schemas/Saindo'
+        por_que_cancelam:
+          $ref: '#/components/schemas/PorQueCancelam'
+        quando_saem:
+          $ref: '#/components/schemas/QuandoSaem'
+      required:
+      - mes
+      - por_que_cancelam
+      - quando_saem
+      - receita_que_sai
+      - saindo
+      - taxa
     TendenciaEnum:
       enum:
       - sobe
