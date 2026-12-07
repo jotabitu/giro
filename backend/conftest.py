@@ -45,6 +45,35 @@ def django_db_setup(django_db_setup, django_db_blocker, _schema_da_reserva):
             )
         conexao().set_schema_to_public()
         _papeis_de_banco(["public", *EMPRESAS_DE_TESTE])
+        _sem_autovacuum()
+
+
+def _sem_autovacuum() -> None:
+    """Desliga o autovacuum e o autoanalyze das tabelas gravadas fora da transação dos testes
+    (reservas, `public`, empresas A e B; a cópia semeada herda pelo `TEMPLATE`).
+
+    Desde as reservas (T-526), essas tabelas são confirmadas, e o autovacuum passa por elas no
+    meio da sessão. O ANALYZE grava as estatísticas na linha da tabela em `pg_class`; se o teste
+    já mexeu nessa linha (o `GRANT` das concessões ao criar a empresa), ele espera a transação do
+    teste, segurando a tabela. O `DROP SCHEMA` do apagamento (AUD-08) espera o ANALYZE: deadlock
+    (CI da develop no c4bb0661, `test_aud_08_nao_apaga_outra_empresa`). Os testes sempre voltam
+    a transação: no banco de teste não há o que limpar.
+    """
+    from django.db import connection
+    from psycopg import sql
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT n.nspname, c.relname FROM pg_class c"
+            " JOIN pg_namespace n ON n.oid = c.relnamespace"
+            " WHERE c.relkind IN ('r', 'm')"
+            " AND n.nspname <> 'information_schema' AND n.nspname NOT LIKE 'pg\\_%'"
+        )
+        for schema, tabela in cursor.fetchall():
+            comando = sql.SQL(
+                "ALTER TABLE {} SET (autovacuum_enabled = false, toast.autovacuum_enabled = false)"
+            ).format(sql.Identifier(schema, tabela))
+            cursor.execute(comando.as_string(connection.connection))
 
 
 def _migrar_reservas() -> None:
