@@ -1,6 +1,6 @@
 # Plataforma
 
-**Dono:** arquiteto · **Versão:** 07 dez 2026 (T-525, leva 2 fechada: ações sobre a empresa com as `acoes`, mudar plano pela tela, criar empresa pela tela, Cancelamentos, contadores e menu, divisão em PRs); 06 dez 2026 (T-525, link de entrada do suporte de uso único, ADR 0013, adendo; levas 1 e 2 do painel: login, menu, Visão geral da `PLT-10`, conferência de empresas, detalhe, acesso de suporte e auditoria; suspender (`PLT-17`), estender o teste (`PLT-18`), faturas de todas as empresas e Cobrar (`PLT-19`); ADR 0046); 30 nov 2026 (T-522 B2: sem o passo e a etapa Preços, ADR 0043; T-236, empresa apagada e compra de quem já foi cliente; T-201, andamento do assistente; T-193; T-183; T-055; T-030) · **App:** `plataforma` (+ `contas` no schema `public`, ADR 0008) · **Regras:** PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-10, PLT-14, PLT-16, PLT-17, PLT-18, PLT-19, AUD-02, AUD-08, IMP-01, IMP-05 · **ADRs:** 0013, 0029, 0046 · **Critérios:** `docs/qa/criterios/T-525.md` · **Telas:** Plat-Login, Plat-Login-Recuperar, Plataforma, Plat-Empresas, Plat-Empresa-Detalhe, Plat-Suporte-Acesso, Plat-Auditoria, Plat-Estender-Teste, Plat-Suspender, Plat-Mudar-Plano, Plat-Empresa-Nova, Plat-Empresa-Acoes, Plat-Cancelamentos, Plat-Cobranca, Plat-Fatura, Plat-Cobrar, Plat-Cobrar-Lote, Plat-Planos, Plat-Equipe, Admin-Assinatura, a moldura do assistente (`Onboarding-*`)
+**Dono:** arquiteto · **Versão:** 07 dez 2026 (T-525, a fatura no painel pelo `id`, porque o `FAT-` se repete entre empresas; leva 2 fechada: ações sobre a empresa com as `acoes`, mudar plano pela tela, criar empresa pela tela, Cancelamentos, contadores e menu, divisão em PRs); 06 dez 2026 (T-525, link de entrada do suporte de uso único, ADR 0013, adendo; levas 1 e 2 do painel: login, menu, Visão geral da `PLT-10`, conferência de empresas, detalhe, acesso de suporte e auditoria; suspender (`PLT-17`), estender o teste (`PLT-18`), faturas de todas as empresas e Cobrar (`PLT-19`); ADR 0046); 30 nov 2026 (T-522 B2: sem o passo e a etapa Preços, ADR 0043; T-236, empresa apagada e compra de quem já foi cliente; T-201, andamento do assistente; T-193; T-183; T-055; T-030) · **App:** `plataforma` (+ `contas` no schema `public`, ADR 0008) · **Regras:** PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-10, PLT-14, PLT-16, PLT-17, PLT-18, PLT-19, AUD-02, AUD-08, IMP-01, IMP-05 · **ADRs:** 0013, 0029, 0046 · **Critérios:** `docs/qa/criterios/T-525.md` · **Telas:** Plat-Login, Plat-Login-Recuperar, Plataforma, Plat-Empresas, Plat-Empresa-Detalhe, Plat-Suporte-Acesso, Plat-Auditoria, Plat-Estender-Teste, Plat-Suspender, Plat-Mudar-Plano, Plat-Empresa-Nova, Plat-Empresa-Acoes, Plat-Cancelamentos, Plat-Cobranca, Plat-Fatura, Plat-Cobrar, Plat-Cobrar-Lote, Plat-Planos, Plat-Equipe, Admin-Assinatura, a moldura do assistente (`Onboarding-*`)
 
 Convenções gerais em `docs/api/README.md`. Modelo em `docs/decisoes/modelo-de-dados.md` (itens 1 a 5 e apoio do public).
 
@@ -288,15 +288,15 @@ No host admin, sem prefixo (ADR 0046, adendo de 07 dez 2026):
 | `/empresas/{id}/suspender` | `Plat-Suspender` | `GET` e `POST empresas/{id}/suspender/` |
 | diálogo no detalhe | "Reativar" | `POST empresas/{id}/reativar/` |
 | `/cobranca` | `Plat-Cobranca` | `GET faturas/` |
-| `/cobranca/{codigo}` | `Plat-Fatura` | `GET faturas/{codigo}/` |
-| `/cobranca/{codigo}/cobrar` | `Plat-Cobrar` | `GET` e `POST faturas/{codigo}/cobrar/` |
+| `/cobranca/{id}` | `Plat-Fatura` | `GET faturas/{id}/` |
+| `/cobranca/{id}/cobrar` | `Plat-Cobrar` | `GET` e `POST faturas/{id}/cobrar/` |
 | `/cobranca/cobrar-atrasadas` | `Plat-Cobrar-Lote` | `GET` e `POST faturas/cobrar-atrasadas/` |
 | `/cancelamentos` | `Plat-Cancelamentos` | `GET cancelamentos/` |
 
 - No celular, os botões do detalhe ficam no menu de ações (`Plat-Empresa-Acoes-Mobile`), com as mesmas `acoes`.
 - Página de ação aberta sem a `acao` correspondente `true` em `GET empresas/{id}/` volta ao detalhe, como a do suporte na leva 1.
 - Depois de uma ação com 200, a tela usa o detalhe que vem na resposta, sem recarregar.
-- As faturas de `faturas_recentes` no detalhe levam a `/cobranca/{codigo}` só para quem tem `cobranca_e_faturas`. Para os outros, a linha não é link.
+- As faturas de `faturas_recentes` no detalhe levam a `/cobranca/{id}` só para quem tem `cobranca_e_faturas`. Para os outros, a linha não é link.
 
 ### Menu e contadores
 
@@ -345,7 +345,7 @@ O backend vai em **três PRs**, nesta ordem. Cada um com as suas rotas, os teste
 3. **Cancelamentos** (`PLT-06`, `PLT-10`): `cancelamentos/`, o item do menu e o contador `cancelamentos`. É pequeno e só lê; pode ir junto com o 2 se o mesmo agente pegar os dois.
 
 **O frontend em paralelo,** a partir deste contrato e do OpenAPI de cada PR, com dados falsos enquanto a rota não chega:
-- já: as páginas de ação (estender, suspender, mudar plano, reativar) e o menu de ações do celular, com o 403 `2fa_recente` pelo mesmo reconfirmar da leva 1; `/cobranca` e `/cobranca/{codigo}`; `/cancelamentos`;
+- já: as páginas de ação (estender, suspender, mudar plano, reativar) e o menu de ações do celular, com o 403 `2fa_recente` pelo mesmo reconfirmar da leva 1; `/cobranca` e `/cobranca/{id}`; `/cancelamentos`;
 - depois do PR 1: ligar as ações e o detalhe nas rotas reais;
 - depois do PR 1: `/empresas/nova` com o acompanhamento do pedido;
 - depois do PR 2: Cobrar e Cobrar todas atrasadas.
@@ -462,7 +462,7 @@ Funções: todas.
   },
   "locacoes_total": 0,
   "suporte_bloqueado": false,
-  "faturas_recentes": [ { "codigo": "FAT-0001", "vencimento": "2026-10-22", "valor_centavos": 16000, "status": "aberta", "observacao": "1ª cobrança após o teste" } ],
+  "faturas_recentes": [ { "id": 4, "codigo": "FAT-0001", "vencimento": "2026-10-22", "valor_centavos": 16000, "status": "aberta", "observacao": "1ª cobrança após o teste" } ],
   "acoes": { "entrar_como_suporte": true, "estender_teste": true, "mudar_plano": true, "suspender": true, "reativar": false }
 }
 ```
@@ -809,6 +809,8 @@ A rota já existe e está em `auditoria.md` ("Auditoria da plataforma"): `GET /a
 
 Função: `cobranca_e_faturas` (Dono e Financeiro), em todas as rotas. Telas `Plat-Cobranca`, `Plat-Fatura`, `Plat-Cobrar` e `Plat-Cobrar-Lote`. Lê só o `public` (`FaturaAssinatura`, `Empresa` e os eventos do `public`). A leitura pelo Django Admin continua como está.
 
+**A fatura no painel é pelo `id`** (pk da `FaturaAssinatura` no `public`). O código `FAT-` é sequencial por empresa (`PLT-14`) e se repete entre empresas: no seed, Pedalada, Vento Sul, Estrada Fácil e Moto Rápida têm todas a FAT-0001. As rotas, as páginas e o lote usam o `id`; o `codigo` vem junto em toda resposta, só para mostrar. A API da empresa (`assinatura.md`) continua por `{codigo}`, que lá é único. Id que não existe: 404.
+
 ### GET /api/plataforma/faturas/
 
 Query:
@@ -832,7 +834,7 @@ A fatura `cancelada` só aparece com `?status=cancelada`. Paginação por cursor
               "cartao_recusado": 3, "nova_tentativa_amanha": 3 },
   "contagens": { "todas": 125, "atrasadas": 6, "abertas": 7, "pagas": 112 },
   "resultados": [
-    { "codigo": "FAT-2209", "empresa": { "id": 31, "nome_exibicao": "Rota Sul Locadora", "cnpj": "...", "apagada": false },
+    { "id": 812, "codigo": "FAT-2209", "empresa": { "id": 31, "nome_exibicao": "Rota Sul Locadora", "cnpj": "...", "apagada": false },
       "plano": { "id": 3, "nome": "Completo" }, "tipo": "mensalidade", "descricao": "Plano Completo · 25 set a 24 out",
       "vencimento": "2026-09-25", "valor_centavos": 89900, "status": "atrasada",
       "forma": "boleto", "forma_rotulo": "Boleto", "cartao_recusado": false,
@@ -864,12 +866,12 @@ A fatura `cancelada` só aparece com `?status=cancelada`. Paginação por cursor
 - **Empresa apagada:** como no Django Admin, o tomador gravado na fatura, ou "Dados apagados" com o CNPJ.
 - Sem "Exportar" (`AUD-07`, fase 2) e sem "Editar régua": a régua é fixa (`PLT-02`, `PLT-20`). O bloco da régua na tela é só leitura.
 
-### GET /api/plataforma/faturas/{codigo}/
+### GET /api/plataforma/faturas/{id}/
 
 O detalhe da `Plat-Fatura`:
 
 ```json
-{ "codigo": "FAT-2196", "empresa": { "id": 40, "nome_exibicao": "Vai de Moto", "cnpj": "...", "apagada": false },
+{ "id": 799, "codigo": "FAT-2196", "empresa": { "id": 40, "nome_exibicao": "Vai de Moto", "cnpj": "...", "apagada": false },
   "plano": { "id": 2, "nome": "Profissional" }, "descricao": "Plano Profissional · 05 out a 04 nov",
   "vencimento": "2026-10-05", "valor_centavos": 16000, "status": "paga",
   "pagamento": { "forma": "pix", "forma_rotulo": "Pix", "pago_em": "2026-10-05T12:14:00Z", "recibo_url": "https://..." },
@@ -885,12 +887,12 @@ O detalhe da `Plat-Fatura`:
 - **Sem "Taxa do Asaas · entrou em Despesas":** as despesas da plataforma são da leva 4 e ainda não têm regra.
 - O "Recibo enviado a ..." só aparece quando houver evento dele.
 
-### GET e POST /api/plataforma/faturas/{codigo}/cobrar/ (`PLT-19`)
+### GET e POST /api/plataforma/faturas/{id}/cobrar/ (`PLT-19`)
 
 **GET** monta a `Plat-Cobrar`:
 
 ```json
-{ "codigo": "FAT-2209", "empresa": { "id": 31, "nome_exibicao": "Rota Sul Locadora" }, "plano": { "nome": "Completo" },
+{ "id": 812, "codigo": "FAT-2209", "empresa": { "id": 31, "nome_exibicao": "Rota Sul Locadora" }, "plano": { "nome": "Completo" },
   "valor_centavos": 89900, "vencimento": "2026-09-25", "dias_atraso": 12, "suspensao_automatica_em": "2026-10-10",
   "canais": [
     { "canal": "email", "destinatarios": ["financeiro@rotasul.com.br", "marcelo@rotasul.com.br"] },
@@ -919,15 +921,15 @@ O detalhe da `Plat-Fatura`:
 
 ### GET e POST /api/plataforma/faturas/cobrar-atrasadas/ (`PLT-19`, `Plat-Cobrar-Lote`)
 
-- **GET:** `{ "faturas": [ { "codigo", "empresa": { "id", "nome_exibicao" }, "dias_atraso", "valor_centavos" } ], "total_centavos": 239400 }`, com todas as faturas `atrasada`.
-- **POST:** corpo `{ "codigos": ["FAT-2209", "..."] }`, com as faturas que a tela mostrou.
+- **GET:** `{ "faturas": [ { "id", "codigo", "empresa": { "id", "nome_exibicao" }, "dias_atraso", "valor_centavos" } ], "total_centavos": 239400 }`, com todas as faturas `atrasada`.
+- **POST:** corpo `{ "faturas": [812, 815, ...] }`, com os `id` das faturas que a tela mostrou.
   - Manda uma cobrança por fatura, como o POST acima, só às que ainda estão `atrasada`.
-  - **202:** `{ "enviadas": 6, "ignoradas": [ { "codigo": "FAT-2226", "motivo": "paga" } ] }`.
+  - **202:** `{ "enviadas": 6, "ignoradas": [ { "id": 820, "codigo": "FAT-2226", "motivo": "paga" } ] }`.
   - Cada envio é uma tarefa, com o seu evento.
   - Pede 2 etapas recentes: 403 `2fa_recente` (ADR 0046, item 5). O Cobrar de uma fatura só não pede.
 - A fatura `aberta` nunca entra (CA-525-10).
 
-- **Lote grande:** o `POST` aceita até 200 códigos (400 `validacao` acima disso). Um código repetido conta uma vez. Um código que não existe vai em `ignoradas` com `motivo: "nao_encontrada"`. O envio repetido de uma fatura em até 60 segundos vai em `ignoradas` com `motivo: "enviada_agora"`.
+- **Lote grande:** o `POST` aceita até 200 faturas (400 `validacao` acima disso, ou com item que não é inteiro). Um `id` repetido conta uma vez. Um `id` que não existe vai em `ignoradas` com `codigo: null` e `motivo: "nao_encontrada"`. O envio repetido de uma fatura em até 60 segundos vai em `ignoradas` com `motivo: "enviada_agora"`.
 
 Testes: `test_plt_19_cobrar_uma_fatura` (CA-525-09: canais, sem mudar o vencimento nem o D+7, "Já enviado", evento), `test_plt_19_cobrar_todas_atrasadas` (CA-525-10), `test_plt_19_paga_ou_cancelada_409`, `test_plt_09_faturas_so_dono_e_financeiro`, `test_plt_02_whatsapp_so_com_aceite`.
 
