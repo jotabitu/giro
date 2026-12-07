@@ -149,6 +149,10 @@ describe("Suspender empresa (CA-525-19, PLT-17)", () => {
     expect(pagina()).toMatch(/<button[^>]*disabled[^>]*>Suspender empresa<\/button>/);
   });
 
+  it("o botão de confirmar usa a variante crítica", () => {
+    expect(pagina()).toContain("wl-btn wl-btn--critical");
+  });
+
   it("nome digitado errado volta a recusa da API", async () => {
     await expect(plataformaFalso.suspender(ID, { motivo: "uso_indevido", detalhe: "x", nome_confirmacao: "Outra" })).rejects.toMatchObject({ codigo: "nome_nao_confere", message: "O nome digitado não confere com o nome da empresa." });
   });

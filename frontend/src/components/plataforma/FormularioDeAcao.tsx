@@ -70,6 +70,7 @@ export function FormularioDeAcao({
   apoio,
   voltar,
   rotuloDoBotao,
+  critico = false,
   pronto,
   enviando,
   erro,
@@ -80,6 +81,8 @@ export function FormularioDeAcao({
   apoio: string;
   voltar: string;
   rotuloDoBotao: string;
+  /** Confirmação de ação destrutiva (suspender): o botão principal sai na variante crítica. */
+  critico?: boolean;
   pronto: boolean;
   enviando: boolean;
   erro?: unknown;
@@ -107,7 +110,7 @@ export function FormularioDeAcao({
           <Link href={voltar} className="wl-btn">
             Cancelar
           </Link>
-          <Button type="submit" variante="solido" disabled={!pronto || enviando}>
+          <Button type="submit" variante={critico ? "critico" : "solido"} disabled={!pronto || enviando}>
             {enviando ? "Enviando…" : rotuloDoBotao}
           </Button>
         </div>

@@ -48,6 +48,7 @@ export function SuspenderEmpresa({ id }: { id: number }) {
       apoio={nomeDaEmpresa(empresa)}
       voltar={voltar}
       rotuloDoBotao="Suspender empresa"
+      critico
       pronto={motivoEscolhido !== "" && nome.trim() !== ""}
       enviando={enviar.isPending}
       erro={enviar.error}
