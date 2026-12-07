@@ -133,7 +133,7 @@ jobs:
         if: needs.areas.outputs.backend_testes != 'nenhum'
         env:
           ALVOS: ${{ needs.areas.outputs.backend_alvos }}
-        run: pytest -q -n auto --dist loadfile --create-db --durations=15 $ALVOS
+        run: pytest -q -n auto --dist loadfile --create-db --durations=50 $ALVOS
       - name: OpenAPI gerado igual a docs/api/openapi.yaml
         run: |
           python manage.py spectacular --urlconf config.urls_openapi --file "$RUNNER_TEMP/openapi.yaml" --validate
