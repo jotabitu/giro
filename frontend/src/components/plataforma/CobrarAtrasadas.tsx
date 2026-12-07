@@ -22,7 +22,7 @@ const FRASE_DA_IGNORADA: Record<string, (fatura: string) => string> = {
 };
 
 /** "FAT-0003 não foi cobrada: já está paga." */
-export const frasesDasIgnoradas = (r: LoteCobrado): string[] => r.ignoradas.map((i) => (FRASE_DA_IGNORADA[i.motivo] ?? ((f: string) => `${f} não foi cobrada.`))(i.codigo));
+export const frasesDasIgnoradas = (r: LoteCobrado): string[] => r.ignoradas.map((i) => (FRASE_DA_IGNORADA[i.motivo] ?? ((f: string) => `${f} não foi cobrada.`))(i.codigo ?? `Fatura ${i.id}`));
 
 /** Cobrar todas atrasadas (`Plat-Cobrar-Lote`): diálogo sobre a Cobrança, com as faturas que a tela mostrou. */
 export function CobrarAtrasadas() {

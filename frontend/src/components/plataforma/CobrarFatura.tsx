@@ -21,7 +21,7 @@ const chaveDaCobranca = (id: number) => [...chaveDaFatura(id), "cobrar"] as cons
 export function linhasDeCanais(c: CobrancaDaFaturaDaPlataforma) {
   return c.canais.map((canal) =>
     canal.canal === "email"
-      ? { rotulo: "E-mail", valor: canal.destinatarios.join(", ") }
+      ? { rotulo: "E-mail", valor: (canal.destinatarios ?? []).join(", ") }
       : { rotulo: "WhatsApp", valor: canal.vai && canal.destino ? canal.destino : `Não vai: ${canal.motivo ?? "sem destino."}` },
   );
 }

@@ -299,6 +299,7 @@ export const detalheDaFaturaPagaFalso: DetalheDaFatura = {
   vencimento: "2026-09-17",
   valor_centavos: 13000,
   status: "paga",
+  situacao: { rotulo: "Paga", detalhe: "Paga em 17 set", tom: "sucesso" },
   pagamento: { forma: "boleto", forma_rotulo: "Boleto", pago_em: "2026-09-17T15:00:00Z", recibo_url: "https://exemplo.test/recibo-FAT-0002.pdf" },
   nota: { situacao: "processando", rotulo: "Processando", numero: "", url: "" },
   historico: [
@@ -316,6 +317,7 @@ export const detalheDaFaturaAtrasadaFalso: DetalheDaFatura = {
   vencimento: "2026-10-01",
   valor_centavos: 16000,
   status: "atrasada",
+  situacao: { rotulo: "6 dias atrasada", detalhe: null, tom: "alerta" },
   pagamento: null,
   nota: null,
   historico: [{ em: "2026-09-26T12:00:00Z", rotulo: "Fatura criada" }],

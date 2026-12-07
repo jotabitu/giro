@@ -79,8 +79,8 @@ export function DetalheDaFatura({ id }: { id: number }) {
               <h2 className="m-0 text-caption font-semibold uppercase tracking-wide text-ink-muted">Pagamento</h2>
               <Valores
                 linhas={[
-                  { rotulo: "Forma", valor: f.pagamento.forma_rotulo },
-                  { rotulo: "Pago em", valor: dataCurta(f.pagamento.pago_em) },
+                  { rotulo: "Forma", valor: f.pagamento.forma_rotulo ?? "—" },
+                  { rotulo: "Pago em", valor: f.pagamento.pago_em ? dataCurta(f.pagamento.pago_em) : "—" },
                 ]}
               />
             </section>
