@@ -842,3 +842,21 @@ class PedidoCompra(MaquinaDeEstados, ModeloBase):
 
     def __str__(self) -> str:
         return f"Pedido de compra {self.chave}"
+
+
+class FotoMensalPlataforma(ModeloBase):
+    """ "Início do mês" da `PLT-10` (ADR 0046, item 4): pagantes e receita do dia em que a foto foi
+    tirada, pela mesma função da Visão geral. Uma por mês, nunca reescrita; `tirada_em` mostra o
+    atraso quando a tarefa não rodou no dia 1."""
+
+    mes = models.DateField(unique=True)  # dia 1
+    empresas_pagantes = models.PositiveIntegerField()
+    receita_recorrente_centavos = CentavosField()
+    tirada_em = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "foto mensal da plataforma"
+        ordering = ["-mes"]
+
+    def __str__(self) -> str:
+        return f"Foto de {self.mes:%m/%Y}"

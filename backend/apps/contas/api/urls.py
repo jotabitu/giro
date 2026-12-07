@@ -100,6 +100,11 @@ urls_plataforma: list[URLPattern] = [
         plataforma.Verificar2FAView.as_view(),
         name="plataforma-2fa-verificar",
     ),
+    path(
+        "auth/2fa/reconfirmar/",
+        plataforma.Reconfirmar2FAView.as_view(),
+        name="plataforma-2fa-reconfirmar",
+    ),
     path("auth/renovar/", plataforma.RenovarView.as_view(), name="plataforma-renovar"),
     path("auth/sair/", plataforma.SairView.as_view(), name="plataforma-sair"),
     path("auth/eu/", plataforma.EuView.as_view(), name="plataforma-eu"),

@@ -664,7 +664,12 @@ def test_aud_03_ca_018_14_auditoria_de_acessos(equipe, aud):
     assert bloqueio["detalhe"] == "PLT-08 · 177.84.x.x"
     entrada = next(e for e in corpo["resultados"] if e["acao"] == "suporte.entrar")
     assert entrada["ocorrido_em"] == "2026-10-07T16:40:00Z"
-    assert entrada["empresa"] == {"id": moto_id, "nome_exibicao": "Empresa A"}
+    assert entrada["empresa"] == {  # T-525: com o CNPJ e `apagada` (AUD-08, T-236)
+        "id": moto_id,
+        "nome_exibicao": "Empresa A",
+        "cnpj": Empresa.objects.get(pk=moto_id).cnpj,
+        "apagada": False,
+    }
     assert entrada["detalhe"] == "Chamado #1042 · só ver"
     assert corpo["indicadores"]["acessos_suporte_30d"] == 1
 

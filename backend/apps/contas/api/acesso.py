@@ -45,7 +45,7 @@ from comum.limites import LIMITES_DE_ENTRAR, AcessoPorIP
 from comum.permissoes import EscopoDeFilial
 
 from .. import dois_fatores, selectors, services, sessoes
-from ..models import MotivoRevogacao, StatusUsuario, TipoSessao, Usuario
+from ..models import APARELHOS_DA_EMPRESA, MotivoRevogacao, StatusUsuario, TipoSessao, Usuario
 
 CREDENCIAIS_INVALIDAS = ("credenciais_invalidas", "E-mail ou senha incorretos")
 CODIGO_INVALIDO = (
@@ -134,7 +134,7 @@ class EsquemaPre2FAOuAcesso(OpenApiAuthenticationExtension):  # type: ignore[no-
 class EntrarEmpresaSerializer(serializers.Serializer[dict[str, str]]):
     email = serializers.EmailField()
     senha = serializers.CharField(trim_whitespace=False)
-    aparelho = serializers.ChoiceField(choices=TipoSessao.choices, default=TipoSessao.DESKTOP)
+    aparelho = serializers.ChoiceField(choices=APARELHOS_DA_EMPRESA, default=TipoSessao.DESKTOP)
 
 
 class Verificar2FASerializer(serializers.Serializer[dict[str, str]]):
@@ -301,7 +301,7 @@ class AccessDaEmpresaSerializer(serializers.Serializer[Any]):
 
 class SessaoSerializer(serializers.Serializer[Any]):
     id = serializers.IntegerField()
-    tipo = serializers.ChoiceField(choices=TipoSessao.choices)
+    tipo = serializers.ChoiceField(choices=APARELHOS_DA_EMPRESA)
     aparelho = serializers.CharField()
     ip = serializers.CharField(allow_null=True)
     criada_em = serializers.DateTimeField()

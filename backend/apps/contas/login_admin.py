@@ -3,7 +3,7 @@
 O formulário padrão do `OTPAdminSite` confere o código pelo django-otp, sem contagem (o atraso
 progressivo está desligado nas settings). Este passa por `dois_fatores.tentar_entrar`, o mesmo
 da API: linha do usuário travada, 3 códigos ou 5 senhas errados bloqueiam por 15 minutos, e
-cada entrada ou falha vira evento de segurança.
+cada entrada ou falha vira evento de segurança, com `canal: "admin"` (ADR 0046, B3).
 """
 
 from typing import Any, NoReturn
@@ -33,7 +33,10 @@ class LoginDoAdmin(OTPAdminAuthenticationForm):
             self._falhou(None, "e-mail")
         try:
             tentativa = dois_fatores.tentar_entrar(
-                usuario, senha=senha, codigo=self.cleaned_data.get("otp_token") or ""
+                usuario,
+                senha=senha,
+                codigo=self.cleaned_data.get("otp_token") or "",
+                canal=dois_fatores.CANAL_ADMIN,
             )
         except MuitasTentativas as bloqueado:
             raise ValidationError(bloqueado.mensagem, code="bloqueado") from bloqueado
@@ -66,4 +69,6 @@ class LoginDoAdmin(OTPAdminAuthenticationForm):
 
     def _auditar(self, acao: str, usuario: Usuario | None, motivo: str = "") -> None:
         if self.request is not None:
-            dois_fatores.auditar_entrada(self.request, acao, usuario, motivo)
+            dois_fatores.auditar_entrada(
+                self.request, acao, usuario, motivo, canal=dois_fatores.CANAL_ADMIN
+            )

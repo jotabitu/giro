@@ -376,3 +376,12 @@ def plataforma_expirar_pedidos_compra() -> dict[str, int]:
     from .compra import expirar_pedidos_compra
 
     return expirar_pedidos_compra()
+
+
+@shared_task(name="plataforma_fotografar_mes")
+def plataforma_fotografar_mes(**_: Any) -> bool:
+    """Às 00:10 (ADR 0046, item 4): a foto do mês corrente, se ainda não existe. Idempotente; a
+    foto nunca é reescrita. Devolve se tirou a foto agora."""
+    from .services import fotografar_mes
+
+    return fotografar_mes()[1]
