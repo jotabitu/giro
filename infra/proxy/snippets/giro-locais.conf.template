@@ -90,6 +90,7 @@ location /api/ {
     proxy_pass http://$giro_backend;
 }
 
-location / {
-    proxy_pass http://$giro_frontend;
-}
+# O `location /` NÃO fica aqui (ADR 0046, adendo, item 6): o host admin precisa do `if
+# ($painel_permitido = 0)` e dos cabeçalhos do painel no `/`, e o nginx não aceita dois
+# `location /` no mesmo `server`. Cada `server` que inclui este arquivo declara o seu em
+# giro.conf.template (o `www` responde por `return` e não precisa de um).
