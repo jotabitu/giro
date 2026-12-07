@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { montarCsp, novoNonce } from "@/lib/csp";
 import { mostraLanding } from "@/lib/host-landing";
+import { ehCaminhoDaPlataforma, ehHostDaPlataforma } from "@/lib/host-plataforma";
 
 const DEV = process.env.NODE_ENV !== "production";
 
@@ -15,19 +16,39 @@ export function middleware(req: NextRequest) {
     return NextResponse.next({ request: { headers } });
   }
 
-  // "/" (T-489): landing pública só no domínio da plataforma; no subdomínio da empresa, /entrar.
   const host = req.headers.get("host");
-  if (req.nextUrl.pathname === "/" && !mostraLanding(host)) {
-    // Mesmo host que o navegador pediu (req.url pode trazer o endereço interno do Next). O proxy
-    // sobrescreve Host e X-Forwarded-Proto (infra/proxy/snippets/giro-locais.conf.template).
+  const caminho = req.nextUrl.pathname;
+  // Mesmo host que o navegador pediu (req.url pode trazer o endereço interno do Next). O proxy
+  // sobrescreve Host e X-Forwarded-Proto (infra/proxy/snippets/giro-locais.conf.template).
+  const irPara = (destino: string) => {
     const protocolo = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "");
-    return NextResponse.redirect(new URL("/entrar", `${protocolo}://${host ?? req.nextUrl.host}`));
-  }
+    return NextResponse.redirect(new URL(destino, `${protocolo}://${host ?? req.nextUrl.host}`));
+  };
+
+  // Painel da plataforma por host (ADR 0046, item 3). No host admin, "/" vai para o painel e "/entrar" para o login do painel:
+  // o /entrar da locadora chamaria uma API que o schema public não tem. Em qualquer outro host, /plataforma/... não existe.
+  const hostAdmin = ehHostDaPlataforma(host);
+  if (hostAdmin && caminho === "/") return irPara("/plataforma");
+  if (hostAdmin && caminho === "/entrar") return irPara("/plataforma/entrar");
+
+  // "/" (T-489): landing pública só no domínio da plataforma; no subdomínio da empresa, /entrar.
+  if (caminho === "/" && !hostAdmin && !mostraLanding(host)) return irPara("/entrar");
 
   // Páginas: CSP com nonce na requisição (o Next lê daqui para marcar os próprios scripts)
   // e na resposta (o navegador aplica).
   const csp = montarCsp(novoNonce(), DEV, process.env.GIRO_ARQUIVOS_ORIGEM);
   headers.set("content-security-policy", csp);
+
+  if (ehCaminhoDaPlataforma(caminho) && !hostAdmin) {
+    // Caminho que nenhuma página tem: o Next responde 404 com a página "não encontrada".
+    const inexistente = req.nextUrl.clone();
+    inexistente.pathname = "/_plataforma-so-no-host-admin";
+    inexistente.search = "";
+    const naoEncontrada = NextResponse.rewrite(inexistente, { request: { headers } });
+    naoEncontrada.headers.set("content-security-policy", csp);
+    return naoEncontrada;
+  }
+
   const resposta = NextResponse.next({ request: { headers } });
   resposta.headers.set("content-security-policy", csp);
   return resposta;

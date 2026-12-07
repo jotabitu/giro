@@ -11,6 +11,7 @@ chama `services.abrir_acesso_suporte`, e "Mudar plano ou ciclo" (PLT-04), `servi
 (T-525). Nada é gravado direto pelo Admin.
 """
 
+import secrets
 from typing import Any
 
 from django import forms
@@ -150,6 +151,28 @@ class MudarPlanoForm(forms.Form):
         self.initial.setdefault("ciclo", empresa.ciclo)
 
 
+FORMULARIO_JA_USADO = "Este formulário já foi usado. Confira os dados e envie de novo."
+
+
+def _chave_uso_unico(acao: str, empresa: Empresa) -> str:
+    return f"admin_uso_unico:{acao}:{empresa.pk}"
+
+
+def _consumir_uso_unico(request: HttpRequest, acao: str, empresa: Empresa) -> bool:
+    """Nonce de uso único do formulário (achado B-01 da Segurança, T-525): gravado na sessão
+    quando o formulário abre e consumido no primeiro envio, válido ou não. F5 na página de
+    resposta, ou voltar e reenviar, chega sem nonce válido e não chama o serviço."""
+    guardado = request.session.pop(_chave_uso_unico(acao, empresa), None)
+    enviado = str(request.POST.get("uso_unico", ""))
+    return bool(guardado) and bool(enviado) and secrets.compare_digest(guardado, enviado)
+
+
+def _iniciais(request: HttpRequest, classe: type[forms.Form]) -> dict[str, str]:
+    """O que veio no envio recusado volta como valor inicial, para conferir e reenviar."""
+    campos = classe.base_fields
+    return {nome: str(request.POST[nome]) for nome in campos if nome in request.POST}
+
+
 def _erros_no_formulario(form: forms.Form, erro: ErroDeNegocio) -> None:
     """A recusa do serviço aparece como erro no formulário (e nada é gravado)."""
     if isinstance(erro, ErroDeValidacao):
@@ -220,9 +243,18 @@ class EmpresaAdmin(SoLeitura):
         return queryset.get()  # type: ignore[no-any-return]
 
     def _formulario(
-        self, request: HttpRequest, empresa: Empresa, acao: str, form: forms.Form, botao: str
+        self,
+        request: HttpRequest,
+        empresa: Empresa,
+        acao: str,
+        form: forms.Form,
+        botao: str,
+        aviso: str = "",
     ) -> TemplateResponse:
         titulo = dict(self.get_action_choices(request)).get(acao, acao)
+        # Cada formulário mostrado leva um nonce novo; o envio anterior já consumiu o seu.
+        uso_unico = secrets.token_urlsafe(32)
+        request.session[_chave_uso_unico(acao, empresa)] = uso_unico
         contexto = {
             **self.admin_site.each_context(request),
             "opts": self.model._meta,
@@ -231,6 +263,8 @@ class EmpresaAdmin(SoLeitura):
             "acao": acao,
             "form": form,
             "botao": botao,
+            "aviso": aviso,
+            "uso_unico": uso_unico,
         }
         return TemplateResponse(
             request, "admin/plataforma/empresa/acao_com_formulario.html", contexto
@@ -251,6 +285,11 @@ class EmpresaAdmin(SoLeitura):
             inicial = {"motivo": str(request.POST.get("motivo", "")).strip()}
             form = EntrarComoSuporteForm(initial=inicial)
             return self._formulario(request, empresa, acao, form, "Entrar como suporte")
+        if not _consumir_uso_unico(request, acao, empresa):
+            form = EntrarComoSuporteForm(initial=_iniciais(request, EntrarComoSuporteForm))
+            return self._formulario(
+                request, empresa, acao, form, "Entrar como suporte", FORMULARIO_JA_USADO
+            )
         form = EntrarComoSuporteForm(request.POST)
         if form.is_valid():
             dados = form.cleaned_data
@@ -297,6 +336,10 @@ class EmpresaAdmin(SoLeitura):
             inicial = {"motivo": str(request.POST.get("motivo", "")).strip()}
             form = MudarPlanoForm(initial=inicial, empresa=empresa)
             return self._formulario(request, empresa, acao, form, "Mudar")
+        if not _consumir_uso_unico(request, acao, empresa):
+            iniciais = _iniciais(request, MudarPlanoForm)
+            form = MudarPlanoForm(initial=iniciais, empresa=empresa)
+            return self._formulario(request, empresa, acao, form, "Mudar", FORMULARIO_JA_USADO)
         form = MudarPlanoForm(request.POST, empresa=empresa)
         if form.is_valid():
             dados = form.cleaned_data

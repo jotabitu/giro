@@ -857,7 +857,6 @@ def _vendedor(usuario: Any, escopo: Escopo, periodo: str) -> dict[str, Any]:
             )
         ],
         **_vendas_do_vendedor(usuario, escopo),
-        "comissao_prevista": None,
     }
 
 
@@ -865,7 +864,7 @@ def _vendas_do_vendedor(usuario: Any, escopo: Escopo) -> dict[str, Any]:
     """VEN-08, VEN-09, VEN-16 (T-502, fase 1c): a meta, o funil do mês e as propostas para
     retornar do vendedor, do resumo das vendas. Sem o módulo de vendas (PLT-12), nulos."""
     if not tem_recurso(Recurso.VENDAS_COMISSOES):
-        return {"meta": None, "funil": None, "propostas": None}
+        return {"meta": None, "funil": None, "propostas": None, "comissao_prevista": None}
     dados = vendas_resumo.resumo(usuario, escopo.filiais, relogio.hoje(), _onde(escopo))
     return {
         "meta": dados["meta"],
@@ -875,6 +874,7 @@ def _vendas_do_vendedor(usuario: Any, escopo: Escopo) -> dict[str, Any]:
             "para_retornar": dados["propostas_para_retornar"],
             "vazio": dados["propostas_vazio"],
         },
+        "comissao_prevista": dados["comissao_prevista"],  # FIN-09, FIN-10 (T-503)
     }
 
 

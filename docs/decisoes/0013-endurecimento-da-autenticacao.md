@@ -1,6 +1,6 @@
 # Endurecimento da autenticação (tokens, suporte, 2 etapas, Admin, cookie)
 
-**Status:** aceita · 07 out 2026 · complementa a 0008 (revisão de segurança T-032)
+**Status:** aceita · 07 out 2026 · complementa a 0008 (revisão de segurança T-032) · adendo ao item 2 em 06 dez 2026 (link de entrada de uso único, `PLT-07`, T-525, ver o fim)
 
 ## Contexto
 
@@ -51,3 +51,55 @@ A revisão de segurança da fundação (T-032, `docs/seguranca/2026-10-07-fundac
 - O contrato de autenticação da plataforma (`docs/api/plataforma.md`) e o futuro `docs/api/contas.md` seguem este fluxo.
 - Testes obrigatórios, além dos da 0008: refresh da empresa A recusado no host da B **sem** gravar nada no schema B; token sem `empresa_id` recusado; token de suporte não carrega usuário da empresa e é recusado após `fim`, após bloqueio e em rota sem a marca de "só ver"; token sem `otp` recusado para administrador; Admin inexistente no host da empresa.
 - O devops configura o proxy da mesma origem (`/api/` → Django) no Compose e nos ambientes.
+
+## Adendo ao item 2 · 06 dez 2026: link de entrada de uso único (`PLT-07`, T-525 · L0-2)
+
+### Contexto
+
+Até aqui o link de entrada levava o próprio token de suporte no fragmento (`/suporte/entrar#<token>`). Quem tivesse o link entrava, em qualquer navegador, quantas vezes quisesse, até o `fim`, sem nova entrada na auditoria nem novo e-mail ao administrador. O dono do produto decidiu que o link vale para **uma entrada só** (`PLT-07`, "Link de entrada de uso único"). Desenho da Segurança, com duas decisões do dono de 06 dez 2026:
+
+- **(a) Recarregar a aba (F5) encerra a sessão de suporte daquela aba.** Sem cookie e sem renovação: o token continua só em memória.
+- **(b) Sem prazo curto para o primeiro uso.** O link vale até ser usado ou até o acesso acabar (`fim`, saída, revogação ou bloqueio), o que vier primeiro.
+
+### Decisão
+
+**1. O link leva um código de entrada, não o token.**
+- `abrir_acesso_suporte` gera `codigo = secrets.token_urlsafe(32)`, grava só `hash_do_token(codigo)` (SHA-256, como no convite) e devolve `(acesso, codigo)`. Não emite mais token.
+- Campos novos em `AcessoSuporte` (`docs/decisoes/modelo-de-dados.md`, entidade 5): `codigo_entrada_hash` (único, nulo nos acessos de antes), `entrada_usada_em` (momento, nulo) e `token_jti` (texto, nulo).
+- O link é `https://<subdominio>.<dominio>/suporte/entrar#<codigo>`. No fragmento, o código não vai ao servidor nem ao proxy (não cai em log de acesso) e a prévia de link de um mensageiro não o queima, porque a prévia não roda JavaScript e o fragmento não chega ao servidor.
+
+**2. A troca do código pelo token é uma rota própria, atômica.**
+- `POST /api/auth/suporte/entrar/` com `{ codigo }`, no host da empresa, sem autenticação, sob `recusar_token_de_suporte` e com o limite por IP do login (10 por minuto e 50 por hora).
+- Serviço `plataforma.services.trocar_codigo_do_suporte(codigo, empresa_id)`, em `no_publico()`. Gera antes o `TokenSuporte` (que já traz `jti`) e faz **um** `UPDATE` condicional:
+  `codigo_entrada_hash = hash` **e** `entrada_usada_em IS NULL` **e** `status = ativo` **e** `fim > agora` **e** `empresa_id = empresa do host` **e** a empresa sem `suporte_bloqueado`, gravando `entrada_usada_em = agora` e `token_jti = jti`.
+  - **1 linha:** devolve 200 `{ access }` com aquele token (`exp` = `fim`, como hoje) e grava `suporte.link_usado`.
+  - **0 linha:** uma leitura só para escolher a resposta, filtrada pela empresa do host. Se o código é desta empresa e já foi usado: 410 `link_usado` e `suporte.link_reusado`. Em qualquer outro caso (código que não existe, de outra empresa, acesso revogado, encerrado, vencido ou empresa bloqueada antes do uso): 401 `PLT-07` "O acesso de suporte terminou", sem auditoria.
+  - Nada de ler, conferir e gravar em passos separados: a corrida entre duas abas se resolve no `UPDATE`, e só uma recebe o token. O `UPDATE` não muda `status`, então não passa por `transicionar`.
+  - Código de outra empresa não entra e **não queima**: a condição da empresa está no próprio `UPDATE`.
+
+**3. A sessão de suporte é a mesma de hoje, presa ao `jti` da troca.**
+- `TokenSuporte` sem refresh, `exp` = `fim`, só em memória na aba. Claims de hoje mais o `jti` (que o simplejwt já põe).
+- `conferir_acesso_suporte` passa a receber o `jti` e confere `jti == AcessoSuporte.token_jti`, além do que já confere. Token sem `jti` ou com outro `jti`: 401 `PLT-07`.
+- Por isso, os tokens emitidos antes do deploy morrem no deploy (o `token_jti` deles é nulo), e os acessos abertos antes do deploy não têm código de entrada. Acesso dura no máximo 1 h: quem estiver dentro abre um novo acesso.
+- F5, fechar a aba ou abrir o link de novo não recuperam a sessão. O `AcessoSuporte` segue `ativo` até o `fim` (ou até "Sair do suporte", revogação ou bloqueio), mas sem token vivo ninguém o usa. Para voltar, a equipe abre um novo acesso, com motivo, e-mail ao administrador e auditoria.
+
+**4. Auditoria, nas duas (`public` e empresa), categoria `suporte` como os outros eventos do suporte (`AUD-02`, `AUD-03`).**
+- `suporte.entrar` continua sendo a **abertura** do acesso (motivo, permissão, fim).
+- `suporte.link_usado` (novo): a entrada efetiva, com IP, aparelho e `entrada_usada_em`. Ator: o suporte do acesso.
+- `suporte.link_reusado` (novo): a tentativa recusada com 410, com IP e aparelho da tentativa. Ator: o suporte do acesso (o link é dele), com o IP e o aparelho de quem tentou. Aparece na auditoria da empresa com o destaque do suporte (`AUD-03`).
+- Código, hash do código e token nunca vão para auditoria, log nem Sentry. O Sentry já não manda corpo de requisição (`comum/sentry.py`); a view não registra o corpo.
+
+**5. Onde o link aparece.** No 201 de `POST /api/plataforma/empresas/{id}/acessos-suporte/` (`url_entrada`, aberto pela tela numa aba nova) e na página de resposta da ação do Django Admin, com `Cache-Control: no-store`. Os dois já mostram o link uma vez; agora ele também só **abre** uma vez.
+
+### Alternativas descartadas
+
+- **Token no link com lista de `jti` já vistos:** a primeira chamada a qualquer rota queimaria o link, e a prévia de link ou um F5 no meio do carregamento queimariam sem entrar. A troca explícita deixa claro o momento do uso.
+- **Cookie de sessão de suporte para sobreviver ao F5:** traria de volta um segredo persistido no navegador, que é o que o uso único quer evitar. Recusado pelo dono (a).
+- **Prazo curto para o primeiro uso (ex.: 5 min):** recusado pelo dono (b). O `fim` do acesso (até 1 h) já limita.
+
+### Consequências
+
+- Migração em `plataforma` com os três campos e o índice único parcial de `codigo_entrada_hash` (só onde não é nulo).
+- `abrir_acesso_suporte` e `url_de_entrada_do_suporte` passam a usar o código; `ConferenciaDeSuporte` ganha o `jti`.
+- O frontend troca o código antes de qualquer chamada (`docs/api/contas.md`, "Página de entrada").
+- Testes obrigatórios, além dos do item 2: `test_plt_07_link_de_uso_unico`, `test_plt_07_link_corrida`, `test_plt_07_link_de_outra_empresa_nao_queima`, `test_plt_07_link_revogado_antes_de_usar`, `test_plt_07_token_sem_jti_recusado` e `test_plt_07_link_usado_e_reusado_na_auditoria`.

@@ -4,6 +4,8 @@
   pelo Django Admin"), pelo `abrir_acesso_suporte`.
 - CA-525-02: "Mudar plano ou ciclo" (PLT-04; `assinatura.md`, "Mudança de ciclo e reativação
   pela equipe"), pelo `mudar_plano` com `POR_EQUIPE`.
+- Achado B-01 da Segurança: o formulário das duas ações é de uso único (nonce na sessão); o
+  reenvio (F5, voltar e reenviar) não chama o serviço de novo.
 
 Seed Moto Rápida: plano Profissional mensal, teste de 07 a 21 out 2026, FAT-0001 de R$ 160,00
 vencendo em 22 out; o anual do Profissional custa R$ 1.600,00.
@@ -21,6 +23,7 @@ from django_tenants.utils import schema_context
 
 from apps.contas.models import Usuario
 from apps.plataforma import services
+from apps.plataforma.admin import FORMULARIO_JA_USADO
 from apps.plataforma.models import AcessoSuporte, Empresa, Plano
 from integracoes.pagamentos import falso as pagamentos
 
@@ -53,11 +56,18 @@ def _post(navegador: Client, dados: dict[str, Any]) -> Any:
     return resposta
 
 
+def _abrir(navegador: Client, acao: str, empresa_id: int) -> str:
+    """Abre o formulário da ação, como pela lista, e devolve o nonce de uso único dele."""
+    resposta = _post(navegador, {"action": acao, "_selected_action": [empresa_id]})
+    return str((resposta.context or {}).get("uso_unico", ""))
+
+
 def _suporte(navegador: Client, empresa_id: int, **campos: Any) -> Any:
     dados = {
         "action": "entrar_como_suporte",
         "_selected_action": [empresa_id],
         "aplicar": "1",
+        "uso_unico": _abrir(navegador, "entrar_como_suporte", empresa_id),
         "motivo": MOTIVO,
         "duracao_minutos": "30",
         "permissao": "ver",
@@ -72,6 +82,7 @@ def _mudar(navegador: Client, empresa_id: int, plano: Plano, ciclo: str, motivo:
             "action": "mudar_plano_ou_ciclo",
             "_selected_action": [empresa_id],
             "aplicar": "1",
+            "uso_unico": _abrir(navegador, "mudar_plano_ou_ciclo", empresa_id),
             "plano": plano.pk,
             "ciclo": ciclo,
             "motivo": motivo,
@@ -194,6 +205,7 @@ def test_plt_04_admin_muda_o_ciclo_pelo_servico(moto, relogio, dono):
             "action": "mudar_plano_ou_ciclo",
             "_selected_action": [pk],
             "aplicar": "1",
+            "uso_unico": _abrir(navegador, "mudar_plano_ou_ciclo", pk),
             "plano": profissional.pk,
             "ciclo": "anual",
             "motivo": MOTIVO,
@@ -224,6 +236,90 @@ def test_plt_04_admin_muda_o_ciclo_pelo_servico(moto, relogio, dono):
     assert _erros(_mudar(navegador, pk, profissional, "anual", MOTIVO)) == [
         "Já existe uma mudança agendada para 22 nov. Desfaça antes de escolher outra."
     ]
+
+
+def _reenviado(resposta: Any) -> None:
+    """O reenvio volta ao formulário com o aviso, sem erro de campo e sem chamar o serviço."""
+    assert resposta.status_code == 200
+    assert resposta.context["aviso"] == FORMULARIO_JA_USADO
+    assert FORMULARIO_JA_USADO in resposta.content.decode()
+    assert not resposta.context["form"].is_bound
+    assert "url_entrada" not in resposta.context
+
+
+def test_plt_07_admin_reenvio_nao_abre_segundo_acesso(
+    moto, relogio, dono, django_capture_on_commit_callbacks
+):
+    """B-01: F5 na página do link (o mesmo POST com aplicar=1) não cria um segundo
+    `AcessoSuporte`, nem outro token, nem outro e-mail à Mariana; o primeiro segue o único.
+    Sem nonce, ou com um nonce que não é o do formulário aberto, também não."""
+    pessoa, dispositivo = dono
+    relogio.em("2026-10-10 15:00")
+    navegador = _admin(pessoa, dispositivo)
+    pk = moto.empresa.pk
+    dados = {
+        "action": "entrar_como_suporte",
+        "_selected_action": [pk],
+        "aplicar": "1",
+        "uso_unico": _abrir(navegador, "entrar_como_suporte", pk),
+        "motivo": MOTIVO,
+        "duracao_minutos": "60",
+        "permissao": "ver",
+    }
+    mail.outbox.clear()
+    with django_capture_on_commit_callbacks(execute=True):
+        primeira = _post(navegador, dados)
+        assert "url_entrada" in primeira.context
+        reenvio = _post(navegador, dados)
+    _reenviado(reenvio)
+    # Os dados enviados voltam no formulário, para conferir e reenviar de propósito.
+    assert reenvio.context["form"].initial["motivo"] == MOTIVO
+    assert reenvio.context["form"].initial["duracao_minutos"] == "60"
+    assert _acessos(moto.empresa) == 1
+    assert len([m for m in mail.outbox if "o suporte entrou" in m.subject]) == 1
+    assert len(_eventos("suporte.entrar", "public")) == 1
+
+    # Sem nonce, ou com outro nonce: a mesma coisa.
+    _reenviado(_post(navegador, {**dados, "uso_unico": ""}))
+    _abrir(navegador, "entrar_como_suporte", pk)
+    _reenviado(_post(navegador, {**dados, "uso_unico": "outro"}))
+    assert _acessos(moto.empresa) == 1
+
+    # Reenviar de propósito, pelo formulário novo da resposta, abre outro acesso.
+    novo = reenvio.context["uso_unico"]
+    assert novo and novo != dados["uso_unico"]
+    assert "url_entrada" in _suporte(navegador, pk).context
+    assert _acessos(moto.empresa) == 2
+
+
+def test_plt_04_admin_reenvio_nao_muda_de_novo(moto, relogio, dono):
+    """B-01 em "Mudar plano ou ciclo": o reenvio de uma página antiga não chama o
+    `mudar_plano` de novo (sem outra auditoria), mesmo depois de a mudança ser desfeita."""
+    pessoa, dispositivo = dono
+    moto.pagar_fat_0001()
+    moto.estado(status="ativa")
+    relogio.em("2026-11-10 09:00")
+    navegador = _admin(pessoa, dispositivo)
+    pk = moto.empresa.pk
+    profissional = Plano.objects.get(nome="Profissional")
+    dados = {
+        "action": "mudar_plano_ou_ciclo",
+        "_selected_action": [pk],
+        "aplicar": "1",
+        "uso_unico": _abrir(navegador, "mudar_plano_ou_ciclo", pk),
+        "plano": profissional.pk,
+        "ciclo": "anual",
+        "motivo": MOTIVO,
+    }
+    assert _post(navegador, dados).status_code == 302
+    assert moto.recarregar().ciclo_proximo == "anual"
+    Empresa.objects.filter(pk=pk).update(ciclo_proximo="", plano_proximo=None)  # desfeita
+
+    reenvio = _post(navegador, dados)
+    _reenviado(reenvio)
+    assert reenvio.context["form"].initial["ciclo"] == "anual"
+    assert not moto.recarregar().ciclo_proximo
+    assert len(_eventos("empresa.mudar_ciclo", "public")) == 1
 
 
 def test_plt_07_plt_04_so_o_dono_ve_as_acoes(moto, relogio, equipe):

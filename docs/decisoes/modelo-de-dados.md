@@ -172,8 +172,11 @@ O mesmo model do item 7 (ADR 0008). No `public`: `funcao_plataforma` enum `dono`
 | `inicio`, `fim` | momento | `fim - inicio` ∈ {15 min, 30 min, 1 h} |
 | `encerrado_em` | momento, nulo | |
 | `status` | enum `ativo`, `encerrado`, `revogado` | `encerrado` = prazo acabou ou o suporte saiu; `revogado` = administrador bloqueou |
+| `codigo_entrada_hash` | texto (SHA-256), nulo | hash do código de uso único do link de entrada; nulo nos acessos de antes de 06 dez 2026 (ADR 0013, adendo) |
+| `entrada_usada_em` | momento, nulo | quando o link virou sessão; preenchido uma vez só |
+| `token_jti` | texto, nulo | `jti` do único token de suporte válido do acesso |
 
-- Restrição: `CHECK (fim > inicio)`. Índices: `(status, fim)` para `AUT-15` (a cada minuto); `(empresa, inicio DESC)`.
+- Restrição: `CHECK (fim > inicio)`; `codigo_entrada_hash` único onde não é nulo. Índices: `(status, fim)` para `AUT-15` (a cada minuto); `(empresa, inicio DESC)`.
 
 ### Apoio do public
 

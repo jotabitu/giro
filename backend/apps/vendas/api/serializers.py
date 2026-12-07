@@ -276,6 +276,22 @@ class VendaDetalheSerializer(VendaSerializer):
     documentos = DocumentosDaVendaSerializer(allow_null=True)
     perder_texto = serializers.CharField(allow_null=True)
     conclusao_texto = serializers.CharField(allow_null=True)
+    envio_texto = serializers.CharField(
+        allow_null=True,
+        help_text=(
+            'VEN-19 (T-503): o texto do envio em `proposta` ("Proposta enviada para ... Sem '
+            'resposta do cliente, ela vence em 14 out.") e em `negociacao` (só a primeira '
+            "frase), ou a variante sem e-mail; nulo nos outros estados"
+        ),
+    )
+
+
+class VendaCriadaSerializer(VendaDetalheSerializer):
+    """`POST /api/vendas/` (T-503, VEN-15, VEN-19): o detalhe e, com `acao=enviar`, o mesmo
+    `email_enviado` e `texto` do `POST /enviar/`; nas outras ações, nulos."""
+
+    email_enviado = serializers.BooleanField(allow_null=True)
+    texto = serializers.CharField(allow_null=True)
 
 
 class ListaDeVendasSerializer(serializers.Serializer[Any]):

@@ -68,6 +68,7 @@ export const RESUMO_DE_OUTUBRO: ResumoDeVendas = {
   transferencias_pendentes: 1,
   propostas_para_retornar: [],
   propostas_vazio: null,
+  comissao_prevista: null,
 };
 
 export const METAS_DE_OUTUBRO: QuadroDeMetas = {
