@@ -609,9 +609,11 @@ GIRO_MODULOS_ATIVOS = env.list(
 )
 # Telas do painel da plataforma já entregues (T-525, `plataforma.md`, "Menu"): o `navegacao` do
 # `eu` da plataforma só traz o item da tela que existe, como `GIRO_MODULOS_ATIVOS`. Cada leva
-# acrescenta as suas; ao fim da leva 1, `visao_geral`, `empresas` e `auditoria`.
+# acrescenta as suas; ao fim da leva 2: `visao_geral`, `empresas`, `cobranca`, `cancelamentos`,
+# `auditoria`.
 GIRO_TELAS_PLATAFORMA = env.list(
-    "GIRO_TELAS_PLATAFORMA", default=["visao_geral", "empresas", "cobranca", "cancelamentos", "auditoria"]
+    "GIRO_TELAS_PLATAFORMA",
+    default=["visao_geral", "empresas", "cobranca", "cancelamentos", "auditoria"],
 )
 GIRO_PROVEDOR_CEP = env("GIRO_PROVEDOR_CEP", default="falso")
 # Consulta de CNPJ da compra pública (ADR 0039): "falso" em dev e testes, "brasilapi" fora.

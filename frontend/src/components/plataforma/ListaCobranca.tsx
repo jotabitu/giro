@@ -116,7 +116,7 @@ export function ListaCobranca({ sobre }: { sobre?: ReactNode }) {
           <p className="mt-1.5 mb-0 text-body text-ink-muted">{d ? `Faturas de ${mes} · cobradas pelo Asaas` : "Faturas das assinaturas · cobradas pelo Asaas"}</p>
         </div>
         {r && r.atrasadas > 0 && (
-          <Link href="/cobranca/cobrar-atrasadas" className="wl-btn wl-btn--solid">
+          <Link href="/cobranca/cobrar-atrasadas" className="wl-btn wl-btn--solid w-full md:w-auto">
             Cobrar todas atrasadas
           </Link>
         )}

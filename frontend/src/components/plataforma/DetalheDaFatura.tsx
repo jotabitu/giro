@@ -30,7 +30,7 @@ export function DetalheDaFatura({ id }: { id: number }) {
       titulo={f?.codigo ?? "Fatura"}
       descricao={f ? `${nomeDaEmpresa(f.empresa)} · ${f.plano?.nome ?? "—"} · vence ${dataCurta(f.vencimento)}` : undefined}
       acoes={
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 bg-surface">
           <Link href="/cobranca" className="wl-btn">
             Fechar
           </Link>

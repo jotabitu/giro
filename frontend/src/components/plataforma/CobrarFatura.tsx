@@ -55,7 +55,7 @@ export function CobrarFatura({ id }: { id: number }) {
       titulo="Cobrar fatura"
       descricao={c ? `${nomeDaEmpresa({ nome_exibicao: c.empresa.nome_exibicao, cnpj: null })} · ${c.codigo}${c.plano ? ` · ${c.plano.nome}` : ""}` : undefined}
       acoes={
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 bg-surface">
           <Link href="/cobranca" className="wl-btn">
             {enviar.isSuccess ? "Fechar" : "Cancelar"}
           </Link>
