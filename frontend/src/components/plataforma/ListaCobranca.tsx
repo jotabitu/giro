@@ -42,18 +42,18 @@ function Acao({ f }: { f: FaturaDaLista }) {
   const nome = `${f.codigo} de ${nomeDaEmpresa(f.empresa)}`;
   if (f.status === "atrasada" && f.acoes.cobrar)
     return (
-      <Link href={`/cobranca/${f.codigo}/cobrar`} aria-label={`Cobrar ${nome}`} className="wl-btn wl-btn--solid wl-btn--sm">
+      <Link href={`/cobranca/${f.id}/cobrar`} aria-label={`Cobrar ${nome}`} className="wl-btn wl-btn--solid wl-btn--sm">
         Cobrar
       </Link>
     );
   if (f.status === "paga" && f.acoes.recibo)
     return (
-      <Link href={`/cobranca/${f.codigo}`} aria-label={`Recibo de ${nome}`} className="wl-btn wl-btn--quiet wl-btn--sm">
+      <Link href={`/cobranca/${f.id}`} aria-label={`Recibo de ${nome}`} className="wl-btn wl-btn--quiet wl-btn--sm">
         Recibo
       </Link>
     );
   return (
-    <Link href={`/cobranca/${f.codigo}`} aria-label={`Ver ${nome}`} className="wl-btn wl-btn--quiet wl-btn--sm">
+    <Link href={`/cobranca/${f.id}`} aria-label={`Ver ${nome}`} className="wl-btn wl-btn--quiet wl-btn--sm">
       Ver
     </Link>
   );
@@ -66,7 +66,7 @@ const COLUNAS: ColunaTabela<FaturaDaLista>[] = [
     titulo: "Fatura",
     celula: (f) => (
       <span>
-        <Link href={`/cobranca/${f.codigo}`} className="wl-mono">
+        <Link href={`/cobranca/${f.id}`} className="wl-mono">
           {f.codigo}
         </Link>
         <span className="wl-cell-sub">vence {dataCurta(f.vencimento)}</span>
@@ -156,13 +156,13 @@ export function ListaCobranca({ sobre }: { sobre?: ReactNode }) {
           <>
             <ul className="m-0 flex list-none flex-col gap-3 p-0 md:hidden" aria-label="Faturas">
               {linhas.map((f) => (
-                <li key={`${f.empresa.id}-${f.codigo}`} className="flex flex-col gap-3 rounded-lg bg-surface p-4">
+                <li key={String(f.id)} className="flex flex-col gap-3 rounded-lg bg-surface p-4">
                   <div className="flex items-start justify-between gap-3">
                     <Empresa f={f} />
                     <span className="whitespace-nowrap">{dinheiro(f.valor_centavos)}</span>
                   </div>
                   <div className="wl-cell-sub">
-                    <Link href={`/cobranca/${f.codigo}`} className="wl-mono">
+                    <Link href={`/cobranca/${f.id}`} className="wl-mono">
                       {f.codigo}
                     </Link>{" "}
                     · vence {dataCurta(f.vencimento)}
@@ -180,7 +180,7 @@ export function ListaCobranca({ sobre }: { sobre?: ReactNode }) {
               ))}
             </ul>
             <div className="hidden overflow-x-auto md:block [&_table]:min-w-[900px]">
-              <DataTable legenda="Faturas das assinaturas" colunas={COLUNAS} linhas={linhas} chaveDaLinha={(f) => `${f.empresa.id}-${f.codigo}`} />
+              <DataTable legenda="Faturas das assinaturas" colunas={COLUNAS} linhas={linhas} chaveDaLinha={(f) => String(f.id)} />
             </div>
             <Paginacao texto={`Mostrando ${linhas.length}`} anterior={d.anterior} proximo={d.proximo} {...paginacao} />
           </>

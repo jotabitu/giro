@@ -233,7 +233,7 @@ export const simulacaoDeCicloFalsa: SimulacaoDaMudanca = {
 
 // Cobrança das assinaturas em 07 out (docs/regras/dados-de-teste.md): 4 faturas, 1 atrasada (a FAT-0003 da Roda Vida).
 const empresaDaFatura = (id: number, nome: string) => ({ id, nome_exibicao: nome, cnpj: "12345678000195", apagada: false });
-const faturaDaLista = (p: Partial<FaturaDaLista> & Pick<FaturaDaLista, "codigo" | "empresa" | "vencimento" | "situacao">): FaturaDaLista => ({
+const faturaDaLista = (p: Partial<FaturaDaLista> & Pick<FaturaDaLista, "id" | "codigo" | "empresa" | "vencimento" | "situacao">): FaturaDaLista => ({
   plano: { id: 2, nome: "Profissional" },
   tipo: "mensalidade",
   descricao: "Plano Profissional",
@@ -248,6 +248,7 @@ const faturaDaLista = (p: Partial<FaturaDaLista> & Pick<FaturaDaLista, "codigo" 
 });
 
 export const faturaAtrasadaFalsa = faturaDaLista({
+  id: 3,
   codigo: "FAT-0003",
   empresa: empresaDaFatura(13, "Roda Vida Locações"),
   vencimento: "2026-10-01",
@@ -255,6 +256,7 @@ export const faturaAtrasadaFalsa = faturaDaLista({
   situacao: { rotulo: "6 dias atrasada", detalhe: null, tom: "alerta" },
 });
 export const faturaPagaFalsa = faturaDaLista({
+  id: 2,
   codigo: "FAT-0002",
   empresa: empresaDaFatura(14, "Pedalada Motos"),
   plano: { id: 1, nome: "Essencial" },
@@ -274,9 +276,9 @@ export const faturasFalsas: ListaDeFaturasDaPlataforma = {
   contagens: { todas: 4, atrasadas: 1, abertas: 3, pagas: 0 },
   resultados: [
     faturaAtrasadaFalsa,
-    faturaDaLista({ codigo: "FAT-0001", empresa: empresaDaFatura(15, "Estrada Fácil Aluguel"), vencimento: "2026-10-15", situacao: { rotulo: "Vence em 8 dias", detalhe: null, tom: "info" } }),
-    faturaDaLista({ codigo: "FAT-0001", empresa: empresaDaFatura(16, "Vento Sul Veículos"), plano: { id: 1, nome: "Essencial" }, vencimento: "2026-10-17", valor_centavos: 13000, situacao: { rotulo: "Vence em 10 dias", detalhe: null, tom: "info" } }),
-    faturaDaLista({ codigo: "FAT-0001", empresa: empresaDaFatura(12, "Moto Rápida"), vencimento: "2026-10-22", situacao: { rotulo: "Vence em 15 dias", detalhe: null, tom: "info" } }),
+    faturaDaLista({ id: 4, codigo: "FAT-0001", empresa: empresaDaFatura(15, "Estrada Fácil Aluguel"), vencimento: "2026-10-15", situacao: { rotulo: "Vence em 8 dias", detalhe: null, tom: "info" } }),
+    faturaDaLista({ id: 5, codigo: "FAT-0001", empresa: empresaDaFatura(16, "Vento Sul Veículos"), plano: { id: 1, nome: "Essencial" }, vencimento: "2026-10-17", valor_centavos: 13000, situacao: { rotulo: "Vence em 10 dias", detalhe: null, tom: "info" } }),
+    faturaDaLista({ id: 1, codigo: "FAT-0001", empresa: empresaDaFatura(12, "Moto Rápida"), vencimento: "2026-10-22", situacao: { rotulo: "Vence em 15 dias", detalhe: null, tom: "info" } }),
   ],
   proximo: null,
   anterior: null,
@@ -289,6 +291,7 @@ export const faturasSemAtrasadasFalsas: ListaDeFaturasDaPlataforma = {
 };
 
 export const detalheDaFaturaPagaFalso: DetalheDaFatura = {
+  id: 2,
   codigo: "FAT-0002",
   empresa: empresaDaFatura(14, "Pedalada Motos"),
   plano: { id: 1, nome: "Essencial" },
@@ -305,6 +308,7 @@ export const detalheDaFaturaPagaFalso: DetalheDaFatura = {
   acoes: { cobrar: false, recibo: true },
 };
 export const detalheDaFaturaAtrasadaFalso: DetalheDaFatura = {
+  id: 3,
   codigo: "FAT-0003",
   empresa: empresaDaFatura(13, "Roda Vida Locações"),
   plano: { id: 2, nome: "Profissional" },
@@ -319,6 +323,7 @@ export const detalheDaFaturaAtrasadaFalso: DetalheDaFatura = {
 };
 
 export const cobrancaDaFaturaFalsa: CobrancaDaFaturaDaPlataforma = {
+  id: 3,
   codigo: "FAT-0003",
   empresa: { id: 13, nome_exibicao: "Roda Vida Locações" },
   plano: { nome: "Profissional" },
@@ -339,7 +344,7 @@ export const cobrancaEnviadaFalsa: CobrancaEnviada = {
   ja_enviado: [{ em: "2026-10-07T15:00:00Z", rotulo: "Cobrança enviada por Você · e-mail" }],
 };
 export const loteFalso: PreviaDoLote = {
-  faturas: [{ codigo: "FAT-0003", empresa: { id: 13, nome_exibicao: "Roda Vida Locações" }, dias_atraso: 6, valor_centavos: 16000 }],
+  faturas: [{ id: 3, codigo: "FAT-0003", empresa: { id: 13, nome_exibicao: "Roda Vida Locações" }, dias_atraso: 6, valor_centavos: 16000 }],
   total_centavos: 16000,
 };
 export const loteVazioFalso: PreviaDoLote = { faturas: [], total_centavos: 0 };
@@ -403,7 +408,7 @@ export const cancelamentosComCasosFalsos: CancelamentosDoMes = {
   },
 };
 
-let ultimaCobranca: string | null = null;
+let ultimaCobranca: number | null = null;
 export const ultimaCobrancaFalsa = () => ultimaCobranca;
 let ultimaAcao: { acao: string; id?: number; corpo: unknown } | null = null;
 /** A última ação de empresa que a tela mandou (para o teste conferir o corpo). */
@@ -578,26 +583,26 @@ export const plataformaFalso = {
   async faturas(): Promise<ListaDeFaturasDaPlataforma> {
     return faturasFalsas;
   },
-  async fatura(codigo: string): Promise<DetalheDaFatura> {
-    if (codigo === detalheDaFaturaPagaFalso.codigo) return detalheDaFaturaPagaFalso;
-    if (codigo === detalheDaFaturaAtrasadaFalso.codigo) return detalheDaFaturaAtrasadaFalso;
+  async fatura(id: number): Promise<DetalheDaFatura> {
+    if (id === detalheDaFaturaPagaFalso.id) return detalheDaFaturaPagaFalso;
+    if (id === detalheDaFaturaAtrasadaFalso.id) return detalheDaFaturaAtrasadaFalso;
     throw new ErroApi(404, "nao_encontrado", "Fatura não encontrada");
   },
-  async cobrancaDaFatura(codigo: string): Promise<CobrancaDaFaturaDaPlataforma> {
-    if (codigo !== cobrancaDaFaturaFalsa.codigo) throw new ErroApi(409, "PLT-19", "Só a fatura aberta ou atrasada pode ser cobrada.");
+  async cobrancaDaFatura(id: number): Promise<CobrancaDaFaturaDaPlataforma> {
+    if (id !== cobrancaDaFaturaFalsa.id) throw new ErroApi(409, "PLT-19", "Só a fatura aberta ou atrasada pode ser cobrada.");
     return cobrancaDaFaturaFalsa;
   },
-  async cobrarFatura(codigo: string): Promise<CobrancaEnviada> {
+  async cobrarFatura(id: number): Promise<CobrancaEnviada> {
     registrarAcaoFalsa("cobrar", {}, undefined);
-    ultimaCobranca = codigo;
+    ultimaCobranca = id;
     return cobrancaEnviadaFalsa;
   },
   async atrasadasParaCobrar(): Promise<PreviaDoLote> {
     return loteFalso;
   },
-  async cobrarAtrasadas(codigos: string[]): Promise<LoteCobrado> {
-    registrarAcaoFalsa("cobrar-atrasadas", { codigos });
-    return { enviadas: codigos.length, ignoradas: [] };
+  async cobrarAtrasadas(ids: number[]): Promise<LoteCobrado> {
+    registrarAcaoFalsa("cobrar-atrasadas", { faturas: ids });
+    return { enviadas: ids.length, ignoradas: [] };
   },
   async cancelamentos(): Promise<CancelamentosDoMes> {
     return cancelamentosVaziosFalsos;

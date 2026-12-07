@@ -103,6 +103,7 @@ export type EmpresaDaFatura = { id: number; nome_exibicao: string | null; cnpj: 
 export type SituacaoDaFatura = { rotulo: string; detalhe: string | null; tom: string };
 
 export type FaturaDaLista = {
+  id: number;
   codigo: string;
   empresa: EmpresaDaFatura;
   plano: { id: number; nome: string } | null;
@@ -140,6 +141,7 @@ export type ListaDeFaturasDaPlataforma = {
 };
 
 export type DetalheDaFatura = {
+  id: number;
   codigo: string;
   empresa: EmpresaDaFatura;
   plano: { id: number; nome: string } | null;
@@ -158,6 +160,7 @@ export type EnvioJaFeito = { em: string; rotulo: string };
 export type CanalDaCobranca = { canal: "email"; destinatarios: string[] } | { canal: "whatsapp"; destino: string | null; vai: boolean; motivo: string | null };
 
 export type CobrancaDaFaturaDaPlataforma = {
+  id: number;
   codigo: string;
   empresa: { id: number; nome_exibicao: string | null };
   plano: { nome: string } | null;
@@ -173,10 +176,10 @@ export type CobrancaDaFaturaDaPlataforma = {
 export type CobrancaEnviada = { enviado_em: string; canais: string[]; ja_enviado: EnvioJaFeito[] };
 
 export type PreviaDoLote = {
-  faturas: { codigo: string; empresa: { id: number; nome_exibicao: string | null }; dias_atraso: number; valor_centavos: number }[];
+  faturas: { id: number; codigo: string; empresa: { id: number; nome_exibicao: string | null }; dias_atraso: number; valor_centavos: number }[];
   total_centavos: number;
 };
-export type LoteCobrado = { enviadas: number; ignoradas: { codigo: string; motivo: string }[] };
+export type LoteCobrado = { enviadas: number; ignoradas: { id: number; codigo: string; motivo: string }[] };
 
 export type CancelamentosDoMes = {
   mes: string;

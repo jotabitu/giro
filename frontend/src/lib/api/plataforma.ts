@@ -167,20 +167,20 @@ export const plataformaApi = {
   faturas(f: FiltroDeFaturas = {}): Promise<ListaDeFaturasDaPlataforma> {
     return httpPainel.get<ListaDeFaturasDaPlataforma>("/api/plataforma/faturas/", { ...f });
   },
-  fatura(codigo: string): Promise<DetalheDaFatura> {
-    return httpPainel.get<DetalheDaFatura>(`/api/plataforma/faturas/${encodeURIComponent(codigo)}/`);
+  fatura(id: number): Promise<DetalheDaFatura> {
+    return httpPainel.get<DetalheDaFatura>(`/api/plataforma/faturas/${id}/`);
   },
-  cobrancaDaFatura(codigo: string): Promise<CobrancaDaFaturaDaPlataforma> {
-    return httpPainel.get<CobrancaDaFaturaDaPlataforma>(`/api/plataforma/faturas/${encodeURIComponent(codigo)}/cobrar/`);
+  cobrancaDaFatura(id: number): Promise<CobrancaDaFaturaDaPlataforma> {
+    return httpPainel.get<CobrancaDaFaturaDaPlataforma>(`/api/plataforma/faturas/${id}/cobrar/`);
   },
-  cobrarFatura(codigo: string): Promise<CobrancaEnviada> {
-    return httpPainel.post<CobrancaEnviada>(`/api/plataforma/faturas/${encodeURIComponent(codigo)}/cobrar/`);
+  cobrarFatura(id: number): Promise<CobrancaEnviada> {
+    return httpPainel.post<CobrancaEnviada>(`/api/plataforma/faturas/${id}/cobrar/`);
   },
   atrasadasParaCobrar(): Promise<PreviaDoLote> {
     return httpPainel.get<PreviaDoLote>("/api/plataforma/faturas/cobrar-atrasadas/");
   },
-  cobrarAtrasadas(codigos: string[]): Promise<LoteCobrado> {
-    return httpPainel.post<LoteCobrado>("/api/plataforma/faturas/cobrar-atrasadas/", { codigos });
+  cobrarAtrasadas(ids: number[]): Promise<LoteCobrado> {
+    return httpPainel.post<LoteCobrado>("/api/plataforma/faturas/cobrar-atrasadas/", { faturas: ids });
   },
 
   cancelamentos(mes?: string): Promise<CancelamentosDoMes> {

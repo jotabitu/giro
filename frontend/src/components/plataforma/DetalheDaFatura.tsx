@@ -9,15 +9,15 @@ import { mensagemDoErro } from "@/lib/erros";
 import { dataCurta, dinheiro } from "@/lib/formatos";
 import { ROTULO_DO_STATUS_DA_FATURA, nomeDaEmpresa } from "@/lib/painel-plataforma";
 
-// Referência: docs/telas/html/Plat-Fatura-Desktop.dc.html (gaveta sobre a lista). Contrato: docs/api/plataforma.md, "GET faturas/{codigo}/" (PLT-14).
+// Referência: docs/telas/html/Plat-Fatura-Desktop.dc.html (gaveta sobre a lista). Contrato: docs/api/plataforma.md, "GET faturas/{id}/" (PLT-14).
 // Sem "Desconto", sem "Taxa do Asaas" e sem "Ver notas". O histórico e a situação da nota vêm da API.
 
-export const chaveDaFatura = (codigo: string) => ["plataforma", "fatura", codigo] as const;
+export const chaveDaFatura = (id: number) => ["plataforma", "fatura", id] as const;
 
 /** Fatura (`Plat-Fatura`): gaveta sobre a Cobrança. "Baixar recibo" na paga, "Cobrar" na aberta e na atrasada. */
-export function DetalheDaFatura({ codigo }: { codigo: string }) {
+export function DetalheDaFatura({ id }: { id: number }) {
   const router = useRouter();
-  const consulta = useQuery({ queryKey: chaveDaFatura(codigo), queryFn: () => plataforma.fatura(codigo), retry: false });
+  const consulta = useQuery({ queryKey: chaveDaFatura(id), queryFn: () => plataforma.fatura(id), retry: false });
   const f = consulta.data;
   const fechar = () => router.push("/cobranca");
   const status = f ? ROTULO_DO_STATUS_DA_FATURA[f.status] : undefined;
@@ -27,7 +27,7 @@ export function DetalheDaFatura({ codigo }: { codigo: string }) {
       aberto
       lado="direita"
       aoFechar={fechar}
-      titulo={codigo}
+      titulo={f?.codigo ?? "Fatura"}
       descricao={f ? `${nomeDaEmpresa(f.empresa)} · ${f.plano?.nome ?? "—"} · vence ${dataCurta(f.vencimento)}` : undefined}
       acoes={
         <div className="flex flex-wrap justify-end gap-2">
@@ -40,7 +40,7 @@ export function DetalheDaFatura({ codigo }: { codigo: string }) {
             </a>
           )}
           {f?.acoes.cobrar && (
-            <Link href={`/cobranca/${codigo}/cobrar`} className="wl-btn wl-btn--solid">
+            <Link href={`/cobranca/${id}/cobrar`} className="wl-btn wl-btn--solid">
               Cobrar
             </Link>
           )}

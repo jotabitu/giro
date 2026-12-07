@@ -14,15 +14,15 @@ import { CHAVE_DOS_CONTADORES, useSessaoDoPainel } from "@/lib/sessao-plataforma
 // Referência: docs/telas/html/Plat-Cobrar-Lote-Desktop.dc.html. Contrato: docs/api/plataforma.md, "GET e POST faturas/cobrar-atrasadas/" (PLT-19).
 // O POST pede 2 etapas recentes (ADR 0046, item 5): `executarComReconfirmacao` abre o código e repete o pedido.
 
-const MOTIVO_DE_FICAR_DE_FORA: Record<string, string> = {
-  paga: "já está paga",
-  cancelada: "já está cancelada",
-  enviada_agora: "acabou de ser cobrada",
-  nao_encontrada: "não foi encontrada",
+const FRASE_DA_IGNORADA: Record<string, (fatura: string) => string> = {
+  paga: (f) => `${f} não foi cobrada: já está paga.`,
+  cancelada: (f) => `${f} não foi cobrada: já está cancelada.`,
+  enviada_agora: (f) => `${f} não foi cobrada de novo: a cobrança acabou de ser enviada.`,
+  nao_encontrada: (f) => `${f} não foi cobrada: fatura não encontrada.`,
 };
 
 /** "FAT-0003 não foi cobrada: já está paga." */
-export const frasesDasIgnoradas = (r: LoteCobrado): string[] => r.ignoradas.map((i) => `${i.codigo} não foi cobrada: ${MOTIVO_DE_FICAR_DE_FORA[i.motivo] ?? i.motivo}.`);
+export const frasesDasIgnoradas = (r: LoteCobrado): string[] => r.ignoradas.map((i) => (FRASE_DA_IGNORADA[i.motivo] ?? ((f: string) => `${f} não foi cobrada.`))(i.codigo));
 
 /** Cobrar todas atrasadas (`Plat-Cobrar-Lote`): diálogo sobre a Cobrança, com as faturas que a tela mostrou. */
 export function CobrarAtrasadas() {
@@ -32,7 +32,7 @@ export function CobrarAtrasadas() {
   const consulta = useQuery({ queryKey: ["plataforma", "lote-de-atrasadas"], queryFn: () => plataforma.atrasadasParaCobrar(), retry: false });
   const lote = consulta.data;
   const enviar = useMutation({
-    mutationFn: (codigos: string[]) => executarComReconfirmacao(() => plataforma.cobrarAtrasadas(codigos)),
+    mutationFn: (ids: number[]) => executarComReconfirmacao(() => plataforma.cobrarAtrasadas(ids)),
     onSuccess: () => {
       void cliente.invalidateQueries({ queryKey: ["plataforma", "faturas"] });
       void cliente.invalidateQueries({ queryKey: CHAVE_DOS_CONTADORES });
@@ -54,7 +54,7 @@ export function CobrarAtrasadas() {
             {resultado || n === 0 ? "Fechar" : "Cancelar"}
           </Link>
           {lote && n > 0 && !resultado && (
-            <Button variante="solido" disabled={enviar.isPending} onClick={() => enviar.mutate(lote.faturas.map((f) => f.codigo))}>
+            <Button variante="solido" disabled={enviar.isPending} onClick={() => enviar.mutate(lote.faturas.map((f) => f.id))}>
               {enviar.isPending ? "Enviando…" : `Enviar ${plural(n, "cobrança", "cobranças")}`}
             </Button>
           )}
@@ -76,7 +76,7 @@ export function CobrarAtrasadas() {
         <div className="flex flex-col gap-4">
           <div>
             {lote.faturas.map((f) => (
-              <div key={f.codigo} className="wl-kv">
+              <div key={f.id} className="wl-kv">
                 <span>
                   {f.empresa.nome_exibicao ?? "Empresa apagada"}
                   <span className="wl-cell-sub">

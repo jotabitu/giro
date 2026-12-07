@@ -65,7 +65,7 @@ describe("Cobrança das assinaturas em 07 out (CA-525-22, PLT-14)", () => {
   it("só a atrasada tem Cobrar, as abertas têm Ver, e não há Exportar nem Editar régua", () => {
     const h = renderizar(<ListaCobranca />, lista());
     expect(h.match(/aria-label="Cobrar FAT-0003 de Roda Vida Locações"/g)).toHaveLength(2); // tabela e cartão do celular
-    expect(h).toContain('href="/cobranca/FAT-0003/cobrar"');
+    expect(h).toContain('href="/cobranca/3/cobrar"');
     expect(h).toContain('aria-label="Ver FAT-0001 de Moto Rápida"');
     sem(h, /Exportar/, /Editar régua/, /aria-label="Cobrar FAT-0001/);
   });
@@ -97,7 +97,7 @@ describe("Cobrança das assinaturas em 07 out (CA-525-22, PLT-14)", () => {
 });
 
 describe("Fatura (CA-525-23, PLT-14)", () => {
-  const h = renderizar(<DetalheDaFatura codigo="FAT-0002" />, (c) => c.setQueryData(["plataforma", "fatura", "FAT-0002"], detalheDaFaturaPagaFalso));
+  const h = renderizar(<DetalheDaFatura id={2} />, (c) => c.setQueryData(["plataforma", "fatura", 2], detalheDaFaturaPagaFalso));
 
   it("test_plt_14_fatura_paga_com_pagamento_historico_e_recibo", () => {
     for (const t of ["FAT-0002", "Pedalada Motos · Essencial · vence 17 set", "Plano Essencial · 17 set a 16 out", "R$ 130,00", "Paga", "Boleto", "Fatura criada", "Paga pelo boleto", "Processando", "Baixar recibo"]) expect(h).toContain(t);
@@ -105,15 +105,15 @@ describe("Fatura (CA-525-23, PLT-14)", () => {
   });
 
   it("a atrasada tem Cobrar, que abre o Cobrar dela, e não tem recibo", () => {
-    const a = renderizar(<DetalheDaFatura codigo="FAT-0003" />, (c) => c.setQueryData(["plataforma", "fatura", "FAT-0003"], detalheDaFaturaAtrasadaFalso));
-    expect(a).toContain('href="/cobranca/FAT-0003/cobrar"');
+    const a = renderizar(<DetalheDaFatura id={3} />, (c) => c.setQueryData(["plataforma", "fatura", 3], detalheDaFaturaAtrasadaFalso));
+    expect(a).toContain('href="/cobranca/3/cobrar"');
     sem(a, /Baixar recibo/);
   });
 });
 
 describe("Cobrar uma fatura (CA-525-24, PLT-19)", () => {
-  const chave = ["plataforma", "fatura", "FAT-0003", "cobrar"];
-  const h = renderizar(<CobrarFatura codigo="FAT-0003" />, (c) => c.setQueryData(chave, cobrancaDaFaturaFalsa));
+  const chave = ["plataforma", "fatura", 3, "cobrar"];
+  const h = renderizar(<CobrarFatura id={3} />, (c) => c.setQueryData(chave, cobrancaDaFaturaFalsa));
 
   it("test_plt_19_cobrar_mostra_vencimento_canais_e_mensagem_so_para_ler", () => {
     for (const t of ["Cobrar fatura", "Roda Vida Locações · FAT-0003 · Profissional", "R$ 160,00", "Venceu em", "01 out · há 6 dias", "Suspensão automática", "16 out", "admin@rodavida.example", "Não vai: Sem o aceite de mensagens pelo WhatsApp.", "A fatura FAT-0003 da empresa Roda Vida Locações, de R$ 160,00, venceu em 01 out", "Enviar cobrança"]) expect(h).toContain(t);
@@ -128,25 +128,25 @@ describe("Cobrar uma fatura (CA-525-24, PLT-19)", () => {
 
   it("a fatura aberta mostra 'Vence em' e nenhuma suspensão", () => {
     const aberta = { ...cobrancaDaFaturaFalsa, dias_atraso: 0, vencimento: "2026-10-22", suspensao_automatica_em: null };
-    const a = renderizar(<CobrarFatura codigo="FAT-0003" />, (c) => c.setQueryData(chave, aberta));
+    const a = renderizar(<CobrarFatura id={3} />, (c) => c.setQueryData(chave, aberta));
     expect(a).toContain("Vence em");
     sem(a, /Venceu em/, /Suspensão automática/);
   });
 
   it("o 'Já enviado' lista o que a API mandou", () => {
-    const a = renderizar(<CobrarFatura codigo="FAT-0003" />, (c) => c.setQueryData(chave, { ...cobrancaDaFaturaFalsa, ja_enviado: [{ em: "2026-10-07T15:00:00Z", rotulo: "Cobrança enviada por Você · e-mail" }] }));
+    const a = renderizar(<CobrarFatura id={3} />, (c) => c.setQueryData(chave, { ...cobrancaDaFaturaFalsa, ja_enviado: [{ em: "2026-10-07T15:00:00Z", rotulo: "Cobrança enviada por Você · e-mail" }] }));
     expect(a).toContain("Já enviado");
     expect(a).toContain("Cobrança enviada por Você · e-mail");
   });
 
   it("o POST usa o código da fatura e uma vez só por chamada", async () => {
-    const r = await plataformaFalso.cobrarFatura("FAT-0003");
-    expect(ultimaCobrancaFalsa()).toBe("FAT-0003");
+    const r = await plataformaFalso.cobrarFatura(3);
+    expect(ultimaCobrancaFalsa()).toBe(3);
     expect(r.ja_enviado[0]?.rotulo).toContain("Cobrança enviada");
   });
 
   it("fatura que não se cobra: a mensagem da API", async () => {
-    await expect(plataformaFalso.cobrancaDaFatura("FAT-0002")).rejects.toMatchObject({ message: "Só a fatura aberta ou atrasada pode ser cobrada." });
+    await expect(plataformaFalso.cobrancaDaFatura(2)).rejects.toMatchObject({ message: "Só a fatura aberta ou atrasada pode ser cobrada." });
   });
 });
 
@@ -157,7 +157,7 @@ describe("Cobrar todas atrasadas (CA-525-25, PLT-19)", () => {
   });
 
   it("vários: título e botão no plural", () => {
-    const dois = { faturas: [...loteFalso.faturas, { codigo: "FAT-0009", empresa: { id: 20, nome_exibicao: "Vento Sul Veículos" }, dias_atraso: 1, valor_centavos: 13000 }], total_centavos: 29000 };
+    const dois = { faturas: [...loteFalso.faturas, { id: 9, codigo: "FAT-0009", empresa: { id: 20, nome_exibicao: "Vento Sul Veículos" }, dias_atraso: 1, valor_centavos: 13000 }], total_centavos: 29000 };
     const h = renderizar(<CobrarAtrasadas />, (c) => c.setQueryData(["plataforma", "lote-de-atrasadas"], dois));
     expect(h).toContain("Cobrar 2 faturas atrasadas");
     expect(h).toContain("Enviar 2 cobranças");
@@ -171,9 +171,9 @@ describe("Cobrar todas atrasadas (CA-525-25, PLT-19)", () => {
   });
 
   it("manda os códigos que a tela mostrou; a que ficou de fora vem com a frase", async () => {
-    await plataformaFalso.cobrarAtrasadas(["FAT-0003"]);
-    expect(ultimaAcaoDeEmpresaFalsa()).toMatchObject({ acao: "cobrar-atrasadas", corpo: { codigos: ["FAT-0003"] } });
-    expect(frasesDasIgnoradas({ enviadas: 0, ignoradas: [{ codigo: "FAT-0003", motivo: "paga" }, { codigo: "FAT-0004", motivo: "cancelada" }] })).toEqual(["FAT-0003 não foi cobrada: já está paga.", "FAT-0004 não foi cobrada: já está cancelada."]);
+    await plataformaFalso.cobrarAtrasadas([3]);
+    expect(ultimaAcaoDeEmpresaFalsa()).toMatchObject({ acao: "cobrar-atrasadas", corpo: { faturas: [3] } });
+    expect(frasesDasIgnoradas({ enviadas: 0, ignoradas: [{ id: 3, codigo: "FAT-0003", motivo: "paga" }, { id: 4, codigo: "FAT-0004", motivo: "cancelada" }, { id: 5, codigo: "FAT-0005", motivo: "enviada_agora" }, { id: 6, codigo: "FAT-0006", motivo: "nao_encontrada" }] })).toEqual(["FAT-0003 não foi cobrada: já está paga.", "FAT-0004 não foi cobrada: já está cancelada.", "FAT-0005 não foi cobrada de novo: a cobrança acabou de ser enviada.", "FAT-0006 não foi cobrada: fatura não encontrada."]);
   });
 });
 
@@ -192,6 +192,13 @@ describe("Cancelamentos (CA-525-26 e 27, PLT-06, PLT-10)", () => {
 
   it("não tem o que a leva tirou", () => {
     sem(com(cancelamentosComCasosFalsos), /Ficaram após a oferta/, /Oferta/, /Média de 12 meses/, /Ligar/, /Exportar/, /Difícil de usar/);
+  });
+
+  it("a frase dos 3 primeiros meses usa o percentual da faixa que a API manda, também com 0,00%, e some sem cancelamento", () => {
+    const comFaixa = (p: string | null) => ({ ...cancelamentosComCasosFalsos, quando_saem: { cancelamentos: 7, faixas: cancelamentosComCasosFalsos.quando_saem.faixas.map((f) => (f.faixa === "ate_3_meses" ? { ...f, percentual: p } : f)) } });
+    expect(com(comFaixa("45.16"))).toContain("45,16% saem nos 3 primeiros meses.");
+    expect(com(comFaixa("0.00"))).toContain("0,00% saem nos 3 primeiros meses.");
+    sem(com(cancelamentosVaziosFalsos), /saem nos 3 primeiros meses/);
   });
 
   it("sem foto do mês, a taxa é um traço", () => {

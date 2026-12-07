@@ -12,10 +12,10 @@ import { CHAVE_DOS_CONTADORES } from "@/lib/sessao-plataforma";
 import { chaveDaFatura } from "./DetalheDaFatura";
 
 // Referência: docs/telas/html/Plat-Cobrar-Desktop.dc.html e -Mobile (gaveta sobre a lista). Contrato: docs/api/plataforma.md,
-// "GET e POST faturas/{codigo}/cobrar/" (PLT-19). Canais e mensagem só para ler; a cobrança não muda o vencimento nem a régua.
+// "GET e POST faturas/{id}/cobrar/" (PLT-19). Canais e mensagem só para ler; a cobrança não muda o vencimento nem a régua.
 // Não pede 2 etapas recentes. A API segura o clique repetido (60 s); a tela também desliga o botão enquanto envia.
 
-const chaveDaCobranca = (codigo: string) => [...chaveDaFatura(codigo), "cobrar"] as const;
+const chaveDaCobranca = (id: number) => [...chaveDaFatura(id), "cobrar"] as const;
 
 /** Linhas de "Vai por": o e-mail e o WhatsApp como a API mandou (`vai: false` traz o motivo, sem o número). */
 export function linhasDeCanais(c: CobrancaDaFaturaDaPlataforma) {
@@ -27,15 +27,15 @@ export function linhasDeCanais(c: CobrancaDaFaturaDaPlataforma) {
 }
 
 /** Cobrar fatura (`Plat-Cobrar`): gaveta sobre a Cobrança. */
-export function CobrarFatura({ codigo }: { codigo: string }) {
+export function CobrarFatura({ id }: { id: number }) {
   const router = useRouter();
   const cliente = useQueryClient();
-  const consulta = useQuery({ queryKey: chaveDaCobranca(codigo), queryFn: () => plataforma.cobrancaDaFatura(codigo), retry: false });
+  const consulta = useQuery({ queryKey: chaveDaCobranca(id), queryFn: () => plataforma.cobrancaDaFatura(id), retry: false });
   const enviar = useMutation({
-    mutationFn: () => plataforma.cobrarFatura(codigo),
+    mutationFn: () => plataforma.cobrarFatura(id),
     onSuccess: (r) => {
-      cliente.setQueryData<CobrancaDaFaturaDaPlataforma>(chaveDaCobranca(codigo), (antes) => (antes ? { ...antes, ja_enviado: r.ja_enviado } : antes));
-      void cliente.invalidateQueries({ queryKey: chaveDaFatura(codigo) });
+      cliente.setQueryData<CobrancaDaFaturaDaPlataforma>(chaveDaCobranca(id), (antes) => (antes ? { ...antes, ja_enviado: r.ja_enviado } : antes));
+      void cliente.invalidateQueries({ queryKey: chaveDaFatura(id) });
       void cliente.invalidateQueries({ queryKey: CHAVE_DOS_CONTADORES });
     },
   });

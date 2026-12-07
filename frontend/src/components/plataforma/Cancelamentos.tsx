@@ -90,6 +90,7 @@ export function Cancelamentos() {
   const opcoes = hoje ? mesesDoSeletor(hoje.slice(0, 7)) : [];
   const nomeDoMesEscolhido = d ? nomeDoMes(d.mes) : "";
   const saindo = d?.saindo ?? [];
+  const primeiros3Meses = d?.quando_saem.faixas.find((f) => f.faixa === "ate_3_meses")?.percentual ?? null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -192,11 +193,14 @@ export function Cancelamentos() {
               {d.quando_saem.cancelamentos === 0 ? (
                 <p className="m-0 text-body text-ink-muted">Nenhum cancelamento nos últimos 12 meses.</p>
               ) : (
-                <ul className="m-0 flex list-none flex-col gap-4 p-0">
-                  {d.quando_saem.faixas.map((f) => (
-                    <LinhaDeBarra key={f.faixa} rotulo={f.rotulo} empresas={f.empresas} pct={f.percentual} />
-                  ))}
-                </ul>
+                <>
+                  <ul className="m-0 flex list-none flex-col gap-4 p-0">
+                    {d.quando_saem.faixas.map((f) => (
+                      <LinhaDeBarra key={f.faixa} rotulo={f.rotulo} empresas={f.empresas} pct={f.percentual} />
+                    ))}
+                  </ul>
+                  {primeiros3Meses !== null && <p className="m-0 text-body">{taxaDeCancelamento(primeiros3Meses)} saem nos 3 primeiros meses.</p>}
+                </>
               )}
             </section>
           </div>
