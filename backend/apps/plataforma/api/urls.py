@@ -2,7 +2,7 @@
 
 from django.urls import URLPattern, path
 
-from . import assinatura, auditoria, recebimentos, suporte
+from . import acoes, assinatura, auditoria, recebimentos, suporte
 from .views import (
     AssinaturaView,
     ContadoresView,
@@ -17,7 +17,47 @@ urls_plataforma: list[URLPattern] = [
     path("contadores/", ContadoresView.as_view(), name="plataforma-contadores"),
     path("planos/", PlanosView.as_view(), name="plataforma-planos"),
     path("empresas/", EmpresasView.as_view(), name="plataforma-empresas"),
+    path(
+        "empresas/checar-cnpj/",
+        acoes.ChecarCnpjView.as_view(),
+        name="plataforma-empresas-checar-cnpj",
+    ),
+    path(
+        "empresas/checar-subdominio/",
+        acoes.ChecarSubdominioView.as_view(),
+        name="plataforma-empresas-checar-subdominio",
+    ),
+    path(
+        "empresas/pedidos/<str:chave>/",
+        acoes.PedidoDoPainelView.as_view(),
+        name="plataforma-empresas-pedido",
+    ),
     path("empresas/<int:pk>/", EmpresaDetalheView.as_view(), name="plataforma-empresa"),
+    path(
+        "empresas/<int:pk>/estender-teste/",
+        acoes.EstenderTesteView.as_view(),
+        name="plataforma-empresa-estender-teste",
+    ),
+    path(
+        "empresas/<int:pk>/suspender/",
+        acoes.SuspenderView.as_view(),
+        name="plataforma-empresa-suspender",
+    ),
+    path(
+        "empresas/<int:pk>/reativar/",
+        acoes.ReativarView.as_view(),
+        name="plataforma-empresa-reativar",
+    ),
+    path(
+        "empresas/<int:pk>/mudar-plano/",
+        acoes.MudarPlanoView.as_view(),
+        name="plataforma-empresa-mudar-plano",
+    ),
+    path(
+        "empresas/<int:pk>/mudar-plano/simular/",
+        acoes.SimularMudarPlanoView.as_view(),
+        name="plataforma-empresa-mudar-plano-simular",
+    ),
     path(
         "empresas/<int:pk>/acessos-suporte/",
         suporte.AbrirAcessoSuporteView.as_view(),

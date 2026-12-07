@@ -223,6 +223,7 @@ REST_FRAMEWORK = {
         "entrar_email_hora": "50/hour",
         "acesso_ip": "30/min",
         "cep_usuario": "30/min",
+        "checar_empresa_usuario": "30/min",
         # Marca e logo, públicas; prévia e escrita, por usuário (docs/api/empresas.md).
         "marca_ip": "120/min",
         "marca_simular_usuario": "120/min",
@@ -301,6 +302,14 @@ SPECTACULAR_SETTINGS = {
         # Assinatura (T-185): o ciclo da empresa e o tipo da mudança de plano, um nome só.
         "CicloEnum": [("mensal", "Mensal"), ("anual", "Anual")],
         "MudancaDePlanoEnum": ["upgrade", "downgrade"],
+        # O andamento da compra e o do painel (T-525 leva 2): o nome que a compra já publicava.
+        "AndamentoDoPedidoStatusEnum": [
+            "aguardando_confirmacao",
+            "confirmado",
+            "criando",
+            "pronto",
+            "falhou",
+        ],
         "StatusFaturaAssinaturaEnum": "apps.plataforma.models.StatusFatura",
         "FormaPagaFaturaEnum": "apps.plataforma.models.FormaPagaFatura",
         "FormaAssinaturaEnum": "apps.plataforma.models.FormaAssinatura",

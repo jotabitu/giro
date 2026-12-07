@@ -107,6 +107,7 @@ class PodeSerializer(serializers.Serializer[Any]):
     suspender_empresa = serializers.BooleanField()
     planos_e_precos = serializers.BooleanField()
     equipe_interna = serializers.BooleanField()
+    criar_empresa = serializers.BooleanField()  # leva 2 (T-525)
 
 
 class UsuarioDaPlataformaSerializer(serializers.Serializer[Any]):

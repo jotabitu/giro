@@ -31,6 +31,7 @@ const PODE_DO_DONO: UsuarioPlataforma["pode"] = {
   suspender_empresa: true,
   planos_e_precos: true,
   equipe_interna: true,
+  criar_empresa: true,
 };
 
 export const donoFalso: UsuarioPlataforma = { id: 1, nome: "Você", email: "dono@giro.example", funcao: "dono", pode: PODE_DO_DONO };
@@ -147,6 +148,8 @@ export const detalheFalso: DetalheDaEmpresa = {
   suporte_bloqueado: false,
   faturas_recentes: [{ codigo: "FAT-0001", vencimento: "2026-10-22", valor_centavos: 16000, status: "aberta", observacao: "1ª cobrança após o teste" }],
   acoes: { entrar_como_suporte: true, estender_teste: false, mudar_plano: false, suspender: false, reativar: false },
+  suspensao: null,
+  reativar_recusa: null,
 };
 
 export const auditoriaFalsa: ListaDeEventosDaPlataforma = {

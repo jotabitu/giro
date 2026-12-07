@@ -178,6 +178,13 @@ class CepPorUsuario(_PorUsuario):
     scope = "cep_usuario"
 
 
+class ChecarEmpresaPorUsuario(_PorUsuario):
+    """Criar empresa pelo painel: `checar-cnpj/` (serviço de fora, ADR 0039) e
+    `checar-subdominio/`, 30 por minuto por usuário, somando as duas (S2, T-525 leva 2)."""
+
+    scope = "checar_empresa_usuario"
+
+
 class AssinaturaPorIP(_PorIP):
     """Link de assinatura de contrato: 10 por minuto por IP (S-15)."""
 

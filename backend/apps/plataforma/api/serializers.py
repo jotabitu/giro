@@ -14,6 +14,7 @@ class PlanoSerializer(serializers.ModelSerializer[Plano]):
     preco_anual_centavos = serializers.IntegerField(read_only=True)
     empresas_no_plano = serializers.IntegerField(read_only=True)
     recursos = serializers.ListField(child=serializers.CharField())
+    a_venda = serializers.SerializerMethodField()
 
     class Meta:
         model = Plano
@@ -30,7 +31,12 @@ class PlanoSerializer(serializers.ModelSerializer[Plano]):
             "limite_usuarios",
             "recursos",
             "empresas_no_plano",
+            "a_venda",
         ]
+
+    def get_a_venda(self, plano: Plano) -> bool:
+        """PLT-11: o que a compra vende (o mesmo filtro de `compra.catalogo_a_venda`)."""
+        return bool(plano.ativo and plano.a_venda)
 
 
 class SituacaoSerializer(serializers.Serializer[Any]):
@@ -122,6 +128,12 @@ class AcoesSerializer(serializers.Serializer[Any]):
     reativar = serializers.BooleanField()
 
 
+class SuspensaoSerializer(serializers.Serializer[Any]):
+    motivo = serializers.CharField(allow_null=True)
+    rotulo = serializers.CharField(allow_null=True)
+    desde = serializers.DateTimeField(allow_null=True)
+
+
 class JaFoiClienteSerializer(serializers.Serializer[Any]):
     empresa_id = serializers.IntegerField()
     apagada_em = serializers.DateField(allow_null=True)
@@ -160,6 +172,8 @@ class EmpresaDetalheSerializer(serializers.Serializer[Any]):
     suporte_bloqueado = serializers.BooleanField()
     faturas_recentes = FaturaRecenteSerializer(many=True)
     acoes = AcoesSerializer()
+    suspensao = SuspensaoSerializer(allow_null=True)
+    reativar_recusa = serializers.CharField(allow_null=True)
 
 
 class PlanoDaAssinaturaSerializer(serializers.Serializer[Any]):

@@ -18,6 +18,8 @@ PODE: dict[str, frozenset[str]] = {
     "suspender_empresa": frozenset({"dono", "financeiro"}),
     "planos_e_precos": frozenset({"dono"}),
     "equipe_interna": frozenset({"dono"}),
+    # Leva 2 (T-525): a PLT-09 não dá a criação de empresa a outra função ("Dono: tudo").
+    "criar_empresa": frozenset({"dono"}),
 }
 
 

@@ -30,7 +30,7 @@ from comum import empresa as comum_empresa
 from comum import relogio
 from comum.conexao import conexao
 from comum.dinheiro import formatar_reais
-from comum.erros import SemPermissao
+from comum.erros import Conflito, SemPermissao
 
 from . import catalogo
 from .calendario import MESES_DE_PAUSA, dia_e_mes, dia_mes_e_ano, periodo_da_pausa
@@ -44,6 +44,7 @@ from .models import (
     FotoMensalPlataforma,
     Item,
     MotivoCancelamento,
+    MotivoSuspensao,
     PermissaoSuporte,
     Plano,
     Recurso,
@@ -813,24 +814,109 @@ def _ja_foi_cliente(empresa: Empresa) -> dict[str, Any] | None:
     }
 
 
+# A tela de cada ação e a função de quem pede (`plataforma.md`, "`acoes` do detalhe na leva 2").
+PERMISSAO_DA_ACAO = {
+    "estender_teste": "estender_teste_e_mudar_plano",
+    "mudar_plano": "estender_teste_e_mudar_plano",
+    "suspender": "suspender_empresa",
+    "reativar": "suspender_empresa",
+}
+SO_A_EM_TESTE_ESTENDE = (
+    "transicao_empresa",
+    "Só a empresa em teste, com a 1ª fatura ainda não paga, tem o teste estendido.",
+)
+SO_SUSPENDE_EM_TESTE_ATIVA_OU_INADIMPLENTE = (
+    "transicao_empresa",
+    "Só a empresa em teste, ativa ou inadimplente pode ser suspensa.",
+)
+STATUS_QUE_SUSPENDEM = frozenset(
+    {Empresa.Status.EM_TESTE, Empresa.Status.ATIVA, Empresa.Status.INADIMPLENTE}
+)
+
+
+def recusa_da_acao(empresa: Empresa, acao: str, hoje: date) -> tuple[str, str] | None:
+    """Por que a empresa, no estado de agora, não aceita a ação (`codigo`, `mensagem`), ou
+    `None`. A mesma conferência monta as `acoes` do detalhe e recusa nos serviços (PLT-04,
+    PLT-06, PLT-17, PLT-18), para a tela e a API não discordarem."""
+    from . import services
+
+    if empresa.apagada_em is not None:
+        return services.DADOS_JA_APAGADOS
+    status = empresa.status
+    if acao == "estender_teste":
+        pagou = services._mensalidades(empresa).filter(status="paga").exists()
+        if (
+            status != Empresa.Status.EM_TESTE
+            or empresa.teste_fim is None
+            or pagou
+            or services.cancelamento_marcado(empresa)
+        ):
+            return SO_A_EM_TESTE_ESTENDE
+        return None
+    if acao == "mudar_plano":
+        try:
+            services._conferir_estado(empresa)
+        except Conflito as erro:
+            return (erro.codigo, erro.mensagem)
+        return None
+    if acao == "suspender":
+        if status in STATUS_QUE_SUSPENDEM:
+            return None
+        return SO_SUSPENDE_EM_TESTE_ATIVA_OU_INADIMPLENTE
+    if acao == "reativar":
+        if status == Empresa.Status.CANCELADA:
+            if empresa.apagar_em is None or empresa.apagar_em <= hoje:
+                return services.APAGAMENTO_COMECOU
+        elif status != Empresa.Status.SUSPENSA:
+            return services.SO_A_CANCELADA
+        if services._atrasada_mais_antiga(empresa) is not None:
+            return services.RECEBA_A_ATRASADA
+        return None
+    raise ValueError(f"Ação desconhecida: {acao}")
+
+
 def acoes_da_empresa(empresa: Empresa, usuario: Any) -> dict[str, bool]:
     """O que a tela mostra no detalhe: a função de quem pede com o estado da empresa
-    (`plataforma.md`, leva 1). Só "Entrar como suporte" liga na leva 1; as outras, na leva 2."""
+    (`plataforma.md`, levas 1 e 2). A apagada tem tudo `false`."""
     funcao = getattr(usuario, "funcao_plataforma", "")
+    permissoes = pode(funcao)
     apagada = empresa.apagada_em is not None
     entrar = (
-        pode(funcao)["entrar_como_suporte"]
+        permissoes["entrar_como_suporte"]
         and not apagada
         and empresa.status != Empresa.Status.CANCELADA
         and not empresa.suporte_bloqueado
     )
+    hoje = relogio.hoje()
+    acoes = {"entrar_como_suporte": entrar}
+    for acao, permissao in PERMISSAO_DA_ACAO.items():
+        acoes[acao] = (
+            permissoes[permissao] and not apagada and recusa_da_acao(empresa, acao, hoje) is None
+        )
+    return acoes
+
+
+def _suspensao(empresa: Empresa) -> dict[str, Any] | None:
+    """`suspensao` do detalhe (PLT-17): o motivo e desde quando, só na `suspensa`."""
+    if empresa.status != Empresa.Status.SUSPENSA:
+        return None
+    motivo = empresa.suspensao_motivo or None
     return {
-        "entrar_como_suporte": entrar,
-        "estender_teste": False,
-        "mudar_plano": False,
-        "suspender": False,
-        "reativar": False,
+        "motivo": motivo,
+        "rotulo": MotivoSuspensao(motivo).label if motivo else None,
+        "desde": empresa.suspensa_em,
     }
+
+
+def _reativar_recusa(empresa: Empresa) -> str | None:
+    """A frase no lugar do botão "Reativar": a suspensa ou a cancelada com fatura atrasada."""
+    if empresa.apagada_em is not None or empresa.status not in (
+        Empresa.Status.SUSPENSA,
+        Empresa.Status.CANCELADA,
+    ):
+        return None
+    recusa = recusa_da_acao(empresa, "reativar", relogio.hoje())
+    return recusa[1] if recusa is not None and recusa[0] == "fatura_em_atraso" else None
 
 
 def detalhe_empresa(empresa: Empresa, usuario: Any = None) -> dict[str, Any]:
@@ -884,6 +970,8 @@ def detalhe_empresa(empresa: Empresa, usuario: Any = None) -> dict[str, Any]:
         "suporte_bloqueado": empresa.suporte_bloqueado,
         "faturas_recentes": faturas_recentes(empresa),
         "acoes": acoes_da_empresa(empresa, usuario),
+        "suspensao": _suspensao(empresa),
+        "reativar_recusa": _reativar_recusa(empresa),
     }
 
 
