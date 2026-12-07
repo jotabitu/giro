@@ -14,7 +14,7 @@ import { Gaveta, Sidebar, SeletorDeFilial } from "@/design-system";
 | --- | --- | --- |
 | `esquerda` | menu no celular (a Sidebar vira gaveta) | até 340px ou 88% da largura, altura toda, cantos arredondados do lado de dentro |
 | `baixo` | filtros e escolhas no celular | largura toda, até 90% da altura, cantos de cima arredondados |
-| `direita` | detalhe lateral no desktop | como a esquerda, espelhada |
+| `direita` | detalhe lateral no desktop (fatura, cobrança) | até 520px ou 92% da largura, altura toda, cantos arredondados do lado de dentro |
 
 - **Props:** `aberto`, `aoFechar`, `titulo` (obrigatório: nome da gaveta, vira o `aria-labelledby`), `descricao?`, `acoes?` (rodapé, por exemplo "Limpar" e "Ver 42 veículos"), `lado`, `fecharAoClicarFora`.
 - **Menu do celular:** dentro de uma gaveta à esquerda, a `Sidebar` perde o fundo e o padding e ocupa a largura da gaveta. Feche a gaveta ao navegar (`aoFechar` no clique do item ou no `usePathname`).

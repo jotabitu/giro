@@ -2,7 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { DataTable, KpiGrid, KpiTile, ProgressBar, type ColunaTabela } from "@/design-system";
+import { CalendarDays } from "lucide-react";
+import { DataTable, Icone, KpiGrid, KpiTile, ProgressBar, type ColunaTabela } from "@/design-system";
 import { plataforma, type CancelamentosDoMes } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { useFiltrosNaUrl } from "@/lib/filtros-url";
@@ -100,7 +101,8 @@ export function Cancelamentos() {
           <p className="mt-1.5 mb-0 text-body text-ink-muted">Quem está saindo, por quê e quanto tempo ficou</p>
         </div>
         {d && opcoes.length > 0 && (
-          <label className="wl-btn">
+          <label className="wl-btn w-full justify-between md:w-auto">
+            <Icone de={CalendarDays} />
             <select aria-label="Mês" value={d.mes.slice(0, 7)} onChange={(e) => definir({ mes: e.target.value === hoje?.slice(0, 7) ? null : e.target.value })} className="cursor-pointer border-0 bg-transparent font-[inherit] text-[inherit] outline-none">
               {opcoes.map((o) => (
                 <option key={o.valor} value={o.valor}>
@@ -125,10 +127,20 @@ export function Cancelamentos() {
 
       {d && (
         <>
-          <KpiGrid>
+          <section className="flex flex-col gap-2 rounded-xl bg-solid p-5 text-on-solid md:hidden" aria-label={`Taxa de ${nomeDoMesEscolhido}`}>
+            <span className="text-caption text-on-solid-muted">Taxa de {nomeDoMesEscolhido}</span>
+            <span className="text-display">{taxaDeCancelamento(d.taxa.taxa_percentual)}</span>
+            <span className="text-caption text-on-solid-muted">
+              {d.taxa.empresas_pagantes === null ? "" : `${d.taxa.cancelamentos} de ${plural(d.taxa.empresas_pagantes, "pagante", "pagantes")} · `}
+              {dinheiro(d.receita_que_sai.valor_centavos)} por mês
+            </span>
+          </section>
+          <div className="hidden md:block">
+          <KpiGrid colunas={2}>
             <KpiTile destaque rotulo={`Taxa de ${nomeDoMesEscolhido}`} valor={taxaDeCancelamento(d.taxa.taxa_percentual)} contexto={d.taxa.empresas_pagantes === null ? undefined : `${d.taxa.cancelamentos} de ${plural(d.taxa.empresas_pagantes, "pagante", "pagantes")}`} />
             <KpiTile rotulo="Receita que sai" valor={dinheiro(d.receita_que_sai.valor_centavos)} contexto="por mês" />
           </KpiGrid>
+          </div>
 
           <section className="md:wl-panel flex flex-col gap-4" aria-label="Saindo">
             <div>

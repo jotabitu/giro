@@ -245,9 +245,9 @@ button.wl-pipe__col[aria-pressed="true"] .wl-pipe__bar { outline: 2px solid var(
 }
 
 .wl-gaveta { background: var(--surface); }
-.wl-gaveta--esquerda, .wl-gaveta--direita { width: min(340px, 88vw); height: 100dvh; max-height: 100dvh; }
+.wl-gaveta--esquerda { width: min(340px, 88vw); height: 100dvh; max-height: 100dvh; }
 .wl-gaveta--esquerda { margin: 0 auto 0 0; border-radius: 0 var(--radius-xl) var(--radius-xl) 0; animation: wl-entra-esquerda 220ms ease-out; }
-.wl-gaveta--direita { margin: 0 0 0 auto; border-radius: var(--radius-xl) 0 0 var(--radius-xl); animation: wl-entra-direita 220ms ease-out; }
+.wl-gaveta--direita { width: min(520px, 92vw); height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-radius: var(--radius-xl) 0 0 var(--radius-xl); animation: wl-entra-direita 220ms ease-out; }
 .wl-gaveta--baixo { width: 100%; max-height: 90dvh; margin: auto 0 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; animation: wl-entra-baixo 220ms ease-out; }
 .wl-gaveta .wl-sidebar { width: 100%; padding: 0; background: transparent; }
 .wl-dialogo[open] { animation: wl-entra-centro 160ms ease-out; }

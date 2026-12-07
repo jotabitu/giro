@@ -9,7 +9,7 @@ import { plataforma, type AbaDeFaturas, type FaturaDaLista, type FiltroDeFaturas
 import { mensagemDoErro } from "@/lib/erros";
 import { useBuscaNaUrl, useFiltrosNaUrl } from "@/lib/filtros-url";
 import { dataCurta, dinheiro } from "@/lib/formatos";
-import { ABAS_DE_FATURAS, MARCOS_DA_REGUA, iniciaisDaEmpresa, nomeDaEmpresa, nomeDoMes, plural, tomDaSituacao } from "@/lib/painel-plataforma";
+import { ABAS_DE_FATURAS, MARCOS_DA_REGUA, corDoAvatar, iniciaisDaEmpresa, nomeDaEmpresa, nomeDoMes, plural, tomDaSituacao } from "@/lib/painel-plataforma";
 
 // Referência: docs/telas/html/Plat-Cobranca-Desktop.dc.html e -Mobile. Contrato: docs/api/plataforma.md, "GET faturas/" (PLT-14).
 // Valores, contagens, situação e tom vêm da API; a tela não soma nem calcula. Sem "Exportar" (AUD-07) e sem "Editar régua" (PLT-20).
@@ -25,9 +25,12 @@ const VAZIO_DA_ABA: Record<AbaDeFaturas, (mes: string) => string> = {
   pagas: (mes) => `Nenhuma fatura paga em ${mes}.`,
 };
 
+/** A atrasada é âmbar (`alerta`); o vermelho fica para o que já suspendeu (referência `Plat-Cobranca`). Nas outras, o tom é o da API. */
+const tomDaFatura = (f: FaturaDaLista) => (f.status === "atrasada" ? "alerta" : tomDaSituacao(f.situacao.tom));
+
 const Empresa = ({ f }: { f: FaturaDaLista }) => (
   <span className="flex items-center gap-3 whitespace-nowrap">
-    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-sunken text-caption font-semibold">
+    <span aria-hidden="true" style={{ background: corDoAvatar(f.empresa.id) }} className="grid size-9 shrink-0 place-items-center rounded-md text-caption font-bold text-white">
       {iniciaisDaEmpresa(f.empresa)}
     </span>
     <span>
@@ -80,7 +83,7 @@ const COLUNAS: ColunaTabela<FaturaDaLista>[] = [
     titulo: "Situação",
     celula: (f) => (
       <span>
-        <StatusBadge tom={tomDaSituacao(f.situacao.tom)} compacto>
+        <StatusBadge tom={tomDaFatura(f)} compacto>
           {f.situacao.rotulo}
         </StatusBadge>
         {f.situacao.detalhe && <span className="wl-cell-sub">{f.situacao.detalhe}</span>}
@@ -112,8 +115,13 @@ export function ListaCobranca({ sobre }: { sobre?: ReactNode }) {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-title md:text-display">Cobrança das assinaturas</h1>
-          <p className="mt-1.5 mb-0 text-body text-ink-muted">{d ? `Faturas de ${mes} · cobradas pelo Asaas` : "Faturas das assinaturas · cobradas pelo Asaas"}</p>
+          <h1 className="text-title md:text-display">
+            <span className="md:hidden">Cobrança</span>
+            <span className="hidden md:inline">Cobrança das assinaturas</span>
+          </h1>
+          <p className="mt-1.5 mb-0 text-body text-ink-muted">{d ? `Faturas de ${mes}` : "Faturas das assinaturas"}
+            <span className="hidden md:inline"> · cobradas pelo Asaas</span>
+          </p>
         </div>
         {r && r.atrasadas > 0 && (
           <Link href="/cobranca/cobrar-atrasadas" className="wl-btn wl-btn--solid w-full md:w-auto">
@@ -122,13 +130,28 @@ export function ListaCobranca({ sobre }: { sobre?: ReactNode }) {
         )}
       </header>
 
+      {r && d && (
+        <section className="flex flex-col gap-3 rounded-xl bg-solid p-5 text-on-solid md:hidden" aria-label={`Recebido em ${mes}`}>
+          <span className="text-caption text-on-solid-muted">Recebido em {mes}</span>
+          <span className="text-display">{dinheiro(r.recebido_centavos)}</span>
+          <div className="relative h-2 overflow-hidden rounded-full" role="progressbar" aria-label={`Faturas pagas em ${mes}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={r.faturas_do_mes > 0 ? Math.round((r.faturas_pagas / r.faturas_do_mes) * 100) : 0}>
+            <div className="absolute inset-0 bg-on-solid opacity-25" />
+            <div className="absolute inset-y-0 left-0 bg-on-solid" style={{ width: `${r.faturas_do_mes > 0 ? (r.faturas_pagas / r.faturas_do_mes) * 100 : 0}%` }} />
+          </div>
+          <span className="text-caption text-on-solid-muted">
+            {r.faturas_pagas} de {plural(r.faturas_do_mes, "fatura", "faturas")} · {r.em_aberto} em aberto · {plural(r.atrasadas, "atrasada", "atrasadas")}
+          </span>
+        </section>
+      )}
       {r && (
+        <div className="hidden md:block">
         <KpiGrid>
           <KpiTile destaque rotulo={`Recebido em ${mes}`} valor={dinheiro(r.recebido_centavos)} contexto={`${r.faturas_pagas} de ${plural(r.faturas_do_mes, "fatura", "faturas")}`} />
           <KpiTile rotulo="Em aberto" valor={String(r.em_aberto)} contexto="ainda no prazo" />
           <KpiTile rotulo="Atrasadas" valor={String(r.atrasadas)} contexto={r.suspendem_em_3_dias > 0 ? `${r.suspendem_em_3_dias} ${r.suspendem_em_3_dias === 1 ? "suspende" : "suspendem"} em 3 dias` : "de qualquer mês"} />
           <KpiTile rotulo="Cartão recusado" valor={String(r.cartao_recusado)} contexto={r.nova_tentativa_amanha > 0 ? "nova tentativa amanhã" : "nenhuma recusa"} />
         </KpiGrid>
+        </div>
       )}
 
       <section className="md:wl-panel flex flex-col gap-4" aria-label="Faturas">
@@ -168,7 +191,7 @@ export function ListaCobranca({ sobre }: { sobre?: ReactNode }) {
                     · vence {dataCurta(f.vencimento)}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge tom={tomDaSituacao(f.situacao.tom)} compacto>
+                    <StatusBadge tom={tomDaFatura(f)} compacto>
                       {f.situacao.rotulo}
                     </StatusBadge>
                     {f.situacao.detalhe && <span className="wl-cell-sub">{f.situacao.detalhe}</span>}

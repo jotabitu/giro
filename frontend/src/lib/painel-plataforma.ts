@@ -133,6 +133,13 @@ export const MARCOS_DA_REGUA = [
 ] as const;
 
 /** Situação da fatura em texto, para a gaveta da fatura (a lista traz a `situacao` pronta; o detalhe traz só o `status`). */
+/**
+ * Cores do avatar de cada empresa na Cobrança (as da referência `Plat-Cobranca`). A API não manda cor da empresa: a tela escolhe
+ * pela `id`, sempre a mesma, e o texto da sigla é branco (todas passam de 4,5:1 sobre branco).
+ */
+export const CORES_DO_AVATAR = ["#9a3412", "#7c3aed", "#0f766e", "#4d7c0f", "#be185d", "#1d4ed8", "#92400e", "#115e59"] as const;
+export const corDoAvatar = (id: number): string => CORES_DO_AVATAR[Math.abs(id) % CORES_DO_AVATAR.length] ?? CORES_DO_AVATAR[0];
+
 export const ROTULO_DO_STATUS_DA_FATURA: Record<DetalheDaFatura["status"], { rotulo: string; tom: TomStatus }> = {
   aberta: { rotulo: "Em aberto", tom: "info" },
   atrasada: { rotulo: "Atrasada", tom: "alerta" },

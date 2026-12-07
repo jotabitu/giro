@@ -51,7 +51,8 @@ describe("Cobrança das assinaturas em 07 out (CA-525-22, PLT-14)", () => {
   it("test_plt_14_cartoes_abas_e_linhas_do_seed", () => {
     const h = renderizar(<ListaCobranca />, lista());
     expect(h).toContain("Cobrança das assinaturas");
-    expect(h).toContain("Faturas de outubro · cobradas pelo Asaas");
+    expect(h).toContain("Faturas de outubro");
+    expect(h).toContain("cobradas pelo Asaas");
     expect(h).toContain("Recebido em outubro");
     expect(h).toContain("R$ 0,00");
     expect(h).toContain("0 de 4 faturas");
@@ -60,6 +61,15 @@ describe("Cobrança das assinaturas em 07 out (CA-525-22, PLT-14)", () => {
     for (const aba of ["Todas 4", "Atrasadas 1", "Em aberto 3", "Pagas 0"]) expect(h).toContain(aba);
     for (const t of ["Roda Vida Locações", "Estrada Fácil Aluguel", "Vento Sul Veículos", "Moto Rápida", "6 dias atrasada", "Vence em 8 dias", "vence 01 out"]) expect(h).toContain(t);
     expect(h.indexOf("Roda Vida")).toBeLessThan(h.indexOf("Estrada Fácil"));
+  });
+
+  it("a atrasada tem o selo âmbar, as empresas têm avatar colorido e o celular tem um cartão escuro só", () => {
+    const h = renderizar(<ListaCobranca />, lista());
+    expect(h).toMatch(/wl-badge--warning[^>]*>6 dias atrasada/);
+    sem(h, /wl-badge--critical[^>]*>6 dias/);
+    expect(h).toContain("background:#9a3412");
+    expect(h).toContain('aria-label="Recebido em outubro"');
+    expect(h).toContain("0 de 4 faturas · 3 em aberto · 1 atrasada");
   });
 
   it("só a atrasada tem Cobrar, as abertas têm Ver, e não há Exportar nem Editar régua", () => {
