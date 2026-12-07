@@ -122,6 +122,12 @@ class AcoesSerializer(serializers.Serializer[Any]):
     reativar = serializers.BooleanField()
 
 
+class SuspensaoSerializer(serializers.Serializer[Any]):
+    motivo = serializers.CharField(allow_null=True)
+    rotulo = serializers.CharField(allow_null=True)
+    desde = serializers.DateTimeField(allow_null=True)
+
+
 class JaFoiClienteSerializer(serializers.Serializer[Any]):
     empresa_id = serializers.IntegerField()
     apagada_em = serializers.DateField(allow_null=True)
@@ -160,6 +166,8 @@ class EmpresaDetalheSerializer(serializers.Serializer[Any]):
     suporte_bloqueado = serializers.BooleanField()
     faturas_recentes = FaturaRecenteSerializer(many=True)
     acoes = AcoesSerializer()
+    suspensao = SuspensaoSerializer(allow_null=True)
+    reativar_recusa = serializers.CharField(allow_null=True)
 
 
 class PlanoDaAssinaturaSerializer(serializers.Serializer[Any]):

@@ -120,7 +120,12 @@ def test_plt_06_reativar_audita_nos_dois_lugares(moto, relogio):
         assert (evento.motivo, evento.regra) == (MOTIVO, "PLT-06")
         assert evento.antes["status"] == "cancelada"
         assert evento.antes["apagar_em"] == "2027-01-20"
-        assert evento.depois == {"dia_vencimento": 1, "fatura": "FAT-0002", "por": "equipe"}
+        assert evento.depois == {
+            "de": "cancelada",
+            "dia_vencimento": 1,
+            "fatura": "FAT-0002",
+            "por": "equipe",
+        }
         assert _eventos("empresa.ativa", schema)
     resposta = moto.api().get("/api/assinatura/")
     connection.set_schema_to_public()
@@ -133,7 +138,10 @@ def test_plt_06_reativar_recusas(moto, relogio):
     with pytest.raises(ErroDeValidacao) as erro:
         services.reativar_empresa(moto.recarregar(), motivo="  ")
     assert erro.value.campos == {"motivo": ["Informe o motivo."]}
-    assert _recusa(moto) == ("transicao_empresa", "Só a empresa cancelada pode ser reativada.")
+    assert _recusa(moto) == (
+        "transicao_empresa",
+        "Só a empresa suspensa ou cancelada pode ser reativada.",
+    )
     _em(relogio, "2026-10-10")
     assert _cancelar(moto.api()).status_code == 200  # marcado, acesso até 21 out
     assert _recusa(moto)[0] == "transicao_empresa"

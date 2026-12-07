@@ -22,6 +22,7 @@ from comum.paginacao import PaginacaoPorCursor, envelope_sem_paginas
 from .. import navegacao, selectors
 from ..models import Plano
 from ..permissoes import exige_permissao
+from . import acoes
 from .serializers import (
     AssinaturaSerializer,
     ContadoresDaPlataformaSerializer,
@@ -64,6 +65,20 @@ class PlanosView(SoFase1):
 
 class EmpresasView(SoFase1):
     permission_classes = [IsAuthenticated, exige_permissao("ver_empresas")]
+
+    def get_permissions(self) -> list[Any]:
+        if self.request.method == "POST":  # criar empresa: só o Dono (PLT-09, leva 2)
+            return [IsAuthenticated(), exige_permissao("criar_empresa")()]
+        return list(super().get_permissions())
+
+    @extend_schema(
+        request=acoes.CriarEmpresaEntradaSerializer,
+        responses={202: acoes.PedidoCriadoNoPainelSerializer},
+        operation_id="plataforma_empresas_criar",
+        summary="Criar empresa pelo painel: grava o pedido e enfileira (PLT-01, ADR 0040)",
+    )
+    def post(self, request: Request) -> Response:
+        return acoes.criar_empresa(request)
 
     @extend_schema(
         responses=ListaDeEmpresasSerializer,
