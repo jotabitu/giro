@@ -862,7 +862,7 @@ A fatura `cancelada` só aparece com `?status=cancelada`. Paginação por cursor
 | `cancelada` | "Cancelada" | `null` |
 
 - Os marcos vêm dos eventos `fatura_assinatura.regua` do `public`, que já são a marca de cada envio. Sem a régua rodar (o seed não a roda), a aberta e a atrasada ficam com `detalhe` `null`. O "Suspende em N dias" não depende de evento: sai sempre que a empresa está `inadimplente` e o D+15 cai em até 3 dias.
-- `acoes.cobrar` vem `true` na `aberta` e na `atrasada`; `acoes.recibo` vem `true` na `paga` com `recibo_url`.
+- `acoes.cobrar` vem `true` na `aberta` e na `atrasada`, menos na fatura de empresa apagada sem cobrança viva (abaixo, "Empresa apagada" do Cobrar); `acoes.recibo` vem `true` na `paga` com `recibo_url`.
 - **Empresa apagada:** como no Django Admin, o tomador gravado na fatura, ou "Dados apagados" com o CNPJ.
 - Sem "Exportar" (`AUD-07`, fase 2) e sem "Editar régua": a régua é fixa (`PLT-02`, `PLT-20`). O bloco da régua na tela é só leitura.
 
@@ -912,12 +912,14 @@ O detalhe da `Plat-Fatura`:
 
 - **200:** `{ "enviado_em": "...", "canais": ["email", "whatsapp"], "ja_enviado": [ ... ] }`.
 - **O link:** é o link de pagamento atual, pelo mesmo serviço do "Pagar" da empresa (`assinatura.md`), que cria a cobrança no parceiro se a fatura ainda não foi emitida.
-- **409 `{ "codigo": "PLT-19", "mensagem": "Só a fatura aberta ou atrasada pode ser cobrada." }`:** a fatura `paga` ou `cancelada`.
+  - Com cobrança viva, é a página do cartão ou o boleto dela. Sem cobrança viva e com forma cadastrada, o `POST` a cria pelo `pagar_fatura`. Sem forma, é a página Assinatura da empresa, onde fica o "Pagar".
+  - O `GET` não chama o parceiro: a `mensagem` mostra o link de agora, e o `POST` pode mandar o da cobrança que acabou de criar.
+- **409 `{ "codigo": "PLT-19", "mensagem": "Só a fatura aberta ou atrasada pode ser cobrada." }`:** a fatura `paga` ou `cancelada`, no `GET` e no `POST`. Com o 409 no `GET`, a tela volta ao detalhe da fatura.
 - **503 `parceiro_indisponivel`:** nada é enviado.
 - **Clique repetido:** um segundo POST da mesma fatura em até 60 segundos responde 200 com o mesmo envio, sem mandar de novo.
 - **O que não muda:** o vencimento e os marcos da régua. A régua só olha os eventos `fatura_assinatura.regua`, e o envio à mão grava `fatura_assinatura.cobrar`, com a regra `PLT-19`, quem enviou e os canais.
 - **Envio:** e-mail e WhatsApp saem por tarefa depois do commit.
-- **Empresa apagada** (`AUD-08`): vai só ao `email_cobranca` guardado na fatura, sem administradores e sem WhatsApp (`PLT-19`).
+- **Empresa apagada** (`AUD-08`): vai só ao `email_cobranca` guardado na fatura, sem administradores e sem WhatsApp (`PLT-19`). O link é só o da cobrança viva; nunca a página Assinatura, que não existe mais com o schema apagado, nem uma cobrança nova, porque o apagamento tirou a `FormaPagamentoAssinatura` com o cliente no parceiro. Sem cobrança viva (a empresa que nunca escolheu a forma), não há link para mandar: `acoes.cobrar` vem `false` na lista e no detalhe, e o `GET` e o `POST` respondem 409 `{ "codigo": "PLT-19", "mensagem": "Esta fatura não tem link de pagamento: a empresa foi apagada sem cobrança emitida." }`, sem enviar nada e sem evento. Decisão do dono de 07 dez (opção A do ponto L2-4), registrada na `PLT-19`.
 
 ### GET e POST /api/plataforma/faturas/cobrar-atrasadas/ (`PLT-19`, `Plat-Cobrar-Lote`)
 
@@ -927,12 +929,13 @@ O detalhe da `Plat-Fatura`:
   - **202:** `{ "enviadas": 6, "ignoradas": [ { "id": 820, "codigo": "FAT-2226", "motivo": "paga" } ] }`.
   - Cada envio é uma tarefa, com o seu evento.
   - Pede 2 etapas recentes: 403 `2fa_recente` (ADR 0046, item 5). O Cobrar de uma fatura só não pede.
-- A fatura `aberta` nunca entra (CA-525-10).
+- A fatura `aberta` nunca entra (CA-525-10). Mandada ao `POST`, o que só acontece pela API (o `GET` traz só as atrasadas, e a atrasada não volta a `aberta`), vai em `ignoradas` como `nao_encontrada`, com `codigo` `null`, como o `id` que não existe.
 
 - **Lote grande:** o `POST` aceita até 200 faturas (400 `validacao` acima disso, ou com item que não é inteiro). Um `id` repetido conta uma vez. Um `id` que não existe vai em `ignoradas` com `codigo: null` e `motivo: "nao_encontrada"`. O envio repetido de uma fatura em até 60 segundos vai em `ignoradas` com `motivo: "enviada_agora"`.
-- **Motivos de `ignoradas`:** `paga`, `cancelada`, `enviada_agora` e `nao_encontrada`. A frase de cada um, que a tela mostra depois do envio, está na `PLT-19`.
+- **Empresa apagada sem cobrança viva:** a fatura continua no `GET` (é `atrasada`), mas o `POST` não manda nada a ela e a põe em `ignoradas` com `motivo: "apagada_sem_link"` (`PLT-19`, decidido pelo dono em 07 dez).
+- **Motivos de `ignoradas`:** `paga`, `cancelada`, `enviada_agora`, `nao_encontrada` e `apagada_sem_link`. A frase de cada um, que a tela mostra depois do envio, está na `PLT-19`.
 
-Testes: `test_plt_19_cobrar_uma_fatura` (CA-525-09: canais, sem mudar o vencimento nem o D+7, "Já enviado", evento), `test_plt_19_cobrar_todas_atrasadas` (CA-525-10), `test_plt_19_paga_ou_cancelada_409`, `test_plt_09_faturas_so_dono_e_financeiro`, `test_plt_02_whatsapp_so_com_aceite`.
+Testes: `test_plt_19_cobrar_uma_fatura` (CA-525-09: canais, sem mudar o vencimento nem o D+7, "Já enviado", evento), `test_plt_19_cobrar_todas_atrasadas` (CA-525-10), `test_plt_19_paga_ou_cancelada_409`, `test_plt_19_apagada_sem_link_409_e_ignorada` (`acoes.cobrar` `false`, 409 no `GET` e no `POST`, `apagada_sem_link` no lote), `test_plt_09_faturas_so_dono_e_financeiro`, `test_plt_02_whatsapp_so_com_aceite`.
 
 ---
 
