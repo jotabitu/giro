@@ -711,3 +711,9 @@ Hoje o backend só tem a venda da quitação (`VEN-11`), a transferência e o ca
 #### T-504 · Seed: vendas de setembro e outubro e conferência
 - **Agente:** qa · **Regras:** `VEN-06`, `VEN-12` · **Depende de:** T-502 e T-499.
 - **Pronto quando:** as 4 vendas concluídas de setembro (R$ 55.000,00) e as 4 de outubro (R$ 31.200,00) de `dados-de-teste.md`, criadas pelos serviços de venda; ticket médio e variação conferidos; os casos `xfail` de venda da T-019 (VEN-0177) ligados; teste ponta a ponta do fluxo.
+
+#### T-527 · Prazo para os dados pessoais dos pedidos que falharam
+- **Origem:** achado da Segurança no parecer do contrato da leva 2 da T-525 (#813), de baixa prioridade e anterior à leva. Entrou no backlog com o aval do dono em 07 dez 2026; fica para depois da T-525.
+- **Agente:** backend (com a Segurança na revisão) · **Regras:** `AUD-06`, `PLT-16` · **Depende de:** T-525.
+- **O problema:** `expirar_pedidos_compra` só apaga os dados pessoais do pedido `expirado`. O pedido `falhou` (da compra pública, do Django Admin e do painel) guarda nome, e-mail e celular do administrador sem prazo.
+- **Pronto quando:** o pedido `falhou` tem prazo para apagar nome, e-mail e celular, e o mesmo serviço faz a limpeza, com evento de auditoria e teste. O prazo vem do Produto; se a regra não cobrir, ele leva ao dono com as opções.

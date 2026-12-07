@@ -61,6 +61,7 @@ function ExemploButton() {
         <Button variante="marca">Ver alertas</Button>
         <Button>Exportar</Button>
         <Button variante="quieto">Cancelar</Button>
+        <Button variante="critico">Suspender empresa</Button>
         <Button variante="solido" disabled>
           Salvar
         </Button>
