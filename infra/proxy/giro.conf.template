@@ -42,7 +42,7 @@ geo $admin_permitido {
     include /etc/nginx/admin-ips.conf;
 }
 
-# Painel da plataforma (T-525, ADR 0046, item 1): /plataforma e /api/plataforma/ atendem qualquer IP
+# Painel da plataforma (T-525, ADR 0046, item 1): as telas (/) e /api/plataforma/ atendem qualquer IP
 # (a lista acima vale só para /admin/). Este bloco fica pronto para fechar o painel sem mudar
 # código: troque `default 1` por `default 0` e liste as redes `203.0.113.0/24 1;`. Fechar por
 # padrão pede ADR nova. Fora da lista, 404.
@@ -93,6 +93,10 @@ server {
     server_name ${DOMINIO_BASE};
 
     include /etc/nginx/conf.d/snippets/giro-locais.conf;
+
+    location / {
+        proxy_pass http://$giro_frontend;
+    }
 }
 
 # Painel de monitoramento da VPS (T-506): binário fora do Giro, no host, em PAINEL_UPSTREAM
@@ -143,10 +147,14 @@ server {
     server_name *.${DOMINIO_BASE};
 
     include /etc/nginx/conf.d/snippets/giro-locais.conf;
+
+    location / {
+        proxy_pass http://$giro_frontend;
+    }
 }
 
 # Host da plataforma (nome exato vence o curinga): as mesmas rotas, o Django Admin em /admin/ e o
-# painel da plataforma (T-525, ADR 0046): páginas em /plataforma (Next) e API em /api/plataforma/.
+# painel da plataforma (T-525, ADR 0046): telas no / (Next, sem prefixo) e API em /api/plataforma/.
 server {
     listen 443 ssl;
     http2 on;
@@ -182,13 +190,6 @@ Disallow: /
 ";
     }
 
-    # Páginas do painel (Next). $painel_permitido está aberto por padrão (geo no alto do arquivo).
-    location /plataforma {
-        if ($painel_permitido = 0) { return 404; }
-        include /etc/nginx/conf.d/snippets/giro-painel-cabecalhos.conf;
-        proxy_pass http://$giro_frontend;
-    }
-
     # API do painel: nunca em cache (ADR 0046, item 1). O Cache-Control do Django sai e entra o
     # no-store. Mais específico que /api/plataforma/ (vence pelo prefixo mais longo).
     location /api/plataforma/ {
@@ -212,4 +213,14 @@ Disallow: /
     }
 
     include /etc/nginx/conf.d/snippets/giro-locais.conf;
+
+    # Telas do painel (Next), no `/` do host admin (ADR 0046, adendo, item 6). Quem abrir
+    # /plataforma/... recebe do Next o 308 para a rota sem o prefixo. $painel_permitido está
+    # aberto por padrão (geo no alto do arquivo); fora da lista, 404. O `if` e os cabeçalhos
+    # ficam aqui porque o nginx não herda `add_header` do server num location que declara o seu.
+    location / {
+        if ($painel_permitido = 0) { return 404; }
+        include /etc/nginx/conf.d/snippets/giro-painel-cabecalhos.conf;
+        proxy_pass http://$giro_frontend;
+    }
 }
