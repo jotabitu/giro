@@ -299,6 +299,9 @@ SPECTACULAR_SETTINGS = {
         "TipoSessaoEnum": "apps.contas.models.TipoSessao",
         "PermissaoExtraEnum": "apps.contas.models.PermissaoExtra",
         "PermissaoSuporteEnum": "apps.plataforma.models.PermissaoSuporte",
+        # A fatura no detalhe da empresa e na Cobrança (T-525 leva 2): o nome que já publicava.
+        "FaturaRecenteStatusEnum": ["aberta", "paga", "atrasada", "cancelada"],
+        "CanalDaCobrancaEnum": ["email", "whatsapp"],  # o Cobrar da PLT-19 (T-525 leva 2)
         # Assinatura (T-185): o ciclo da empresa e o tipo da mudança de plano, um nome só.
         "CicloEnum": [("mensal", "Mensal"), ("anual", "Anual")],
         "MudancaDePlanoEnum": ["upgrade", "downgrade"],

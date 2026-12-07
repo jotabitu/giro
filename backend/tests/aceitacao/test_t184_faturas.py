@@ -150,6 +150,7 @@ def test_plt_14_faturas_recentes_so_da_empresa(moto, criar_empresa):
     recentes = selectors.faturas_recentes(moto)
     assert recentes == [
         {
+            "id": FaturaAssinatura.objects.get(empresa=moto, codigo="FAT-0001").pk,
             "codigo": "FAT-0001",
             "vencimento": date(2026, 10, 22),
             "valor_centavos": 16000,

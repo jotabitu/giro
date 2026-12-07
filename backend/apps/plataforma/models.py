@@ -248,6 +248,9 @@ class Empresa(TenantMixin, MaquinaDeEstados, ModeloBase):  # type: ignore[django
     aviso_apagamento_enviado_em = models.DateTimeField(null=True, blank=True)
     apagada_em = models.DateTimeField(null=True, blank=True)  # fim do apagamento (ADR 0025)
     suporte_bloqueado = models.BooleanField(default=False)  # PLT-07
+    # O aceite do responsável para o WhatsApp da régua e do Cobrar (PLT-02, PLT-19, T-387; T-525
+    # leva 2). Vem do `PedidoCompra`; o apagamento (AUD-08) volta a `False`.
+    aceita_whatsapp = models.BooleanField(default=False)
     # Por que e desde quando está `suspensa` (PLT-17, T-525 leva 2). Vazios fora da `suspensa`:
     # toda entrada grava os dois e toda saída os limpa (`services.transicionar_empresa`).
     suspensao_motivo = models.CharField(

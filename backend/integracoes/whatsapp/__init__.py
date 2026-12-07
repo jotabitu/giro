@@ -30,6 +30,12 @@ def provedor() -> ProvedorDeWhatsApp:
     return WhatsAppFalso()
 
 
+def provedor_real() -> bool:
+    """Se o WhatsApp sai de verdade (`docs/api/plataforma.md`, Cobrar). Com o provedor `falso`,
+    nada chega a ninguém, e a tela do Cobrar não promete o envio. Os testes trocam esta função."""
+    return getattr(settings, "GIRO_PROVEDOR_WHATSAPP", "falso") != "falso"
+
+
 def whatsapp_ao_cliente_final() -> bool:
     """`GIRO_WHATSAPP_CLIENTE_FINAL` (ADR 0034, decisão de 11 nov 2026). Desligada, nenhum aviso
     ao cliente final nem à pessoa convidada sai pelo WhatsApp (pontos 1 a 7: convite, contrato,

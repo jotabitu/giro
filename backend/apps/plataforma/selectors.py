@@ -213,6 +213,7 @@ def faturas_recentes(empresa: Empresa) -> list[dict[str, Any]]:
     faturas = FaturaAssinatura.objects.filter(empresa=empresa).order_by("-vencimento", "-numero")
     return [
         {
+            "id": fatura.pk,
             "codigo": fatura.codigo,
             "vencimento": fatura.vencimento,
             "valor_centavos": fatura.valor_centavos,
