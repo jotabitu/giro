@@ -977,6 +977,7 @@ def solicitar_criacao_pelo_painel(
             origem=Origem.PAINEL,
             solicitado_por_id=usuario.pk,
             solicitado_verificado_em=verificado_em,
+            solicitado_em=agora,
             plano=dados.plano,
             ciclo=dados.ciclo,
             administrador_nome=dados.nome,
@@ -1026,7 +1027,10 @@ def _verificado(usuario: Any) -> bool:
 def _recusa_do_painel(pedido: PedidoCompra) -> str | None:
     """L2-4, com o parecer da Segurança (S3): quem pediu pelo painel ainda está ativo, tem a
     função com `criar_empresa` (a mesma tabela da view), tem autenticador confirmado e passou
-    pelas 2 etapas no máximo 15 minutos antes do pedido. Devolve o motivo da recusa."""
+    pelas 2 etapas no máximo 15 minutos antes do pedido. Devolve o motivo da recusa.
+
+    As duas pontas são do `comum.relogio` (`auth_time` e `solicitado_em`): com a data simulada
+    do desenvolvimento e da homologação (ADR 0021), o `criado_em` real não serve."""
     from django.contrib.auth import get_user_model
     from django_otp import devices_for_user
 
@@ -1041,9 +1045,11 @@ def _recusa_do_painel(pedido: PedidoCompra) -> str | None:
         return "sem_funcao"
     if not any(True for _ in devices_for_user(usuario, confirmed=True)):
         return "sem_autenticador"
-    verificado = pedido.solicitado_verificado_em
-    if verificado is None or not (
-        timedelta(0) <= pedido.criado_em - verificado <= DOIS_FATORES_RECENTE
+    verificado, pedido_em = pedido.solicitado_verificado_em, pedido.solicitado_em
+    if (
+        verificado is None
+        or pedido_em is None
+        or not (timedelta(0) <= pedido_em - verificado <= DOIS_FATORES_RECENTE)
     ):
         return "verificacao_vencida"
     return None
