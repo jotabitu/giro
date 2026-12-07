@@ -34,6 +34,7 @@ FATURAS = "/api/plataforma/faturas/"
 LOTE = "/api/plataforma/faturas/cobrar-atrasadas/"
 MARIANA = "mariana@motorapida.com.br"
 CELULAR = "85999990000"
+BOLETO = "https://pagamentos.falso/boleto/pay_viva.pdf"
 TELAS = ["visao_geral", "empresas", "auditoria", "cobranca"]
 
 
@@ -442,10 +443,15 @@ def test_plt_19_paga_ou_cancelada_409(moto, equipe, relogio):
 def test_plt_19_cobrar_da_empresa_apagada(
     moto, equipe, relogio, django_capture_on_commit_callbacks
 ):
-    """AUD-08: só o e-mail de cobrança guardado na fatura, sem administradores nem WhatsApp."""
+    """AUD-08: só o e-mail de cobrança guardado na fatura, sem administradores nem WhatsApp, com
+    o link da cobrança viva."""
     fatura = _atrasar(moto)
     FaturaAssinatura._base_manager.filter(pk=fatura.pk).update(
-        email_cobranca="financeiro@antiga.example", tomador_razao_social="Moto Rápida Ltda"
+        email_cobranca="financeiro@antiga.example",
+        tomador_razao_social="Moto Rápida Ltda",
+        cobranca_externa_id="pay_viva",
+        cobranca_tipo="boleto",
+        cobranca_boleto_url=BOLETO,
     )
     moto.estado(apagada_em=timezone.now(), aceita_whatsapp=True, responsavel_telefone=CELULAR)
     paula = _api(equipe, "Paula Andrade")
@@ -453,10 +459,45 @@ def test_plt_19_cobrar_da_empresa_apagada(
     assert tela["canais"][0] == {"canal": "email", "destinatarios": ["financeiro@antiga.example"]}
     assert tela["canais"][1]["vai"] is False and tela["canais"][1]["destino"] is None
     assert "da empresa Moto Rápida Ltda," in tela["mensagem"]
+    assert tela["mensagem"].endswith(f"Para pagar: {BOLETO}.")
     mail.outbox.clear()
     assert _cobrar(paula, fatura, django_capture_on_commit_callbacks).status_code == 200
     assert [m.to for m in mail.outbox] == [["financeiro@antiga.example"]]
     assert whatsapp.caixa_de_saida == []
+
+
+def test_plt_19_apagada_sem_link_409_e_ignorada(
+    moto, equipe, relogio, django_capture_on_commit_callbacks
+):
+    """Padrão (a) do ponto L2-4 (#826): da empresa apagada sem cobrança viva não há link para
+    mandar. `acoes.cobrar` `false`, 409 `PLT-19` no GET e no POST, sem evento, e
+    `apagada_sem_link` no lote."""
+    relogio.em("2026-10-28 10:00")
+    fatura = _atrasar(moto)
+    FaturaAssinatura._base_manager.filter(pk=fatura.pk).update(
+        email_cobranca="financeiro@antiga.example"
+    )
+    moto.estado(apagada_em=timezone.now())
+    paula = _api(equipe, "Paula Andrade")
+    assert paula.get(f"{FATURAS}{fatura.pk}/").json()["acoes"]["cobrar"] is False
+    (linha,) = paula.get(FATURAS, {"aba": "atrasadas"}).json()["resultados"]
+    assert linha["acoes"]["cobrar"] is False
+    mail.outbox.clear()
+    for metodo in ("get", "post"):
+        recusa = getattr(paula, metodo)(f"{FATURAS}{fatura.pk}/cobrar/", format="json")
+        assert recusa.status_code == 409
+        assert recusa.json()["codigo"] == "PLT-19"
+        assert recusa.json()["mensagem"] == (
+            "Esta fatura não tem link de pagamento: a empresa foi apagada sem cobrança emitida."
+        )
+    assert paula.get(LOTE).json()["faturas"][0]["id"] == fatura.pk  # continua atrasada
+    lote = _lote(paula, [fatura.pk], django_capture_on_commit_callbacks)
+    assert lote.json() == {
+        "enviadas": 0,
+        "ignoradas": [{"id": fatura.pk, "codigo": "FAT-0001", "motivo": "apagada_sem_link"}],
+    }
+    assert mail.outbox == []
+    assert not EventoAuditoria.objects.filter(acao="fatura_assinatura.cobrar").exists()
 
 
 def test_plt_02_whatsapp_so_com_aceite(

@@ -16839,12 +16839,14 @@ components:
       - cancelada
       - enviada_agora
       - nao_encontrada
+      - apagada_sem_link
       type: string
       description: |-
         * `paga` - paga
         * `cancelada` - cancelada
         * `enviada_agora` - enviada_agora
         * `nao_encontrada` - nao_encontrada
+        * `apagada_sem_link` - apagada_sem_link
     Implantacao:
       type: object
       properties:

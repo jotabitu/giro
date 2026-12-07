@@ -203,7 +203,7 @@ class IgnoradaSerializer(serializers.Serializer[Any]):
     id = serializers.IntegerField()
     codigo = serializers.CharField(allow_null=True)
     motivo = serializers.ChoiceField(
-        choices=["paga", "cancelada", "enviada_agora", "nao_encontrada"]
+        choices=["paga", "cancelada", "enviada_agora", "nao_encontrada", "apagada_sem_link"]
     )
 
 
