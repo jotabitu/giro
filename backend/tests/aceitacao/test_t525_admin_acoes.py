@@ -12,6 +12,7 @@ vencendo em 22 out; o anual do Profissional custa R$ 1.600,00.
 """
 
 from collections.abc import Iterator
+from datetime import date
 from typing import Any
 
 import pytest
@@ -21,10 +22,12 @@ from django.db import connection
 from django.test import Client
 from django_tenants.utils import schema_context
 
+from apps.auditoria.models import EventoAuditoria
 from apps.contas.models import Usuario
 from apps.plataforma import services
 from apps.plataforma.admin import FORMULARIO_JA_USADO
-from apps.plataforma.models import AcessoSuporte, Empresa, Plano
+from apps.plataforma.models import AcessoSuporte, Empresa, FaturaAssinatura, Plano
+from comum.erros import Conflito
 from integracoes.pagamentos import falso as pagamentos
 
 from .test_t185_assinatura import MotoRapida
@@ -233,9 +236,204 @@ def test_plt_04_admin_muda_o_ciclo_pelo_servico(moto, relogio, dono):
         assert (evento.ator_id, evento.motivo, evento.regra) == (pessoa.pk, MOTIVO, "PLT-04")
 
     # Outra mudança já agendada: a recusa do serviço, sem gravar nada.
+    # O ciclo já agendado, pedido de novo: recusado, sem gravar nada (PLT-04).
     assert _erros(_mudar(navegador, pk, profissional, "anual", MOTIVO)) == [
-        "Já existe uma mudança agendada para 22 nov. Desfaça antes de escolher outra."
+        "O ciclo anual já está agendado a partir de 22 nov."
     ]
+    assert len(_eventos("empresa.mudar_ciclo", "public")) == 1
+
+
+def _agendar_o_anual(navegador: Client, moto: MotoRapida) -> Plano:
+    profissional = Plano.objects.get(nome="Profissional")
+    assert _mudar(navegador, moto.empresa.pk, profissional, "anual", MOTIVO).status_code == 302
+    assert moto.recarregar().ciclo_proximo == "anual"
+    return profissional
+
+
+def _mensagens(resposta: Any) -> list[str]:
+    return [str(m) for m in resposta.context["messages"]]
+
+
+def test_plt_04_desfazer_ciclo_agendado_moto_rapida(moto, relogio, dono):
+    """PLT-04, "Desfazer o ciclo agendado" (exemplo da regra): Moto Rápida, Profissional mensal,
+    com o anual agendado a partir de 22 nov. O formulário mostra o agendado e abre nele; pedir de
+    novo o anual é recusado; pedir o mensal, com motivo, desfaz. Nenhuma fatura muda, e a
+    auditoria da plataforma grava `empresa.desfazer_ciclo` com quem, o motivo, o antes e o
+    depois. Desfeito, pedir o mensal volta a ser "Este já é o seu plano."."""
+    pessoa, dispositivo = dono
+    moto.pagar_fat_0001()
+    moto.estado(status="ativa")
+    relogio.em("2026-11-10 09:00")
+    navegador = _admin(pessoa, dispositivo)
+    pk = moto.empresa.pk
+    profissional = _agendar_o_anual(navegador, moto)
+    faturas = list(FaturaAssinatura.objects.filter(empresa_id=pk).values_list("pk", "status"))
+
+    formulario = _post(navegador, {"action": "mudar_plano_ou_ciclo", "_selected_action": [pk]})
+    form = formulario.context["form"]
+    assert form.agendado == "Ciclo anual agendado a partir de 22 nov."
+    assert "Ciclo anual agendado a partir de 22 nov." in formulario.content.decode()
+    assert (form.initial["plano"], form.initial["ciclo"]) == (profissional.pk, "anual")
+
+    assert _erros(_mudar(navegador, pk, profissional, "anual", MOTIVO)) == [
+        "O ciclo anual já está agendado a partir de 22 nov."
+    ]
+    assert _erros(_mudar(navegador, pk, profissional, "mensal", "")) == [
+        "Informe o motivo para mudar o plano ou o ciclo."
+    ]
+    assert moto.recarregar().ciclo_proximo == "anual"
+
+    resposta = navegador.post(
+        EMPRESAS_NO_ADMIN,
+        {
+            "action": "mudar_plano_ou_ciclo",
+            "_selected_action": [pk],
+            "aplicar": "1",
+            "uso_unico": _abrir(navegador, "mudar_plano_ou_ciclo", pk),
+            "plano": profissional.pk,
+            "ciclo": "mensal",
+            "motivo": "Cliente desistiu do anual",
+        },
+        follow=True,
+    )
+    connection.set_schema_to_public()
+    assert _mensagens(resposta) == [
+        "Moto Rápida: A mudança para o anual foi desfeita. A empresa continua no mensal."
+    ]
+    empresa = moto.recarregar()
+    assert (empresa.ciclo, empresa.ciclo_proximo, empresa.plano_proximo) == ("mensal", "", None)
+    assert int(empresa.preco_contratado_centavos) == 16000
+    novas = list(FaturaAssinatura.objects.filter(empresa_id=pk).values_list("pk", "status"))
+    assert novas == faturas  # nenhuma fatura cancelada nem refeita
+    assert moto.api().get(ASSINATURA).json()["plano_proximo"] is None
+
+    eventos = _eventos("empresa.desfazer_ciclo", "public")
+    assert len(eventos) == 1
+    evento = eventos[0]
+    assert (evento.ator_tipo, evento.ator_id, evento.motivo, evento.regra) == (
+        "usuario",
+        pessoa.pk,
+        "Cliente desistiu do anual",
+        "PLT-04",
+    )
+    assert evento.antes == {
+        "plano": "Profissional",
+        "ciclo": "anual",
+        "vale_em": "2026-11-22",
+        "preco_centavos": 160000,
+    }
+    assert evento.depois == {
+        "plano": "Profissional",
+        "ciclo": "mensal",
+        "preco_contratado_centavos": 16000,
+    }
+    assert len(_eventos("empresa.desfazer_ciclo", moto.empresa.schema_name)) == 1
+
+    # Sem nada agendado, o formulário abre no ciclo de hoje e o mensal é recusado.
+    formulario = _post(navegador, {"action": "mudar_plano_ou_ciclo", "_selected_action": [pk]})
+    assert formulario.context["form"].agendado == ""
+    assert formulario.context["form"].initial["ciclo"] == "mensal"
+    assert _erros(_mudar(navegador, pk, profissional, "mensal", MOTIVO)) == [
+        "Este já é o seu plano."
+    ]
+    assert len(_eventos("empresa.desfazer_ciclo", "public")) == 1
+
+
+def test_plt_04_desfazer_ciclo_recusado_depois_da_fatura(moto, relogio, dono):
+    """PLT-04: em 17 nov a fatura de 22 nov sai no anual (R$ 1.600,00), e o desfazer é recusado
+    com "A fatura de 22 nov já saiu no ciclo anual. A mudança não se desfaz mais."; a mudança
+    continua agendada e a fatura fica como está."""
+    pessoa, dispositivo = dono
+    moto.pagar_fat_0001()
+    moto.estado(status="ativa")
+    relogio.em("2026-11-10 09:00")
+    navegador = _admin(pessoa, dispositivo)
+    pk = moto.empresa.pk
+    profissional = _agendar_o_anual(navegador, moto)
+
+    # Na véspera da geração, a fatura de 22 nov ainda não saiu: ainda se desfaz.
+    relogio.em("2026-11-16 18:00")
+    assert services.gerar_fatura_do_periodo(pk, date(2026, 11, 16)) is None
+    agendado = services.ciclo_agendado(moto.recarregar())
+    assert agendado is not None and not agendado.fatura_saiu
+
+    relogio.em("2026-11-17 06:00")
+    fatura = services.gerar_fatura_do_periodo(pk, date(2026, 11, 17))
+    connection.set_schema_to_public()
+    assert fatura is not None
+    assert (fatura.vencimento, fatura.ciclo, fatura.valor_centavos) == (
+        date(2026, 11, 22),
+        "anual",
+        160000,
+    )
+
+    relogio.em("2026-11-17 09:00")
+    formulario = _post(navegador, {"action": "mudar_plano_ou_ciclo", "_selected_action": [pk]})
+    assert formulario.context["form"].agendado == "Ciclo anual agendado a partir de 22 nov."
+    assert _erros(_mudar(navegador, pk, profissional, "mensal", MOTIVO)) == [
+        "A fatura de 22 nov já saiu no ciclo anual. A mudança não se desfaz mais."
+    ]
+    empresa = moto.recarregar()
+    assert (empresa.ciclo, empresa.ciclo_proximo) == ("mensal", "anual")
+    fatura.refresh_from_db()
+    assert (fatura.status, fatura.ciclo, fatura.valor_centavos) == ("aberta", "anual", 160000)
+    assert _eventos("empresa.desfazer_ciclo", "public") == []
+    with pytest.raises(Conflito):
+        services.desfazer_ciclo(empresa, MOTIVO)
+
+
+def test_plt_04_desfazer_ciclo_no_teste(moto, relogio, dono):
+    """PLT-04 no teste (a base do QA): com a FAT-0001 de 22 out ainda em aberto, o anual vale a
+    partir da fatura seguinte, 22 nov; o formulário e a mensagem dizem 22 nov, e o desfazer
+    vale até essa fatura sair."""
+    pessoa, dispositivo = dono
+    relogio.em("2026-10-10 09:00")
+    navegador = _admin(pessoa, dispositivo)
+    pk = moto.empresa.pk
+    profissional = Plano.objects.get(nome="Profissional")
+    resposta = navegador.post(
+        EMPRESAS_NO_ADMIN,
+        {
+            "action": "mudar_plano_ou_ciclo",
+            "_selected_action": [pk],
+            "aplicar": "1",
+            "uso_unico": _abrir(navegador, "mudar_plano_ou_ciclo", pk),
+            "plano": profissional.pk,
+            "ciclo": "anual",
+            "motivo": MOTIVO,
+        },
+        follow=True,
+    )
+    connection.set_schema_to_public()
+    assert _mensagens(resposta) == [
+        "Moto Rápida: O plano Profissional anual vale a partir de 22 nov."
+    ]
+    assert moto.api().get(ASSINATURA).json()["plano_proximo"]["vale_em"] == "2026-11-22"
+    formulario = _post(navegador, {"action": "mudar_plano_ou_ciclo", "_selected_action": [pk]})
+    assert formulario.context["form"].agendado == "Ciclo anual agendado a partir de 22 nov."
+
+    assert _erros(_mudar(navegador, pk, profissional, "mensal", "")) == [
+        "Informe o motivo para mudar o plano ou o ciclo."
+    ]
+    mensagem = services.mudar_plano_pela_equipe(
+        moto.recarregar(), profissional, "mensal", "Pedido do cliente"
+    )
+    assert mensagem == "A mudança para o anual foi desfeita. A empresa continua no mensal."
+    assert not moto.recarregar().ciclo_proximo
+
+
+def test_plt_04_desfazer_ciclo_isolado_por_empresa(moto, criar_empresa, relogio, dono):
+    """O desfazer mexe só na empresa escolhida: o ciclo agendado da outra continua."""
+    outra = criar_empresa(subdominio="outra", cnpj="11.222.333/0001-81", nome_exibicao="Outra")
+    relogio.em("2026-10-10 09:00")
+    profissional = Plano.objects.get(nome="Profissional")
+    for empresa in (moto.recarregar(), Empresa.objects.get(pk=outra.pk)):
+        services.mudar_plano(empresa, profissional, "anual", services.POR_EQUIPE, MOTIVO)
+    services.desfazer_ciclo(moto.recarregar(), MOTIVO)
+    assert not moto.recarregar().ciclo_proximo
+    assert Empresa.objects.get(pk=outra.pk).ciclo_proximo == "anual"
+    with schema_context(outra.schema_name):
+        assert not EventoAuditoria.objects.filter(acao="empresa.desfazer_ciclo").exists()
 
 
 def _reenviado(resposta: Any) -> None:
