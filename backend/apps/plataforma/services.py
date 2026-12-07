@@ -332,9 +332,11 @@ def concluir_empresa(
         UsoEmpresa.objects.create(empresa=empresa)
         FormaPagamentoAssinatura.objects.create(empresa=empresa)
         empresa.schema_pronto_em = relogio.agora()
-        empresa.save(update_fields=["schema_pronto_em", "atualizado_em"])
-        depois = retrato(empresa)
         pedido = PedidoCompra.objects.filter(empresa_id=empresa.pk).first()
+        # PLT-02: o WhatsApp da régua e do Cobrar só com o aceite do pedido (T-525 leva 2).
+        empresa.aceita_whatsapp = pedido is not None and pedido.aceita_whatsapp
+        empresa.save(update_fields=["schema_pronto_em", "aceita_whatsapp", "atualizado_em"])
+        depois = retrato(empresa)
         if pedido is not None:
             # LGPD, art. 8º, § 2º (S4 da Segurança, T-525 leva 2): o aceite do WhatsApp e quem o
             # marcou, a pessoa da equipe ou o próprio responsável na compra.
@@ -3549,7 +3551,12 @@ def avisar_pela_regua(fatura_id: int, hoje: date) -> str | None:
             aviso = Email(
                 destinatarios_da_cobranca(fatura.empresa), mensagem.assunto, mensagem.texto
             )
-            celular = fatura.empresa.responsavel_telefone if marco in MARCOS_COM_WHATSAPP else ""
+            # PLT-02: o WhatsApp só com o aceite do responsável (T-525 leva 2).
+            celular = (
+                fatura.empresa.responsavel_telefone
+                if marco in MARCOS_COM_WHATSAPP and fatura.empresa.aceita_whatsapp
+                else ""
+            )
             with usar_ator(ATOR_SISTEMA):
                 registrar_evento(
                     "fatura_assinatura.regua",
@@ -4427,7 +4434,8 @@ def _limpar_publico(empresa: Empresa) -> bool | None:
     # 4. A linha da `Empresa` fica só com o CNPJ, o plano, as datas, a cidade e a UF.
     for campo in DADOS_APAGADOS_DA_EMPRESA:
         setattr(empresa, campo, "")
-    empresa.save(update_fields=[*DADOS_APAGADOS_DA_EMPRESA, "atualizado_em"])
+    empresa.aceita_whatsapp = False  # sem o celular, não há aceite a guardar (T-525 leva 2)
+    empresa.save(update_fields=[*DADOS_APAGADOS_DA_EMPRESA, "aceita_whatsapp", "atualizado_em"])
     return anonimizado
 
 

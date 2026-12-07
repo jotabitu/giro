@@ -140,6 +140,7 @@ class JaFoiClienteSerializer(serializers.Serializer[Any]):
 
 
 class FaturaRecenteSerializer(serializers.Serializer[Any]):
+    id = serializers.IntegerField()  # a fatura no painel (/cobranca/{id}, T-525 leva 2)
     codigo = serializers.CharField()
     vencimento = serializers.DateField()
     valor_centavos = serializers.IntegerField()
@@ -399,6 +400,7 @@ class VisaoGeralSerializer(serializers.Serializer[Any]):
 
 class ContadoresDoMenuSerializer(serializers.Serializer[Any]):
     empresas = serializers.IntegerField(required=False)
+    cobranca = serializers.IntegerField(required=False)  # T-525 leva 2: faturas atrasadas
 
 
 class ContadoresDaPlataformaSerializer(serializers.Serializer[Any]):
