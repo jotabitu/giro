@@ -48,6 +48,11 @@ MAXIMO_DO_LOTE = 200
 
 SO_ABERTA_OU_ATRASADA = ("PLT-19", "Só a fatura aberta ou atrasada pode ser cobrada.")
 FATURA_NAO_ENCONTRADA = ("nao_encontrado", "Fatura não encontrada.")
+# Padrão (a) do ponto L2-4 (#824, #826), até o dono responder: sem link, a apagada não se cobra.
+APAGADA_SEM_LINK = (
+    "PLT-19",
+    "Esta fatura não tem link de pagamento: a empresa foi apagada sem cobrança emitida.",
+)
 
 ACAO_DA_REGUA = "fatura_assinatura.regua"
 ACAO_DO_COBRAR = "fatura_assinatura.cobrar"
@@ -342,9 +347,17 @@ def _forma(fatura: FaturaAssinatura) -> tuple[str | None, str | None]:
     return str(forma.forma), str(FormaAssinatura(forma.forma).label)
 
 
+def apagada_sem_link(fatura: FaturaAssinatura) -> bool:
+    """AUD-08: da empresa apagada, o link é só o da cobrança viva no parceiro; nunca a página
+    Assinatura (o schema saiu) nem uma cobrança nova (a forma e o cliente no parceiro saíram)."""
+    return fatura.empresa.apagada_em is not None and not (
+        fatura.cobranca_url_pagina or fatura.cobranca_boleto_url
+    )
+
+
 def _acoes(fatura: FaturaAssinatura) -> dict[str, bool]:
     return {
-        "cobrar": fatura.status in services.EM_ABERTO,
+        "cobrar": fatura.status in services.EM_ABERTO and not apagada_sem_link(fatura),
         "recibo": fatura.status == StatusFatura.PAGA and bool(fatura.recibo_url),
     }
 
@@ -514,6 +527,8 @@ def _ja_enviado(fatura: FaturaAssinatura) -> list[dict[str, Any]]:
 def _recusar_se_nao_cobravel(fatura: FaturaAssinatura) -> None:
     if fatura.status not in services.EM_ABERTO:
         raise Conflito(*SO_ABERTA_OU_ATRASADA)
+    if apagada_sem_link(fatura):
+        raise Conflito(*APAGADA_SEM_LINK)
 
 
 def tela_do_cobrar(fatura: FaturaAssinatura) -> dict[str, Any]:
@@ -559,8 +574,9 @@ def _envio_recente(fatura: FaturaAssinatura) -> Any:
 
 def _emitir_se_preciso(fatura: FaturaAssinatura) -> FaturaAssinatura:
     """O link sai do mesmo serviço do "Pagar" da empresa, que cria a cobrança no parceiro se a
-    fatura ainda não foi emitida. Sem forma cadastrada, ou da empresa apagada, o link é o que já
-    houver (ou a página Assinatura). Parceiro fora do ar: 503, e nada é enviado."""
+    fatura ainda não foi emitida. Sem forma cadastrada, o link é a página Assinatura; da empresa
+    apagada, só o da cobrança viva (`apagada_sem_link`). Parceiro fora do ar: 503, e nada é
+    enviado."""
     empresa = fatura.empresa
     if fatura.cobranca_externa_id or empresa.apagada_em is not None:
         return fatura
@@ -677,6 +693,10 @@ def cobrar_lote(ids: list[int], ator: dict[str, Any]) -> dict[str, Any]:
             ignoradas.append({"id": fatura_id, "codigo": None, "motivo": "nao_encontrada"})
         elif fatura.status != StatusFatura.ATRASADA:
             ignoradas.append({"id": fatura_id, "codigo": fatura.codigo, "motivo": fatura.status})
+        elif apagada_sem_link(fatura):
+            ignoradas.append(
+                {"id": fatura_id, "codigo": fatura.codigo, "motivo": "apagada_sem_link"}
+            )
         elif _envio_recente(fatura) is not None:
             ignoradas.append({"id": fatura_id, "codigo": fatura.codigo, "motivo": "enviada_agora"})
         else:
