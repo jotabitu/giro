@@ -217,8 +217,8 @@ cabecalhos_do_painel "Admin com a lista vazia" /admin/
 # (frontend); aqui só se confere que o proxy repassa o pedido sem mexer.
 verifica "painel atende o IP fora da lista de IPs: / dá 200 e vai ao Next" "$(http $PLAT /; cat "$TMP/corpo")" "200NEXT"
 verifica "painel: /entrar dá 200" "$(http $PLAT /entrar)" 200
-verifica "painel: /empresas/12 chega ao Next com o caminho intacto" "$(http $PLAT /empresas/12 >/dev/null; tr -d '' < "$TMP/cab" | sed -n 's/^[Xx]-[Cc]aminho: //p')" "/empresas/12"
-verifica "painel: /plataforma/empresas?busca=x chega ao Next como veio (o 308 é dele)" "$(http $PLAT '/plataforma/empresas?busca=x' >/dev/null; tr -d '' < "$TMP/cab" | sed -n 's/^[Xx]-[Cc]aminho: //p')" "/plataforma/empresas?busca=x"
+verifica "painel: /empresas/12 chega ao Next com o caminho intacto" "$(http $PLAT /empresas/12 >/dev/null; tr -d '\r' < "$TMP/cab" | sed -n 's/^[Xx]-[Cc]aminho: //p')" "/empresas/12"
+verifica "painel: /plataforma/empresas?busca=x chega ao Next como veio (o 308 é dele)" "$(http $PLAT '/plataforma/empresas?busca=x' >/dev/null; tr -d '\r' < "$TMP/cab" | sed -n 's/^[Xx]-[Cc]aminho: //p')" "/plataforma/empresas?busca=x"
 verifica "painel: /locacoes também vai ao Next (o 404 é dele, pelo host)" "$(http $PLAT /locacoes; cat "$TMP/corpo")" "200NEXT"
 http $PLAT /api/plataforma/auth/eu/ >/dev/null
 confere "API do painel: Cache-Control no-store (uma vez)"   "[ \$(grep -ci '^cache-control:' $TMP/cab) -eq 1 ] && grep -qi '^cache-control: no-store' $TMP/cab"
