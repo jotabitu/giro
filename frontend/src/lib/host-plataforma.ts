@@ -53,8 +53,19 @@ export function rotaDoPainel(caminho: string): string {
 /** Rotas de entrada e rotas que não são tela: nunca valem como destino do login. */
 const RECUSADAS = ["/entrar", "/convite", "/api", "/_next"];
 
+/** Tira o `/plataforma` da frente quantas vezes vier (`/plataforma/plataforma/entrar`), só no caminho; a consulta fica. */
+function semPrefixos(texto: string): string {
+  let atual = texto;
+  for (;;) {
+    const puro = atual.split(/[?#]/)[0] ?? "";
+    const sem = rotaDoPainel(puro);
+    if (sem === puro) return atual;
+    atual = sem + atual.slice(puro.length);
+  }
+}
+
 function ehRecusada(caminho: string): boolean {
-  const puro = (caminho.split(/[?#]/)[0] ?? "").toLowerCase();
+  const puro = (semPrefixos(caminho).split(/[?#]/)[0] ?? "").toLowerCase();
   return RECUSADAS.some((r) => puro === r || puro.startsWith(`${r}/`));
 }
 
@@ -66,8 +77,7 @@ function ehRecusada(caminho: string): boolean {
  */
 export function proximoSeguro(valor: string | null | undefined): string | null {
   if (!valor || !valor.startsWith("/") || valor.startsWith("//")) return null;
-  const caminhoPuro = valor.split(/[?#]/)[0] ?? "";
-  const candidato = rotaDoPainel(caminhoPuro) + valor.slice(caminhoPuro.length);
+  const candidato = semPrefixos(valor);
   let atual = candidato;
   for (let volta = 0; volta < 3; volta++) {
     if (perigoso(atual) || !atual.startsWith("/") || atual.startsWith("//") || ehRecusada(atual)) return null;

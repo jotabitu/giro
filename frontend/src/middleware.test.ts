@@ -84,6 +84,15 @@ describe("host admin: /plataforma/... dá 308 para a rota sem prefixo", () => {
     expect(destino(r)).toBe(esperado);
   });
 
+  it("destino que viraria outro host ou tem contrabarra: 404, sem redirecionar", () => {
+    for (const caminho of ["/plataforma//evil.com", "/plataforma///evil.com/x", "/plataforma/%5Cevil.com", "/plataforma/\\evil.com"]) {
+      const r = pedir("admin.giro.ceo", caminho);
+      expect(r.status).toBe(200);
+      expect(destino(r)).toBeNull();
+      expect(reescrita(r)).toContain("/_plataforma-so-no-host-admin");
+    }
+  });
+
   it("usa o host e o protocolo que o navegador pediu", () => {
     vi.stubEnv("DOMINIO_BASE", "localhost");
     const r = pedir("admin.localhost:3000", "/plataforma/empresas", { "x-forwarded-proto": "http" });
@@ -105,6 +114,13 @@ describe("outros hosts", () => {
       expect(destino(r)).toBeNull();
       expect(reescrita(r)).toContain("/_plataforma-so-no-host-admin");
       expect(reescrita(r)).not.toContain("x=1");
+    }
+  });
+
+  it.each(["motorapida.giro.ceo", "giro.ceo"])("%s: o cabeçalho de prefetch não contorna o 404 de /plataforma/...", (host) => {
+    const cabecalhos: Record<string, string>[] = [{ "next-router-prefetch": "1" }, { purpose: "prefetch" }];
+    for (const extra of cabecalhos) {
+      expect(reescrita(pedir(host, "/plataforma/empresas", extra))).toContain("/_plataforma-so-no-host-admin");
     }
   });
 

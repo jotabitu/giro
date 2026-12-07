@@ -81,11 +81,18 @@ describe("?proximo= do login (adendo, item 4)", () => {
     ["rota de entrada antiga", "/plataforma/entrar"],
     ["convite", "/convite"],
     ["convite com fragmento", "/convite#token"],
+    ["prefixo repetido e entrada", "/plataforma/plataforma/entrar"],
+    ["prefixo repetido e convite", "/plataforma/plataforma/plataforma/convite"],
+    ["prefixo codificado e entrada", "/%70lataforma/entrar"],
     ["api", "/api/x"],
     ["api da plataforma", "/api/plataforma/auth/eu/"],
     ["estáticos do Next", "/_next/static/x.js"],
   ])("ignora %s", (_nome, valor) => {
     expect(proximoSeguro(valor)).toBeNull();
+  });
+
+  it("tira o prefixo repetido de rota válida", () => {
+    expect(proximoSeguro("/plataforma/plataforma/empresas?busca=x")).toBe("/empresas?busca=x");
   });
 
   it("não confunde rota parecida com a de entrada", () => {

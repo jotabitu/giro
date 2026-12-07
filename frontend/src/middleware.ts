@@ -28,6 +28,18 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL(destino, `${protocolo}://${host ?? req.nextUrl.host}`), status);
   };
 
+  // Caminho que nenhuma página tem: o Next responde 404 com a página "não encontrada".
+  const naoEncontrada = () => {
+    const csp = montarCsp(novoNonce(), DEV, process.env.GIRO_ARQUIVOS_ORIGEM);
+    headers.set("content-security-policy", csp);
+    const inexistente = req.nextUrl.clone();
+    inexistente.pathname = "/_plataforma-so-no-host-admin";
+    inexistente.search = "";
+    const resposta = NextResponse.rewrite(inexistente, { request: { headers } });
+    resposta.headers.set("content-security-policy", csp);
+    return resposta;
+  };
+
   const hostAdmin = ehHostDaPlataforma(host);
   const prefetch = req.headers.has("next-router-prefetch") || req.headers.get("purpose") === "prefetch";
 
@@ -37,7 +49,12 @@ export function middleware(req: NextRequest) {
   if (hostAdmin) {
     // Link antigo (favorito, convite já enviado): 308 para a rota sem prefixo, com a mesma consulta.
     // O fragmento (#token) não vai ao servidor; o navegador o mantém quando o Location não traz um.
-    if (ehCaminhoDaPlataforma(caminho)) return irPara(`${rotaDoPainel(caminho)}${req.nextUrl.search}`, 308);
+    if (ehCaminhoDaPlataforma(caminho)) {
+      const sem = rotaDoPainel(caminho);
+      // Destino que o navegador leria como outro host ("//evil.com") ou com contrabarra: 404, sem confiar só na limpeza do Next.
+      if (sem.startsWith("//") || /\\|%5c/i.test(sem)) return naoEncontrada();
+      return irPara(`${sem}${req.nextUrl.search}`, 308);
+    }
     if (!caminho.startsWith("/_next/") && !temExtensao(caminho)) {
       const csp = montarCsp(novoNonce(), DEV, process.env.GIRO_ARQUIVOS_ORIGEM);
       headers.set("content-security-policy", csp);
@@ -49,6 +66,9 @@ export function middleware(req: NextRequest) {
     }
   }
 
+  // /plataforma/... fora do host admin é 404 sempre, antes de qualquer atalho: o cabeçalho de prefetch é do cliente e não pode contorná-lo.
+  if (ehCaminhoDaPlataforma(caminho) && !hostAdmin) return naoEncontrada();
+
   // Prefetch fora do host admin não precisa de CSP nem de decisão por host: segue como antes de o matcher incluí-lo.
   if (prefetch && !hostAdmin) return NextResponse.next();
 
@@ -59,16 +79,6 @@ export function middleware(req: NextRequest) {
   // e na resposta (o navegador aplica).
   const csp = montarCsp(novoNonce(), DEV, process.env.GIRO_ARQUIVOS_ORIGEM);
   headers.set("content-security-policy", csp);
-
-  if (ehCaminhoDaPlataforma(caminho) && !hostAdmin) {
-    // Caminho que nenhuma página tem: o Next responde 404 com a página "não encontrada".
-    const inexistente = req.nextUrl.clone();
-    inexistente.pathname = "/_plataforma-so-no-host-admin";
-    inexistente.search = "";
-    const naoEncontrada = NextResponse.rewrite(inexistente, { request: { headers } });
-    naoEncontrada.headers.set("content-security-policy", csp);
-    return naoEncontrada;
-  }
 
   const resposta = NextResponse.next({ request: { headers } });
   resposta.headers.set("content-security-policy", csp);
