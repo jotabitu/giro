@@ -14,6 +14,16 @@ export const ABAS_DE_EMPRESAS: { valor: AbaDeEmpresas; rotulo: string; contagem:
   { valor: "saindo", rotulo: "Saindo", contagem: "saindo" },
 ];
 
+/** Estados da empresa cliente (`PLT-01`, tabela de estados), para o filtro `?status=` da lista. */
+export const ESTADOS_DE_EMPRESA = [
+  { valor: "em_teste", rotulo: "Em teste" },
+  { valor: "ativa", rotulo: "Ativa" },
+  { valor: "inadimplente", rotulo: "Inadimplente" },
+  { valor: "suspensa", rotulo: "Suspensa" },
+  { valor: "pausada", rotulo: "Pausada" },
+  { valor: "cancelada", rotulo: "Cancelada" },
+] as const;
+
 export const ORDENS_DE_EMPRESAS = [
   { valor: "-ultimo_acesso_em", rotulo: "Último acesso" },
   { valor: "nome", rotulo: "Nome" },

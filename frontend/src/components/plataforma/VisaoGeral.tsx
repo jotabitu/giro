@@ -92,7 +92,7 @@ function ListaDaVisaoGeral() {
       )}
       {consulta.data && linhas.length === 0 && <p className="py-6 text-center text-body text-ink-muted">Nenhuma empresa nesta aba.</p>}
       {linhas.length > 0 && (
-        <div className="overflow-x-auto [&_table]:min-w-[720px]">
+        <div className="overflow-x-auto [&_td:last-child]:sticky [&_td:last-child]:right-0 [&_td:last-child]:bg-surface [&_td:last-child]:shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.12)] [&_th:last-child]:sticky [&_th:last-child]:right-0 [&_th:last-child]:bg-surface">
           <DataTable legenda="Empresas" colunas={COLUNAS_RESUMIDAS} linhas={linhas} chaveDaLinha={(e) => String(e.id)} />
         </div>
       )}
@@ -152,6 +152,7 @@ export function VisaoGeral() {
                   <Cartao key={c.codigo} c={c} />
                 ))}
               </div>
+              <p className="mt-3.5 mb-0 text-caption text-ink-muted">Entrar na conta de um cliente para dar suporte exige o motivo e fica registrado na auditoria dele.</p>
             </Panel>
           </div>
         </>
