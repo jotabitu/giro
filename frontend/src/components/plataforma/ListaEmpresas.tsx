@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Button, DataTable, Gaveta, Icone, KpiGrid, KpiTile, SearchField, SegmentedControl } from "@/design-system";
 import { CampoSelecao } from "@/components/lista/CampoSelecao";
 import { Paginacao } from "@/components/lista/Paginacao";
-import { plataforma, type FiltroDeEmpresas, type PodeComCriarEmpresa } from "@/lib/api";
+import { plataforma, type FiltroDeEmpresas } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { useBuscaNaUrl, useFiltrosNaUrl } from "@/lib/filtros-url";
 import { useSessaoDoPainel } from "@/lib/sessao-plataforma";
@@ -67,7 +67,7 @@ export function ListaEmpresas() {
           <h1 className="text-title md:text-display">Empresas</h1>
           <p className="mt-1.5 mb-0 text-body text-ink-muted">{c ? `${c.todas} assinantes · ${c.pagantes} pagantes · ${c.em_teste} em teste` : "Assinantes da plataforma"}</p>
         </div>
-        {(eu.pode as PodeComCriarEmpresa).criar_empresa === true && (
+        {eu.pode.criar_empresa && (
           <Link href="/empresas/nova" className="wl-btn wl-btn--solid">
             Criar empresa
           </Link>

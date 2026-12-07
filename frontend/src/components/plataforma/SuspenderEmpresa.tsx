@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Escolha, TextField } from "@/design-system";
-import { plataforma } from "@/lib/api";
+import { plataforma, type PedidoDeSuspender } from "@/lib/api";
 import { nomeDaEmpresa } from "@/lib/painel-plataforma";
 import { useSessaoDoPainel } from "@/lib/sessao-plataforma";
 import { erroDoCampo, EstadoDaPagina, FormularioDeAcao, Nota, useEmpresaDaAcao } from "./FormularioDeAcao";
@@ -32,7 +32,7 @@ export function SuspenderEmpresa({ id }: { id: number }) {
   const motivoEscolhido = motivo ?? o?.motivos[0]?.codigo ?? "";
 
   const enviar = useMutation({
-    mutationFn: () => executarComReconfirmacao(() => plataforma.suspender(id, { motivo: motivoEscolhido, detalhe: detalhe.trim(), nome_confirmacao: nome.trim() })),
+    mutationFn: () => executarComReconfirmacao(() => plataforma.suspender(id, { motivo: motivoEscolhido as PedidoDeSuspender["motivo"], detalhe: detalhe.trim(), nome_confirmacao: nome.trim() })),
     onSuccess: (nova) => concluir(nova, "Empresa suspensa."),
   });
 
@@ -58,7 +58,7 @@ export function SuspenderEmpresa({ id }: { id: number }) {
       }}
     >
       <Nota critica>A empresa passa a só ver e exportar os dados: não cria locações, vendas nem cobranças. Contratos já assinados com os clientes dela continuam valendo.</Nota>
-      <Escolha rotulo="Motivo" opcoes={o.motivos.map((m) => ({ valor: m.codigo, titulo: m.rotulo, apoio: m.dica ?? DICA_DO_MOTIVO[m.codigo] }))} valor={motivoEscolhido} aoMudar={setMotivo} />
+      <Escolha rotulo="Motivo" opcoes={o.motivos.map((m) => ({ valor: m.codigo, titulo: m.rotulo, apoio: DICA_DO_MOTIVO[m.codigo] }))} valor={motivoEscolhido} aoMudar={setMotivo} />
       <label className="wl-field wl-field--cheio">
         <span className="wl-field__label">Detalhe</span>
         <textarea className="wl-input h-auto w-full resize-none pt-3" rows={4} maxLength={500} value={detalhe} onChange={(ev) => setDetalhe(ev.target.value)} aria-invalid={erroDoDetalhe ? true : undefined} />

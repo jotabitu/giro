@@ -11,7 +11,6 @@ import type {
   AcessoDeSuporteAberto,
   AndamentoDoPedidoDoPainel,
   DetalheDaEmpresa,
-  DetalheDaEmpresaL2,
   EnderecoDaNovaEmpresa,
   FiltroDaAuditoriaDaPlataforma,
   FiltroDeEmpresas,
@@ -119,17 +118,17 @@ export const plataformaApi = {
   opcoesDeEstenderTeste(id: number): Promise<OpcoesDeEstenderTeste> {
     return httpPainel.get<OpcoesDeEstenderTeste>(`/api/plataforma/empresas/${id}/estender-teste/`);
   },
-  estenderTeste(id: number, corpo: PedidoDeEstenderTeste): Promise<DetalheDaEmpresaL2> {
-    return httpPainel.post<DetalheDaEmpresaL2>(`/api/plataforma/empresas/${id}/estender-teste/`, corpo);
+  estenderTeste(id: number, corpo: PedidoDeEstenderTeste): Promise<DetalheDaEmpresa> {
+    return httpPainel.post<DetalheDaEmpresa>(`/api/plataforma/empresas/${id}/estender-teste/`, corpo);
   },
   opcoesDeSuspender(id: number): Promise<OpcoesDeSuspender> {
     return httpPainel.get<OpcoesDeSuspender>(`/api/plataforma/empresas/${id}/suspender/`);
   },
-  suspender(id: number, corpo: PedidoDeSuspender): Promise<DetalheDaEmpresaL2> {
-    return httpPainel.post<DetalheDaEmpresaL2>(`/api/plataforma/empresas/${id}/suspender/`, corpo);
+  suspender(id: number, corpo: PedidoDeSuspender): Promise<DetalheDaEmpresa> {
+    return httpPainel.post<DetalheDaEmpresa>(`/api/plataforma/empresas/${id}/suspender/`, corpo);
   },
-  reativar(id: number, corpo: PedidoDeReativar): Promise<DetalheDaEmpresaL2> {
-    return httpPainel.post<DetalheDaEmpresaL2>(`/api/plataforma/empresas/${id}/reativar/`, corpo);
+  reativar(id: number, corpo: PedidoDeReativar): Promise<DetalheDaEmpresa> {
+    return httpPainel.post<DetalheDaEmpresa>(`/api/plataforma/empresas/${id}/reativar/`, corpo);
   },
   opcoesDeMudarPlano(id: number): Promise<OpcoesDeMudarPlano> {
     return httpPainel.get<OpcoesDeMudarPlano>(`/api/plataforma/empresas/${id}/mudar-plano/`);

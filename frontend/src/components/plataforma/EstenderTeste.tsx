@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Escolha, SelectField } from "@/design-system";
-import { plataforma } from "@/lib/api";
+import { plataforma, type PedidoDeEstenderTeste } from "@/lib/api";
 import { dataCurta, dinheiro } from "@/lib/formatos";
 import { nomeDaEmpresa } from "@/lib/painel-plataforma";
 import { useSessaoDoPainel } from "@/lib/sessao-plataforma";
@@ -30,7 +30,7 @@ export function EstenderTeste({ id }: { id: number }) {
   const enviar = useMutation({
     mutationFn: () => {
       if (!escolhida) throw new Error("sem opção");
-      return executarComReconfirmacao(() => plataforma.estenderTeste(id, { dias: escolhida.dias, motivo: motivoEscolhido, detalhe: detalhe.trim() }));
+      return executarComReconfirmacao(() => plataforma.estenderTeste(id, { dias: escolhida.dias as PedidoDeEstenderTeste["dias"], motivo: motivoEscolhido as PedidoDeEstenderTeste["motivo"], detalhe: detalhe.trim() }));
     },
     onSuccess: (nova) => escolhida && concluir(nova, `Teste estendido até ${dataCurta(escolhida.novo_fim)}.`),
   });

@@ -5,7 +5,7 @@ import { ArrowLeft, Check, Circle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Aviso, Icone, KpiGrid, KpiTile, Panel, ProgressBar, StatusBadge, type TomStatus } from "@/design-system";
-import { plataforma, type DetalheDaEmpresa, type DetalheDaEmpresaL2 } from "@/lib/api";
+import { plataforma, type DetalheDaEmpresa } from "@/lib/api";
 import { limparAvisoDoDetalhe, verAvisoDoDetalhe } from "@/lib/aviso-do-detalhe";
 import { mensagemDoErro } from "@/lib/erros";
 import { celular, dataCompleta, dataCurta, dinheiro, mascaraCnpj } from "@/lib/formatos";
@@ -72,7 +72,7 @@ function Uso({ e }: { e: NonNullable<DetalheDaEmpresa["uso"]> }) {
 export function DetalheEmpresa({ id }: { id: number }) {
   const cliente = useQueryClient();
   const consulta = useQuery({ queryKey: ["plataforma", "empresa", id], queryFn: () => plataforma.empresa(id) });
-  const e = consulta.data as DetalheDaEmpresaL2 | undefined;
+  const e = consulta.data;
   // A frase da ação que acabou de rodar ("Teste estendido até 28 out.") aparece uma vez; o Reativar roda aqui mesmo.
   const [frase, setFrase] = useState<string | null>(verAvisoDoDetalhe);
   useEffect(() => limparAvisoDoDetalhe(), []);
@@ -158,12 +158,13 @@ export function DetalheEmpresa({ id }: { id: number }) {
           <Aviso tom="info">{frase}</Aviso>
         </div>
       )}
-      {e.suspensao && (
+      {e.suspensao?.rotulo && (
         <Aviso tom="critico">
           {e.suspensao.rotulo}
           {e.suspensao.desde ? ` · desde ${dataCompleta(e.suspensao.desde)}` : ""}
         </Aviso>
       )}
+      {!e.acoes.reativar && e.reativar_recusa && <Aviso tom="info">{e.reativar_recusa}</Aviso>}
 
       {!e.acoes.entrar_como_suporte && e.suporte_bloqueado && <Aviso tom="info">{FRASE_DO_SUPORTE_BLOQUEADO}.</Aviso>}
 

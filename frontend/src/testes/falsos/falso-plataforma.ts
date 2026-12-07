@@ -4,7 +4,6 @@ import { ErroApi } from "@/lib/api/tipos";
 import type {
   AcessoDeSuporteAberto,
   AndamentoDoPedidoDoPainel,
-  DetalheDaEmpresaL2,
   EnderecoDaNovaEmpresa,
   OpcoesDeEstenderTeste,
   OpcoesDeMudarPlano,
@@ -47,6 +46,7 @@ const PODE_DO_DONO: UsuarioPlataforma["pode"] = {
   suspender_empresa: true,
   planos_e_precos: true,
   equipe_interna: true,
+  criar_empresa: true,
 };
 
 export const donoFalso: UsuarioPlataforma = { id: 1, nome: "Você", email: "dono@giro.example", funcao: "dono", pode: PODE_DO_DONO };
@@ -163,15 +163,17 @@ export const detalheFalso: DetalheDaEmpresa = {
   suporte_bloqueado: false,
   faturas_recentes: [{ codigo: "FAT-0001", vencimento: "2026-10-22", valor_centavos: 16000, status: "aberta", observacao: "1ª cobrança após o teste" }],
   acoes: { entrar_como_suporte: true, estender_teste: false, mudar_plano: false, suspender: false, reativar: false },
+  suspensao: null,
+  reativar_recusa: null,
 };
 
 /** O detalhe da leva 2: o Dono vê todas as ações de uma empresa em teste (a `reativar` só vem na suspensa e na cancelada). */
-export const detalheComAcoesFalso: DetalheDaEmpresaL2 = {
+export const detalheComAcoesFalso: DetalheDaEmpresa = {
   ...detalheFalso,
   acoes: { entrar_como_suporte: true, estender_teste: true, mudar_plano: true, suspender: true, reativar: false },
   suspensao: null,
 };
-export const detalheSuspensoFalso: DetalheDaEmpresaL2 = {
+export const detalheSuspensoFalso: DetalheDaEmpresa = {
   ...detalheFalso,
   status: "suspensa",
   situacao: { codigo: "suspensa", rotulo: "Suspensa", tom: "perigo" },
@@ -340,19 +342,19 @@ export const plataformaFalso = {
   async opcoesDeEstenderTeste(): Promise<OpcoesDeEstenderTeste> {
     return opcoesDeEstenderTesteFalsas;
   },
-  async estenderTeste(id: number, corpo: PedidoDeEstenderTeste): Promise<DetalheDaEmpresaL2> {
+  async estenderTeste(id: number, corpo: PedidoDeEstenderTeste): Promise<DetalheDaEmpresa> {
     registrarAcaoFalsa("estender-teste", corpo, id);
     return detalheComAcoesFalso;
   },
   async opcoesDeSuspender(): Promise<OpcoesDeSuspender> {
     return opcoesDeSuspenderFalsas;
   },
-  async suspender(id: number, corpo: PedidoDeSuspender): Promise<DetalheDaEmpresaL2> {
+  async suspender(id: number, corpo: PedidoDeSuspender): Promise<DetalheDaEmpresa> {
     registrarAcaoFalsa("suspender", corpo, id);
     if (corpo.nome_confirmacao.trim() !== "Moto Rápida") throw new ErroApi(422, "nome_nao_confere", "O nome digitado não confere com o nome da empresa.");
     return detalheSuspensoFalso;
   },
-  async reativar(id: number, corpo: PedidoDeReativar): Promise<DetalheDaEmpresaL2> {
+  async reativar(id: number, corpo: PedidoDeReativar): Promise<DetalheDaEmpresa> {
     registrarAcaoFalsa("reativar", corpo, id);
     return detalheComAcoesFalso;
   },

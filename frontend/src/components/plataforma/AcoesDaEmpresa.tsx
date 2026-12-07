@@ -5,7 +5,7 @@ import { ChevronRight, Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button, Dialogo, Gaveta, Icone } from "@/design-system";
-import { plataforma, type DetalheDaEmpresaL2 } from "@/lib/api";
+import { plataforma, type DetalheDaEmpresa } from "@/lib/api";
 import { nomeDaEmpresa } from "@/lib/painel-plataforma";
 import { useSessaoDoPainel } from "@/lib/sessao-plataforma";
 import { erroDoCampo } from "./FormularioDeAcao";
@@ -16,7 +16,7 @@ import { ReconfirmacaoCancelada } from "@/lib/reconfirmar-2fa";
 // Só aparece o que a API manda em `acoes` (função e estado já combinados); a tela não decide nada.
 
 /** Reativar não tem página: é um diálogo no detalhe, com o motivo (contrato, "Reativar a suspensa"). Pede 2 etapas recentes. */
-function ReativarEmpresa({ e, aoFechar, aoConcluir }: { e: DetalheDaEmpresaL2; aoFechar: () => void; aoConcluir: (nova: DetalheDaEmpresaL2) => void }) {
+function ReativarEmpresa({ e, aoFechar, aoConcluir }: { e: DetalheDaEmpresa; aoFechar: () => void; aoConcluir: (nova: DetalheDaEmpresa) => void }) {
   const { executarComReconfirmacao } = useSessaoDoPainel();
   const [motivo, setMotivo] = useState("");
   const [semMotivo, setSemMotivo] = useState(false);
@@ -66,7 +66,7 @@ function ReativarEmpresa({ e, aoFechar, aoConcluir }: { e: DetalheDaEmpresaL2; a
 
 type Item = { chave: string; rotulo: string; rotuloNoCelular?: string; href?: string; aoAbrir?: () => void };
 
-export function AcoesDaEmpresa({ e, aoConcluir }: { e: DetalheDaEmpresaL2; aoConcluir: (nova: DetalheDaEmpresaL2, frase: string) => void }) {
+export function AcoesDaEmpresa({ e, aoConcluir }: { e: DetalheDaEmpresa; aoConcluir: (nova: DetalheDaEmpresa, frase: string) => void }) {
   const [menu, setMenu] = useState(false);
   const [reativando, setReativando] = useState(false);
   const base = `/empresas/${e.id}`;

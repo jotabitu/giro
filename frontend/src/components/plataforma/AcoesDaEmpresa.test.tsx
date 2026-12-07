@@ -36,7 +36,7 @@ import { MudarPlano } from "./MudarPlano";
 import { SuspenderEmpresa } from "./SuspenderEmpresa";
 
 const ID = 12;
-const euDoDono = { ...euFalso, pode: { ...euFalso.pode, criar_empresa: true } };
+const euDoDono = euFalso;
 
 function renderizar(filho: ReactNode, carregar: (c: QueryClient) => void = () => {}, eu = euFalso): string {
   const cliente = new QueryClient();
@@ -257,9 +257,9 @@ describe("Criar empresa (CA-525-12 e 13, PLT-01, PLT-16)", () => {
   });
 
   it("quem não tem criar_empresa não vê a página nem o botão na lista", () => {
-    expect(renderizar(<CriarEmpresa />)).toBe("");
+    expect(renderizar(<CriarEmpresa />, () => {}, { ...euFalso, pode: { ...euFalso.pode, criar_empresa: false } })).toBe("");
     const lista = (eu: typeof euFalso) => renderizar(<ListaEmpresas />, (c) => c.setQueryData(["plataforma", "empresas", {}], listaDeEmpresasFalsa), eu);
-    sem(lista(euFalso), /Criar empresa/);
+    sem(lista({ ...euFalso, pode: { ...euFalso.pode, criar_empresa: false } }), /Criar empresa/);
     expect(lista(euDoDono)).toContain('href="/empresas/nova"');
   });
 

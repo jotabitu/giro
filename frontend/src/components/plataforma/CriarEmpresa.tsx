@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button, Escolha, Icone, TextField } from "@/design-system";
-import { ErroApi, plataforma, type CicloDoPainel, type PlanoComVenda, type PodeComCriarEmpresa, type SituacaoDoCnpjDoPainel } from "@/lib/api";
+import { ErroApi, plataforma, type CicloDoPainel, type PlanoComVenda, type SituacaoDoCnpjDoPainel } from "@/lib/api";
 import { guardarAvisoDoDetalhe } from "@/lib/aviso-do-detalhe";
 import { mensagemDoErro } from "@/lib/erros";
 import { dinheiro, horaCurta, mascaraCnpj, mascaraCelular, soDigitos } from "@/lib/formatos";
@@ -106,7 +106,7 @@ function Acompanhamento({ chave, frase, aoVoltar }: { chave: string; frase: stri
 export function CriarEmpresa() {
   const router = useRouter();
   const { eu, executarComReconfirmacao } = useSessaoDoPainel();
-  const podeCriar = (eu.pode as PodeComCriarEmpresa).criar_empresa === true;
+  const podeCriar = eu.pode.criar_empresa;
   const planos = useQuery({ queryKey: ["plataforma", "planos"], queryFn: () => plataforma.planos(), enabled: podeCriar });
 
   const [razao, setRazao] = useState("");

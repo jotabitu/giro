@@ -39,7 +39,7 @@ export function MudarPlano({ id }: { id: number }) {
   const o = opcoes.data;
   // Com ciclo agendado, a tela abre no ciclo agendado (contrato).
   const planoEscolhido = planoId ?? o?.ciclo_agendado?.plano.id ?? o?.atual.plano.id ?? 0;
-  const cicloEscolhido: CicloDoPainel = ciclo ?? o?.ciclo_agendado?.ciclo ?? o?.atual.ciclo ?? "mensal";
+  const cicloEscolhido: CicloDoPainel = ciclo ?? (o?.ciclo_agendado?.ciclo as CicloDoPainel | undefined) ?? (o?.atual.ciclo as CicloDoPainel | undefined) ?? "mensal";
   const plano = o?.planos.find((p) => p.id === planoEscolhido);
 
   const simulacao = useQuery({
@@ -129,7 +129,7 @@ export function MudarPlano({ id }: { id: number }) {
         <div aria-label="Resumo da mudança">
           <div className="wl-kv">
             <span>Hoje</span>
-            <span>{precoNoCiclo(o.atual.preco_contratado_centavos, o.atual.ciclo, dinheiro)}</span>
+            <span>{precoNoCiclo(o.atual.preco_contratado_centavos, o.atual.ciclo as CicloDoPainel, dinheiro)}</span>
           </div>
           <div className="wl-kv">
             <span>Depois</span>

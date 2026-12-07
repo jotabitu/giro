@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/design-system";
-import { plataforma, type AcoesDaEmpresa, type DetalheDaEmpresaL2 } from "@/lib/api";
+import { plataforma, type AcoesDaEmpresa, type DetalheDaEmpresa } from "@/lib/api";
 import { guardarAvisoDoDetalhe } from "@/lib/aviso-do-detalhe";
 import { mensagemDoErro } from "@/lib/erros";
 import { ReconfirmacaoCancelada } from "@/lib/reconfirmar-2fa";
@@ -24,7 +24,7 @@ export function useEmpresaDaAcao(id: number, acao: keyof AcoesDaEmpresa) {
   const router = useRouter();
   const cliente = useQueryClient();
   const consulta = useQuery({ queryKey: chaveDaEmpresa(id), queryFn: () => plataforma.empresa(id) });
-  const e = consulta.data as DetalheDaEmpresaL2 | undefined;
+  const e = consulta.data;
   const semAcao = e !== undefined && !e.acoes[acao];
   const terminou = useRef(false);
 
@@ -32,7 +32,7 @@ export function useEmpresaDaAcao(id: number, acao: keyof AcoesDaEmpresa) {
     if (semAcao && !terminou.current) router.replace(`/empresas/${id}`);
   }, [semAcao, id, router]);
 
-  function concluir(nova: DetalheDaEmpresaL2, frase: string) {
+  function concluir(nova: DetalheDaEmpresa, frase: string) {
     terminou.current = true;
     cliente.setQueryData(chaveDaEmpresa(id), nova);
     void cliente.invalidateQueries({ queryKey: ["plataforma", "empresas"] });

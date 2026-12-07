@@ -100,7 +100,7 @@ describe("Visão geral (PLT-10, IMP-05)", () => {
 });
 
 describe("Empresas (Plat-Empresas)", () => {
-  it("mostra as contagens da API nos cartões e nas abas, sem Exportar nem Criar empresa", () => {
+  it("mostra as contagens da API nos cartões e nas abas, sem Exportar (o Criar empresa é da leva 2, com pode.criar_empresa)", () => {
     estado.busca = "";
     const h = renderizar(<ListaEmpresas />, (c) => c.setQueryData(["plataforma", "empresas", { ordem: "-ultimo_acesso_em" }], listaDeEmpresasFalsa));
     expect(h).toContain("5 assinantes · 2 pagantes · 3 em teste");
@@ -112,7 +112,7 @@ describe("Empresas (Plat-Empresas)", () => {
     expect(h).toContain("Parada no passo 2");
     expect(h).toContain("Fatura 12 dias atrasada");
     expect(h).toContain("86 de 150");
-    sem(h, /Exportar/, /Criar empresa/);
+    sem(h, /Exportar/);
   });
 
   it("a empresa apagada mostra o CNPJ no lugar do nome e Dados apagados (AUD-08)", () => {
