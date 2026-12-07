@@ -435,6 +435,11 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
         "task": "plataforma_virar_estados",
         "schedule": crontab(hour=0, minute=5),
     },
+    # Foto do início do mês da PLT-10 (ADR 0046, item 4): todo dia, cria a do mês se faltar.
+    "plataforma_fotografar_mes": {
+        "task": "plataforma_fotografar_mes",
+        "schedule": crontab(hour=0, minute=10),
+    },
     # Faturas da assinatura (PLT-02): geração 5 dias antes, emissão e cartão no vencimento.
     "plataforma_gerar_faturas": {
         "task": "plataforma_gerar_faturas",
@@ -589,6 +594,12 @@ GIRO_MODULOS_ATIVOS = env.list(
         "vendas",
         "vistorias",
     ],
+)
+# Telas do painel da plataforma já entregues (T-525, `plataforma.md`, "Menu"): o `navegacao` do
+# `eu` da plataforma só traz o item da tela que existe, como `GIRO_MODULOS_ATIVOS`. Cada leva
+# acrescenta as suas; ao fim da leva 1, `visao_geral`, `empresas` e `auditoria`.
+GIRO_TELAS_PLATAFORMA = env.list(
+    "GIRO_TELAS_PLATAFORMA", default=["visao_geral", "empresas", "auditoria"]
 )
 GIRO_PROVEDOR_CEP = env("GIRO_PROVEDOR_CEP", default="falso")
 # Consulta de CNPJ da compra pública (ADR 0039): "falso" em dev e testes, "brasilapi" fora.

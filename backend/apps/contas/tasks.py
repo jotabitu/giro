@@ -96,3 +96,45 @@ def contas_avisar_bloqueio(schema_name: str, usuario_id: int) -> None:
         from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=destinatarios,
     )
+
+
+CANAIS_DE_LOGIN = {"painel": "painel da plataforma", "admin": "Django Admin"}
+
+
+@shared_task(name="contas_avisar_bloqueio_da_equipe")
+def contas_avisar_bloqueio_da_equipe(usuario_id: int, canal: str, ip_mascarado: str | None) -> None:
+    """M1 (ADR 0046, item 1): cada bloqueio da `PLT-08`, no painel ou no Admin, vai por e-mail a
+    todos os donos ativos da plataforma, com o e-mail bloqueado, o canal, o IP mascarado (/24) e
+    o fim do bloqueio. Roda no `public`."""
+    from django.utils import timezone
+    from django_tenants.utils import get_public_schema_name, schema_context
+
+    from .models import FuncaoPlataforma, StatusUsuario
+
+    with schema_context(get_public_schema_name()):
+        usuario = Usuario.objects.filter(pk=usuario_id).first()
+        donos = list(
+            Usuario.objects.filter(
+                funcao_plataforma=FuncaoPlataforma.DONO, status=StatusUsuario.ATIVO
+            ).values_list("email", flat=True)
+        )
+        if usuario is None or not donos:
+            return
+        fim = (
+            timezone.localtime(usuario.bloqueado_ate).strftime("%d/%m/%Y %H:%M")
+            if usuario.bloqueado_ate is not None
+            else "já destravado"
+        )
+        send_mail(
+            subject="Giro: acesso da equipe bloqueado por tentativas erradas",
+            message=(
+                f"O acesso de {usuario.email} foi bloqueado por 15 minutos.\n"
+                f"Onde: {CANAIS_DE_LOGIN.get(canal, canal or 'painel da plataforma')}\n"
+                f"IP: {ip_mascarado or 'desconhecido'}\n"
+                f"Bloqueado até: {fim}\n"
+                "Se não foi a pessoa, confira a auditoria da plataforma. Para destravar antes, "
+                "use o comando destravar_login_plataforma no servidor."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=donos,
+        )

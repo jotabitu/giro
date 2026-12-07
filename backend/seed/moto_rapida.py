@@ -32,7 +32,12 @@ from apps.financeiro import services as financeiro_services
 from apps.financeiro.models import Caixa, ContaReceber, StatusConta
 from apps.locacoes.models import Locacao
 from apps.plataforma.models import Empresa, Plano
-from apps.plataforma.services import Administrador, criar_empresa, registrar_passo_implantacao
+from apps.plataforma.services import (
+    Administrador,
+    criar_empresa,
+    fotografar_mes,
+    registrar_passo_implantacao,
+)
 from apps.veiculos import services as veiculos_services
 from apps.veiculos.models import Veiculo
 from comum.estados import transicionar
@@ -263,6 +268,12 @@ def semear() -> Resultado:
         _dono_da_plataforma(criado)
         _equipe_da_plataforma(criado)
         _outras_empresas(relogio, criado)
+        # A foto do início do mês da PLT-10 (ADR 0046, item 4), para a taxa de cancelamento: a de
+        # 01 out dos dados de teste. O relógio volta a 07 out porque, na 1ª rodada, as outras
+        # empresas o deixam em outro dia, e na 2ª, não.
+        relogio.em(INICIO)
+        if fotografar_mes()[1]:
+            criado.append("foto do mês da plataforma")
     return Resultado(empresa, criado, existente)
 
 

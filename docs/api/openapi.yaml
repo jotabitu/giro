@@ -5024,6 +5024,36 @@ paths:
               schema:
                 $ref: '#/components/schemas/Configurar2FA'
           description: ''
+  /api/plataforma/auth/2fa/reconfirmar/:
+    post:
+      operationId: plataforma_auth_2fa_reconfirmar_create
+      description: |-
+        Reconfirmar as 2 etapas no painel (ADR 0032, ADR 0046, item 5): um access novo na mesma
+        sessão, com `auth_time` = agora, sem refresh nem cookie. O erro conta na mesma contagem do
+        login (`PLT-08`).
+      summary: Reconfirmar as 2 etapas no painel (PLT-08)
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reconfirmar'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Reconfirmar'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Reconfirmar'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Access'
+          description: ''
   /api/plataforma/auth/2fa/verificar/:
     post:
       operationId: plataforma_auth_2fa_verificar_create
@@ -5119,6 +5149,23 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/plataforma/contadores/:
+    get:
+      operationId: plataforma_contadores_retrieve
+      description: Os números do menu, só das chaves que o `eu` montou para a pessoa
+        (T-525, leva 1).
+      summary: Contadores do menu da plataforma
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContadoresDaPlataforma'
+          description: ''
   /api/plataforma/convites/aceitar/:
     post:
       operationId: plataforma_convites_aceitar_create
@@ -5183,6 +5230,20 @@ paths:
         name: busca
         schema:
           type: string
+      - in: query
+        name: codigo
+        schema:
+          type: string
+          enum:
+          - ativa
+          - cancelada
+          - cancelando
+          - em_teste
+          - fatura_atrasada
+          - implantacao_parada
+          - pausada
+          - perto_do_limite
+          - suspensa
       - in: query
         name: ordem
         schema:
@@ -5287,6 +5348,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListaDePlanos'
+          description: ''
+  /api/plataforma/visao-geral/:
+    get:
+      operationId: plataforma_visao_geral_retrieve
+      description: Tela `Plataforma` (T-525, leva 1). Sem cache; lê só o `public`.
+      summary: Visão geral da plataforma (PLT-10)
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisaoGeral'
           description: ''
   /api/publico/assinaturas/assinar/:
     post:
@@ -8311,9 +8388,6 @@ components:
         motivo:
           type: string
           maxLength: 500
-        chamado_id:
-          type: integer
-          nullable: true
         duracao_minutos:
           $ref: '#/components/schemas/DuracaoMinutosEnum'
         permissao:
@@ -8678,10 +8752,13 @@ components:
           type: boolean
         suspender:
           type: boolean
+        reativar:
+          type: boolean
       required:
       - entrar_como_suporte
       - estender_teste
       - mudar_plano
+      - reativar
       - suspender
     AcoesDaAssinatura:
       type: object
@@ -9359,6 +9436,14 @@ components:
       properties:
         motivo:
           type: string
+    AparelhoE4cEnum:
+      enum:
+      - desktop
+      - celular
+      type: string
+      description: |-
+        * `desktop` - Desktop
+        * `celular` - Celular
     AprovacaoDaVenda:
       type: object
       properties:
@@ -10179,6 +10264,17 @@ components:
           $ref: '#/components/schemas/PedidoAprovacaoRef'
       required:
       - pedido_aprovacao
+    Cancelamentos:
+      type: object
+      properties:
+        no_mes:
+          type: integer
+        taxa_percentual:
+          type: string
+          nullable: true
+      required:
+      - no_mes
+      - taxa_percentual
     Cancelar:
       type: object
       properties:
@@ -10326,6 +10422,33 @@ components:
         * `auditoria` - auditoria
         * `exportar` - exportar
         * `suporte` - suporte
+    CartaoPrecisamDeVoce:
+      type: object
+      properties:
+        codigo:
+          $ref: '#/components/schemas/CartaoPrecisamDeVoceCodigoEnum'
+        rotulo:
+          type: string
+        detalhe:
+          type: string
+          nullable: true
+        empresas:
+          type: integer
+      required:
+      - codigo
+      - detalhe
+      - empresas
+      - rotulo
+    CartaoPrecisamDeVoceCodigoEnum:
+      enum:
+      - implantacao_parada
+      - fatura_atrasada
+      - perto_do_limite
+      type: string
+      description: |-
+        * `implantacao_parada` - implantacao_parada
+        * `fatura_atrasada` - fatura_atrasada
+        * `perto_do_limite` - perto_do_limite
     CatalogoDaCompra:
       type: object
       properties:
@@ -11759,6 +11882,22 @@ components:
       required:
       - atualizado_em
       - contadores
+    ContadoresDaPlataforma:
+      type: object
+      properties:
+        contadores:
+          $ref: '#/components/schemas/ContadoresDoMenu'
+        atualizado_em:
+          type: string
+          format: date-time
+      required:
+      - atualizado_em
+      - contadores
+    ContadoresDoMenu:
+      type: object
+      properties:
+        empresas:
+          type: integer
     ContadoresInternos:
       type: object
       description: Só vêm as chaves dos itens que a pessoa vê; `null` = módulo ainda
@@ -13185,6 +13324,16 @@ components:
       - aguardando_texto
       - quantidade
       - soma_centavos
+    EmTeste:
+      type: object
+      properties:
+        empresas:
+          type: integer
+        com_primeira_locacao:
+          type: integer
+      required:
+      - com_primeira_locacao
+      - empresas
     Email:
       type: object
       properties:
@@ -13271,8 +13420,10 @@ components:
           type: integer
         razao_social:
           type: string
+          nullable: true
         nome_exibicao:
           type: string
+          nullable: true
         cnpj:
           type: string
           nullable: true
@@ -13286,10 +13437,18 @@ components:
         uf:
           type: string
         responsavel:
-          $ref: '#/components/schemas/Responsavel'
+          allOf:
+          - $ref: '#/components/schemas/Responsavel'
+          nullable: true
         cliente_desde:
           type: string
           format: date
+          nullable: true
+        apagada:
+          type: boolean
+        ja_foi_cliente:
+          allOf:
+          - $ref: '#/components/schemas/JaFoiCliente'
           nullable: true
         plano:
           allOf:
@@ -13306,12 +13465,14 @@ components:
         teste:
           $ref: '#/components/schemas/Teste'
         uso:
-          $ref: '#/components/schemas/UsoDetalhe'
+          allOf:
+          - $ref: '#/components/schemas/UsoDetalhe'
+          nullable: true
         implantacao:
-          $ref: '#/components/schemas/Implantacao'
+          allOf:
+          - $ref: '#/components/schemas/Implantacao'
+          nullable: true
         locacoes_total:
-          type: integer
-        chamados_abertos:
           type: integer
         suporte_bloqueado:
           type: boolean
@@ -13323,7 +13484,7 @@ components:
           $ref: '#/components/schemas/Acoes'
       required:
       - acoes
-      - chamados_abertos
+      - apagada
       - ciclo
       - cidade
       - cliente_desde
@@ -13332,6 +13493,7 @@ components:
       - faturas_recentes
       - id
       - implantacao
+      - ja_foi_cliente
       - locacoes_total
       - nome_exibicao
       - plano
@@ -13385,7 +13547,15 @@ components:
           type: integer
         nome_exibicao:
           type: string
+          nullable: true
+        cnpj:
+          type: string
+          nullable: true
+        apagada:
+          type: boolean
       required:
+      - apagada
+      - cnpj
       - id
       - nome_exibicao
     EmpresaDoPedido:
@@ -13420,12 +13590,20 @@ components:
           type: integer
         nome_exibicao:
           type: string
+          nullable: true
+        cnpj:
+          type: string
+          nullable: true
         subdominio:
           type: string
         cidade:
           type: string
         uf:
           type: string
+        apagada:
+          type: boolean
+        ja_foi_cliente:
+          type: boolean
         plano:
           allOf:
           - $ref: '#/components/schemas/PlanoResumo'
@@ -13433,7 +13611,9 @@ components:
         status:
           type: string
         uso:
-          $ref: '#/components/schemas/UsoNaLista'
+          allOf:
+          - $ref: '#/components/schemas/UsoNaLista'
+          nullable: true
         situacao:
           $ref: '#/components/schemas/Situacao'
         ultimo_acesso_em:
@@ -13441,8 +13621,11 @@ components:
           format: date-time
           nullable: true
       required:
+      - apagada
       - cidade
+      - cnpj
       - id
+      - ja_foi_cliente
       - nome_exibicao
       - plano
       - situacao
@@ -13600,7 +13783,7 @@ components:
           type: string
         aparelho:
           allOf:
-          - $ref: '#/components/schemas/TipoSessaoEnum'
+          - $ref: '#/components/schemas/AparelhoE4cEnum'
           default: desktop
       required:
       - email
@@ -13811,6 +13994,19 @@ components:
       required:
       - etapa
       - token_pre_2fa
+    EtapaDoFunil:
+      type: object
+      properties:
+        etapa:
+          type: string
+        rotulo:
+          type: string
+        empresas:
+          type: integer
+      required:
+      - empresas
+      - etapa
+      - rotulo
     EtapaDoLogin:
       type: object
       properties:
@@ -13852,12 +14048,15 @@ components:
           type: boolean
         codigos_recuperacao_restantes:
           type: integer
+        navegacao:
+          $ref: '#/components/schemas/NavegacaoDaPlataforma'
       required:
       - codigos_recuperacao_restantes
       - dois_fatores_ativo
       - email
       - funcao
       - id
+      - navegacao
       - nome
       - pode
     EuDaEmpresa:
@@ -15405,6 +15604,18 @@ components:
       - negociacao
       - proposta
       - vendido
+    FunilDaPlataforma:
+      type: object
+      properties:
+        empresas:
+          type: integer
+        etapas:
+          type: array
+          items:
+            $ref: '#/components/schemas/EtapaDoFunil'
+      required:
+      - empresas
+      - etapas
     Galeria:
       type: object
       description: 'Bloco `galeria` da ficha: as ativas, capa primeiro, para todos
@@ -15510,6 +15721,19 @@ components:
         * `critica` - critica
         * `alerta` - alerta
         * `info` - info
+    GrupoDoMenu:
+      type: object
+      properties:
+        grupo:
+          type: string
+          nullable: true
+        itens:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemDoMenu'
+      required:
+      - grupo
+      - itens
     GrupoNavegacao:
       type: object
       properties:
@@ -15734,6 +15958,16 @@ components:
       - status
       - tipo
       - tipos
+    Inadimplentes:
+      type: object
+      properties:
+        empresas:
+          type: integer
+        suspendem_em_3_dias:
+          type: integer
+      required:
+      - empresas
+      - suspendem_em_3_dias
     IndicadorDePendencias:
       type: object
       properties:
@@ -15804,13 +16038,23 @@ components:
           type: integer
         logins_bloqueados_hoje:
           type: integer
+        ultimo_login_bloqueado_em:
+          type: string
+          format: date-time
+          nullable: true
         mudancas_de_preco_7d:
           type: integer
+        ultima_mudanca_de_preco_em:
+          type: string
+          format: date-time
+          nullable: true
       required:
       - acessos_suporte_30d
       - acessos_suporte_com_edicao_30d
       - logins_bloqueados_hoje
       - mudancas_de_preco_7d
+      - ultima_mudanca_de_preco_em
+      - ultimo_login_bloqueado_em
     IndicadoresDaImplantacao:
       type: object
       properties:
@@ -15955,6 +16199,13 @@ components:
       required:
       - a_fazer
       - feitos
+    InicioDoMenu:
+      type: object
+      properties:
+        rota:
+          type: string
+      required:
+      - rota
     InicioDoPainel:
       oneOf:
       - $ref: '#/components/schemas/InicioGeral'
@@ -16402,6 +16653,20 @@ components:
       - destino
       - gravidade
       - texto
+    ItemDoMenu:
+      type: object
+      properties:
+        chave:
+          type: string
+        rotulo:
+          type: string
+        contador:
+          type: string
+          nullable: true
+      required:
+      - chave
+      - contador
+      - rotulo
     ItemExportacaoEnum:
       enum:
       - clientes
@@ -16470,6 +16735,18 @@ components:
       - observacao
       - ok
       - rotulo
+    JaFoiCliente:
+      type: object
+      properties:
+        empresa_id:
+          type: integer
+        apagada_em:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - apagada_em
+      - empresa_id
     JanelaApagarDados:
       type: object
       properties:
@@ -18671,6 +18948,18 @@ components:
       - inicio
       - menu_completo
       - menu_inicio
+    NavegacaoDaPlataforma:
+      type: object
+      properties:
+        inicio:
+          $ref: '#/components/schemas/InicioDoMenu'
+        menu:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrupoDoMenu'
+      required:
+      - inicio
+      - menu
     NivelDeAprovacaoEnum:
       enum:
       - sim
@@ -21784,6 +22073,16 @@ components:
         * `pendente` - pendente
         * `aprovada` - aprovada
         * `recusada` - recusada
+    ReceitaRecorrente:
+      type: object
+      properties:
+        valor_centavos:
+          type: integer
+        empresas_pagantes:
+          type: integer
+      required:
+      - empresas_pagantes
+      - valor_centavos
     Recibo:
       type: object
       properties:
@@ -21817,6 +22116,15 @@ components:
       - concluida_em
       - pdf_url
       - pdf_url_expira_em
+    Reconfirmar:
+      type: object
+      properties:
+        codigo:
+          type: string
+          maxLength: 6
+        codigo_recuperacao:
+          type: string
+          maxLength: 20
     Recusadas:
       type: object
       properties:
@@ -22566,7 +22874,7 @@ components:
         id:
           type: integer
         tipo:
-          $ref: '#/components/schemas/TipoSessaoEnum'
+          $ref: '#/components/schemas/TipoE4cEnum'
         aparelho:
           type: string
         ip:
@@ -23565,6 +23873,14 @@ components:
         * `ipva` - IPVA
         * `seguro` - Seguro
         * `rastreador` - Rastreador
+    TipoE4cEnum:
+      enum:
+      - desktop
+      - celular
+      type: string
+      description: |-
+        * `desktop` - Desktop
+        * `celular` - Celular
     TipoEmpresaEnum:
       enum:
       - MEI
@@ -23627,10 +23943,12 @@ components:
       enum:
       - desktop
       - celular
+      - painel
       type: string
       description: |-
         * `desktop` - Desktop
         * `celular` - Celular
+        * `painel` - Painel da plataforma
     TipoValorEnum:
       enum:
       - numero
@@ -25509,6 +25827,44 @@ components:
       - contratos_gerados
       - publicado_em
       - versao
+    VisaoGeral:
+      type: object
+      properties:
+        mes:
+          type: string
+          format: date
+        atualizado_em:
+          type: string
+          format: date-time
+        receita_recorrente:
+          allOf:
+          - $ref: '#/components/schemas/ReceitaRecorrente'
+          nullable: true
+        em_teste:
+          $ref: '#/components/schemas/EmTeste'
+        inadimplentes:
+          allOf:
+          - $ref: '#/components/schemas/Inadimplentes'
+          nullable: true
+        cancelamentos:
+          allOf:
+          - $ref: '#/components/schemas/Cancelamentos'
+          nullable: true
+        funil:
+          $ref: '#/components/schemas/FunilDaPlataforma'
+        precisam_de_voce:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartaoPrecisamDeVoce'
+      required:
+      - atualizado_em
+      - cancelamentos
+      - em_teste
+      - funil
+      - inadimplentes
+      - mes
+      - precisam_de_voce
+      - receita_recorrente
     Vistoria:
       type: object
       properties:

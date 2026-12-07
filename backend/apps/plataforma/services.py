@@ -4118,3 +4118,29 @@ def apagar_empresas(hoje: date | None = None) -> int:
             continue
         apagadas += 1
     return apagadas
+
+
+# --- Foto do início do mês da PLT-10 (ADR 0046, item 4) ---
+
+
+def fotografar_mes() -> tuple[Any, bool]:
+    """A foto do mês corrente, se ainda não existe; nunca reescreve. Pagantes e receita pela
+    mesma função da Visão geral (`selectors.indicadores`). Devolve a foto e se foi tirada agora."""
+    from .models import FotoMensalPlataforma
+    from .selectors import indicadores
+
+    mes = relogio.hoje().replace(day=1)
+    with schema_context(get_public_schema_name()), transaction.atomic():
+        existente = FotoMensalPlataforma.objects.filter(mes=mes).first()
+        if existente is not None:
+            return existente, False
+        numeros = indicadores()
+        foto, criada = FotoMensalPlataforma.objects.get_or_create(
+            mes=mes,
+            defaults={
+                "empresas_pagantes": numeros.empresas_pagantes,
+                "receita_recorrente_centavos": numeros.receita_recorrente_centavos,
+                "tirada_em": relogio.agora(),
+            },
+        )
+    return foto, criada
