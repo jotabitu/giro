@@ -40,12 +40,12 @@ const Empresa = ({ f }: { f: FaturaDaLista }) => (
   </span>
 );
 
-/** "Cobrar" só na atrasada (a aberta tem "Ver", CA-525-22); a paga com recibo tem "Recibo". Tudo abre a fatura ou o Cobrar dela. */
+/** "Cobrar" em toda fatura com `acoes.cobrar` (aberta e atrasada, PLT-19; sólido na atrasada); "Recibo" na paga com `acoes.recibo`; "Ver" na que não tem nenhum dos dois. */
 function Acao({ f }: { f: FaturaDaLista }) {
   const nome = `${f.codigo} de ${nomeDaEmpresa(f.empresa)}`;
-  if (f.status === "atrasada" && f.acoes.cobrar)
+  if (f.acoes.cobrar)
     return (
-      <Link href={`/cobranca/${f.id}/cobrar`} aria-label={`Cobrar ${nome}`} className="wl-btn wl-btn--solid wl-btn--sm">
+      <Link href={`/cobranca/${f.id}/cobrar`} aria-label={`Cobrar ${nome}`} className={f.status === "atrasada" ? "wl-btn wl-btn--solid wl-btn--sm" : "wl-btn wl-btn--quiet wl-btn--sm"}>
         Cobrar
       </Link>
     );
@@ -119,8 +119,14 @@ export function ListaCobranca({ sobre }: { sobre?: ReactNode }) {
             <span className="md:hidden">Cobrança</span>
             <span className="hidden md:inline">Cobrança das assinaturas</span>
           </h1>
-          <p className="mt-1.5 mb-0 text-body text-ink-muted">{d ? `Faturas de ${mes}` : "Faturas das assinaturas"}
-            <span className="hidden md:inline"> · cobradas pelo Asaas</span>
+          <p className="mt-1.5 mb-0 text-body text-ink-muted">{d ? (
+              <>
+                <span className="md:hidden">Faturas de {mes}</span>
+                <span className="hidden md:inline">Vencem em {mes}, mais as atrasadas de qualquer mês · cobradas pelo Asaas</span>
+              </>
+            ) : (
+              "Faturas das assinaturas"
+            )}
           </p>
         </div>
         {r && r.atrasadas > 0 && (

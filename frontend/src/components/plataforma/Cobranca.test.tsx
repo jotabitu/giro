@@ -52,7 +52,7 @@ describe("Cobrança das assinaturas em 07 out (CA-525-22, PLT-14)", () => {
     const h = renderizar(<ListaCobranca />, lista());
     expect(h).toContain("Cobrança das assinaturas");
     expect(h).toContain("Faturas de outubro");
-    expect(h).toContain("cobradas pelo Asaas");
+    expect(h).toContain("Vencem em outubro, mais as atrasadas de qualquer mês · cobradas pelo Asaas");
     expect(h).toContain("Recebido em outubro");
     expect(h).toContain("R$ 0,00");
     expect(h).toContain("0 de 4 faturas");
@@ -72,12 +72,13 @@ describe("Cobrança das assinaturas em 07 out (CA-525-22, PLT-14)", () => {
     expect(h).toContain("0 de 4 faturas · 3 em aberto · 1 atrasada");
   });
 
-  it("só a atrasada tem Cobrar, as abertas têm Ver, e não há Exportar nem Editar régua", () => {
+  it("toda fatura com acoes.cobrar tem Cobrar, a atrasada em destaque; sem Exportar nem Editar régua", () => {
     const h = renderizar(<ListaCobranca />, lista());
     expect(h.match(/aria-label="Cobrar FAT-0003 de Roda Vida Locações"/g)).toHaveLength(2); // tabela e cartão do celular
     expect(h).toContain('href="/cobranca/3/cobrar"');
-    expect(h).toContain('aria-label="Ver FAT-0001 de Moto Rápida"');
-    sem(h, /Exportar/, /Editar régua/, /aria-label="Cobrar FAT-0001/);
+    expect(h).toContain('aria-label="Cobrar FAT-0001 de Moto Rápida"');
+    expect(h).toMatch(/wl-btn--solid wl-btn--sm"[^>]*>Cobrar|aria-label="Cobrar FAT-0003[^>]*class="wl-btn wl-btn--solid/);
+    sem(h, /Exportar/, /Editar régua/, /aria-label="Ver FAT-0001/);
   });
 
   it("a paga tem Recibo; a régua traz os cinco marcos só para ler", () => {
@@ -126,14 +127,14 @@ describe("Cobrar uma fatura (CA-525-24, PLT-19)", () => {
   const h = renderizar(<CobrarFatura id={3} />, (c) => c.setQueryData(chave, cobrancaDaFaturaFalsa));
 
   it("test_plt_19_cobrar_mostra_vencimento_canais_e_mensagem_so_para_ler", () => {
-    for (const t of ["Cobrar fatura", "Roda Vida Locações · FAT-0003 · Profissional", "R$ 160,00", "Venceu em", "01 out · há 6 dias", "Suspensão automática", "16 out", "admin@rodavida.example", "Não vai: Sem o aceite de mensagens pelo WhatsApp.", "A fatura FAT-0003 da empresa Roda Vida Locações, de R$ 160,00, venceu em 01 out", "Enviar cobrança"]) expect(h).toContain(t);
+    for (const t of ["Cobrar fatura", "Roda Vida Locações · FAT-0003 · Profissional", "R$ 160,00", "Venceu em", "01 out · há 6 dias", "Suspensão automática", "16 out", "admin@rodavida.example", "Não vai: sem o aceite de mensagens pelo WhatsApp.", "A fatura FAT-0003 da empresa Roda Vida Locações, de R$ 160,00, venceu em 01 out", "Enviar cobrança"]) expect(h).toContain(t);
     sem(h, /type="checkbox"/, /Incluir link/, /sem multa/, /<textarea/, /Já enviado/);
   });
 
   it("o WhatsApp que vai mostra o destino; o que não vai, só o motivo, sem número", () => {
     const vai = { ...cobrancaDaFaturaFalsa, canais: [{ canal: "whatsapp" as const, destino: "(81) 99801-4477 · Marcelo", vai: true, motivo: null }] };
     expect(linhasDeCanais(vai)).toEqual([{ rotulo: "WhatsApp", valor: "(81) 99801-4477 · Marcelo" }]);
-    expect(linhasDeCanais(cobrancaDaFaturaFalsa)[1]).toEqual({ rotulo: "WhatsApp", valor: "Não vai: Sem o aceite de mensagens pelo WhatsApp." });
+    expect(linhasDeCanais(cobrancaDaFaturaFalsa)[1]).toEqual({ rotulo: "WhatsApp", valor: "Não vai: sem o aceite de mensagens pelo WhatsApp." });
   });
 
   it("a fatura aberta mostra 'Vence em' e nenhuma suspensão", () => {
@@ -163,7 +164,7 @@ describe("Cobrar uma fatura (CA-525-24, PLT-19)", () => {
 describe("Cobrar todas atrasadas (CA-525-25, PLT-19)", () => {
   it("test_plt_19_lote_com_uma_fatura", () => {
     const h = renderizar(<CobrarAtrasadas />, (c) => c.setQueryData(["plataforma", "lote-de-atrasadas"], loteFalso));
-    for (const t of ["Cobrar 1 fatura atrasada", "Roda Vida Locações", "FAT-0003 · 6 dias atrasada", "R$ 160,00", "Total", "Enviar 1 cobrança", "Vai por e-mail, e por WhatsApp a quem aceitou."]) expect(h).toContain(t);
+    for (const t of ["Cobrar 1 fatura atrasada", "Roda Vida Locações", "FAT-0003 · 6 dias atrasada", "R$ 160,00", "Total", "Enviar 1 cobrança", "Mensagem individual para cada empresa", "Cada empresa recebe a própria cobrança pelos canais da fatura: e-mail e, com o aceite, WhatsApp. O texto é fixo. A fatura aberta não entra."]) expect(h).toContain(t);
   });
 
   it("vários: título e botão no plural", () => {

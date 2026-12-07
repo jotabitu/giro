@@ -18,12 +18,15 @@ import { chaveDaFatura } from "./DetalheDaFatura";
 
 const chaveDaCobranca = (id: number) => [...chaveDaFatura(id), "cobrar"] as const;
 
+/** O motivo da API é uma frase solta ("Sem o aceite..."); depois de "Não vai: " ele começa em minúscula. */
+const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
 /** Linhas de "Vai por": o e-mail e o WhatsApp como a API mandou (`vai: false` traz o motivo, sem o número). */
 export function linhasDeCanais(c: CobrancaDaFaturaDaPlataforma) {
   return c.canais.map((canal) =>
     canal.canal === "email"
       ? { rotulo: "E-mail", valor: (canal.destinatarios ?? []).join(", ") }
-      : { rotulo: "WhatsApp", valor: canal.vai && canal.destino ? canal.destino : `Não vai: ${canal.motivo ?? "sem destino."}` },
+      : { rotulo: "WhatsApp", valor: canal.vai && canal.destino ? canal.destino : `Não vai: ${minuscula(canal.motivo ?? "Sem destino.")}` },
   );
 }
 

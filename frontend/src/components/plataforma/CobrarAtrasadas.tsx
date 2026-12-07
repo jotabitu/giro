@@ -47,7 +47,7 @@ export function CobrarAtrasadas() {
       aberto
       aoFechar={fechar}
       titulo={lote ? (n === 0 ? "Cobrar faturas atrasadas" : `Cobrar ${n} ${n === 1 ? "fatura atrasada" : "faturas atrasadas"}`) : "Cobrar faturas atrasadas"}
-      descricao="Cada empresa recebe a própria cobrança, com o valor e o link dela."
+      descricao="Mensagem individual para cada empresa"
       acoes={
         <>
           <Link href="/cobranca" className="wl-btn">
@@ -91,7 +91,7 @@ export function CobrarAtrasadas() {
               <span>{dinheiro(lote.total_centavos)}</span>
             </div>
           </div>
-          <p className="m-0 text-caption text-ink-muted">Vai por e-mail, e por WhatsApp a quem aceitou.</p>
+          <p className="m-0 rounded-lg bg-surface-sunken p-4 text-caption text-ink-muted">Cada empresa recebe a própria cobrança pelos canais da fatura: e-mail e, com o aceite, WhatsApp. O texto é fixo. A fatura aberta não entra.</p>
         </div>
       )}
       {resultado && (
