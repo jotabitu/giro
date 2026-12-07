@@ -44,7 +44,7 @@ function estaEm(rota: string, href: string, chave: string): boolean {
 }
 
 /** Liga o menu pronto da API às rotas e aos ícones, com a rota ativa e os contadores. */
-export function montarMenuDaPlataforma(grupos: GrupoMenuPlataforma[], rotaAtual: string, contadores: Record<string, number> = {}): GrupoDaPlataforma[] {
+export function montarMenuDaPlataforma(grupos: GrupoMenuPlataforma[], rotaAtual: string, contadores: Partial<Record<string, number>> = {}): GrupoDaPlataforma[] {
   return grupos
     .map((g) => ({
       rotulo: g.grupo ?? undefined,
