@@ -142,3 +142,20 @@ def marca() -> dict[str, Any]:
 def nome_da_empresa() -> str:
     """O nome de exibição da marca: e-mails, `issuer` do autenticador e contratos."""
     return str(marca()["nome_exibicao"])
+
+
+_logo: Callable[[], tuple[bytes, str, str] | None] | None = None
+
+
+def registrar_logo(funcao: Callable[[], tuple[bytes, str, str] | None]) -> None:
+    """Chamado pelo `ready()` do app `empresas` com `empresas.selectors.logo`."""
+    global _logo
+    _logo = funcao
+
+
+def logo() -> tuple[bytes, str, str] | None:
+    """`(conteúdo, tipo, extensão)` do logo da empresa do schema atual, para o PDF do contrato
+    (T-530). Sem a função registrada, ou no schema `public`, `None`."""
+    if _logo is not None and conexao().schema_name != get_public_schema_name():
+        return _logo()
+    return None

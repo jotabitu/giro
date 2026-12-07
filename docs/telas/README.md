@@ -208,6 +208,7 @@ Vindas do canvas em 28 out 2026 (T-409). São referência para a fase 2 e ainda 
 | Empresa e marca | [desktop](html/Admin-Marca-Desktop.dc.html) · [celular](html/Admin-Marca-Mobile.dc.html) | `(empresa)/admin` | `empresas, locacoes` | IMP, LOC |
 | Extras | [desktop](html/Extras-Desktop.dc.html) · [celular](html/Extras-Mobile.dc.html) | `(empresa)/admin` | `veiculos` | LOC-02 |
 | Modelos de contrato | [desktop](html/Contratos-Modelos-Desktop.dc.html) · [celular](html/Contratos-Modelos-Mobile.dc.html) | `(empresa)/admin` | `empresas, locacoes` | IMP, LOC |
+| Contrato gerado (PDF e prévia; folha A4 com logo e código, blocos rebaixados, cláusulas numeradas, assinaturas e registro da assinatura; T-530, 07/12/2026) | [A4](html/Contrato-Documento.dc.html) | `(empresa)/admin/contratos` (prévia) | `contratos` (`pdf.py`, `prontos.py`) | LOC-15, S-09 |
 | Integrações | [desktop](html/Integracoes-Desktop.dc.html) · [celular](html/Integracoes-Mobile.dc.html) | `(empresa)/admin` | `empresas, locacoes` | IMP, LOC |
 | Auditoria da empresa | [desktop](html/Admin-Auditoria-Desktop.dc.html) · [celular](html/Admin-Auditoria-Mobile.dc.html) | `(empresa)/admin/auditoria` | `auditoria` | AUD |
 | Exportar dados | [desktop](html/Admin-Exportar-Desktop.dc.html) · [celular](html/Admin-Exportar-Mobile.dc.html) | `(empresa)/admin/auditoria` | `auditoria` | AUD |

@@ -393,7 +393,11 @@ def test_s_09_pdf_nao_busca_url_externa():
         string=pdf.documento(corpo, pdf.Marca(nome="Moto Rápida")), url_fetcher=espiao
     ).write_pdf()
     assert conteudo.startswith(b"%PDF-")
-    assert set(pedidas) == {"http://169.254.169.254/latest/meta-data/", "file:///etc/passwd"}
+    # Além das fontes do app (lista fechada, T-530), só as duas URLs, que o buscador recusa.
+    assert set(pedidas) - set(pdf.FONTES) == {
+        "http://169.254.169.254/latest/meta-data/",
+        "file:///etc/passwd",
+    }
 
     com_logo = pdf.buscador(pdf.Marca(nome="M", logo_svg=b"<svg/>"))
     assert com_logo(pdf.URL_DO_LOGO).read() == b"<svg/>"

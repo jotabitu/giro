@@ -7,7 +7,8 @@ from django.db.models import Count
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from comum import arquivos
-from comum.empresa import nome_da_empresa
+from comum.empresa import logo as logo_da_empresa
+from comum.empresa import marca as marca_da_empresa
 from comum.tarefas import schema_atual
 
 from . import marcadores, pdf
@@ -15,9 +16,9 @@ from .models import Contrato, Finalidade, ModeloContrato, StatusContrato, TipoCo
 
 
 def marca_e_host() -> tuple[pdf.Marca, str]:
-    """A marca da locadora (white label) e o endereço dela, para PDFs e mensagens. O nome vem
-    da marca (`comum.empresa`, `docs/api/empresas.md`); o logo no PDF entra com a edição da
-    marca."""
+    """A marca da locadora (white label) e o endereço dela, para PDFs e mensagens. Nome, cor e
+    logo vêm da marca (`comum.empresa`, `docs/api/empresas.md`); a cor só preenche o selo do
+    código no cabeçalho do contrato (T-530)."""
     from apps.plataforma.models import Dominio
 
     schema = schema_atual()
@@ -26,7 +27,17 @@ def marca_e_host() -> tuple[pdf.Marca, str]:
             tenant__schema_name=schema, is_primary=True
         )
         host = str(dominio.domain)
-    return pdf.Marca(nome=nome_da_empresa()), host
+    dados = marca_da_empresa()
+    arquivo = logo_da_empresa()
+    tipo = arquivo[1] if arquivo else ""
+    marca = pdf.Marca(
+        nome=str(dados["nome_exibicao"]),
+        cor=str(dados.get("cor") or pdf.TINTA),
+        cor_sobre=str(dados.get("cor_sobre") or "#ffffff"),
+        logo_svg=arquivo[0] if arquivo and tipo == "image/svg+xml" else None,
+        logo_png=arquivo[0] if arquivo and tipo == "image/png" else None,
+    )
+    return marca, host
 
 
 def modelo_publicado(finalidade: str = Finalidade.LOCACAO) -> ModeloContrato | None:

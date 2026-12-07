@@ -5,6 +5,21 @@ import { modelosContrato as api } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 
 /**
+ * O desenho do PDF do contrato (T-530, `docs/telas/html/Contrato-Documento.dc.html`) só pelas tags, porque o HTML
+ * chega sem atributos: folha branca, tabelas como blocos rebaixados, rótulos (`th`) em cinza, a abertura em `<p><em>`
+ * em cinza, cláusulas em `h3` e, depois do `hr`, a tabela das assinaturas como linhas.
+ */
+const FOLHA = [
+  "rounded-[16px] bg-surface p-5 text-body md:p-8",
+  "[&_h1]:mb-1 [&_h1]:text-title [&_h1+p]:mb-4 [&_h1+p>em]:not-italic [&_h1+p>em]:text-ink-muted",
+  "[&_h2]:mb-2 [&_h2]:mt-5 [&_h2]:text-heading [&_h3]:mb-0 [&_h3]:mt-3 [&_h3]:font-semibold [&_h3+p]:mt-0 [&_p]:my-2",
+  "[&_table]:my-2 [&_table]:w-full [&_table]:border-separate [&_table]:border-spacing-0 [&_table]:rounded-[16px] [&_table]:bg-surface-sunken [&_table]:px-4 [&_table]:py-1",
+  "[&_td]:border-b [&_td]:border-line [&_td]:py-1.5 [&_td]:pr-3 [&_td]:align-top [&_th]:border-b [&_th]:border-line [&_th]:py-1.5 [&_th]:pr-3",
+  "[&_th]:text-left [&_th]:align-top [&_th]:text-caption [&_th]:font-normal [&_th]:text-ink-muted [&_tbody_tr:last-child>*]:border-b-0",
+  "[&_hr]:mt-8 [&_hr]:border-0 [&_hr+table]:bg-transparent [&_hr+table]:px-0 [&_hr+table_td]:border-b-0 [&_hr+table_td]:border-t [&_hr+table_td]:border-ink [&_hr+table_td]:pt-2",
+].join(" ");
+
+/**
  * "Ver com dados reais": o HTML já vem renderizado e sanitizado pela API (lista branca de tags, sem atributos, S-09),
  * então só é posto na página como veio. Sem `locacaoId`, a API usa os dados de exemplo.
  */
@@ -23,10 +38,9 @@ export function PreviaDoModelo({ modeloId, locacaoId, titulo }: { modeloId: numb
         </p>
       )}
       {consulta.isSuccess && (
-        <div
-          className="max-h-[420px] overflow-y-auto rounded-[20px] bg-surface-sunken p-5 text-body [&_h1]:mb-3 [&_h1]:text-heading [&_h2]:mb-2 [&_h2]:text-heading [&_p]:my-2 [&_table]:w-full [&_td]:border [&_td]:border-line [&_td]:p-1.5 [&_th]:border [&_th]:border-line [&_th]:p-1.5"
-          dangerouslySetInnerHTML={{ __html: consulta.data }}
-        />
+        <div className="max-h-[420px] overflow-y-auto rounded-[20px] bg-surface-sunken p-3 md:p-5">
+          <div className={FOLHA} dangerouslySetInnerHTML={{ __html: consulta.data }} />
+        </div>
       )}
     </section>
   );
