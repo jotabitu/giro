@@ -102,6 +102,7 @@ Apoio em `comum` (os dois schemas): `Sequencia` (contadores dos códigos, ADR 00
 | `suporte_bloqueado` | bool | administrador bloqueou o suporte (`PLT-07`) |
 | `suspensao_motivo` | enum `atraso`, `teste_vencido`, `inadimplencia`, `uso_indevido`; vazio fora da `suspensa` | por que está `suspensa` (`PLT-17`, T-525 leva 2); com `uso_indevido`, pagar não reativa (`docs/api/plataforma.md`) |
 | `suspensa_em` | momento, nulo | quando virou `suspensa` (T-525 leva 2) |
+| `aceita_whatsapp` | bool, padrão `false` | aceite do responsável para o WhatsApp da régua e do Cobrar (`PLT-02`, `PLT-19`, T-387; T-525 leva 2). Vem do `PedidoCompra`; a migração copia o do pedido que criou a empresa; o apagamento (`AUD-08`) volta a `false` |
 | `etapa_implantacao` | enum `conta`, `marca`, `filial`, `precos`, `dados`, `primeira_locacao`, `concluida` | funil `IMP-05` |
 | `etapa_implantacao_desde` | momento | "precisam de ajuda" com 3 dias |
 

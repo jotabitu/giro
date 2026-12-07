@@ -221,7 +221,7 @@ Chama `criar_empresa` com os dados do pedido, sem duplicar a regra:
 
 Mudanças na `criar_empresa` (T-435): recebe `origem`, a versão aceita dos Termos e um `andamento` opcional (dicionário que ela preenche com o horário de cada passo). A situação do CNPJ é conferida lá dentro para as duas portas: com `ja_foi_cliente`, a empresa nasce `ativa`, sem teste, com `empresa_anterior` e a 1ª fatura hoje. O Django Admin continua chamando sem os parâmetros novos.
 
-- `aceita_whatsapp` fica só no pedido: a empresa ainda não tem campo para o aceite do responsável (ADR 0034 proposta). Entra quando o WhatsApp real entrar.
+- `aceita_whatsapp` passa do pedido à `Empresa.aceita_whatsapp` (T-525 leva 2, `plataforma.md`, "POST empresas/", "Aceite do WhatsApp"). *Antes: ficava só no pedido, até o WhatsApp real entrar.*
 - O link de "Acessar meu sistema" é um convite a mais do administrador, criado na primeira leitura depois do `pronto`, com o mesmo vencimento do convite do e-mail e sem invalidá-lo. O token em claro nunca é gravado.
 
 ---
