@@ -30,7 +30,7 @@ const tomDaFatura = (f: FaturaDaLista) => (f.status === "atrasada" ? "alerta" : 
 
 const Empresa = ({ f }: { f: FaturaDaLista }) => (
   <span className="flex items-center gap-3 whitespace-nowrap">
-    <span aria-hidden="true" style={{ background: corDoAvatar(f.empresa.id) }} className="grid size-9 shrink-0 place-items-center rounded-md text-caption font-bold text-white">
+    <span aria-hidden="true" style={{ background: corDoAvatar(f.empresa.id), color: "#fff" }} className="grid size-9 shrink-0 place-items-center rounded-md text-caption font-bold">
       {iniciaisDaEmpresa(f.empresa)}
     </span>
     <span>
