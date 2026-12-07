@@ -338,6 +338,11 @@ def test_plt_04_equipe_muda_plano_pelo_painel(
     assert tela["aviso"] == services.AVISO_NO_TESTE
     assert [p["nome"] for p in tela["planos"]] == ["Essencial", "Profissional"]
     profissional = next(p for p in tela["planos"] if p["nome"] == "Profissional")
+    # O cartão Anual: "10 mensalidades pagam 12 meses · R$ 1.600,00 por ano".
+    assert (profissional["meses_cobrados_no_anual"], profissional["preco_centavos"]) == (
+        10,
+        {"mensal": 16000, "anual": 160000},
+    )
     simulado = caio.post(
         rota + "simular/", {"plano_id": profissional["id"], "ciclo": "mensal"}, format="json"
     ).json()

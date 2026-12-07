@@ -4821,6 +4821,7 @@ def opcoes_de_mudar_plano(empresa: Empresa) -> dict[str, Any]:
                         "mensal": preco_no_ciclo(plano, Empresa.Ciclo.MENSAL),
                         "anual": preco_no_ciclo(plano, Empresa.Ciclo.ANUAL),
                     },
+                    "meses_cobrados_no_anual": plano.meses_cobrados_no_anual,
                     "limites": {item: plano.limite(item) for item in Item.values},
                     "cabe": not excede,
                     "nao_cabe": _nao_cabe(empresa, plano, excede),

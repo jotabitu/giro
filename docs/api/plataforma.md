@@ -698,17 +698,18 @@ O mesmo serviço do "Mudar plano ou ciclo" do Admin (leva 0), `mudar_plano_pela_
   "ciclo_agendado": null,
   "planos": [
     { "id": 1, "nome": "Essencial", "atual": false,
-      "preco_centavos": { "mensal": 13000, "anual": 130000 },
+      "preco_centavos": { "mensal": 13000, "anual": 130000 }, "meses_cobrados_no_anual": 10,
       "limites": { "veiculos": 30, "filiais": 1, "usuarios": 3 },
       "cabe": false, "nao_cabe": "Não cabe: 86 veículos para um limite de 30, 5 usuários para um limite de 3, 1 despesa aguardando aprovação e 2 despesas a pagar." },
     { "id": 2, "nome": "Profissional", "atual": true,
-      "preco_centavos": { "mensal": 16000, "anual": 160000 },
+      "preco_centavos": { "mensal": 16000, "anual": 160000 }, "meses_cobrados_no_anual": 10,
       "limites": { "veiculos": 150, "filiais": 3, "usuarios": 10 },
       "cabe": true, "nao_cabe": null } ],
   "aviso": "A empresa está em teste: o plano muda agora, sem cobrança. A 1ª fatura já vem com o valor novo." }
 ```
 
 - `planos`: os à venda (`a_venda`, `PLT-11`) e o atual, na ordem do catálogo. O Completo não vem enquanto não estiver à venda.
+- `meses_cobrados_no_anual`: o mesmo campo de `GET planos/`. É o texto do cartão Anual: "{meses} mensalidades pagam 12 meses · R$ X por ano", com o X vindo de `preco_centavos.anual`.
 - `cabe` e `nao_cabe` vêm de `excede_no_plano`, o mesmo cálculo da recusa 422 `PLT-04`: `cabe` é `false` quando algo não cabe. `nao_cabe` lista **tudo** o que não cabe numa frase só (CA-525-14): primeiro os itens acima do limite, na ordem do catálogo (veículos, filiais, usuários), como "{usado} {item} para um limite de {limite}", depois o que está aberto nos módulos que saem (`PLT-12`, os textos de `abertos`), separados por vírgula e com "e" antes do último. Se o plano não aceita a atividade da empresa, a frase é só "Não cabe: o plano {nome} não inclui vendas.". No plano atual e nos que cabem, `null`.
 - `ciclo_agendado`: `null`, ou `{ "plano": {...}, "ciclo": "anual", "vale_em": "2026-11-22", "texto": "Ciclo anual agendado a partir de 22 nov." }` (`PLT-04`, "Desfazer o ciclo agendado"). Com ele, a tela abre no ciclo agendado.
 - `aviso`: o texto do estado: em teste com a 1ª fatura em aberto, o do exemplo; senão, "O aumento vale na hora e cobra a diferença proporcional. A redução vale na próxima fatura.".
