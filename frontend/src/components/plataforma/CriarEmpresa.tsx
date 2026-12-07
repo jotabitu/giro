@@ -27,6 +27,13 @@ type Endereco = { subdominio: string; disponivel: boolean; endereco?: string; me
 /** Erro de campo do 400 `validacao`: a API pode mandar a chave solta ("cnpj") ou pontuada ("administrador.email"). */
 const doCampo = (campos: Record<string, string>, chave: string): string | undefined => campos[chave] || campos[chave.split(".").pop() ?? chave] || undefined;
 
+/** Segunda linha do cartão do ciclo: o que a API disse do plano (meses cobrados no anual e o preço por ano); a tela não calcula. */
+function apoioDoCiclo(ciclo: CicloDoPainel, plano: PlanoDaPlataforma): string {
+  if (ciclo === "mensal") return "Uma fatura por mês";
+  const meses = plano.meses_cobrados_no_anual;
+  return `${meses ? `${meses} mensalidades pagam 12 meses · ` : ""}${dinheiro(plano.preco_anual_centavos)} por ano`;
+}
+
 function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
     <section aria-label={titulo} className="flex flex-col gap-4">
@@ -268,7 +275,7 @@ export function CriarEmpresa() {
           <TextField cheio rotulo="CNPJ" mono inputMode="numeric" value={cnpj} onChange={(ev) => setCnpj(mascaraCnpj(ev.target.value))} erro={erroDoCnpj} />
           <TextField cheio rotulo="Razão social" value={razao} onChange={(ev) => setRazao(ev.target.value)} erro={doCampo(erros, "razao_social")} />
           <TextField cheio rotulo="Nome fantasia" value={nome} onChange={(ev) => setNome(ev.target.value)} erro={doCampo(erros, "nome_exibicao")} />
-          <div className="grid grid-cols-[1fr_96px] gap-4">
+          <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-4 [&>*]:min-w-0">
             <TextField cheio rotulo="Cidade" value={cidade} onChange={(ev) => setCidade(ev.target.value)} erro={doCampo(erros, "cidade")} />
             <TextField cheio rotulo="UF" value={uf} maxLength={2} onChange={(ev) => setUf(ev.target.value.toUpperCase())} erro={doCampo(erros, "uf")} />
           </div>
@@ -332,7 +339,12 @@ export function CriarEmpresa() {
                 valor={String(plano.id)}
                 aoMudar={(v) => setPlanoId(Number(v))}
               />
-              <Escolha rotulo="Ciclo" opcoes={CICLOS.map((c) => ({ valor: c, titulo: ROTULO_DO_CICLO[c] }))} valor={ciclo} aoMudar={(v) => setCiclo(v as CicloDoPainel)} />
+              <Escolha
+                rotulo="Ciclo"
+                opcoes={CICLOS.map((c) => ({ valor: c, titulo: ROTULO_DO_CICLO[c], apoio: apoioDoCiclo(c, plano) }))}
+                valor={ciclo}
+                aoMudar={(v) => setCiclo(v as CicloDoPainel)}
+              />
             </>
           )}
           {doCampo(erros, "plano_id") && (

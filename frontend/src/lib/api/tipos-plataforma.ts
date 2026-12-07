@@ -63,7 +63,6 @@ export type FiltroDaAuditoriaDaPlataforma = NonNullable<operations["plataforma_a
 export type CategoriaDaAuditoriaDaPlataforma = NonNullable<FiltroDaAuditoriaDaPlataforma["categoria"]>;
 
 // Ações sobre a empresa e criar empresa (T-525 leva 2, docs/api/plataforma.md, "Ações sobre a empresa" e "POST empresas/"), do OpenAPI do PR #818.
-// Onde o OpenAPI é mais frouxo que o contrato (`id` da empresa no pedido pronto), o tipo estreita só isso.
 
 export type CicloDoPainel = S["CicloEnum"];
 export type MotivoDaAcao = S["MotivoDaAcao"];
@@ -87,7 +86,6 @@ export type RespostaDeMudarPlano = S["MudancaFeita"];
 
 export type PedidoDeCriarEmpresa = S["CriarEmpresaEntrada"];
 export type PedidoDeEmpresaCriado = S["PedidoCriadoNoPainel"];
-/** O `empresa.id` sai no `pronto` (contrato); o OpenAPI ainda não o descreve. */
-export type AndamentoDoPedidoDoPainel = Omit<S["AndamentoDoPedido"], "empresa"> & { empresa?: S["EmpresaDoPedido"] & { id?: number } };
+export type AndamentoDoPedidoDoPainel = S["AndamentoDoPainel"];
 export type SituacaoDoCnpjDoPainel = S["SituacaoDoCnpj"];
 export type EnderecoDaNovaEmpresa = S["Subdominio"];

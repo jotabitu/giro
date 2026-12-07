@@ -256,6 +256,13 @@ describe("Criar empresa (CA-525-12 e 13, PLT-01, PLT-16)", () => {
     expect(h).toContain("Anual");
   });
 
+  it("os cartões do ciclo têm a segunda linha: uma fatura por mês e as mensalidades do anual, com o preço da API", () => {
+    const comMeses = planos.map((p) => ({ ...p, meses_cobrados_no_anual: 10 }));
+    const h = renderizar(<CriarEmpresa />, (c) => c.setQueryData(["plataforma", "planos"], comMeses), euDoDono);
+    expect(h).toContain("Uma fatura por mês");
+    expect(h).toContain("10 mensalidades pagam 12 meses · R$ 1.300,00 por ano");
+  });
+
   it("quem não tem criar_empresa não vê a página nem o botão na lista", () => {
     expect(renderizar(<CriarEmpresa />, () => {}, { ...euFalso, pode: { ...euFalso.pode, criar_empresa: false } })).toBe("");
     const lista = (eu: typeof euFalso) => renderizar(<ListaEmpresas />, (c) => c.setQueryData(["plataforma", "empresas", {}], listaDeEmpresasFalsa), eu);
