@@ -146,7 +146,7 @@ export const detalheFalso: DetalheDaEmpresa = {
   },
   locacoes_total: 0,
   suporte_bloqueado: false,
-  faturas_recentes: [{ codigo: "FAT-0001", vencimento: "2026-10-22", valor_centavos: 16000, status: "aberta", observacao: "1ª cobrança após o teste" }],
+  faturas_recentes: [{ id: 1, codigo: "FAT-0001", vencimento: "2026-10-22", valor_centavos: 16000, status: "aberta", observacao: "1ª cobrança após o teste" }],
   acoes: { entrar_como_suporte: true, estender_teste: false, mudar_plano: false, suspender: false, reativar: false },
   suspensao: null,
   reativar_recusa: null,
