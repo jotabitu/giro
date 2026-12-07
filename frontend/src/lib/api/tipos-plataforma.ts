@@ -102,20 +102,5 @@ export type CobrancaEnviada = S["CobrancaEnviada"];
 export type PreviaDoLote = S["TelaDoLote"];
 export type LoteCobrado = S["LoteEnviado"];
 
-// PROVISÓRIO: Cancelamentos, escrito do contrato até o PR 3 do Backend publicar o OpenAPI.
-export type CancelamentosDoMes = {
-  mes: string;
-  taxa: { taxa_percentual: string | null; cancelamentos: number; empresas_pagantes: number | null };
-  receita_que_sai: { valor_centavos: number; empresas: number };
-  saindo: {
-    empresa: { id: number; nome_exibicao: string | null };
-    plano: { id: number; nome: string } | null;
-    meses_de_casa: number;
-    cancela_em: string;
-    rotulo: string;
-    valor_mensal_centavos: number | null;
-    motivo: { codigo: string; rotulo: string } | null;
-  }[];
-  por_que_cancelam: { cancelamentos: number; motivos: { codigo: string; rotulo: string; empresas: number; percentual: string | null }[] };
-  quando_saem: { cancelamentos: number; faixas: { faixa: string; rotulo: string; empresas: number; percentual: string | null }[] };
-};
+// Cancelamentos (T-525 leva 2, PLT-06 e PLT-10), do OpenAPI do #828.
+export type CancelamentosDoMes = S["TelaDosCancelamentos"];
