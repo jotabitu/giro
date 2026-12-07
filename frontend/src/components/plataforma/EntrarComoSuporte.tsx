@@ -68,7 +68,7 @@ export function EntrarComoSuporte({ id }: { id: number }) {
   const semAcao = e !== undefined && !e.acoes.entrar_como_suporte;
   // Sem `acoes.entrar_como_suporte`, a página volta ao detalhe (contrato).
   useEffect(() => {
-    if (semAcao && aberto === null) router.replace(`/plataforma/empresas/${id}`);
+    if (semAcao && aberto === null) router.replace(`/empresas/${id}`);
   }, [semAcao, aberto, id, router]);
 
   const abrir = useMutation({
@@ -86,7 +86,7 @@ export function EntrarComoSuporte({ id }: { id: number }) {
     },
   });
 
-  const voltar = `/plataforma/empresas/${id}`;
+  const voltar = `/empresas/${id}`;
   const nome = e ? nomeDaEmpresa(e) : "";
   const texto = DURACOES.find((d) => d.valor === duracao)?.texto ?? "";
   const pronto = motivo.trim().length > 0 && !abrir.isPending;

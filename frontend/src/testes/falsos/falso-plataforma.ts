@@ -40,7 +40,7 @@ export const euFalso: EuPlataforma = {
   dois_fatores_ativo: true,
   codigos_recuperacao_restantes: 8,
   navegacao: {
-    inicio: { rota: "/plataforma" },
+    inicio: { rota: "/" },
     menu: [
       {
         grupo: null,

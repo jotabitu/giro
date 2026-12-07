@@ -146,7 +146,7 @@ function ListaDaVisaoGeral() {
   return (
     <Panel
       titulo={
-        <Link href="/plataforma/empresas" className="text-inherit no-underline">
+        <Link href="/empresas" className="text-inherit no-underline">
           Empresas
         </Link>
       }
@@ -221,8 +221,8 @@ export function VisaoGeral() {
             const texto = busca.trim();
             router.push(
               texto
-                ? `/plataforma/empresas?busca=${encodeURIComponent(texto)}`
-                : "/plataforma/empresas",
+                ? `/empresas?busca=${encodeURIComponent(texto)}`
+                : "/empresas",
             );
           }}
         >

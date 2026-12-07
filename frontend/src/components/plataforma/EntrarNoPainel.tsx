@@ -53,7 +53,7 @@ export function EntrarNoPainel() {
   function concluir() {
     // O `eu` de quem estava antes não pode sobreviver a este login.
     cliente.removeQueries({ queryKey: ["plataforma"] });
-    router.replace(proximo ?? "/plataforma");
+    router.replace(proximo ?? "/");
   }
 
   async function enviar(v: Campos, corpo: CorpoDoCodigoPlataforma) {

@@ -71,7 +71,7 @@ export function DetalheEmpresa({ id }: { id: number }) {
   const e = consulta.data;
 
   const voltar = (
-    <Link href="/plataforma/empresas" className="text-caption text-ink-muted no-underline md:text-body">
+    <Link href="/empresas" className="text-caption text-ink-muted no-underline md:text-body">
       Empresas
     </Link>
   );
@@ -103,7 +103,7 @@ export function DetalheEmpresa({ id }: { id: number }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center gap-3">
-        <Link href="/plataforma/empresas" aria-label="Voltar" className="wl-icon-btn wl-icon-btn--sm size-11 md:hidden">
+        <Link href="/empresas" aria-label="Voltar" className="wl-icon-btn wl-icon-btn--sm size-11 md:hidden">
           <Icone de={ArrowLeft} />
         </Link>
         <div className="hidden md:block">{voltar}</div>
@@ -136,7 +136,7 @@ export function DetalheEmpresa({ id }: { id: number }) {
         </div>
         <div className="flex flex-wrap items-center gap-2 max-md:basis-full">
           {e.acoes.entrar_como_suporte && (
-            <Link href={`/plataforma/empresas/${e.id}/suporte`} className="wl-btn wl-btn--solid">
+            <Link href={`/empresas/${e.id}/suporte`} className="wl-btn wl-btn--solid">
               Entrar como suporte
             </Link>
           )}
@@ -154,7 +154,7 @@ export function DetalheEmpresa({ id }: { id: number }) {
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-6">
           {e.implantacao && <Implantacao e={e.implantacao} />}
-          <Panel titulo="Auditoria" acao={<Link href={`/plataforma/auditoria?empresa=${e.id}`}>Ver auditoria</Link>}>
+          <Panel titulo="Auditoria" acao={<Link href={`/auditoria?empresa=${e.id}`}>Ver auditoria</Link>}>
             <p className="m-0 text-body text-ink-muted">Acessos de suporte e mudanças desta empresa.</p>
           </Panel>
         </div>

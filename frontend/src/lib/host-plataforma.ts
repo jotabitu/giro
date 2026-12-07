@@ -1,5 +1,6 @@
 // Host do painel da plataforma (ADR 0046, item 3): admin.<DOMINIO_BASE>, no desenvolvimento admin.localhost.
 // SUBDOMINIO_PLATAFORMA e DOMINIO_BASE são lidos em execução pelo middleware, como a landing (host-landing.ts).
+import type { EscopoDoAmbiente } from "@/lib/api";
 import { semPorta } from "@/lib/host-landing";
 
 export function hostDaPlataforma(
@@ -19,6 +20,11 @@ export function ehHostDaPlataforma(
   return semPorta(host) === hostDaPlataforma(subdominio, dominioBase);
 }
 
+/** O host admin lê o ambiente do urlconf público; os demais, o da empresa. O painel se reconhece pelo host, não pelo caminho (ADR 0046, adendo, item 3). */
+export function escopoDaRota(host: string | null | undefined): EscopoDoAmbiente {
+  return ehHostDaPlataforma(host) ? "plataforma" : "empresa";
+}
+
 /** `/plataforma` e tudo abaixo dele. */
 export function ehCaminhoDaPlataforma(caminho: string): boolean {
   return caminho === "/plataforma" || caminho.startsWith("/plataforma/");
@@ -36,22 +42,42 @@ function perigoso(texto: string): boolean {
 }
 
 /**
- * `?proximo=` do login (ADR 0046, B2). Só vale um caminho que começa com `/plataforma/`, sem `..`, sem `\`,
- * sem esquema (`algo:`) e sem `//`, tanto como veio quanto depois de decodificado (até 2 vezes, para não passar
- * `%2e%2e` nem `%252e%252e`). Qualquer outro valor vira `null`, e a pessoa cai em `/plataforma`.
+ * Caminho do painel sem o `/plataforma` da frente (ADR 0046, adendo, item 3). `usePathname()` pode devolver o caminho da barra
+ * (`/empresas`) ou o interno de uma página reescrita (`/plataforma/empresas`); as duas formas dão a mesma rota.
+ */
+export function rotaDoPainel(caminho: string): string {
+  if (caminho === "/plataforma") return "/";
+  return caminho.startsWith("/plataforma/") ? caminho.slice("/plataforma".length) : caminho;
+}
+
+/** Rotas de entrada e rotas que não são tela: nunca valem como destino do login. */
+const RECUSADAS = ["/entrar", "/convite", "/api", "/_next"];
+
+function ehRecusada(caminho: string): boolean {
+  const puro = (caminho.split(/[?#]/)[0] ?? "").toLowerCase();
+  return RECUSADAS.some((r) => puro === r || puro.startsWith(`${r}/`));
+}
+
+/**
+ * `?proximo=` do login (ADR 0046, adendo, item 4). Só vale um caminho que começa com uma barra só, sem `..`, sem `\`, sem controle,
+ * sem esquema nem `:` em segmento e sem `//`, tanto como veio quanto depois de decodificado (até 2 vezes, para não passar
+ * `%2e%2e` nem `%252e%252e`). `/entrar`, `/convite`, `/api/...` e `/_next/...` são recusados. Um `/plataforma` na frente
+ * (link antigo) sai antes de conferir. Qualquer outro valor vira `null`, e a pessoa cai em `/`.
  */
 export function proximoSeguro(valor: string | null | undefined): string | null {
-  if (!valor || !valor.startsWith("/plataforma/")) return null;
-  let atual = valor;
+  if (!valor || !valor.startsWith("/") || valor.startsWith("//")) return null;
+  const caminhoPuro = valor.split(/[?#]/)[0] ?? "";
+  const candidato = rotaDoPainel(caminhoPuro) + valor.slice(caminhoPuro.length);
+  let atual = candidato;
   for (let volta = 0; volta < 3; volta++) {
-    if (perigoso(atual)) return null;
+    if (perigoso(atual) || !atual.startsWith("/") || atual.startsWith("//") || ehRecusada(atual)) return null;
     let decodificado: string;
     try {
       decodificado = decodeURIComponent(atual);
     } catch {
       return null;
     }
-    if (decodificado === atual) return valor;
+    if (decodificado === atual) return candidato;
     atual = decodificado;
   }
   // Ainda mudava na terceira volta: três camadas de codificação não são um caminho de tela.
@@ -61,5 +87,5 @@ export function proximoSeguro(valor: string | null | undefined): string | null {
 /** Caminho que a pessoa estava abrindo, para voltar a ele depois do login. */
 export function loginComProximo(caminho: string): string {
   const seguro = proximoSeguro(caminho);
-  return seguro ? `/plataforma/entrar?proximo=${encodeURIComponent(seguro)}` : "/plataforma/entrar";
+  return seguro && seguro !== "/" ? `/entrar?proximo=${encodeURIComponent(seguro)}` : "/entrar";
 }

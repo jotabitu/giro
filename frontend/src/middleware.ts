@@ -1,9 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { montarCsp, novoNonce } from "@/lib/csp";
 import { mostraLanding } from "@/lib/host-landing";
-import { ehCaminhoDaPlataforma, ehHostDaPlataforma } from "@/lib/host-plataforma";
+import { ehCaminhoDaPlataforma, ehHostDaPlataforma, rotaDoPainel } from "@/lib/host-plataforma";
 
 const DEV = process.env.NODE_ENV !== "production";
+
+/** Último segmento com extensão de arquivo (`/robots.txt`, `/icon.ico`, `/marca/x.svg`): não é tela do painel e não se reescreve. */
+const temExtensao = (caminho: string): boolean => /\.[^/]+$/.test(caminho);
 
 export function middleware(req: NextRequest) {
   const headers = new Headers(req.headers);
@@ -20,16 +23,34 @@ export function middleware(req: NextRequest) {
   const caminho = req.nextUrl.pathname;
   // Mesmo host que o navegador pediu (req.url pode trazer o endereço interno do Next). O proxy
   // sobrescreve Host e X-Forwarded-Proto (infra/proxy/snippets/giro-locais.conf.template).
-  const irPara = (destino: string) => {
+  const irPara = (destino: string, status = 307) => {
     const protocolo = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "");
-    return NextResponse.redirect(new URL(destino, `${protocolo}://${host ?? req.nextUrl.host}`));
+    return NextResponse.redirect(new URL(destino, `${protocolo}://${host ?? req.nextUrl.host}`), status);
   };
 
-  // Painel da plataforma por host (ADR 0046, item 3). No host admin, "/" vai para o painel e "/entrar" para o login do painel:
-  // o /entrar da locadora chamaria uma API que o schema public não tem. Em qualquer outro host, /plataforma/... não existe.
   const hostAdmin = ehHostDaPlataforma(host);
-  if (hostAdmin && caminho === "/") return irPara("/plataforma");
-  if (hostAdmin && caminho === "/entrar") return irPara("/plataforma/entrar");
+  const prefetch = req.headers.has("next-router-prefetch") || req.headers.get("purpose") === "prefetch";
+
+  // Painel da plataforma por host (ADR 0046 e adendo de 07 dez 2026). No host admin as telas do painel não levam o prefixo:
+  // a barra mostra /empresas e o Next serve (plataforma)/plataforma/empresas. As pastas continuam sob /plataforma porque
+  // /entrar e /convite também existem na locadora e o App Router não aceita duas pastas para a mesma URL.
+  if (hostAdmin) {
+    // Link antigo (favorito, convite já enviado): 308 para a rota sem prefixo, com a mesma consulta.
+    // O fragmento (#token) não vai ao servidor; o navegador o mantém quando o Location não traz um.
+    if (ehCaminhoDaPlataforma(caminho)) return irPara(`${rotaDoPainel(caminho)}${req.nextUrl.search}`, 308);
+    if (!caminho.startsWith("/_next/") && !temExtensao(caminho)) {
+      const csp = montarCsp(novoNonce(), DEV, process.env.GIRO_ARQUIVOS_ORIGEM);
+      headers.set("content-security-policy", csp);
+      const interno = req.nextUrl.clone();
+      interno.pathname = caminho === "/" ? "/plataforma" : `/plataforma${caminho}`;
+      const reescrita = NextResponse.rewrite(interno, { request: { headers } });
+      reescrita.headers.set("content-security-policy", csp);
+      return reescrita;
+    }
+  }
+
+  // Prefetch fora do host admin não precisa de CSP nem de decisão por host: segue como antes de o matcher incluí-lo.
+  if (prefetch && !hostAdmin) return NextResponse.next();
 
   // "/" (T-489): landing pública só no domínio da plataforma; no subdomínio da empresa, /entrar.
   if (caminho === "/" && !hostAdmin && !mostraLanding(host)) return irPara("/entrar");
@@ -55,14 +76,6 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // Tudo, menos os estáticos do Next e prefetch.
-  matcher: [
-    {
-      source: "/((?!_next/static|_next/image|favicon.ico).*)",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
-    },
-  ],
+  // Tudo, menos os estáticos do Next. O prefetch entra: no host admin a reescrita vale para ele também (ADR 0046, adendo, item 1).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

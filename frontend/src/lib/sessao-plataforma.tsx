@@ -51,7 +51,7 @@ export function SessaoDoPainelProvider({ children }: { children: ReactNode }) {
     await plataforma.sair().catch(() => undefined);
     await cliente.cancelQueries();
     cliente.clear();
-    router.replace("/plataforma/entrar");
+    router.replace("/entrar");
   }, [cliente, router]);
 
   // Sessão que acaba no meio do uso (renovação recusada, 401 `sessao_encerrada`): volta ao login.

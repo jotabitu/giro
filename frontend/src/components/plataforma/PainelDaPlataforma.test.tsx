@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 const estado = vi.hoisted(() => ({ busca: "" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: () => {}, push: () => {} }),
-  usePathname: () => "/plataforma",
+  usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(estado.busca),
 }));
 
@@ -64,9 +64,9 @@ describe("Visão geral (PLT-10, IMP-05)", () => {
 
   it("os três cartões de Precisam de você levam à lista filtrada, e não há cartão de chamados (PLT-07)", () => {
     const h = com();
-    expect(h).toContain('href="/plataforma/empresas?codigo=implantacao_parada"');
-    expect(h).toContain('href="/plataforma/empresas?codigo=fatura_atrasada"');
-    expect(h).toContain('href="/plataforma/empresas?codigo=perto_do_limite"');
+    expect(h).toContain('href="/empresas?codigo=implantacao_parada"');
+    expect(h).toContain('href="/empresas?codigo=fatura_atrasada"');
+    expect(h).toContain('href="/empresas?codigo=perto_do_limite"');
     expect(h).toContain("Há 3 dias ou mais no mesmo passo");
     sem(h, /[Cc]hamados de suporte/, /Oferecer upgrade/, /Ligar/, /Exportar/);
   });
@@ -158,7 +158,7 @@ describe("Detalhe da empresa (Plat-Empresa-Detalhe)", () => {
   });
 
   it("o botão Entrar como suporte só vem com acoes.entrar_como_suporte", () => {
-    expect(com()).toContain('href="/plataforma/empresas/12/suporte"');
+    expect(com()).toContain('href="/empresas/12/suporte"');
     const h = com({ ...detalheFalso, acoes: { ...detalheFalso.acoes, entrar_como_suporte: false } });
     sem(h, /Entrar como suporte/);
   });
@@ -186,7 +186,7 @@ describe("Detalhe da empresa (Plat-Empresa-Detalhe)", () => {
   });
 
   it("o Ver auditoria leva à auditoria filtrada pela empresa", () => {
-    expect(com()).toContain('href="/plataforma/auditoria?empresa=12"');
+    expect(com()).toContain('href="/auditoria?empresa=12"');
   });
 });
 

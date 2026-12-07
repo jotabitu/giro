@@ -15,30 +15,30 @@ const MENU: GrupoMenuPlataforma[] = [
 
 describe("menu da plataforma (PLT-09)", () => {
   it("liga cada chave à rota e mostra o contador que a API pediu", () => {
-    const grupos = montarMenuDaPlataforma(MENU, "/plataforma", { empresas: 148 });
+    const grupos = montarMenuDaPlataforma(MENU, "/", { empresas: 148 });
     expect(grupos.map((g) => g.rotulo)).toEqual([undefined, "Configurar"]);
     expect(grupos[0]!.itens.map((i) => [i.rotulo, i.href, i.total])).toEqual([
-      ["Visão geral", "/plataforma", undefined],
-      ["Empresas", "/plataforma/empresas", 148],
+      ["Visão geral", "/", undefined],
+      ["Empresas", "/empresas", 148],
     ]);
-    expect(grupos[1]!.itens[0]!.href).toBe("/plataforma/auditoria");
+    expect(grupos[1]!.itens[0]!.href).toBe("/auditoria");
   });
 
   it("a Visão geral só fica ativa na própria rota; as outras, também nas telas abaixo delas", () => {
     const ativos = (rota: string) => montarMenuDaPlataforma(MENU, rota).flatMap((g) => g.itens.filter((i) => i.ativo).map((i) => i.chave));
-    expect(ativos("/plataforma")).toEqual(["visao_geral"]);
-    expect(ativos("/plataforma/empresas")).toEqual(["empresas"]);
-    expect(ativos("/plataforma/empresas/12")).toEqual(["empresas"]);
-    expect(ativos("/plataforma/auditoria")).toEqual(["auditoria"]);
+    expect(ativos("/")).toEqual(["visao_geral"]);
+    expect(ativos("/empresas")).toEqual(["empresas"]);
+    expect(ativos("/empresas/12")).toEqual(["empresas"]);
+    expect(ativos("/auditoria")).toEqual(["auditoria"]);
   });
 
   it("contador zero ou ausente some", () => {
-    expect(montarMenuDaPlataforma(MENU, "/plataforma", { empresas: 0 })[0]!.itens[1]!.total).toBeUndefined();
-    expect(montarMenuDaPlataforma(MENU, "/plataforma")[0]!.itens[1]!.total).toBeUndefined();
+    expect(montarMenuDaPlataforma(MENU, "/", { empresas: 0 })[0]!.itens[1]!.total).toBeUndefined();
+    expect(montarMenuDaPlataforma(MENU, "/")[0]!.itens[1]!.total).toBeUndefined();
   });
 
   it("chave que a tela não conhece fica de fora, e o grupo vazio some", () => {
-    const grupos = montarMenuDaPlataforma([{ grupo: "Novo", itens: [{ chave: "inexistente", rotulo: "X", contador: null }] }, ...MENU], "/plataforma");
+    const grupos = montarMenuDaPlataforma([{ grupo: "Novo", itens: [{ chave: "inexistente", rotulo: "X", contador: null }] }, ...MENU], "/");
     expect(grupos.map((g) => g.rotulo)).toEqual([undefined, "Configurar"]);
   });
 

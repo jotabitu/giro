@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IconButton, Icone, Sidebar, type GrupoMenu } from "@/design-system";
+import { rotaDoPainel } from "@/lib/host-plataforma";
 import { gruposDoEu, iniciaisDoNome, montarMenuDaPlataforma, rotuloDaFuncao, type ItemDaPlataforma } from "@/lib/menu-plataforma";
 import { useContadoresDoPainel, useSessaoDoPainel } from "@/lib/sessao-plataforma";
 import { SeloGiro } from "./MarcaDaPlataforma";
@@ -12,7 +13,7 @@ import { SeloGiro } from "./MarcaDaPlataforma";
 /** O menu que a API mandou em `eu.navegacao.menu` (PLT-09), com os contadores. A tela só liga cada chave à rota e ao ícone. */
 function useMenuDoPainel() {
   const { eu } = useSessaoDoPainel();
-  const rota = usePathname();
+  const rota = rotaDoPainel(usePathname() ?? "/");
   const contadores = useContadoresDoPainel();
   return montarMenuDaPlataforma(gruposDoEu(eu.navegacao), rota, contadores);
 }

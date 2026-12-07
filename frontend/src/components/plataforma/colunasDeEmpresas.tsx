@@ -39,7 +39,7 @@ const Situacao = ({ e }: { e: EmpresaDaLista }) => (
 );
 
 const Abrir = ({ e }: { e: EmpresaDaLista }) => (
-  <Link href={`/plataforma/empresas/${e.id}`} aria-label={`Abrir ${nomeDaEmpresa(e)}`} className="wl-btn wl-btn--quiet wl-btn--sm">
+  <Link href={`/empresas/${e.id}`} aria-label={`Abrir ${nomeDaEmpresa(e)}`} className="wl-btn wl-btn--quiet wl-btn--sm">
     Abrir
   </Link>
 );

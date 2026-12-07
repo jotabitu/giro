@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const estado = vi.hoisted(() => ({
   link: { pronto: true, token: null as string | null },
-  rota: "/plataforma",
+  rota: "/",
   proximo: null as string | null,
 }));
 vi.mock("@/lib/fragmento", () => ({ useTokenDoFragmento: () => estado.link }));
@@ -52,14 +52,14 @@ describe("Entrar no painel", () => {
   });
 });
 
-describe("Convite da equipe (/plataforma/convite#token)", () => {
+describe("Convite da equipe (/convite#token)", () => {
   const pagina = () => renderToStaticMarkup(comCliente(new QueryClient(), <AceitarConvitePlataforma />));
 
   it("sem o token no link, diz que não achou o convite e leva ao login do painel", () => {
     estado.link = { pronto: true, token: null };
     const h = pagina();
     expect(h).toContain("Convite não encontrado");
-    expect(h).toContain('href="/plataforma/entrar"');
+    expect(h).toContain('href="/entrar"');
     expect(h).not.toContain("<input");
   });
 
@@ -84,7 +84,7 @@ describe("Convite da equipe (/plataforma/convite#token)", () => {
 });
 
 describe("Moldura do painel", () => {
-  const comEu = (eu: unknown, rota = "/plataforma") => {
+  const comEu = (eu: unknown, rota = "/") => {
     estado.rota = rota;
     const cliente = new QueryClient();
     cliente.setQueryData(CHAVE_DO_EU, eu);
@@ -124,15 +124,21 @@ describe("Moldura do painel", () => {
     expect(h).toContain("Dono · acesso total");
     expect(h).toContain("Sair");
     expect(h).toContain("conteúdo da tela");
-    expect(h).toContain('href="/plataforma/empresas"');
+    expect(h).toContain('href="/empresas"');
   });
 
   it("marca a rota atual", () => {
-    expect(comEu(euFalso, "/plataforma/empresas")).toMatch(/aria-current="page" href="\/plataforma\/empresas"/);
+    expect(comEu(euFalso, "/empresas")).toMatch(/aria-current="page" href="\/empresas"/);
+  });
+
+  it("marca a rota atual nas telas abaixo dela e com o caminho interno da página reescrita", () => {
+    expect(comEu(euFalso, "/empresas/12")).toMatch(/aria-current="page" href="\/empresas"/);
+    expect(comEu(euFalso, "/plataforma/empresas/12")).toMatch(/aria-current="page" href="\/empresas"/);
+    expect(comEu(euFalso, "/plataforma")).toMatch(/aria-current="page" href="\/"/);
   });
 
   it("não inventa item: sem 'Suporte' no menu (PLT-07) e sem item que a API não mandou", () => {
-    const h = comEu({ ...euFalso, navegacao: { inicio: { rota: "/plataforma" }, menu: [{ grupo: null, itens: [{ chave: "visao_geral", rotulo: "Visão geral", contador: null }] }] } });
+    const h = comEu({ ...euFalso, navegacao: { inicio: { rota: "/" }, menu: [{ grupo: null, itens: [{ chave: "visao_geral", rotulo: "Visão geral", contador: null }] }] } });
     expect(h).not.toContain("Suporte");
     expect(h).not.toContain("Auditoria de acessos");
     expect(h).not.toContain("Empresas");
