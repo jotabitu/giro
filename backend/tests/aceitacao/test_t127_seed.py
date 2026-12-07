@@ -293,6 +293,27 @@ def test_plt_08_seed_138_08_dono_da_plataforma_e_outras_empresas(semeado):
     assert "Criado: nada novo" in depois
 
 
+def test_plt_10_seed_taxa_de_cancelamento_em_07_out(semeado, relogio):
+    """Caso "Indicadores da plataforma em 07 out": a foto de 01 out tem 2 pagantes, e a Visão
+    geral mostra 0 cancelamentos e a taxa "0.00" (0 de 2), não `null` ("—")."""
+    from datetime import date
+
+    from apps.plataforma import selectors as plataforma_selectors
+    from apps.plataforma.models import FotoMensalPlataforma
+
+    # As empresas de teste da sessão (`EMPRESAS_DE_TESTE` do conftest) são `ativa` com preço 0:
+    # contam como pagantes no banco de teste, não no seed de verdade.
+    da_sessao = Empresa.objects.filter(
+        schema_name__in=["empresa_a", "empresa_b"], status="ativa"
+    ).count()
+    foto = FotoMensalPlataforma.objects.get(mes=date(2026, 10, 1))
+    assert (foto.empresas_pagantes - da_sessao, foto.receita_recorrente_centavos) == (2, 29000)
+    relogio.em("2026-10-07 09:00")
+    dono = Usuario.objects.get(email="dono@giro.example")
+    visao = plataforma_selectors.visao_geral(dono)
+    assert visao["cancelamentos"] == {"no_mes": 0, "taxa_percentual": "0.00"}
+
+
 def test_fin_03_seed_163_01_parcela_atrasada_cobra_multa_e_juros(semeado):
     """T-163: as locações do seed têm o contrato assinado com a cláusula de multa e juros, então a
     parcela atrasada vale mais que o principal. Carlos, LOC-2841, parcela 2 (29940, 30 set): em

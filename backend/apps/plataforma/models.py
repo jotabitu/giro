@@ -399,7 +399,9 @@ class AcessoSuporte(MaquinaDeEstados, ModeloBase):
 
     # O hash do código e o `jti` nunca vão para a auditoria (ADR 0013, adendo, item 4).
     FORA_DO_RETRATO: ClassVar[tuple[str, ...]] = ("codigo_entrada_hash", "token_jti")
-    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"omitir": ["token_jti"]}
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {
+        "omitir": ["codigo_entrada_hash", "token_jti"]
+    }
 
     TRANSICOES: ClassVar[dict[str, set[str]]] = {
         "ativo": {"encerrado", "revogado"},
