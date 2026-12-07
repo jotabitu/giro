@@ -329,7 +329,7 @@ No host admin, sem prefixo (ADR 0046, adendo de 07 dez 2026):
 | estender o teste | `empresa.estender_teste` | `financeiro` | sim (`PLT-18`) |
 | suspender | `empresa.suspender` | `financeiro` | sim (`PLT-17`) |
 | reativar | `empresa.reativar`, com `de: "suspensa" \| "cancelada"` | `financeiro` | não há regra (ponto L2-2 abaixo) |
-| mudar plano ou ciclo | `empresa.mudar_plano`, `empresa.mudar_ciclo` ou `empresa.desfazer_ciclo` | `financeiro` | ponto L2-1 abaixo |
+| mudar plano ou ciclo | `empresa.mudar_plano`, `empresa.mudar_ciclo` ou `empresa.desfazer_ciclo` | `financeiro` | sim, também ao e-mail de cobrança (ponto L2-1) |
 | criar empresa | `empresa.solicitar_criacao` (só `public`) e `empresa.criar` | `configuracoes` | o convite do administrador (`USR-01`) |
 | cobrar | `fatura_assinatura.cobrar` (só `public`) | `financeiro` | é o próprio envio (`PLT-19`) |
 
@@ -356,7 +356,7 @@ O frontend pode ir em dois PRs (empresa; cobrança e cancelamentos), cada um dep
 
 | Ponto | De quem | Padrão neste contrato |
 | --- | --- | --- |
-| L2-1. Mudar o plano ou o ciclo pela equipe manda e-mail aos administradores? A tela tinha a caixa "Avisar a administradora por e-mail" | dono, pelo Produto | sim, sempre, sem a caixa; o texto vem do Produto. Sem o texto, o PR 1 sai sem o e-mail, e ele entra depois |
+| L2-1. Mudar o plano ou o ciclo pela equipe manda e-mail aos administradores? A tela tinha a caixa "Avisar a administradora por e-mail" | dono, pelo Produto | sim, sempre, sem a caixa, com os textos do Produto (#812) em "Mudar plano ou ciclo". Se o dono decidir que não, o PR 1 tira só o envio |
 | L2-2. Reativar manda e-mail aos administradores? | dono, pelo Produto | não, como a reativação da cancelada pelo Admin hoje |
 | L2-3. "Ficaram após a oferta", a coluna "Oferta · recusou", a frase do cliente e a "Média de 12 meses" da `Plat-Cancelamentos` | dono, pelo Produto | saem: o sistema não grava a oferta vista, nem texto do cliente, e a foto mensal só existe desde a leva 1 |
 | L2-4. Criar empresa pelo painel: como a tarefa da fila `banco` prova quem pediu, e o que o pedido guarda do aceite | Segurança | o desenho de "POST empresas/", abaixo |
@@ -710,7 +710,7 @@ O mesmo serviço do "Mudar plano ou ciclo" do Admin (leva 0), `mudar_plano_pela_
 - `cabe` e `nao_cabe` olham só os limites (`excede_no_plano`); os módulos com algo aberto (`PLT-12`) aparecem no `simular`. `nao_cabe` usa o primeiro item que passa do limite.
 - `ciclo_agendado`: `null`, ou `{ "plano": {...}, "ciclo": "anual", "vale_em": "2026-11-22", "texto": "Ciclo anual agendado a partir de 22 nov." }` (`PLT-04`, "Desfazer o ciclo agendado"). Com ele, a tela abre no ciclo agendado.
 - `aviso`: o texto do estado: em teste com a 1ª fatura em aberto, o do exemplo; senão, "O aumento vale na hora e cobra a diferença proporcional. A redução vale na próxima fatura.".
-- A tela ganha o seletor de ciclo ("Mensal" e "Anual"). O motivo é um campo de texto, como no Admin; a lista "Pedido do cliente", "Passou do limite", "Oferta de retenção" e "Correção" sai. A caixa "Avisar a administradora por e-mail" sai (ponto L2-1).
+- A tela ganha o seletor de ciclo ("Mensal" e "Anual"). O motivo é um campo de texto, como no Admin; a lista "Pedido do cliente", "Passou do limite", "Oferta de retenção" e "Correção" sai. A caixa "Avisar a administradora por e-mail" sai: o e-mail sai sempre (ponto L2-1, abaixo).
 - Na empresa fora de `em_teste` e `ativa`, ou com cancelamento marcado, 409 `transicao_empresa` com a mensagem da `PLT-04` ("Pague a fatura em atraso antes de mudar de plano." ou "Desfaça o cancelamento antes de mudar de plano.").
 
 **POST /api/plataforma/empresas/{id}/mudar-plano/simular/** · `estender_teste_e_mudar_plano`. Corpo `{ "plano_id": 3, "ciclo": "mensal" }`. Não grava nada (ADR 0005) e não pede 2 etapas recentes. Responde como o simular da empresa (`assinatura.md`, "POST /api/assinatura/mudanca-plano/simular/"), pela mesma `simular_mudanca_plano` com `por=POR_EQUIPE`, com dois casos a mais:
@@ -728,7 +728,19 @@ A tela mostra "Hoje", "Depois" e "Diferença" com `preco_novo_centavos`, `difere
 - **409 `transicao_empresa`:** estado (acima), downgrade já agendado ("Já existe uma mudança agendada para 22 nov. Desfaça antes de escolher outra."), ciclo já agendado ("O ciclo anual já está agendado a partir de 22 nov.") e fatura que já saiu no ciclo agendado.
 - **400 `validacao`:** motivo vazio ou longo, ciclo fora de `mensal` e `anual`, plano fora da venda ("O plano Completo ainda não está à venda.").
 
-Efeitos: os de `mudar_plano` (fatura da diferença, agendamento, troca no teste) e a auditoria `empresa.mudar_plano`, `empresa.mudar_ciclo` ou `empresa.desfazer_ciclo`, com o motivo e quem fez. E-mail aos administradores: ponto L2-1.
+Efeitos: os de `mudar_plano` (fatura da diferença, agendamento, troca no teste) e a auditoria `empresa.mudar_plano`, `empresa.mudar_ciclo` ou `empresa.desfazer_ciclo`, com o motivo e quem fez.
+
+**E-mail** (ponto L2-1, padrão A; textos do Produto no #812). Sai depois do commit, aos administradores ativos e ao e-mail de cobrança (`destinatarios_da_cobranca`), sem o motivo. Vale também para o "Mudar plano ou ciclo" do Django Admin, que chama o mesmo serviço. Datas como `dia_e_mes` ("22 nov"), valores em reais. Assunto: "A assinatura da empresa {empresa} no Giro mudou". Texto pelo `tipo` da simulação:
+
+| Caso | Texto |
+| --- | --- |
+| no teste, troca livre | "A equipe Giro mudou o plano da empresa {empresa} para o {plano}. O teste grátis continua até {fim do teste}, e a 1ª fatura, de {valor}, vence em {data}." |
+| upgrade com período pago | "A equipe Giro mudou o plano da empresa {empresa} para o {plano}, a partir de hoje. A diferença de {valor}, de {início} a {fim}, vence em {data}. A partir de {próximo vencimento}, a fatura é de {valor do plano}." |
+| downgrade | "A equipe Giro agendou a mudança da empresa {empresa} para o plano {plano}, a partir de {data}. Até lá, a empresa continua no {plano atual}." |
+| ciclo | "A equipe Giro mudou a assinatura da empresa {empresa} para o ciclo {ciclo}, a partir de {data}. A fatura de {data} será de {valor}." |
+| desfazer o ciclo | "A mudança da empresa {empresa} para o ciclo {ciclo agendado} foi desfeita. A assinatura continua no {ciclo atual}, de {valor}." |
+
+A mudança feita pelo próprio administrador na `Admin-Assinatura` não manda este e-mail. Teste: `test_plt_04_equipe_muda_plano_avisa_por_email` (os cinco casos, sem o motivo no texto).
 
 Desfazer o downgrade que o administrador agendou (`DELETE /api/assinatura/mudanca-plano/`) continua só do lado da empresa: a `PLT-04` dá esse desfazer ao administrador, e o painel não tem a rota.
 
