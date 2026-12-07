@@ -19,7 +19,7 @@ from django_tenants.utils import schema_context
 from rest_framework.test import APIClient
 
 from apps.auditoria.models import EventoAuditoria
-from apps.auditoria.textos import texto
+from apps.auditoria.textos import texto, tom
 from apps.contas.models import Usuario
 from apps.plataforma import services
 from apps.plataforma.models import AcessoSuporte, Empresa
@@ -340,3 +340,25 @@ def test_plt_07_link_usado_e_reusado_na_auditoria(empresa_a):
         with schema_context(schema):
             assert texto(usado, {}).resumo == "Entrou pelo link do suporte"
             assert texto(reusado, {}).resumo == "Tentou abrir de novo um link de suporte já usado"
+
+
+def test_aud_02_tom_dos_acessos_de_suporte_na_plataforma(empresa_a):
+    """T-525, leva 1 (`auditoria.md`, T-201): todo evento ligado a um acesso de suporte sai em
+    `alerta` também no `public`, inclusive o `suporte.entrar`, gravado com o atendente como
+    usuário (antes saía sem tom, porque só o ator `suporte` contava)."""
+    _acesso_aberto, codigo = _abrir(empresa_a)
+    assert _trocar(empresa_a, codigo).status_code == 200
+    assert _trocar(empresa_a, codigo).status_code == 410
+    with schema_context("public"):
+        eventos = EventoAuditoria.objects.filter(acao__startswith="suporte.")
+        tons = {evento.acao: tom(evento) for evento in eventos}
+    assert tons == {
+        "suporte.entrar": "alerta",
+        "suporte.link_usado": "alerta",
+        "suporte.link_reusado": "alerta",
+    }
+
+
+def test_plt_07_hash_do_codigo_omitido_na_auditoria():
+    """Opcional da segurança (#791): o hash do código, como o `jti`, vem "alterado" no detalhe."""
+    assert set(AcessoSuporte.CAMPOS_AUDITORIA["omitir"]) == {"codigo_entrada_hash", "token_jti"}

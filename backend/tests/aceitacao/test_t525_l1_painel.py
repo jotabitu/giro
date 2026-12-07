@@ -552,6 +552,29 @@ def test_aud_08_empresa_apagada_na_lista_e_no_detalhe(equipe, planos, relogio, r
 # --- Auditoria ---
 
 
+def test_aud_02_filtro_empresa_pela_busca_de_empresas(equipe, planos, relogio, relogio_jwt):
+    """T-525, leva 1: o filtro "Empresa" da auditoria busca pelo `GET empresas/?busca=`, e o id
+    achado filtra os eventos por `?empresa=` (`plataforma.md`, "Auditoria da plataforma")."""
+    relogio.em("2026-10-07 09:00")
+    roda = _empresa("Roda Vida Locações", "inadimplente", planos["Profissional"])
+    _empresa("Pedalada Motos", "ativa", planos["Essencial"])
+    EventoAuditoria.objects.create(
+        ator_tipo="sistema",
+        ator_nome="Sistema",
+        acao="empresa.reativar",
+        categoria="configuracoes",
+        objeto_tipo="empresa",
+        objeto_id=roda.pk,
+    )
+    dono = _api(entrar(*equipe["Você"]))
+    achadas = dono.get("/api/plataforma/empresas/", {"busca": "roda", "ordem": "nome"}).json()
+    assert [(e["id"], e["nome_exibicao"]) for e in achadas["resultados"]] == [
+        (roda.pk, "Roda Vida Locações")
+    ]
+    eventos = dono.get("/api/plataforma/auditoria/eventos/", {"empresa": roda.pk}).json()
+    assert [e["empresa"]["id"] for e in eventos["resultados"]] == [roda.pk]
+
+
 @pytest.mark.usefixtures("relogio_jwt")
 def test_aud_02_indicadores_da_plataforma_com_os_momentos(equipe, relogio):
     """Em 2027, depois de qualquer evento que a suíte deixe no banco com a hora real (o evento

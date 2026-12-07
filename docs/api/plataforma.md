@@ -566,6 +566,7 @@ A rota já existe e está em `auditoria.md` ("Auditoria da plataforma"): `GET /a
 
 - As abas "Tudo", "Acessos de suporte", "Cobrança", "Configurações" e "Segurança" usam `?categoria=`.
 - O filtro "Empresa" usa `?empresa=`, que também atende o "Ver auditoria" do detalhe.
+- **Lista do filtro "Empresa":** não há rota nova. O campo é uma busca: a tela chama `GET empresas/?busca=<texto>&ordem=nome` (nome, subdomínio ou CNPJ, também a empresa apagada pelo CNPJ) e mostra a primeira página, com `id` e `nome_exibicao` (na apagada, "Dados apagados" e o CNPJ). Quem vê a auditoria (o Dono) já tem `ver_empresas`. Com o `?empresa=<id>` vindo do "Ver auditoria", o nome do chip sai de `GET empresas/{id}/`. Teste: `test_aud_02_filtro_empresa_pela_busca_de_empresas`.
 - O filtro "Pessoa" sai até a leva 3, porque não há rota que liste a equipe (`GET equipe/`).
 - **Cartões:** `indicadores` já tem os quatro números. Para as linhas "hoje, 08:02" e "ontem", ele ganha `ultimo_login_bloqueado_em` e `ultima_mudanca_de_preco_em` (momentos, ou `null`). A linha "todos com chamado" sai (`PLT-07`).
 - "Exportar CSV" sai: a exportação da plataforma é da fase 2 (`auditoria.md`). "Guardado por 5 anos" é a `AUD-02`.
