@@ -566,6 +566,22 @@ def _pedido_do_painel(planos: Any, relogio: Any, usuario: Any, **campos: Any) ->
     return pedido
 
 
+@pytest.mark.parametrize("data_simulada", [None, date(2026, 10, 7)])
+def test_plt_08_login_com_codigo_ja_vale_como_2fa_recente(equipe, settings, data_simulada):
+    """Relógio real (sem o `relogio` dos testes), com e sem `GIRO_DATA_REFERENCIA` (ADR 0021):
+    o access do login com código passa nas ações com 2 etapas recentes; o 400 do corpo vazio
+    prova que passou da conferência. O access do `renovar` não leva o `auth_time` (ADR 0032) e
+    dá 403 `2fa_recente`, que a tela resolve pelo reconfirmar."""
+    settings.GIRO_DATA_REFERENCIA = data_simulada
+    pessoa, dispositivo = equipe["Você"]
+    navegador, access = _login(pessoa, dispositivo)
+    logo = cliente(HOST_PLATAFORMA, access).post(EMPRESAS, {}, format="json")
+    assert logo.status_code == 400, logo.content
+    renovado = _renovar(navegador).json()["access"]
+    depois = cliente(HOST_PLATAFORMA, renovado).post(EMPRESAS, {}, format="json")
+    assert (depois.status_code, depois.json()["codigo"]) == (403, "2fa_recente")
+
+
 def test_plt_01_tarefa_recusa_verificacao_vencida(equipe, planos, relogio):
     """S3: as 2 etapas de mais de 15 minutos antes do pedido: `falhou`, nada criado, evento
     `seguranca` com o motivo e sem dado pessoal."""
