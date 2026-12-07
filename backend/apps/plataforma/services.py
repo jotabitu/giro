@@ -827,7 +827,9 @@ def trocar_codigo_do_suporte(codigo: str, empresa_id: int) -> str:
     with no_publico(), transaction.atomic():
         agora = relogio.agora()
         pegou = AcessoSuporte.objects.filter(
-            Exists(Empresa.objects.filter(pk=OuterRef("empresa_id"), suporte_bloqueado=False)),
+            Exists(
+                Empresa.objects.prontas().filter(pk=OuterRef("empresa_id"), suporte_bloqueado=False)
+            ),
             codigo_entrada_hash=codigo_hash,
             empresa_id=empresa_id,
             entrada_usada_em__isnull=True,
