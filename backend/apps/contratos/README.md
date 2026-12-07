@@ -16,10 +16,15 @@ Contrato da API: `docs/api/contratos.md` (escrito pelo arquiteto antes da implem
 - `marcadores.py`: a lista fechada de `{{grupo.campo}}` (S-09). Troca por expressão regular, com
   o valor escapado; nada de motor de template.
 - `sanitizacao.py`: lista branca de tags com `nh3` (S-09), ao salvar o modelo.
-- `pdf.py`: WeasyPrint com o `url_fetcher` que só entrega o logo da empresa (S-09).
+- `pdf.py`: WeasyPrint com o `url_fetcher` que só entrega o logo da empresa e as fontes do app (S-09).
 - `prontos.py`: os 6 modelos prontos e o texto padrão do aditivo (`LOC-08`).
 - `origens.py`: o app de cima registra como montar os valores (a prévia com dados reais).
-- `tasks.py`: PDF e envio do link (tempo limite de 60 s), PDF assinado com a página de registro e
+- Layout do PDF (T-530, `docs/telas/html/Contrato-Documento.dc.html`): o CSS de `pdf.py` desenha as
+  tags da lista branca (tabelas como blocos rebaixados, `h3` como cláusula, `hr` antes das
+  assinaturas); o cabeçalho leva o logo e o código (`pdf.Cabecalho`); a cor da marca só preenche
+  o selo do código. Fontes Geist em `fontes/` (SIL OFL), servidas pelo `url_fetcher` por
+  endereço interno fixo. A prévia da tela repete o desenho (`PreviaDoModelo.tsx`).
+- `tasks.py`: PDF e envio do link (tempo limite de 60 s), PDF assinado com o registro da assinatura no fim e
   o aviso do aditivo sem assinatura em 7 dias (Beat, 08:00).
 
 ## Interface para os outros apps

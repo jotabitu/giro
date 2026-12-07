@@ -7,3 +7,6 @@ docs/api/openapi.yaml text eol=lf
 
 # PDFs de exemplo das telas: sem conversão de fim de linha, que quebra os deslocamentos do arquivo.
 *.pdf binary
+
+# Fontes do PDF (T-530): binário.
+*.ttf binary

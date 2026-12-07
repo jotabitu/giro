@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelo de contrato</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: documento formal da locadora, calmo e legível; white label (só logo e cor mudam).
+IDEA: folha A4 impressa sobre o canvas do sistema, com blocos rebaixados para os dados.
+PICTURE: cabeçalho com logo da locadora + código do contrato; quadro-resumo de valores.
+COLOUR and TYPE: tokens do Design System White Label (ink, surface-sunken, line, brand só em preenchimento); Geist + Geist Mono.
+LAYOUT: página A4 centrada; cláusulas numeradas; assinaturas e registro da assinatura digital no fim.
+Variáveis entre {{ }} nos comentários; valores de exemplo: Moto Rápida, LOC-2856.
+*/
+:root{--canvas:#ecebf0;--surface:#fff;--sunken:#f3f3f6;--line:#e4e4ea;--ink:#111114;--muted:#686873;--brand:#c8f04a;--on-brand:#111114}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--canvas);color:var(--ink);font:11pt/1.55 Geist,"Helvetica Neue",Arial,sans-serif}
+.page{width:min(210mm,100%);margin:32px auto;background:var(--surface);border-radius:32px;padding:18mm 18mm 16mm}
+.mono{font-family:"Geist Mono",Menlo,monospace;letter-spacing:.02em}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{width:44px;height:44px;border-radius:10px;background:var(--brand);color:var(--on-brand);display:grid;place-items:center;font-weight:600}
+.brand b{display:block;font-size:13pt}.brand span,.meta span{color:var(--muted);font-size:9.5pt}
+.meta{text-align:right}.meta .mono{font-size:12pt;display:block}
+h1{font-size:22pt;line-height:1.1;letter-spacing:-.01em;margin:24px 0 6px;text-wrap:balance}
+.lead{color:var(--muted);margin:0 0 20px}
+h2{font-size:12.5pt;margin:22px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.box{background:var(--sunken);border-radius:24px;padding:16px 18px}
+.box h3{font-size:9.5pt;font-weight:600;color:var(--muted);margin:0 0 6px}
+.box p{margin:0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0 0;font-size:10pt}
+dt{color:var(--muted)}dd{margin:0}
+table{width:100%;border-collapse:collapse;font-size:10.5pt}
+td,th{padding:8px 0;border-bottom:1px solid var(--line);text-align:left}
+th{font-weight:400;color:var(--muted);font-size:9.5pt}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.total td{border:0;padding-top:12px;font-weight:600;font-size:13pt}
+ol.cl{padding-left:0;list-style:none;counter-reset:c;margin:0}
+ol.cl>li{counter-increment:c;margin:0 0 12px;break-inside:avoid}
+ol.cl>li>b{display:block}
+ol.cl>li>b::before{content:"Cláusula " counter(c) " · "}
+ol.cl p{margin:2px 0 0}
+.sig{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;margin-top:40px}
+.sig div{border-top:1px solid var(--ink);padding-top:8px;font-size:10pt}
+.sig span{display:block;color:var(--muted);font-size:9.5pt}
+.stamp{margin-top:28px;background:var(--sunken);border-radius:14px;padding:12px 16px;font-size:9pt;color:var(--muted)}
+footer{margin-top:20px;display:flex;justify-content:space-between;font-size:8.5pt;color:var(--muted)}
+@media(max-width:640px){.page{padding:24px 18px;border-radius:24px;margin:12px auto}.grid,.sig{grid-template-columns:1fr}header{flex-direction:column}.meta{text-align:left}}
+@page{size:A4;margin:14mm}
+@media print{body{background:#fff}.page{margin:0;padding:0;width:auto;border-radius:0}.box,.stamp{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <div class="brand"><!-- {{empresa.logo_url}} -->
+      <div class="logo">MR</div>
+      <div><b>Moto Rápida Locações Ltda</b><span>CNPJ 12.345.678/0001-10 · Filial Centro, Fortaleza, CE</span></div>
+    </div>
+    <div class="meta"><span>Contrato nº</span><span class="mono">LOC-2856</span><span>Modelo v3 · emitido em 07/10/2026</span></div>
+  </header>
+
+  <h1>Contrato de locação de motocicleta</h1>
+  <p class="lead">As partes abaixo firmam este contrato de locação de veículo por prazo determinado, nas condições a seguir.</p>
+
+  <div class="grid">
+    <section class="box"><h3>Locadora</h3>
+      <p><b>Moto Rápida Locações Ltda</b></p>
+      <dl><dt>CNPJ</dt><dd class="mono">12.345.678/0001-10</dd><dt>Endereço</dt><dd>Av. Exemplo, 1000, Centro, Fortaleza, CE</dd><dt>Contato</dt><dd>(85) 99999-0000</dd></dl>
+    </section>
+    <section class="box"><h3>Locatário</h3>
+      <p><b>Lucas Ferreira</b></p>
+      <dl><dt>CPF</dt><dd class="mono">***.218.330-**</dd><dt>CNH</dt><dd class="mono">0123456789 · cat. A · val. 12/2029</dd><dt>Endereço</dt><dd>Rua das Flores, 120, Messejana, Fortaleza, CE</dd></dl>
+    </section>
+  </div>
+
+  <h2>Veículo e período</h2>
+  <div class="box">
+    <dl>
+      <dt>Veículo</dt><dd>Honda CG 160 Fan, 2024, prata</dd>
+      <dt>Placa</dt><dd class="mono">SAK-1D39</dd>
+      <dt>Chassi</dt><dd class="mono">9C2KC2200RR000000</dd>
+      <dt>Km na saída</dt><dd>12.430 km</dd>
+      <dt>Retirada</dt><dd>08/10/2026, 09:00</dd>
+      <dt>Devolução prevista</dt><dd>15/10/2026, 09:00 · tolerância de 1 hora</dd>
+      <dt>Plano</dt><dd>Semanal · categoria Street 150–160 · km livre</dd>
+    </dl>
+  </div>
+
+  <h2>Valores</h2>
+  <table>
+    <thead><tr><th>Item</th><th>Vencimento</th><th class="n">Valor</th></tr></thead>
+    <tbody>
+      <tr><td>Aluguel semanal (1ª parcela, antecipada)</td><td>08/10/2026</td><td class="n">R$ 329,00</td></tr>
+      <tr><td>Caução (não é receita, devolvida no acerto)</td><td>08/10/2026</td><td class="n">R$ 300,00</td></tr>
+      <tr class="total"><td>Total na retirada</td><td></td><td class="n">R$ 629,00</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Cláusulas</h2>
+  <ol class="cl">
+    <li><b>Objeto</b><p>A locadora cede ao locatário o uso do veículo descrito acima, pelo período e preço definidos neste contrato. O preço fica mantido até o fim do período contratado; renovações usam a tabela vigente na data da renovação.</p></li>
+    <li><b>Pagamento</b><p>As parcelas são pagas de forma antecipada, a cada 7 dias, por Pix, cartão ou dinheiro. Em caso de atraso incidem multa de 2% e juros de mora de 1% ao mês, calculados por dia. Com 15 dias de atraso o cadastro do locatário é bloqueado para novas locações até a quitação.</p></li>
+    <li><b>Caução</b><p>A caução de R$ 300,00 é paga na retirada e garante o contrato. No acerto da devolução, dela são descontados combustível faltante (preço da bomba por litro + R$ 10,00), avarias novas, atrasos, parcelas em aberto e multas de trânsito do período. O saldo positivo é devolvido; o saldo negativo vira cobrança com vencimento em 3 dias.</p></li>
+    <li><b>Vistorias</b><p>Na retirada e na devolução é feita vistoria com fotos (frente, traseira, laterais e painel), km, combustível e itens conferidos. Avarias anotadas na saída não serão cobradas. A devolução é sempre comparada à vistoria de saída.</p></li>
+    <li><b>Devolução e atraso</b><p>O veículo deve ser devolvido na filial de retirada, na data e hora previstas. Passada a tolerância de 1 hora, cada dia ou fração de atraso é cobrado pela diária da categoria (R$ 54,90).</p></li>
+    <li><b>Encerramento antecipado</b><p>Se o locatário encerrar o contrato antes do fim, paga multa de 20% sobre o valor dos dias restantes do período em curso, com mínimo de 1 diária da categoria. Parcelas já pagas não são devolvidas, exceto no plano mensal, que devolve as semanas inteiras não usadas, descontada a multa.</p></li>
+    <li><b>Uso do veículo</b><p>O veículo é de uso pessoal do locatário habilitado na categoria A. É proibido sublocar, emprestar, usar em competições ou transportar carga acima do limite do fabricante. Multas de trânsito do período são de responsabilidade do locatário.</p></li>
+    <li><b>Manutenção e sinistro</b><p>Revisões e trocas de óleo programadas são feitas pela locadora, com agendamento junto ao locatário. Em caso de roubo, furto ou acidente, o locatário deve registrar boletim de ocorrência e avisar a locadora em até 24 horas.</p></li>
+    <li><b>Dados pessoais</b><p>Os dados do locatário são usados apenas para esta locação, cobrança e obrigações legais, conforme a Lei 13.709/2018 (LGPD). O consentimento foi registrado no cadastro.</p></li>
+    <li><b>Foro</b><p>Fica eleito o foro da comarca de Fortaleza, CE, para resolver questões deste contrato.</p></li>
+  </ol>
+
+  <div class="sig">
+    <div>Moto Rápida Locações Ltda<span>Locadora · Rodrigo Pinheiro, gerente</span></div>
+    <div>Lucas Ferreira<span>Locatário</span></div>
+  </div>
+
+  <div class="stamp">Assinado eletronicamente pelo locatário em 07/10/2026 às 18:42 · IP 177.12.34.56 · código de verificação <span class="mono">8F3A-21C9-77D0</span></div>
+
+  <footer><span>LOC-2856 · Modelo de contrato v3</span><span>Valores e cláusulas de exemplo; revise com seu advogado antes de usar.</span></footer>
+</main>
+</body>
+</html>
