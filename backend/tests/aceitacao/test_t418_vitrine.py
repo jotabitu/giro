@@ -25,7 +25,6 @@ from apps.contas.models import Usuario
 from apps.filiais.models import Filial
 from apps.plataforma.models import Empresa, Plano
 from apps.plataforma.selectors import recursos_para
-from apps.plataforma.services import abrir_acesso_suporte
 from apps.veiculos import services as veiculos_services
 from apps.veiculos.models import Veiculo
 from apps.vendas import folheto, mostruario, vitrine
@@ -33,6 +32,7 @@ from apps.vendas.models import ConfiguracaoVitrine, SelecaoVitrine, VeiculoNaVit
 from comum.auditoria import formatador
 from seed.ator import como
 from seed.fotos import imagem_ficticia
+from tests.suporte import abrir_e_entrar_como_suporte
 
 from .conftest import cliente as cliente_http
 from .test_t019_seed_completo import EMAILS, HOST, _api, seed  # noqa: F401 - fixture
@@ -127,7 +127,7 @@ def _suporte(permissao: str = "ver_editar") -> Any:
                 nome="Diego Santos",
                 funcao_plataforma="suporte",
             )
-    _, token = abrir_acesso_suporte(
+    _, token = abrir_e_entrar_como_suporte(
         Empresa.objects.get(pk=empresa.pk),
         diego,
         motivo="Chamado #1042",

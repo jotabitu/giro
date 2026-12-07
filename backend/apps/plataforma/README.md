@@ -33,8 +33,9 @@ Contrato da API: `docs/api/plataforma.md` (escrito pelo arquiteto antes da imple
 
 - `AcessoSuporte` (máquina `ativo` → `encerrado` ou `revogado`; `fim - inicio` de 15, 30 ou 60 min). Tudo do acesso roda em `schema_context(public)`, porque do host da empresa o `search_path` acharia a tabela de usuários da empresa.
 - `services.py`: `abrir_acesso_suporte` (422 `PLT-07` com o suporte bloqueado; e-mail aos administradores depois do commit), `conferir_acesso_suporte` (registrada em `comum.autenticacao` no `ready()`), `sair_do_suporte`, `revogar_acesso_suporte`, `definir_bloqueio_do_suporte` (bloquear revoga os ativos na hora) e `encerrar_acessos_vencidos` (AUT-15). Cada fato vai para as duas auditorias; na da empresa, a entrada e a saída têm o ator `suporte` com o `acesso_suporte_id` (AUD-03).
-- `api/suporte.py`: `POST /api/plataforma/empresas/{id}/acessos-suporte/` (função com `entrar_como_suporte`; a URL de entrada leva o token no fragmento) e, no host da empresa, `GET /api/suporte/`, `POST /api/suporte/bloquear/`, `liberar/` e `acessos/{id}/revogar/` (administrador; o suporte nunca usa).
+- `api/suporte.py`: `POST /api/plataforma/empresas/{id}/acessos-suporte/` (função com `entrar_como_suporte`; a URL de entrada leva no fragmento o código de uso único, ver abaixo) e, no host da empresa, `GET /api/suporte/`, `POST /api/suporte/bloquear/`, `liberar/` e `acessos/{id}/revogar/` (administrador; o suporte nunca usa).
 - Tarefas: `plataforma_avisar_entrada_do_suporte` e `aut_15_encerrar_acessos_de_suporte_vencidos` (Beat, a cada minuto).
+- **Link de uso único** (T-525, ADR 0013, adendo de 06 dez 2026): `abrir_acesso_suporte` devolve `(acesso, codigo)` e grava só `codigo_entrada_hash`; `trocar_codigo_do_suporte` (rota `POST /api/auth/suporte/entrar/`, em `contas`) faz um `UPDATE` condicional que grava `entrada_usada_em` e `token_jti`, com eventos `suporte.link_usado` e `suporte.link_reusado` (410) nas duas auditorias. `conferir_acesso_suporte` confere o `jti` do token. Apoio dos testes: `tests/suporte.py`.
 
 ## Implementado (T-184: faturas da assinatura e conta principal)
 
@@ -70,7 +71,7 @@ Contrato: `docs/api/assinatura.md`. A parte 2 (forma de pagamento e faturas) vem
 
 Contrato: `docs/api/assinatura.md` ("Transições da empresa" e "Downgrade agendado: conferência e virada"). As partes 2 (geração e emissão das faturas, cartão guardado, Pix automático autorizado) e 3 (mensagens da régua `AUT-13`) vêm nas branches `t-186b` e `t-186c`.
 
-- `services.py`: `virar_estados` (faturas vencidas em `atrasada` em D+1, `aplicar_mudanca_agendada` e `estado_do_dia` por empresa, cada uma na sua transação, idempotente); `transicionar_empresa` (o estado no public e o mesmo fato na empresa); `voltar_a_ativa_ao_pagar`, chamada na baixa (`_processar_fatura`): `inadimplente` ou `suspensa` sem outra atrasada, ou `em_teste` com a 1ª paga depois do fim do teste, vira `ativa` na hora. `DIAS_ATE_SUSPENDER = 15` conta do vencimento da atrasada mais antiga.
+- `services.py`: `virar_estados` (faturas vencidas em `atrasada` em D+1, `aplicar_mudanca_agendada` e `estado_do_dia` por empresa, cada uma na sua transação, idempotente; `virar_estado_da_empresa` repete `estado_do_dia` até parar, então a virada que não rodou no D+15 leva a `ativa` ou a `em_teste` até `suspensa` numa rodada só, com um evento por passo); `transicionar_empresa` (o estado no public e o mesmo fato na empresa); `voltar_a_ativa_ao_pagar`, chamada na baixa (`_processar_fatura`): `inadimplente` ou `suspensa` sem outra atrasada, ou `em_teste` com a 1ª paga depois do fim do teste, vira `ativa` na hora. `DIAS_ATE_SUSPENDER = 15` conta do vencimento da atrasada mais antiga.
 - `models.py`: `Empresa.TRANSICOES` ganhou `em_teste` → `inadimplente` (com forma e sem pagar, em D+1).
 - `tasks.py`: `plataforma_virar_estados`, no Beat às 00:05.
 - `comum.estados`: `refresh_from_db` passa a atualizar o status salvo, para a cópia relida salvar outros campos.

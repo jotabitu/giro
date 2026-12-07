@@ -328,6 +328,8 @@ DESTE_APP: dict[str, auditoria.Formatador] = {
     "usuario.reconfirmar_2fa": _reconfirmar_2fa,
     "usuario.reconfirmar_2fa_falhou": _reconfirmar_2fa,
     "suporte.entrar": _entrar,
+    "suporte.link_usado": _fixo("Entrou pelo link do suporte"),
+    "suporte.link_reusado": _fixo("Tentou abrir de novo um link de suporte já usado"),
     "suporte.sair": _terminar("Saiu do modo suporte"),
     "suporte.encerrar": _terminar("O acesso de suporte terminou no prazo"),
     "suporte.revogar": _terminar("Revogou o acesso do suporte"),

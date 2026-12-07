@@ -34,6 +34,7 @@ from comum.auditoria import (
 )
 from comum.autenticacao import AMR_SENHA_E_CODIGO, emitir_tokens
 from comum.estados import transicionar
+from tests.suporte import abrir_e_entrar_como_suporte
 
 from .conftest import HOST_PLATAFORMA, entrar
 from .conftest import cliente as cliente_http
@@ -203,7 +204,7 @@ def abrir_suporte(moto: MotoRapida, permissao: str) -> AcessoSuporte:
 
 
 def token_de_suporte(moto: MotoRapida, permissao: str) -> Any:
-    _, token = abrir_acesso_suporte(
+    _, token = abrir_e_entrar_como_suporte(
         Empresa.objects.get(pk=moto.empresa.pk),
         diego(),
         motivo="Chamado #1042",
