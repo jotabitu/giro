@@ -63,10 +63,7 @@ export type FiltroDaAuditoriaDaPlataforma = NonNullable<operations["plataforma_a
 export type CategoriaDaAuditoriaDaPlataforma = NonNullable<FiltroDaAuditoriaDaPlataforma["categoria"]>;
 
 // Ações sobre a empresa e criar empresa (T-525 leva 2, docs/api/plataforma.md, "Ações sobre a empresa" e "POST empresas/"), do OpenAPI do PR #818.
-// Onde o OpenAPI é mais frouxo que o contrato (enum do `tipo` do simular, `id` da empresa no pedido pronto, `a_venda` do plano), o tipo estreita só isso.
-
-/** `GET planos/` ganha `a_venda` na leva 2 (PLT-11): Criar empresa oferece só os planos com `a_venda` verdadeiro. O OpenAPI do #818 ainda não o descreve. */
-export type PlanoComVenda = PlanoDaPlataforma & { a_venda?: boolean };
+// Onde o OpenAPI é mais frouxo que o contrato (`id` da empresa no pedido pronto), o tipo estreita só isso.
 
 export type CicloDoPainel = S["CicloEnum"];
 export type MotivoDaAcao = S["MotivoDaAcao"];
@@ -84,8 +81,7 @@ export type PedidoDeReativar = S["ReativarEntrada"];
 export type OpcoesDeMudarPlano = S["OpcoesDeMudarPlano"];
 export type PlanoParaMudarNoPainel = S["PlanoDaMudanca"];
 export type PedidoDeSimulacao = S["MudancaEntrada"];
-/** O OpenAPI só lista `upgrade` e `downgrade` em `tipo`; o contrato tem também `ciclo` e `desfazer_ciclo` (PLT-04). */
-export type SimulacaoDaMudanca = Omit<S["Simulacao"], "tipo"> & { tipo: "upgrade" | "downgrade" | "ciclo" | "desfazer_ciclo" };
+export type SimulacaoDaMudanca = S["Simulacao"];
 export type PedidoDeMudarPlano = S["ConfirmarMudancaEntrada"];
 export type RespostaDeMudarPlano = S["MudancaFeita"];
 

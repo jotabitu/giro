@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button, Escolha, Icone, TextField } from "@/design-system";
-import { ErroApi, plataforma, type CicloDoPainel, type PlanoComVenda, type SituacaoDoCnpjDoPainel } from "@/lib/api";
+import { ErroApi, plataforma, type PlanoDaPlataforma, type CicloDoPainel, type SituacaoDoCnpjDoPainel } from "@/lib/api";
 import { guardarAvisoDoDetalhe } from "@/lib/aviso-do-detalhe";
 import { mensagemDoErro } from "@/lib/erros";
 import { dinheiro, horaCurta, mascaraCnpj, mascaraCelular, soDigitos } from "@/lib/formatos";
@@ -186,9 +186,9 @@ export function CriarEmpresa() {
     };
   }, [alvoDoEndereco, editouEndereco]);
 
-  const aVenda = ((planos.data ?? []) as PlanoComVenda[]).filter((p) => p.a_venda === true);
+  const aVenda = (planos.data ?? []).filter((p) => p.a_venda === true);
   const plano = aVenda.find((p) => p.id === planoId) ?? aVenda[0];
-  const precoDe = (p: PlanoComVenda, c: CicloDoPainel) => (c === "anual" ? p.preco_anual_centavos : p.preco_mensal_centavos);
+  const precoDe = (p: PlanoDaPlataforma, c: CicloDoPainel) => (c === "anual" ? p.preco_anual_centavos : p.preco_mensal_centavos);
   const bloqueado = situacao?.pode_comprar === false;
   const semTeste = situacao?.teste_gratis === false;
   const primeiroNome = admNome.trim().split(/\s+/)[0] ?? "";
