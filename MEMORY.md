@@ -4,6 +4,11 @@ Histórico e contexto do projeto, consultado sob demanda. Regras fixas ficam no 
 
 ## Decisões de Design
 
+### [2026-12-07] Suíte do backend: schema de reserva e seed uma vez por worker (T-526)
+- Nos testes, o schema que o `plataforma.banco.criar_schema` cria é uma das 6 reservas (`reserva_t526_N`, migradas de verdade uma vez por sessão no `backend/conftest.py`), renomeada com `ALTER SCHEMA ... RENAME` na transação do teste; o rollback devolve a reserva. O código de produção não muda e o `migrate_schemas` de verdade roda em seguida. Fora disso (alias `migracao`, `SET ROLE`, retomada, reservas esgotadas no teste), segue pelas migrações.
+- **Não use o `clone_schema` do django-tenants (`TENANT_BASE_SCHEMA`):** no CI ele levou ~222 s por empresa, contra ~15 s da migração, e deixou a suíte em 2 h 34 min (#792, primeiro commit). O `SET search_path` de função é texto e não acompanha nem cópia nem rename: o conftest reescreve (senão o `auditoria_expurgar` apaga na reserva). Outro nome de schema gravado em texto por migração precisa do mesmo cuidado.
+- O seed roda uma vez por worker num banco cópia (`<banco>_seed`, `CREATE DATABASE ... TEMPLATE`, fixture `banco_semeado` em `tests/aceitacao/conftest.py`); cada módulo entra nele numa transação que volta. Use `semeado`/`seed` como antes; o `on_commit` do seed é descartado.
+
 ### [2026-11-30] Veículo de cada modelo começa em Moto pela API (T-522 B2, ADR 0043)
 Na importação, o `tipos` de `GET /api/importacoes/{id}/` já vem com `tipo_veiculo: "moto"` no modelo sem escolha, e "Importar" não trava por isso (IMP-08: "começa em Moto"). A tela mostra o que a API devolve; ela não preenche Moto por conta própria. Migração em `plataforma` (schema público) usa `queryset.update()`, nunca `save()`: o `save()` do `TenantMixin` recusa atualizar a empresa fora do próprio schema. Tipos das rotas que saíram ficam em `frontend/src/lib/api/tipos-legado-precos.ts` até a F2 tirar as telas.
 
