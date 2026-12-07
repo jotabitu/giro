@@ -34,7 +34,7 @@ export function OpcoesDeEmpresa({
     <ul
       role="listbox"
       aria-label="Empresas"
-      className="m-0 flex max-h-72 list-none flex-col gap-1 overflow-y-auto p-0"
+      className="m-0 flex max-h-[288px] list-none flex-col gap-1 overflow-y-auto p-0"
     >
       <li role="option" aria-selected={selecionada === undefined}>
         <button
@@ -152,7 +152,7 @@ export function SeletorDeEmpresa({
       {aberto && (
         <div
           id={painel}
-          className="absolute right-0 z-20 mt-2 w-80 rounded-lg border border-line bg-surface p-3 shadow-lg"
+          className="absolute right-0 z-20 mt-2 w-[320px] rounded-lg border border-line bg-surface p-3 shadow-lg"
         >
           <Busca
             empresaId={empresaId}
