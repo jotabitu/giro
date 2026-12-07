@@ -841,6 +841,9 @@ class PedidoCompra(MaquinaDeEstados, ModeloBase):
     solicitado_por_id = models.BigIntegerField(null=True, blank=True)
     # A sessão do Admin passou pelas 2 etapas quando pediu (gravado na hora, conferido na tarefa).
     solicitado_verificado_em = models.DateTimeField(null=True, blank=True)
+    # O momento do pedido pelo `comum.relogio`, o mesmo do `auth_time` (T-525 leva 2): o
+    # `criado_em` (`auto_now_add`) é o relógio real e, com `GIRO_DATA_REFERENCIA`, não se compara.
+    solicitado_em = models.DateTimeField(null=True, blank=True)
 
     TRANSICOES: ClassVar[dict[str, set[str]]] = {
         StatusPedidoCompra.AGUARDANDO_CONFIRMACAO: {

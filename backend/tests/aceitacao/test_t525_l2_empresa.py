@@ -550,6 +550,7 @@ def _pedido_do_painel(planos: Any, relogio: Any, usuario: Any, **campos: Any) ->
         "origem": Origem.PAINEL,
         "solicitado_por_id": usuario.pk,
         "solicitado_verificado_em": agora,
+        "solicitado_em": agora,
         "plano": planos["Profissional"],
         "ciclo": "mensal",
         "administrador_nome": "Fernanda Lima",
@@ -564,6 +565,46 @@ def _pedido_do_painel(planos: Any, relogio: Any, usuario: Any, **campos: Any) ->
     pedido = PedidoCompra.objects.create(**dados)
     transicionar(pedido, StatusPedidoCompra.CRIANDO, acao="compra.criar_empresa")
     return pedido
+
+
+@pytest.mark.parametrize("data_simulada", [None, date(2026, 10, 7)])
+def test_plt_08_login_com_codigo_ja_vale_como_2fa_recente(equipe, settings, data_simulada):
+    """Relógio real (sem o `relogio` dos testes), com e sem `GIRO_DATA_REFERENCIA` (ADR 0021):
+    o access do login com código passa nas ações com 2 etapas recentes; o 400 do corpo vazio
+    prova que passou da conferência. O access do `renovar` não leva o `auth_time` (ADR 0032) e
+    dá 403 `2fa_recente`, que a tela resolve pelo reconfirmar."""
+    settings.GIRO_DATA_REFERENCIA = data_simulada
+    pessoa, dispositivo = equipe["Você"]
+    navegador, access = _login(pessoa, dispositivo)
+    logo = cliente(HOST_PLATAFORMA, access).post(EMPRESAS, {}, format="json")
+    assert logo.status_code == 400, logo.content
+    renovado = _renovar(navegador).json()["access"]
+    depois = cliente(HOST_PLATAFORMA, renovado).post(EMPRESAS, {}, format="json")
+    assert (depois.status_code, depois.json()["codigo"]) == (403, "2fa_recente")
+
+
+def test_plt_01_criar_pelo_painel_com_data_simulada(
+    equipe, planos, settings, monkeypatch, django_capture_on_commit_callbacks
+):
+    """ADR 0021: com `GIRO_DATA_REFERENCIA` (QA, homologação), o pedido do painel passa na
+    conferência da tarefa. O `auth_time` e o `solicitado_em` são do mesmo `comum.relogio`; o
+    `criado_em` é o relógio real e não entra na conta."""
+    settings.GIRO_DATA_REFERENCIA = date(2026, 10, 7)
+    monkeypatch.setattr(tasks.plataforma_criar_empresa, "delay", lambda pk: None)
+    pessoa, dispositivo = equipe["Você"]
+    _, access = _login(pessoa, dispositivo)
+    resposta = _post(
+        cliente(HOST_PLATAFORMA, access),
+        EMPRESAS,
+        _corpo_da_criacao(planos),
+        django_capture_on_commit_callbacks,
+    )
+    assert resposta.status_code == 202, resposta.content
+    pedido = PedidoCompra.objects.get(chave=resposta.json()["pedido"]["chave"])
+    assert pedido.solicitado_em is not None and pedido.solicitado_verificado_em is not None
+    assert pedido.solicitado_em.date() == date(2026, 10, 7)
+    assert compra._recusa_do_painel(pedido) is None
+    assert compra._solicitante_valido(pedido)
 
 
 def test_plt_01_tarefa_recusa_verificacao_vencida(equipe, planos, relogio):
