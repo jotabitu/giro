@@ -85,7 +85,7 @@ export function AcoesDaEmpresa({ e, aoConcluir }: { e: DetalheDaEmpresaL2; aoCon
       {/* Desktop: os botões do detalhe. O principal é o Entrar como suporte; Suspender fica quieto. */}
       <div className="flex flex-wrap items-center gap-2 max-md:hidden">
         {itens.map((i) => {
-          const classe = i.chave === "suporte" ? "wl-btn wl-btn--solid" : i.chave === "suspender" ? "wl-btn wl-btn--quiet" : "wl-btn";
+          const classe = i.chave === "suporte" ? "wl-btn wl-btn--solid" : i.chave === "suspender" ? "wl-btn wl-btn--quiet text-critical-ink" : "wl-btn";
           return i.href ? (
             <Link key={i.chave} href={i.href} className={classe}>
               {i.rotulo}
