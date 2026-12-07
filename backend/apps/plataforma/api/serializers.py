@@ -401,6 +401,7 @@ class VisaoGeralSerializer(serializers.Serializer[Any]):
 class ContadoresDoMenuSerializer(serializers.Serializer[Any]):
     empresas = serializers.IntegerField(required=False)
     cobranca = serializers.IntegerField(required=False)  # T-525 leva 2: faturas atrasadas
+    cancelamentos = serializers.IntegerField(required=False)  # T-525 leva 2: as que saem
 
 
 class ContadoresDaPlataformaSerializer(serializers.Serializer[Any]):
