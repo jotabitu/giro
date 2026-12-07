@@ -184,6 +184,12 @@ describe("Mudar plano ou ciclo (CA-525-14 a 17, PLT-04)", () => {
     sem(h, /Pedido do cliente/, /Passou do limite/, /Oferta de retenção/, /Avisar a administradora/);
   });
 
+  it("o cartão Anual diz quantas mensalidades pagam 12 meses, com os números da API", () => {
+    const h = pagina();
+    expect(h).toContain("10 mensalidades pagam 12 meses · R$ 1.600,00 por ano");
+    expect(h).toContain("Ciclo atual · R$ 160,00 por mês");
+  });
+
   it("o aviso do estado vem da API", () => {
     expect(pagina()).toContain("A empresa está em teste: o plano muda agora, sem cobrança. A 1ª fatura já vem com o valor novo.");
   });

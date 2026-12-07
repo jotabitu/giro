@@ -207,8 +207,8 @@ export const opcoesDeMudarPlanoFalsas: OpcoesDeMudarPlano = {
   resumo: "Moto Rápida · hoje no Profissional, em teste",
   ciclo_agendado: null,
   planos: [
-    { id: 1, nome: "Essencial", atual: false, preco_centavos: { mensal: 13000, anual: 130000 }, limites: { veiculos: 30, filiais: 1, usuarios: 3 }, cabe: false, nao_cabe: "Não cabe: 86 veículos para um limite de 30" },
-    { id: 2, nome: "Profissional", atual: true, preco_centavos: { mensal: 16000, anual: 160000 }, limites: { veiculos: 150, filiais: 3, usuarios: 10 }, cabe: true, nao_cabe: null },
+    { id: 1, nome: "Essencial", atual: false, meses_cobrados_no_anual: 10, preco_centavos: { mensal: 13000, anual: 130000 }, limites: { veiculos: 30, filiais: 1, usuarios: 3 }, cabe: false, nao_cabe: "Não cabe: 86 veículos para um limite de 30" },
+    { id: 2, nome: "Profissional", atual: true, meses_cobrados_no_anual: 10, preco_centavos: { mensal: 16000, anual: 160000 }, limites: { veiculos: 150, filiais: 3, usuarios: 10 }, cabe: true, nao_cabe: null },
   ],
   aviso: "A empresa está em teste: o plano muda agora, sem cobrança. A 1ª fatura já vem com o valor novo.",
 };

@@ -15,6 +15,14 @@ import { erroDoCampo, EstadoDaPagina, FormularioDeAcao, Nota, useEmpresaDaAcao }
 
 const comPonto = (texto: string) => (texto.endsWith(".") ? texto : `${texto}.`);
 
+/** Segunda linha do cartão do ciclo; os meses cobrados no anual e os preços são os da API (a tela não calcula). */
+function apoioDoCiclo(ciclo: CicloDoPainel, plano: PlanoParaMudarNoPainel | undefined, atual: boolean): string {
+  if (!plano) return atual ? "Ciclo atual" : "";
+  const preco = precoNoCiclo(plano.preco_centavos[ciclo], ciclo, dinheiro);
+  const meses = ciclo === "anual" && plano.meses_cobrados_no_anual ? `${plano.meses_cobrados_no_anual} mensalidades pagam 12 meses · ` : "";
+  return `${atual ? "Ciclo atual · " : ""}${meses}${preco}`;
+}
+
 /** Botão principal conforme o `tipo` do `simular` (textos do CA da leva 2). */
 function rotuloDoBotao(tipo: SimulacaoDaMudanca["tipo"] | undefined, plano: PlanoParaMudarNoPainel | undefined, ciclo: CicloDoPainel): string {
   const nome = plano?.nome ?? "plano";
@@ -111,7 +119,7 @@ export function MudarPlano({ id }: { id: number }) {
           opcoes={(["mensal", "anual"] as const).map((c) => ({
             valor: c,
             titulo: ROTULO_DO_CICLO[c],
-            apoio: `${c === o.atual.ciclo ? "Ciclo atual · " : ""}${plano ? precoNoCiclo(plano.preco_centavos[c], c, dinheiro) : ""}`.replace(/ · $/, ""),
+            apoio: apoioDoCiclo(c, plano, c === o.atual.ciclo),
           }))}
           valor={cicloEscolhido}
           aoMudar={(v) => escolher(() => setCiclo(v as CicloDoPainel))}
