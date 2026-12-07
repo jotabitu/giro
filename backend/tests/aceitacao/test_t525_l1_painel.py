@@ -284,11 +284,13 @@ def test_plt_07_acesso_sem_chamado_id():
 
 
 def test_plt_09_link_do_convite_da_equipe(publico):
-    """O link do convite da equipe abre a página do painel (ADR 0046, item 3)."""
+    """O link do convite da equipe abre a página do painel, na raiz do host admin (ADR 0046,
+    item 3 e adendo de 07 dez 2026)."""
     _, link = convidar_equipe_plataforma("larissa@giro.example", "suporte", "Larissa Melo")
-    assert link.startswith(f"https://{HOST_PLATAFORMA}/plataforma/convite#") or (
-        "admin.localhost" in link and "/plataforma/convite#" in link
+    assert link.startswith(f"https://{HOST_PLATAFORMA}/convite#") or (
+        "admin.localhost" in link and "/convite#" in link
     )
+    assert "/plataforma/" not in link
 
 
 # --- Menu e contadores ---
@@ -296,7 +298,7 @@ def test_plt_09_link_do_convite_da_equipe(publico):
 
 def _menu(token: str) -> list[str]:
     navegacao = _api(token).get(EU).json()["navegacao"]
-    assert navegacao["inicio"] == {"rota": "/plataforma"}
+    assert navegacao["inicio"] == {"rota": "/"}
     return [i["chave"] for grupo in navegacao["menu"] for i in grupo["itens"]]
 
 

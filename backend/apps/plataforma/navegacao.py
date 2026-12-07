@@ -72,7 +72,7 @@ def _itens(funcao: str) -> list[tuple[str | None, list[Item]]]:
 
 def navegacao(funcao: str) -> dict[str, Any]:
     return {
-        "inicio": {"rota": "/plataforma"},
+        "inicio": {"rota": "/"},  # adendo de 07 dez 2026 à ADR 0046: painel na raiz
         "menu": [
             {
                 "grupo": grupo,

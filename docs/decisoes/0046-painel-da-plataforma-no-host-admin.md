@@ -1,6 +1,6 @@
 # Painel da plataforma no host admin
 
-**Status:** aceita · 06 dez 2026 · T-525, leva 1 · revisada pela Segurança no #774 · complementa a 0013 (item 4) e a 0029; não muda nenhuma das duas
+**Status:** aceita · 06 dez 2026 · T-525, leva 1 · revisada pela Segurança no #774 · complementa a 0013 (item 4) e a 0029; não muda nenhuma das duas · adendo ao item 3 em 07 dez 2026 (rotas do painel sem o prefixo `/plataforma`, ver o fim)
 
 ## Contexto
 
@@ -61,6 +61,8 @@ Três perguntas precisam de resposta antes de dividir a leva: o painel fica atr�
 - Quem entra no painel: todo `Usuario` do `public` com `funcao_plataforma` e `status` ativo, sem precisar de `is_staff`. Quem entra no Admin: só quem tem `is_staff`, que é só o Dono (ADR 0029). Nada no painel marca `is_staff` (`test_t277_is_staff_so_pelo_createsuperuser` continua valendo).
 
 ### 3. Rotas do Next por host
+
+> **Substituído pelo adendo de 07 dez 2026 (fim desta ADR):** no host admin, as telas do painel ficam sem o prefixo `/plataforma`. A tabela abaixo fica como registro do desenho da leva 1.
 
 | Host | `/` | `/plataforma/...` | `/entrar` e as telas da locadora |
 | --- | --- | --- | --- |
@@ -127,3 +129,118 @@ Três perguntas precisam de resposta antes de dividir a leva: o painel fica atr�
   - os cabeçalhos do item 1 saem em `/plataforma/entrar` e em `/api/plataforma/auth/eu/`.
 - **Segurança:** revisou esta ADR no #774 (parecer incorporado nos itens 1, 2 e 5) e confere a implementação do login antes de ir para produção.
 - A lista de IPs do Admin pode ficar vazia para sempre quando o painel cobrir o que o Admin faz (ADR 0029), sem mudar esta decisão.
+
+## Adendo ao item 3 · 07 dez 2026: rotas do painel sem o prefixo `/plataforma`
+
+### Contexto
+
+O host admin só serve o painel, então o prefixo `/plataforma` repete na URL o que o host já diz (`admin.giro.ceo/plataforma/empresas`). O dono decidiu em 07 dez 2026 que, no host admin, **todas** as telas do painel perdem o prefixo. A API `/api/plataforma/` não muda; só as rotas de tela.
+
+Três problemas pedem desenho:
+
+- **Colisão de nomes.** `/entrar` e `/convite` existem nos dois lados: na locadora (grupo `(publico)`) e no painel. No App Router, duas pastas não podem servir a mesma URL, nem em grupos diferentes: o build falha.
+- **Links antigos.** Convites da equipe já enviados apontam para `/plataforma/convite#<token>`, e há favoritos em `/plataforma/...`.
+- **O que decide pelo caminho.** Hoje o `?proximo=`, o escopo do ambiente (`escopoDaRota`), o menu e o proxy reconhecem o painel pelo prefixo.
+
+### Decisão
+
+**1. As pastas ficam onde estão; o middleware reescreve pelo host.**
+
+- As páginas continuam em `src/app/(plataforma)/plataforma/...`. O segmento `plataforma` vira caminho **interno**: nunca aparece na barra de endereço nem em link.
+- No host admin, o middleware reescreve (`NextResponse.rewrite`, sem redirecionar) toda rota de tela para o mesmo caminho com `/plataforma` na frente:
+
+  | Na barra (host admin) | Página servida |
+  | --- | --- |
+  | `/` | `(plataforma)/plataforma/(painel)/page.tsx` (Visão geral) |
+  | `/entrar` | `(plataforma)/plataforma/entrar` |
+  | `/convite#<token>` | `(plataforma)/plataforma/convite` |
+  | `/empresas`, `/empresas/{id}`, `/empresas/{id}/suporte` | `(plataforma)/plataforma/(painel)/empresas/...` |
+  | `/auditoria` e as telas das levas 2 e 3 | `(plataforma)/plataforma/(painel)/<tela>` |
+  | qualquer outro caminho (`/locacoes`, `/vitrine`, `/admin` no Next) | `/plataforma/<caminho>`, que não existe: 404 |
+
+- **O host decide a colisão.** No host admin, `/entrar` e `/convite` são sempre os do painel; no host da empresa, sempre os da locadora. As telas da locadora deixam de abrir no host admin (antes abriam e a API delas respondia 404), o que é mais seguro.
+- **Não passam pela reescrita:**
+  - `/api/...` (como hoje);
+  - os estáticos do Next, que o `matcher` já exclui (`/_next/static`, `/_next/image`, `/favicon.ico`);
+  - caminho cujo último segmento tem extensão de arquivo: `/robots.txt` (`app/robots.ts`), `/icon.ico`, `/apple-icon.png` e `public/marca/...`. As telas do painel nunca têm ponto no caminho.
+- **O `matcher` passa a valer também para o prefetch.** Hoje ele pula as requisições com `next-router-prefetch` ou `purpose: prefetch`, porque elas não precisam de CSP. Com a reescrita, um prefetch de `/empresas` sem o middleware buscaria a árvore errada, e o roteador guardaria em cache uma tela 404. O `missing` sai do `matcher`; dentro do middleware, o prefetch fora do host admin segue sem montar o CSP, como hoje.
+- **Em qualquer outro host, nada muda:** `/plataforma/...` continua respondendo 404 (`/_plataforma-so-no-host-admin`), e `/`, `/entrar` e `/convite` são os da landing e da locadora.
+
+**2. Quem abrir `/plataforma/...` no host admin é redirecionado para a rota sem o prefixo.**
+
+- `/plataforma` → `/`; `/plataforma/<resto>` → `/<resto>`, com a query igual (`?proximo=`, `?busca=`, `?empresa=`).
+- **308**, permanente: a decisão é do produto e não volta. O fragmento não vai ao servidor, mas o navegador o mantém no redirecionamento quando o `Location` não traz um. Assim, `/plataforma/convite#<token>` chega a `/convite#<token>`: os convites já enviados continuam abrindo.
+- O redirecionamento olha a URL que o navegador pediu. A reescrita do item 1 não passa de novo pelo middleware, então não há laço.
+- Isso vale só no host admin. No host de uma empresa, `/plataforma/...` continua 404, sem redirecionar: o host da empresa não diz que o painel existe.
+
+**3. O painel se reconhece pelo host, não pelo caminho.**
+
+- `escopoDaRota` (`src/lib/ambiente.ts`) decide `plataforma` ou `empresa` por `ehHostDaPlataforma(host)`, e não pelo prefixo.
+- O menu (`DESTINOS` em `src/lib/menu-plataforma.ts`) e todos os links e `router.replace` do painel usam as rotas sem prefixo: `/`, `/empresas`, `/empresas/{id}`, `/empresas/{id}/suporte`, `/auditoria?empresa={id}`, `/entrar`.
+- A rota ativa do menu e o caminho que vai no `?proximo=` vêm de `usePathname()`. Para não depender de qual caminho ele devolve numa página reescrita (o da barra ou o interno), uma função `rotaDoPainel(caminho)` tira o `/plataforma` da frente, se vier, antes de comparar ou de montar o `?proximo=`.
+
+**4. `?proximo=` do login: o mesmo cuidado, com outro começo** (substitui o item B2 das Consequências; a Segurança revisa).
+
+`proximoSeguro` aceita um caminho que:
+
+- começa com uma barra só (`/`, e não `//`);
+- passa nas mesmas recusas de hoje, antes e depois de decodificar, até 2 vezes: sem `..`, sem `\`, sem caractere de controle, sem `//` e sem `:` em nenhum segmento (o que barra `javascript:` e `https:`);
+- não é rota de entrada nem rota que não é tela: `/entrar`, `/convite`, `/api/...` e `/_next/...` são recusados.
+
+Antes de conferir, um `/plataforma` na frente sai (link antigo): `?proximo=/plataforma/empresas` vira `/empresas`. Qualquer valor recusado vira `null`, e a pessoa cai em `/`. `loginComProximo` monta `/entrar?proximo=<caminho>`.
+
+**5. Backend: só o que monta endereço de tela muda.**
+
+- O link do convite da equipe (`contas.services`, `convidar_equipe_plataforma`) passa a ser `https://admin.<dominio>/convite#<token>`.
+- `navegacao.inicio.rota` em `GET /api/plataforma/auth/eu/` passa a ser `"/"`. É valor, não forma: o contrato não muda de campo.
+- Ficam como estão:
+  - `url_entrada` do suporte, que aponta para o host da **empresa** (`/suporte/entrar#<codigo>`, adendo à ADR 0013);
+  - o e-mail de bloqueio da equipe (`contas_avisar_bloqueio_da_equipe`), que não tem link;
+  - as telas do Django Admin, que só apontam para o próprio Admin.
+
+**6. Proxy: o painel passa a morar no `/` do host admin.**
+
+- `location /plataforma` deixa de ser a porta do painel. O Next responde ali o 308 do item 2. A location pode sair: o `location /` leva ao mesmo Next.
+- O `geo $painel_permitido`, aberto por padrão, precisa cobrir as telas no `/` do host admin, e não só `/plataforma`. Hoje o `location /` vem do snippet `giro-locais.conf`, comum ao host da empresa, e o nginx não aceita dois `location /` no mesmo `server`. Por isso o `location /` sai do snippet e vai para cada `server`:
+  - no host da empresa, como é hoje;
+  - no host admin, com o `if ($painel_permitido = 0) { return 404; }` e o include de `giro-painel-cabecalhos.conf`, no mesmo padrão das outras locations do host.
+- Continuam valendo, sem mudança:
+  - `giro_auth` em `/api/plataforma/(auth|convites)/`, porque a API não mudou;
+  - `Cache-Control: no-store` em `/api/plataforma/`;
+  - o `robots.txt` do host admin com `Disallow: /`;
+  - os cabeçalhos do item 1 no `server` inteiro (`X-Robots-Tag`, `frame-ancestors 'none'`, `X-Frame-Options`, `Referrer-Policy`);
+  - a lista de IPs só em `/admin/`.
+- `/admin/` do Django e `/entrar` do painel não colidem: `/admin/` nunca chega ao Next no host admin.
+
+### Alternativas consideradas
+
+- **Mover as pastas para a raiz do grupo `(plataforma)`:** recusada. `(plataforma)/entrar` e `(publico)/entrar` serviriam a mesma URL, e o build falha. Também perderia o 404 simples no host da empresa.
+- **`basePath` ou um app Next separado para o host admin:** recusada. Dois builds e dois deploys para um painel que hoje tem 7 telas. A reescrita custa um `if` no middleware.
+- **Reescrever em `next.config` (`rewrites` com `has: host`):** recusada. O host do painel vem de `SUBDOMINIO_PLATAFORMA` e `DOMINIO_BASE` em execução (como a landing). O `next.config` fixa os valores no build, e a mesma imagem serve homologação e produção.
+- **Reescrever no nginx (`/x` → `/plataforma/x`):** recusada. No desenvolvimento não há nginx, e o Next veria um caminho diferente do que o navegador mostra.
+- **Redirecionar `/plataforma/...` com 307:** recusada. A mudança é permanente, e o 308 diz isso ao navegador.
+
+### Consequências
+
+- **Frontend:**
+  - no middleware: a reescrita e o 308 do host admin (itens 1 e 2), o `matcher` sem o `missing` do prefetch e a exceção dos arquivos com extensão;
+  - as rotas sem prefixo em `menu-plataforma.ts` (`DESTINOS`), `painel-plataforma.ts` (`hrefDoCartao`), `sessao-plataforma.tsx`, `EntrarNoPainel`, `AceitarConvitePlataforma`, `VisaoGeral`, `DetalheEmpresa`, `colunasDeEmpresas`, `EntrarComoSuporte` e no falso `falso-plataforma` (`inicio.rota: "/"`);
+  - `rotaDoPainel`, `proximoSeguro` e `loginComProximo` (item 4), e `escopoDaRota` pelo host (item 3);
+  - o `robots.ts` e o `meta robots` do layout `(plataforma)` continuam como estão;
+  - testes:
+    - no host admin: `/` serve a Visão geral, `/entrar` o login do painel e `/locacoes` 404;
+    - `/plataforma/empresas?busca=x` dá 308 para `/empresas?busca=x`;
+    - no host da empresa: `/plataforma/empresas` 404 e `/entrar` o da locadora;
+    - prefetch de `/empresas` no host admin reescrito;
+    - `?proximo=` com `/plataforma/empresas`, `//evil`, `/entrar`, `/%2e%2e/` e `/api/x`;
+    - o menu ativo em `/empresas/{id}`.
+- **Backend:** o link do convite e `navegacao.inicio.rota`. Os testes `test_plt_09_link_do_convite_da_equipe` e `test_t525_l1_painel` mudam o que esperam.
+- **Devops:** o `location /` do item 6 e o teste de subida, que passa a ser:
+  - `admin.<domínio>/` responde 200 com o painel;
+  - `/plataforma/empresas` dá 308 para `/empresas`;
+  - `/plataforma` no host de uma empresa responde 404;
+  - `/admin/` fora da lista continua 404;
+  - os cabeçalhos do item 1 saem em `/entrar` e em `/api/plataforma/auth/eu/`.
+- **QA:** roteiros e e2e do painel usam as rotas novas, mais um caso com um convite de `/plataforma/convite#<token>` gerado antes do deploy.
+- **Segurança:** revisa o `?proximo=` (item 4) e o proxy (item 6) antes de ir para produção.
+- **Ordem do deploy:** frontend e backend saem no mesmo lote. Se o backend sair antes, o convite novo (`/convite#<token>`) cai na página da locadora no host admin. Se o frontend sair antes, o convite antigo (`/plataforma/...`) é redirecionado e funciona.
