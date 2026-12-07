@@ -2,18 +2,20 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { SlidersHorizontal, X } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Button, DataTable, Gaveta, Icone, KpiGrid, KpiTile, SearchField, SegmentedControl } from "@/design-system";
 import { CampoSelecao } from "@/components/lista/CampoSelecao";
 import { Paginacao } from "@/components/lista/Paginacao";
-import { plataforma, type FiltroDeEmpresas } from "@/lib/api";
+import { plataforma, type FiltroDeEmpresas, type PodeComCriarEmpresa } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { useBuscaNaUrl, useFiltrosNaUrl } from "@/lib/filtros-url";
+import { useSessaoDoPainel } from "@/lib/sessao-plataforma";
 import { ABAS_DE_EMPRESAS, ESTADOS_DE_EMPRESA, ORDENS_DE_EMPRESAS, type AbaDeEmpresas, type OrdemDeEmpresas } from "@/lib/painel-plataforma";
 import { COLUNAS_COMPLETAS } from "./colunasDeEmpresas";
 
 // Referência: docs/telas/html/Plat-Empresas-Desktop.dc.html e Plat-Empresas-Mobile.dc.html. Contrato: docs/api/plataforma.md, "GET empresas/".
-// Contagens, situação e tom vêm da API. Sem "Exportar" (AUD-07, fase 2) e sem "Criar empresa" (leva 2).
+// Contagens, situação e tom vêm da API. Sem "Exportar" (AUD-07, fase 2). "Criar empresa" só aparece com `pode.criar_empresa` (leva 2, só o Dono).
 
 /** Os cartões da Visão geral abrem esta lista com `?codigo=`; o rótulo é o do cartão. */
 const ROTULO_DO_CODIGO: Record<string, string> = {
@@ -27,6 +29,7 @@ const ordemValida = (v: string | null): OrdemDeEmpresas => ORDENS_DE_EMPRESAS.fi
 
 /** Lista de empresas do painel (`Plat-Empresas`): abas por situação, busca, plano e ordem, paginada por cursor. */
 export function ListaEmpresas() {
+  const { eu } = useSessaoDoPainel();
   const { valor, definir, paginacao } = useFiltrosNaUrl();
   const aba = (ABAS_DE_EMPRESAS.find((a) => a.valor === valor("situacao"))?.valor ?? "todas") as AbaDeEmpresas;
   const codigo = valor("codigo") as Codigo | null;
@@ -64,6 +67,11 @@ export function ListaEmpresas() {
           <h1 className="text-title md:text-display">Empresas</h1>
           <p className="mt-1.5 mb-0 text-body text-ink-muted">{c ? `${c.todas} assinantes · ${c.pagantes} pagantes · ${c.em_teste} em teste` : "Assinantes da plataforma"}</p>
         </div>
+        {(eu.pode as PodeComCriarEmpresa).criar_empresa === true && (
+          <Link href="/empresas/nova" className="wl-btn wl-btn--solid">
+            Criar empresa
+          </Link>
+        )}
         <div className="w-full md:w-[300px]">
           <SearchField placeholder="Empresa, CNPJ ou subdomínio" aria-label="Empresa, CNPJ ou subdomínio" value={busca} onChange={(e) => setBusca(e.target.value)} atalho={false} cheio />
         </div>

@@ -9,13 +9,29 @@ import type {
   EuPlataforma,
   RespostaEntrarPlataforma,
   AcessoDeSuporteAberto,
+  AndamentoDoPedidoDoPainel,
   DetalheDaEmpresa,
+  DetalheDaEmpresaL2,
+  EnderecoDaNovaEmpresa,
   FiltroDaAuditoriaDaPlataforma,
   FiltroDeEmpresas,
   ListaDeEmpresas,
   ListaDeEventosDaPlataforma,
+  OpcoesDeEstenderTeste,
+  OpcoesDeMudarPlano,
+  OpcoesDeSuspender,
   PedidoDeAcessoDeSuporte,
+  PedidoDeCriarEmpresa,
+  PedidoDeEmpresaCriado,
+  PedidoDeEstenderTeste,
+  PedidoDeMudarPlano,
+  PedidoDeReativar,
+  PedidoDeSimulacao,
+  PedidoDeSuspender,
   PlanoDaPlataforma,
+  RespostaDeMudarPlano,
+  SimulacaoDaMudanca,
+  SituacaoDoCnpjDoPainel,
   VisaoGeralPlataforma,
 } from "./tipos-plataforma";
 
@@ -97,6 +113,47 @@ export const plataformaApi = {
   /** O `url_entrada` volta uma vez e vale para uma entrada só (PLT-07): quem chama abre e não guarda. */
   abrirAcessoDeSuporte(id: number, corpo: PedidoDeAcessoDeSuporte): Promise<AcessoDeSuporteAberto> {
     return httpPainel.post<AcessoDeSuporteAberto>(`/api/plataforma/empresas/${id}/acessos-suporte/`, corpo);
+  },
+
+  // Ações sobre a empresa, leva 2 (PLT-04, PLT-17, PLT-18). Os `POST` pedem 2 etapas recentes: quem chama envolve em `executarComReconfirmacao`.
+  opcoesDeEstenderTeste(id: number): Promise<OpcoesDeEstenderTeste> {
+    return httpPainel.get<OpcoesDeEstenderTeste>(`/api/plataforma/empresas/${id}/estender-teste/`);
+  },
+  estenderTeste(id: number, corpo: PedidoDeEstenderTeste): Promise<DetalheDaEmpresaL2> {
+    return httpPainel.post<DetalheDaEmpresaL2>(`/api/plataforma/empresas/${id}/estender-teste/`, corpo);
+  },
+  opcoesDeSuspender(id: number): Promise<OpcoesDeSuspender> {
+    return httpPainel.get<OpcoesDeSuspender>(`/api/plataforma/empresas/${id}/suspender/`);
+  },
+  suspender(id: number, corpo: PedidoDeSuspender): Promise<DetalheDaEmpresaL2> {
+    return httpPainel.post<DetalheDaEmpresaL2>(`/api/plataforma/empresas/${id}/suspender/`, corpo);
+  },
+  reativar(id: number, corpo: PedidoDeReativar): Promise<DetalheDaEmpresaL2> {
+    return httpPainel.post<DetalheDaEmpresaL2>(`/api/plataforma/empresas/${id}/reativar/`, corpo);
+  },
+  opcoesDeMudarPlano(id: number): Promise<OpcoesDeMudarPlano> {
+    return httpPainel.get<OpcoesDeMudarPlano>(`/api/plataforma/empresas/${id}/mudar-plano/`);
+  },
+  /** Não grava nada e não pede 2 etapas recentes. */
+  simularMudancaDePlano(id: number, corpo: PedidoDeSimulacao): Promise<SimulacaoDaMudanca> {
+    return httpPainel.post<SimulacaoDaMudanca>(`/api/plataforma/empresas/${id}/mudar-plano/simular/`, corpo);
+  },
+  mudarPlano(id: number, corpo: PedidoDeMudarPlano): Promise<RespostaDeMudarPlano> {
+    return httpPainel.post<RespostaDeMudarPlano>(`/api/plataforma/empresas/${id}/mudar-plano/`, corpo);
+  },
+
+  // Criar empresa pela tela (PLT-01, PLT-16, ADR 0040): a criação roda numa tarefa; a tela acompanha o pedido.
+  checarCnpjDaNovaEmpresa(cnpj: string): Promise<SituacaoDoCnpjDoPainel> {
+    return httpPainel.post<SituacaoDoCnpjDoPainel>("/api/plataforma/empresas/checar-cnpj/", { cnpj });
+  },
+  checarEnderecoDaNovaEmpresa(corpo: { subdominio: string } | { nome: string }): Promise<EnderecoDaNovaEmpresa> {
+    return httpPainel.post<EnderecoDaNovaEmpresa>("/api/plataforma/empresas/checar-subdominio/", corpo);
+  },
+  criarEmpresa(corpo: PedidoDeCriarEmpresa): Promise<PedidoDeEmpresaCriado> {
+    return httpPainel.post<PedidoDeEmpresaCriado>("/api/plataforma/empresas/", corpo);
+  },
+  pedidoDaNovaEmpresa(chave: string): Promise<AndamentoDoPedidoDoPainel> {
+    return httpPainel.get<AndamentoDoPedidoDoPainel>(`/api/plataforma/empresas/pedidos/${encodeURIComponent(chave)}/`);
   },
 
   auditoria(f: FiltroDaAuditoriaDaPlataforma = {}): Promise<ListaDeEventosDaPlataforma> {

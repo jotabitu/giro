@@ -1,12 +1,15 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, Circle } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Aviso, Icone, KpiGrid, KpiTile, Panel, ProgressBar, StatusBadge, type TomStatus } from "@/design-system";
-import { plataforma, type DetalheDaEmpresa } from "@/lib/api";
+import { plataforma, type DetalheDaEmpresa, type DetalheDaEmpresaL2 } from "@/lib/api";
+import { limparAvisoDoDetalhe, verAvisoDoDetalhe } from "@/lib/aviso-do-detalhe";
 import { mensagemDoErro } from "@/lib/erros";
 import { celular, dataCompleta, dataCurta, dinheiro, mascaraCnpj } from "@/lib/formatos";
+import { AcoesDaEmpresa } from "./AcoesDaEmpresa";
 import { FRASE_DO_SUPORTE_BLOQUEADO, nomeDaEmpresa, tomDaSituacao } from "@/lib/painel-plataforma";
 
 // Referência: docs/telas/html/Plat-Empresa-Detalhe-Desktop.dc.html e Plat-Empresa-Detalhe-Mobile.dc.html. Contrato: docs/api/plataforma.md, "GET empresas/{id}/".
@@ -67,8 +70,12 @@ function Uso({ e }: { e: NonNullable<DetalheDaEmpresa["uso"]> }) {
 }
 
 export function DetalheEmpresa({ id }: { id: number }) {
+  const cliente = useQueryClient();
   const consulta = useQuery({ queryKey: ["plataforma", "empresa", id], queryFn: () => plataforma.empresa(id) });
-  const e = consulta.data;
+  const e = consulta.data as DetalheDaEmpresaL2 | undefined;
+  // A frase da ação que acabou de rodar ("Teste estendido até 28 out.") aparece uma vez; o Reativar roda aqui mesmo.
+  const [frase, setFrase] = useState<string | null>(verAvisoDoDetalhe);
+  useEffect(() => limparAvisoDoDetalhe(), []);
 
   const voltar = (
     <Link href="/empresas" className="text-caption text-ink-muted no-underline md:text-body">
@@ -135,13 +142,28 @@ export function DetalheEmpresa({ id }: { id: number }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 max-md:basis-full">
-          {e.acoes.entrar_como_suporte && (
-            <Link href={`/empresas/${e.id}/suporte`} className="wl-btn wl-btn--solid">
-              Entrar como suporte
-            </Link>
-          )}
+          <AcoesDaEmpresa
+            e={e}
+            aoConcluir={(nova, texto) => {
+              cliente.setQueryData(["plataforma", "empresa", id], nova);
+              void cliente.invalidateQueries({ queryKey: ["plataforma", "empresas"] });
+              setFrase(texto);
+            }}
+          />
         </div>
       </header>
+
+      {frase && (
+        <div role="status">
+          <Aviso tom="info">{frase}</Aviso>
+        </div>
+      )}
+      {e.suspensao && (
+        <Aviso tom="critico">
+          {e.suspensao.rotulo}
+          {e.suspensao.desde ? ` · desde ${dataCompleta(e.suspensao.desde)}` : ""}
+        </Aviso>
+      )}
 
       {!e.acoes.entrar_como_suporte && e.suporte_bloqueado && <Aviso tom="info">{FRASE_DO_SUPORTE_BLOQUEADO}.</Aviso>}
 
