@@ -34,7 +34,7 @@ export function KpiVariacao({ children }: { children: ReactNode }) {
 /** Grade de quatro indicadores (duas colunas em tela estreita). */
 /** `colunas` só quando há menos cartões que as 4 colunas do padrão (ex.: ficha do veículo sem os indicadores financeiros): a fileira não deixa lugar vazio. */
 export function KpiGrid({ children, colunas, autoajuste }: { children: ReactNode; colunas?: number; /** Quantas colunas couberem com 170px no mínimo (2x2 no celular), como a Visão da plataforma. */ autoajuste?: boolean }) {
-  const colunasDaGrade = autoajuste ? "repeat(auto-fit, minmax(170px, 1fr))" : colunas ? `repeat(${colunas}, minmax(0, 1fr))` : undefined;
+  const colunasDaGrade = autoajuste ? "repeat(auto-fit, minmax(min(170px, calc(50% - 6px)), 1fr))" : colunas ? `repeat(${colunas}, minmax(0, 1fr))` : undefined;
   return (
     <div className="wl-kpis" style={colunasDaGrade ? { gridTemplateColumns: colunasDaGrade } : undefined}>
       {children}

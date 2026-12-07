@@ -182,26 +182,18 @@ export function DetalheEmpresa({ id }: { id: number }) {
             {e.faturas_recentes.length === 0 ? (
               <p className="m-0 text-body text-ink-muted">Nenhuma fatura ainda.</p>
             ) : (
-              <div className="overflow-x-auto [&_td]:whitespace-nowrap">
-              <table className="wl-table" aria-label="Faturas recentes">
-                <tbody>
-                  {e.faturas_recentes.map((f) => (
-                    <tr key={f.codigo}>
-                      <td>
-                        <span className="wl-mono">{f.codigo}</span>
-                      </td>
-                      <td>{dataCompleta(f.vencimento)}</td>
-                      <td>{dinheiro(f.valor_centavos)}</td>
-                      <td>
-                        <StatusBadge tom={f.observacao ? "info" : TOM_DA_FATURA[f.status].tom} compacto>
-                          {f.observacao ?? TOM_DA_FATURA[f.status].rotulo}
-                        </StatusBadge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
+              <ul aria-label="Faturas recentes" className="m-0 flex list-none flex-col p-0">
+                {e.faturas_recentes.map((f) => (
+                  <li key={f.codigo} className="flex flex-wrap items-center gap-x-4 gap-y-1 whitespace-nowrap border-b border-line py-3 text-body last:border-b-0">
+                    <span className="wl-mono">{f.codigo}</span>
+                    <span>{dataCompleta(f.vencimento)}</span>
+                    <span>{dinheiro(f.valor_centavos)}</span>
+                    <StatusBadge tom={f.observacao ? "info" : TOM_DA_FATURA[f.status].tom} compacto>
+                      {f.observacao ?? TOM_DA_FATURA[f.status].rotulo}
+                    </StatusBadge>
+                  </li>
+                ))}
+              </ul>
             )}
           </Panel>
         </div>
