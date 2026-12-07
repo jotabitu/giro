@@ -73,16 +73,16 @@ def valores(venda: Venda) -> dict[str, str]:
     if cliente is not None:
         comprador = {
             "cliente.nome": cliente.nome,
-            "cliente.cpf": _cpf_ou_cnpj(cliente.documento or ""),
+            "cliente.cpf": _cpf_ou_cnpj(cliente.documento_claro()),
             "cliente.nascimento": _data(cliente.nascimento),
             "cliente.endereco": _endereco(cliente),
             "cliente.celular": _telefone(cliente.celular),
             "cliente.email": cliente.email,
-            "cliente.cnh_numero": cliente.cnh_numero or "",
+            "cliente.cnh_numero": cliente.cnh_numero_claro(),
             "cliente.cnh_categoria": cliente.cnh_categoria or "",
             "cliente.cnh_validade": _data(cliente.cnh_validade),
             "cliente.responsavel_nome": cliente.responsavel_nome,
-            "cliente.responsavel_cpf": _cpf_ou_cnpj(cliente.responsavel_cpf or ""),
+            "cliente.responsavel_cpf": _cpf_ou_cnpj(cliente.responsavel_cpf_claro()),
         }
     return {
         "empresa.nome": nome_da_empresa(),
