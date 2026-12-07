@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Aviso, Button, Gaveta, Valores } from "@/design-system";
@@ -31,8 +32,12 @@ export function CobrarFatura({ id }: { id: number }) {
   const router = useRouter();
   const cliente = useQueryClient();
   const consulta = useQuery({ queryKey: chaveDaCobranca(id), queryFn: () => plataforma.cobrancaDaFatura(id), retry: false });
+  const jaClicou = useRef(false);
   const enviar = useMutation({
     mutationFn: () => plataforma.cobrarFatura(id),
+    onSettled: () => {
+      jaClicou.current = false;
+    },
     onSuccess: (r) => {
       cliente.setQueryData<CobrancaDaFaturaDaPlataforma>(chaveDaCobranca(id), (antes) => (antes ? { ...antes, ja_enviado: r.ja_enviado } : antes));
       void cliente.invalidateQueries({ queryKey: chaveDaFatura(id) });
@@ -55,7 +60,11 @@ export function CobrarFatura({ id }: { id: number }) {
             {enviar.isSuccess ? "Fechar" : "Cancelar"}
           </Link>
           {c && (
-            <Button variante="solido" disabled={enviar.isPending || enviar.isSuccess} onClick={() => enviar.mutate()}>
+            <Button variante="solido" disabled={enviar.isPending || enviar.isSuccess} onClick={() => {
+                if (jaClicou.current) return;
+                jaClicou.current = true;
+                enviar.mutate();
+              }}>
               {enviar.isPending ? "Enviando…" : "Enviar cobrança"}
             </Button>
           )}
