@@ -340,14 +340,14 @@ No host admin, sem prefixo (ADR 0046, adendo de 07 dez 2026):
 
 O backend vai em **três PRs**, nesta ordem. Cada um com as suas rotas, os testes com o código da regra no nome e o OpenAPI gerado:
 
-1. **Ações sobre a empresa** (`PLT-04`, `PLT-06`, `PLT-17`, `PLT-18`, `PLT-09`): as `acoes` e `suspensao` do detalhe; `estender-teste`, `suspender`, `reativar` (também da suspensa) e `mudar-plano` com o `simular`; o campo `Empresa.suspensao_motivo` e a migração; a chave `criar_empresa` em `pode`. **Criar empresa vai junto, no mesmo PR**, se o parecer da Segurança sair antes; senão, num PR 1b logo depois, porque ele mexe na tarefa da fila `banco` (ADR 0040, item 10).
+1. **Ações sobre a empresa** (`PLT-04`, `PLT-06`, `PLT-17`, `PLT-18`, `PLT-09`): as `acoes` e `suspensao` do detalhe; `estender-teste`, `suspender`, `reativar` (também da suspensa) e `mudar-plano` com o `simular`; o campo `Empresa.suspensao_motivo` e a migração; a chave `criar_empresa` em `pode`. **Criar empresa vai junto, no mesmo PR**: a Segurança aprovou o desenho com os ajustes S1 a S4, já neste contrato.
 2. **Faturas e cobrança** (`PLT-14`, `PLT-19`, `PLT-02`): `faturas/`, o detalhe, o Cobrar, o Cobrar todas atrasadas, o contador `cobranca` e o campo `Empresa.aceita_whatsapp`, que o Cobrar e a régua passam a olhar.
 3. **Cancelamentos** (`PLT-06`, `PLT-10`): `cancelamentos/`, o item do menu e o contador `cancelamentos`. É pequeno e só lê; pode ir junto com o 2 se o mesmo agente pegar os dois.
 
 **O frontend em paralelo,** a partir deste contrato e do OpenAPI de cada PR, com dados falsos enquanto a rota não chega:
 - já: as páginas de ação (estender, suspender, mudar plano, reativar) e o menu de ações do celular, com o 403 `2fa_recente` pelo mesmo reconfirmar da leva 1; `/cobranca` e `/cobranca/{codigo}`; `/cancelamentos`;
 - depois do PR 1: ligar as ações e o detalhe nas rotas reais;
-- depois do PR 1 ou 1b: `/empresas/nova` com o acompanhamento do pedido;
+- depois do PR 1: `/empresas/nova` com o acompanhamento do pedido;
 - depois do PR 2: Cobrar e Cobrar todas atrasadas.
 
 O frontend pode ir em dois PRs (empresa; cobrança e cancelamentos), cada um depois do backend da sua parte, para o QA conferir com a rota real. Frontend e backend da leva 2 vão para a produção no mesmo lote.
@@ -359,8 +359,8 @@ O frontend pode ir em dois PRs (empresa; cobrança e cancelamentos), cada um dep
 | L2-1. Mudar o plano ou o ciclo pela equipe manda e-mail aos administradores? A tela tinha a caixa "Avisar a administradora por e-mail" | dono, pelo Produto | sim, sempre, sem a caixa, com os textos do Produto (#812) em "Mudar plano ou ciclo". Se o dono decidir que não, o PR 1 tira só o envio |
 | L2-2. Reativar manda e-mail aos administradores? | dono, pelo Produto | não, como a reativação da cancelada pelo Admin hoje |
 | L2-3. "Ficaram após a oferta", a coluna "Oferta · recusou", a frase do cliente e a "Média de 12 meses" da `Plat-Cancelamentos` | dono, pelo Produto | saem: o sistema não grava a oferta vista, nem texto do cliente, e a foto mensal só existe desde a leva 1 |
-| L2-4. Criar empresa pelo painel: como a tarefa da fila `banco` prova quem pediu, e o que o pedido guarda do aceite | Segurança | o desenho de "POST empresas/", abaixo |
-| L2-5. O Cobrar mostra os e-mails dos administradores e o celular do responsável ao Financeiro | Segurança | mostra, como o Django Admin mostra o `email_cobranca` |
+| L2-4. Criar empresa pelo painel: como a tarefa da fila `banco` prova quem pediu, e o que o pedido guarda do aceite | Segurança | **aprovado em 07 dez 2026** com os ajustes S1 a S4 (PR #813), já em "POST empresas/" |
+| L2-5. O Cobrar mostra os e-mails dos administradores e o celular do responsável ao Financeiro | Segurança | **aprovado em 07 dez 2026**, com `destino` `null` quando o WhatsApp não vai |
 
 ## Planos
 
@@ -531,17 +531,19 @@ A tela vai para o acompanhamento e consulta `GET empresas/pedidos/{chave}/` a ca
 
 **Pedido do painel e a tarefa** (ADR 0040, item 10: a fila não prova quem pediu). Ponto L2-4, com o parecer da Segurança:
 - `PedidoCompra.origem` ganha o valor `painel`. O pedido guarda `solicitado_por` (o `Usuario` do `public`) e `solicitado_verificado_em` (o `auth_time` do token, que a checagem de 2 etapas recentes já conferiu).
-- A tarefa só cria se, no banco, quem pediu ainda é `ativo`, tem a função com `criar_empresa` e tem autenticador confirmado. Senão, o pedido vira `falhou`, sem criar nada, com evento de segurança.
+- A tarefa só cria se, no banco, quem pediu ainda é `ativo`, tem a função com `criar_empresa` pela mesma tabela `permissoes.PODE` da view (sem lista copiada), tem autenticador confirmado, e se `solicitado_verificado_em` é de no máximo 15 minutos antes do `criado_em` do pedido (a janela do `2fa_recente`). Assim, um pedido gravado sem passar pela view, pelo shell ou pelo Redis, não é aceito.
+- Pedido recusado por quem pediu vira `falhou`, sem criar nada, com evento `seguranca` no `public` com o id do pedido e o motivo (`inativo`, `sem_funcao`, `sem_autenticador` ou `verificacao_vencida`), sem dado pessoal.
+- **O corpo não escolhe a origem:** o serializer não aceita `origem`, `solicitado_por`, `solicitado_verificado_em`, `situacao_cnpj` nem `forma_pagamento`. A view grava esses campos a partir de `request.user` e do token. Campo a mais é ignorado, e o pedido fica `painel`.
 - O pedido guarda `aceita_whatsapp`, que passa à `Empresa` (abaixo, "Aceite do WhatsApp").
-- Auditoria `empresa.solicitar_criacao` (com `origem: "painel"` e quem pediu) e, na tarefa, `empresa.criar`.
+- Auditoria `empresa.solicitar_criacao` (com `origem: "painel"`, quem pediu e `aceita_whatsapp`) e, na tarefa, `empresa.criar` (com `aceita_whatsapp` e quem marcou o aceite: a pessoa da equipe, ou `compra` quando foi o próprio responsável). Prova o consentimento (LGPD, art. 8º, § 2º).
 
 **GET /api/plataforma/empresas/pedidos/{chave}/** · `criar_empresa`. O andamento, no formato de `GET /api/publico/compra/pedidos/{chave}/` (`compra.md`), com duas diferenças:
-- `acessar` vem sempre `null`: o link do convite é da pessoa da locadora e não aparece para a equipe. A tela diz "{nome} recebe um e-mail para criar a senha e seguir o assistente.";
+- **sem convite a mais** (parecer da Segurança, S1, condição): a rota não chama `andamento_do_pedido` como ele está, porque ele chama `_link_de_acesso`, que cria um convite a mais do administrador e grava `acesso_entregue_em` na primeira leitura depois do `pronto`. O andamento do painel não gera convite e não grava `acesso_entregue_em`: a montagem ganha um parâmetro (`com_acesso=False`) ou é uma função separada. O único convite é o do e-mail (`USR-01`). `acessar` não vem na resposta. A tela diz "{nome} recebe um e-mail para criar a senha e seguir o assistente.";
 - no `pronto`, vem `empresa.id`, e a tela leva ao detalhe (`/empresas/{id}`).
 
 Pedido de outra origem, ou de mais de 24 horas depois do `pronto`: 404 `pedido_nao_encontrado`.
 
-**POST /api/plataforma/empresas/checar-cnpj/** e **POST /api/plataforma/empresas/checar-subdominio/** · `criar_empresa`. As mesmas conferências da compra (`compra.md`, "POST cnpj/" e "POST subdominio/"), pelas mesmas funções (`compra.checar_cnpj` e `compra.checar_subdominio`), com o mesmo corpo e a mesma resposta. Aqui não há limite por IP de rota pública; vale o limite padrão das rotas autenticadas. A tela usa a primeira para preencher razão social, nome, cidade e UF e mostrar o aviso da `PLT-16`, e a segunda para o "disponível" e a sugestão do endereço.
+**POST /api/plataforma/empresas/checar-cnpj/** e **POST /api/plataforma/empresas/checar-subdominio/** · `criar_empresa`. As mesmas conferências da compra (`compra.md`, "POST cnpj/" e "POST subdominio/"), pelas mesmas funções (`compra.checar_cnpj` e `compra.checar_subdominio`), com o mesmo corpo e a mesma resposta. Sem o limite por IP da rota pública; no lugar, um escopo por usuário, como o `cep_usuario`: `checar_empresa_usuario`, 30 por minuto, somando as duas rotas, com 429 `muitas_requisicoes` e `Retry-After` no formato de sempre (S2; o `checar-cnpj/` consulta um serviço de fora, ADR 0039). A tela usa a primeira para preencher razão social, nome, cidade e UF e mostrar o aviso da `PLT-16`, e a segunda para o "disponível" e a sugestão do endereço.
 
 **Aceite do WhatsApp** (`PLT-02`, T-387; vai no PR 2 da leva 2). A `Empresa` ganha `aceita_whatsapp` (booleano, padrão `false`), o aceite do responsável. Hoje o aceite fica só no `PedidoCompra` (`compra.md`), e a régua da assinatura manda WhatsApp a qualquer `responsavel_telefone`, contra a `PLT-02`.
 - `criar_empresa` grava o aceite do pedido.
@@ -550,7 +552,7 @@ Pedido de outra origem, ou de mais de 24 horas depois do `pronto`: 404 `pedido_n
 - Apagar a empresa (`AUD-08`) volta o campo a `false`.
 - Teste: `test_plt_02_whatsapp_so_com_aceite`.
 
-Testes da criação pelo painel: `test_plt_01_criar_empresa_pelo_painel` (202, pedido `painel`, empresa em teste com o aceite), `test_plt_16_criar_pelo_painel_ja_foi_cliente`, `test_plt_09_so_o_dono_cria_empresa`, `test_plt_08_criar_empresa_pede_2fa_recente`, `test_plt_01_tarefa_recusa_pedido_do_painel_sem_dono_ativo`.
+Testes da criação pelo painel: `test_plt_01_criar_empresa_pelo_painel` (202, pedido `painel`, empresa em teste com o aceite; `origem: "compra"` no corpo não muda a origem), `test_plt_01_andamento_do_painel_nao_gera_convite` (o pedido `pronto` lido duas vezes: `acesso_entregue_em` continua nulo e há um convite só), `test_plt_01_tarefa_recusa_verificacao_vencida`, `test_plt_01_checar_empresa_limite_por_usuario`, `test_plt_16_criar_pelo_painel_ja_foi_cliente`, `test_plt_09_so_o_dono_cria_empresa`, `test_plt_08_criar_empresa_pede_2fa_recente`, `test_plt_01_tarefa_recusa_pedido_do_painel_sem_dono_ativo`.
 
 As regras abaixo valem para as três portas (compra, Django Admin e painel), porque todas chamam `criar_empresa`. O serviço, numa transação: cria `Empresa` (`em_teste`, `teste_inicio` = hoje, `teste_fim` = hoje + 14, `preco_contratado_centavos` = preço do plano), `Dominio`, o schema (`migrate_schemas` daquela empresa), `UsoEmpresa`, `ConfiguracaoEmpresa` padrão e o administrador como `Usuario` `convite_pendente` com convite por e-mail (`USR-01`). O e-mail sai depois do commit.
 Recusas da `PLT-16`: 409 `{ "codigo": "cnpj_em_uso", "mensagem": "Este CNPJ já tem uma assinatura no Giro. Para voltar, fale com a equipe Giro." }`; 409 `{ "codigo": "fatura_anterior_em_atraso", "mensagem": "Há uma fatura em aberto da assinatura anterior. Fale com a equipe Giro para pagar antes de assinar de novo." }` (abaixo).
@@ -591,7 +593,7 @@ As `acoes` do detalhe dizem quais destas a tela mostra ("Painel da plataforma ·
 
 **Ordem das conferências**, igual em todas: 403 `PLT-09` (função), depois 403 `2fa_recente` (só nos `POST`), depois 404, depois 400 `validacao`, depois o estado (409 ou 422). A função vem antes para quem não pode nunca ser levado a reconfirmar o código à toa.
 
-**2 etapas recentes** (ADR 0046, item 5): os `POST` de `estender-teste`, `mudar-plano`, `suspender` e `reativar` respondem 403 `2fa_recente`. Os `GET` de opções e o `simular` não pedem. Teste: `test_plt_08_acoes_da_empresa_pedem_2fa_recente`.
+**2 etapas recentes** (ADR 0046, item 5): os `POST` de `estender-teste`, `mudar-plano`, `suspender` e `reativar` respondem 403 `2fa_recente`. Os `GET` de opções e o `simular` não pedem. Teste parametrizado pelas seis rotas da leva 2 que pedem (estas quatro, `POST empresas/` e `faturas/cobrar-atrasadas/`), para uma rota nova não sair sem a checagem: `test_plt_08_acoes_da_leva_2_pedem_2fa_recente`.
 
 **Travas:** cada serviço trava a `Empresa` (`SELECT ... FOR UPDATE`), como `mudar_plano` e `reativar_empresa` já fazem. Duas ações ao mesmo tempo na mesma empresa passam uma de cada vez, e a segunda confere o estado que a primeira deixou.
 
@@ -897,7 +899,7 @@ O detalhe da `Plat-Fatura`:
 ```
 
 - **E-mail:** vai ao e-mail de cobrança e aos administradores ativos.
-- **WhatsApp:** vai ao responsável só com `Empresa.aceita_whatsapp` e com telefone (`PLT-02`; o campo está em "POST empresas/", "Aceite do WhatsApp"). Sem aceite, `vai: false` e `motivo: "Sem o aceite de mensagens pelo WhatsApp."`; sem telefone, `motivo: "Sem celular do responsável."`.
+- **WhatsApp:** vai ao responsável só com `Empresa.aceita_whatsapp` e com telefone (`PLT-02`; o campo está em "POST empresas/", "Aceite do WhatsApp"). Sem aceite, `vai: false` e `motivo: "Sem o aceite de mensagens pelo WhatsApp."`; sem telefone, `motivo: "Sem celular do responsável."`. Com `vai: false`, por qualquer motivo, `destino` vem `null`, sem o número (L2-5, minimização).
 - **Provedor de WhatsApp:** hoje só existe o provedor `falso` (`integracoes/whatsapp`). Enquanto o provedor real não entrar, a produção não manda WhatsApp de verdade. Lá, o canal vem com `vai: false` e `motivo: "O envio pelo WhatsApp ainda não está ligado."`, para a tela não prometer o que não sai. Quem decide se o provedor está ligado é uma função de `integracoes.whatsapp` (`provedor_real()`), que os testes trocam.
 - **Os canais não se escolhem** (`PLT-19`): as caixas "E-mail", "WhatsApp" e "Incluir link de pagamento" da tela viram a lista acima, só para ler.
 - **Mensagem:** o texto é fixo, sem campo para editar e sem multa: os textos da aberta e da atrasada e o assunto do e-mail estão na `PLT-19`. O "sem multa até 10 out" da tela sai.
