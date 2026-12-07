@@ -267,3 +267,6 @@ Favicon: o ícone do Giro aparece em todas as abas do navegador, inclusive no si
 ### [2026-12-07] Painel da plataforma, leva 2: criar empresa e aceite do WhatsApp (T-525)
 - Criar empresa pelo painel não é síncrono: grava `PedidoCompra` com `origem=painel` e vai à fila `banco` (ADR 0040). A tarefa confere no banco que quem pediu ainda é dono ativo com autenticador (item 10); o painel não tem `is_staff`, então não reaproveita a checagem do Admin.
 - A `Empresa` ganhou `aceita_whatsapp`. Antes o aceite ficava só no pedido e a régua mandava WhatsApp a qualquer `responsavel_telefone`. Só existe o provedor `falso`: em produção o Cobrar mostra o canal como "ainda não está ligado".
+
+### [2026-12-07] Fatura no painel da plataforma pelo `id` (T-525)
+- O `FAT-` é sequencial por empresa e se repete entre empresas (FAT-0001 em várias no seed). No painel (`public`), rotas, páginas e o lote do Cobrar usam o pk da `FaturaAssinatura`; o `codigo` vem só para mostrar. A API da empresa continua por `{codigo}`.
