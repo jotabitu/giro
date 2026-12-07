@@ -717,3 +717,9 @@ Hoje o backend só tem a venda da quitação (`VEN-11`), a transferência e o ca
 - **Agente:** backend (com a Segurança na revisão) · **Regras:** `AUD-06`, `PLT-16` · **Depende de:** T-525.
 - **O problema:** `expirar_pedidos_compra` só apaga os dados pessoais do pedido `expirado`. O pedido `falhou` (da compra pública, do Django Admin e do painel) guarda nome, e-mail e celular do administrador sem prazo.
 - **Pronto quando:** o pedido `falhou` tem prazo para apagar nome, e-mail e celular, e o mesmo serviço faz a limpeza, com evento de auditoria e teste. O prazo vem do Produto; se a regra não cobrir, ele leva ao dono com as opções.
+
+#### T-528 · Relógio simulado nas contas de tempo da compra pública
+- **Origem:** achado do Backend no PR #818 (T-525, leva 2), em 07 dez 2026. Com `GIRO_DATA_REFERENCIA` ligada, `criado_em` (`auto_now`, relógio real) é comparado com o agora do `comum.relogio` (simulado). No #818 o mesmo descompasso foi corrigido no criar empresa pelo painel (`PedidoCompra.solicitado_em`). Entrou no backlog com o aval do dono em 07 dez 2026; fica para depois da T-525.
+- **Agente:** backend · **Regras:** `PLT-01`, `PLT-16` · **Depende de:** T-525.
+- **O problema:** o limite de 3 pedidos por dia da compra pública (`apps/plataforma/compra.py`, perto da linha 507, `criado_em__gte` com o agora simulado) conta todo pedido como recente quando a data simulada está no passado; o selector perto da linha 1395 de `apps/plataforma/selectors.py` (`criado_em__lt`) tem a mesma mistura. Só aparece no desenvolvimento, no QA e na homologação com data simulada.
+- **Pronto quando:** as duas contas usam o mesmo relógio dos dois lados, com teste com data simulada e o código da regra no nome.
