@@ -31,6 +31,8 @@ FONTES = {
 _PASTA_DAS_FONTES = Path(__file__).resolve().parent / "fontes"
 
 TINTA = "#111114"
+BRANCO = "#ffffff"
+MINIMO_CONTRASTE = 4.5  # texto sobre a cor da marca (WCAG AA)
 _CSS = """
 @font-face { font-family: "Geist"; font-weight: 400; src: url("giro-fonte:geist-400"); }
 @font-face { font-family: "Geist"; font-weight: 600; src: url("giro-fonte:geist-600"); }
@@ -69,9 +71,9 @@ body.contrato main h3 + p { margin-top: 0; }
 body.contrato main p { margin: 4pt 0; }
 body.contrato main table { border-collapse: separate; border-spacing: 0; background: #f3f3f6;
   border-radius: 12pt; padding: 4pt 12pt; margin: 6pt 0 10pt; font-size: 9.5pt;
-  break-inside: avoid; }
+  break-inside: avoid; table-layout: fixed; }
 body.contrato main th, body.contrato main td { border: 0; border-bottom: .75pt solid #e4e4ea;
-  padding: 5pt 0; }
+  padding: 5pt 0; overflow-wrap: anywhere; }
 body.contrato main td + td, body.contrato main th + th, body.contrato main th + td {
   padding-left: 12pt; }
 body.contrato main tr:last-child > td, body.contrato main tr:last-child > th {
@@ -79,14 +81,12 @@ body.contrato main tr:last-child > td, body.contrato main tr:last-child > th {
 body.contrato main thead tr:last-child > th { border-bottom: .75pt solid #e4e4ea; }
 body.contrato main th { color: #686873; font-size: 8.5pt; }
 body.contrato main tbody th { width: 32%%; font-weight: 400; font-size: 9pt; }
-body.contrato main thead th:first-child:nth-last-child(2),
-body.contrato main thead th:first-child:nth-last-child(2) + th { width: 50%%; }
 body.contrato main thead ~ tbody td:nth-child(n+3):last-child,
 body.contrato main thead th:nth-child(n+3):last-child { text-align: right;
   white-space: nowrap; }
 body.contrato main hr { border: 0; height: 0; margin: 28pt 0 0; }
 body.contrato main hr + table { background: none; border-radius: 0; padding: 0;
-  border-spacing: 16pt 0; margin: 0; table-layout: fixed; }
+  border-spacing: 16pt 0; margin: 0 -16pt; width: calc(100%% + 32pt); }
 body.contrato main hr + table td { border: 0; border-top: .75pt solid #111114;
   padding: 6pt 0 0; color: #686873; font-size: 8.5pt; }
 body.contrato main hr + table td + td { padding-left: 0; }
@@ -115,7 +115,8 @@ class Marca:
     # O logo PNG da marca (T-418, ADR 0044, item 8), pelo mesmo endereço interno do SVG.
     logo_png: bytes | None = None
     # A cor do texto sobre a cor da marca (`empresas.marca.cor_sobre`), para o selo do código.
-    cor_sobre: str = "#ffffff"
+    # Vazia, ou abaixo de 4,5:1 sobre a cor, o `documento()` calcula (`cor_sobre`).
+    cor_sobre: str = ""
 
     @property
     def logo(self) -> tuple[bytes, str] | None:
@@ -207,7 +208,11 @@ def documento(
         else ""
     )
     cor = marca.cor if _cor_valida(marca.cor) else TINTA
-    cor_sobre = marca.cor_sobre if _cor_valida(marca.cor_sobre) else "#ffffff"
+    cor_sobre = (
+        marca.cor_sobre
+        if _cor_valida(marca.cor_sobre) and contraste(cor, marca.cor_sobre) >= MINIMO_CONTRASTE
+        else texto_sobre(cor)
+    )
     css = _CSS % {
         "cor": cor,
         "cor_sobre": cor_sobre,
@@ -225,6 +230,28 @@ def documento(
 
 def _cor_valida(cor: str) -> bool:
     return len(cor) == 7 and cor[0] == "#" and all(c in "0123456789abcdefABCDEF" for c in cor[1:])
+
+
+def _luminancia(cor: str) -> float:
+    def linear(canal: str) -> float:
+        c = int(canal, 16) / 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (linear(cor[i : i + 2]) for i in (1, 3, 5))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contraste(uma: str, outra: str) -> float:
+    """Razão de contraste WCAG entre duas cores `#rrggbb`."""
+    claro, escuro = sorted((_luminancia(uma), _luminancia(outra)), reverse=True)
+    return (claro + 0.05) / (escuro + 0.05)
+
+
+def texto_sobre(cor: str) -> str:
+    """A cor do texto sobre a cor da marca, pela regra do `corSobreMarca` do design system: a
+    tinta ou o branco, o de maior contraste; preto se nenhum chegar a 4,5:1."""
+    melhor = TINTA if contraste(cor, TINTA) >= contraste(cor, BRANCO) else BRANCO
+    return melhor if contraste(cor, melhor) >= MINIMO_CONTRASTE else "#000000"
 
 
 def _texto_css(texto: str) -> str:

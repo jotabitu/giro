@@ -14,6 +14,7 @@ import pytest
 
 from apps.contratos import marcadores, pdf, prontos, sanitizacao, tasks
 from apps.contratos.models import ModeloContrato
+from apps.empresas import marca as empresas_marca
 
 from .test_t015_locacoes import LISTA
 from .test_t090_contratos import (  # noqa: F401 - `moto` é fixture
@@ -101,6 +102,37 @@ def test_s_09_rodape_e_cabecalho_escapados():
     )
     assert "<b>Moto</b>" not in documento and "<i>LOC</i>" not in documento
     assert 'content: "LOC-2856  body  x ";' in documento
+
+
+@pytest.mark.parametrize(
+    "cor",
+    ["#C8F04A", "#FFD60A", "#FFFFFF", "#7A5AF8", "#1F3A8A", "#111114", "#E5484D", "#777777"],
+)
+def test_imp_marca_selo_do_codigo_com_texto_por_contraste(cor):
+    """Sem `cor_sobre`, ou com uma que não chega a 4,5:1, o texto do selo é calculado pela cor
+    da marca, pela mesma regra do design system: marca clara (limão) nunca fica com texto
+    branco."""
+    esperado = pdf.texto_sobre(cor)
+    assert pdf.contraste(cor, esperado) >= pdf.MINIMO_CONTRASTE
+    do_backend = empresas_marca.cor_sobre(cor)  # a regra de `empresas.marca`
+    if empresas_marca.contraste(cor, do_backend) >= pdf.MINIMO_CONTRASTE:
+        assert esperado.lower() == do_backend.lower()
+    else:  # cinza médio: nem tinta nem branco chegam a 4,5:1; preto, como no `corSobreMarca`
+        assert esperado == "#000000"
+    cabecalho = pdf.Cabecalho(codigo="LOC-2856")
+    for marca in (
+        pdf.Marca(nome="M", cor=cor),  # sem `cor_sobre`
+        pdf.Marca(nome="M", cor=cor, cor_sobre="#ffffff" if esperado != "#ffffff" else pdf.TINTA),
+    ):
+        documento = pdf.documento("<p>x</p>", marca, cabecalho=cabecalho)
+        assert f"background: {cor}; color: {esperado};" in documento
+
+
+def test_imp_marca_selo_do_codigo_limao_com_texto_escuro():
+    documento = pdf.documento(
+        "<p>x</p>", pdf.Marca(nome="M", cor="#C8F04A"), cabecalho=pdf.Cabecalho(codigo="X")
+    )
+    assert "background: #C8F04A; color: #111114;" in documento
 
 
 def test_s_09_cor_da_marca_so_no_preenchimento_do_selo():

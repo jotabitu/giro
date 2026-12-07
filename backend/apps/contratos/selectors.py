@@ -33,7 +33,7 @@ def marca_e_host() -> tuple[pdf.Marca, str]:
     marca = pdf.Marca(
         nome=str(dados["nome_exibicao"]),
         cor=str(dados.get("cor") or pdf.TINTA),
-        cor_sobre=str(dados.get("cor_sobre") or "#ffffff"),
+        cor_sobre=str(dados.get("cor_sobre") or ""),  # vazia: o PDF calcula pelo contraste
         logo_svg=arquivo[0] if arquivo and tipo == "image/svg+xml" else None,
         logo_png=arquivo[0] if arquivo and tipo == "image/png" else None,
     )
