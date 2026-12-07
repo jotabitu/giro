@@ -24,7 +24,7 @@ describe("OpcoesDeEmpresa", () => {
     expect(h.indexOf("Todas as empresas")).toBeLessThan(
       h.indexOf("Moto Rápida"),
     );
-    expect(h).toContain("44.555.666/0001-99");
+    expect(h).toContain("Dados apagados · 44.555.666/0001-99");
   });
 
   it("marca a empresa escolhida, ou 'Todas' quando não há filtro", () => {
@@ -37,7 +37,9 @@ describe("OpcoesDeEmpresa", () => {
   });
 
   it("test_aud_02_avisa_quando_ha_mais_empresas_do_que_a_primeira_pagina", () => {
-    expect(html({ haMais: true })).toContain("Há mais empresas. Digite");
+    expect(html({ haMais: true })).toContain(
+      "Há mais empresas. Digite o nome, o subdomínio ou o CNPJ para achar a que você procura.",
+    );
     expect(html()).not.toContain("Há mais empresas");
   });
 

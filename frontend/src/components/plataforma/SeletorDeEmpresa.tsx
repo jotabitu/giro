@@ -52,7 +52,7 @@ export function OpcoesDeEmpresa({
             className={item(e.id === selecionada)}
             onClick={() => aoEscolher(e.id)}
           >
-            {nomeDaEmpresa(e)}
+            {e.nome_exibicao ?? `Dados apagados · ${nomeDaEmpresa(e)}`}
           </button>
         </li>
       ))}
@@ -64,7 +64,7 @@ export function OpcoesDeEmpresa({
       {haMais && (
         <li className="px-3 py-2 text-caption text-ink-muted">
           Há mais empresas. Digite o nome, o subdomínio ou o CNPJ para achar a
-          que procura.
+          que você procura.
         </li>
       )}
     </ul>
