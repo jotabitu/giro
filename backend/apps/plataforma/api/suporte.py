@@ -113,6 +113,8 @@ class AbrirAcessoSuporteView(APIView):
                 "url_entrada": services.url_de_entrada_do_suporte(acesso, codigo),
             },
             status=status.HTTP_201_CREATED,
+            # O link de uso único aparece uma vez: nada guarda a resposta (contrato, PLT-07).
+            headers={"Cache-Control": "no-store"},
         )
 
 

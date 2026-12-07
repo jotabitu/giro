@@ -253,3 +253,7 @@ Favicon: o ícone do Giro aparece em todas as abas do navegador, inclusive no si
 ### [2026-12-07] Painel da plataforma sem o prefixo `/plataforma` (adendo à ADR 0046)
 - No host admin, as telas ficam na raiz (`/`, `/entrar`, `/convite#token`, `/empresas`). As pastas continuam em `(plataforma)/plataforma/`: o middleware reescreve pelo host, e `/plataforma/...` dá 308 para a rota sem prefixo. Duas pastas não podem servir a mesma URL no App Router, então `/entrar` e `/convite` se resolvem pelo host, nunca por pasta.
 - O `matcher` do middleware precisa rodar também no prefetch, senão o roteador guarda a tela errada. O painel se reconhece pelo host, não pelo caminho. A API `/api/plataforma/` não mudou.
+
+### [2026-12-07] Painel da plataforma: textos da auditoria e `locacoes_total` (achados do QA, T-525)
+- Textos dos eventos da plataforma ficam em `apps/plataforma/textos.py` e os de usuário em `apps/contas/textos.py`, registrados no `ready()`. Ação nova sem texto cai no genérico ("Criou o fatura assinatura"): peça a linha ao Produto (`auditoria-e-lgpd.md`, "Textos dos eventos").
+- `UsoEmpresa.locacoes_total` não era mantido (ficava 0). Agora `contar_locacao` soma na confirmação e o contador `locacoes_total` entra no `recalcular_uso`; o seed recalcula depois das locações e grava `criado_em` das empresas pelo relógio do seed.

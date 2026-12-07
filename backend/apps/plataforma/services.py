@@ -2,7 +2,7 @@
 uso e abre ou encerra o acesso de suporte.
 
 Os apps da empresa usam só `exigir_limite`, `vagas_no_plano` (importação), `atualizar_uso`,
-`registrar_passo_implantacao`, `concluir_implantacao`, `registrar_acesso` e
+`registrar_passo_implantacao`, `concluir_implantacao`, `contar_locacao`, `registrar_acesso` e
 `registrar_contador` (contrato da plataforma, "Interface interna").
 """
 
@@ -550,12 +550,29 @@ def _agendar_aviso_90(schema_name: str, item: str) -> None:
 # Contagem real por item, registrada pelos apps donos no `ready()` (contas, filiais, veiculos).
 # A tarefa noturna corrige o resumo com ela, sem `plataforma` importar os apps de baixo.
 _contadores: dict[str, Callable[[], int]] = {}
+# Contado no resumo, mas sem limite no plano: o total de locações do detalhe da empresa.
+LOCACOES_TOTAL = "locacoes_total"
 
 
 def registrar_contador(item: str, contar: Callable[[], int]) -> None:
-    if item not in Item.values:
+    if item not in Item.values and item != LOCACOES_TOTAL:
         raise ValueError(f"Item sem limite no plano: {item}")
     _contadores[item] = contar
+
+
+def contar_locacao(empresa: Empresa | None = None) -> None:
+    """Soma 1 a `locacoes_total` quando a locação confirmada (a mesma que pode concluir a
+    implantação, IMP-01) entra no banco. Depois do commit e sem trava longa na linha de
+    `UsoEmpresa`; a tarefa noturna corrige o que se perder."""
+    empresa = _empresa(empresa)
+
+    def somar() -> None:
+        with schema_context(get_public_schema_name()):
+            UsoEmpresa.objects.filter(empresa_id=empresa.pk).update(
+                locacoes_total=models.F("locacoes_total") + 1
+            )
+
+    transaction.on_commit(somar)
 
 
 # IMP-07: passo que pode passar a valer sem ação nenhuma (era o preço agendado do passo Preços,

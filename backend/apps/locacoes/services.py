@@ -866,6 +866,7 @@ def confirmar(locacao: Locacao, usuario: Any, primeiro_vencimento: date | None =
         if pendente:
             _pedir_desconto(travada, usuario, pedido_pct)
         plataforma.concluir_implantacao(travada)
+        plataforma.contar_locacao()  # o total do painel da plataforma (IMP-05, T-525)
         if _no_ultimo_dia_depois_do_aviso(travada):
             transaction.on_commit(lambda: avisar_nao_retirada(travada))
     _recarregar(locacao)
