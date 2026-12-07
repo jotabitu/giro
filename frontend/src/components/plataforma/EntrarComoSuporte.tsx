@@ -111,9 +111,9 @@ export function EntrarComoSuporte({ id }: { id: number }) {
       <div className="mx-auto w-full max-w-[560px]">
         <Panel titulo="Acesso aberto" subtitulo={`na conta de ${nome}`}>
           <p className="mt-0 mb-4 text-body">
-            {bloqueado ? "O navegador não deixou abrir a aba." : "Uma aba nova abriu na conta da empresa."} O acesso vale até {horaCurta(aberto)}.
+            {bloqueado ? "O navegador não abriu a aba nova. O link vale para uma entrada só." : "Uma aba nova abriu na conta da empresa."} O acesso vale até {horaCurta(aberto)}.
           </p>
-          <p className="mt-0 mb-6 text-body text-ink-muted">O link vale para uma entrada só. Se a aba não abriu ou foi fechada, abra um novo acesso.</p>
+          {!bloqueado && <p className="mt-0 mb-6 text-body text-ink-muted">O link vale para uma entrada só. Se a aba não abriu ou foi fechada, abra um novo acesso.</p>}
           <div className="flex flex-wrap justify-end gap-2">
             {bloqueado && (
               <Button variante="solido" onClick={() => reabrir.current?.()}>
