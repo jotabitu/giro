@@ -61,3 +61,31 @@ export type EventoDaPlataforma = S["EventoDaPlataforma"];
 export type IndicadoresDaAuditoria = S["IndicadoresDaAuditoria"];
 export type FiltroDaAuditoriaDaPlataforma = NonNullable<operations["plataforma_auditoria_eventos_list"]["parameters"]["query"]> & { cursor?: string };
 export type CategoriaDaAuditoriaDaPlataforma = NonNullable<FiltroDaAuditoriaDaPlataforma["categoria"]>;
+
+// Ações sobre a empresa e criar empresa (T-525 leva 2, docs/api/plataforma.md, "Ações sobre a empresa" e "POST empresas/"), do OpenAPI do PR #818.
+
+export type CicloDoPainel = S["CicloEnum"];
+export type MotivoDaAcao = S["MotivoDaAcao"];
+export type SuspensaoDaEmpresa = S["Suspensao"];
+
+export type OpcoesDeEstenderTeste = S["OpcoesDeEstender"];
+export type OpcaoDeExtensao = S["OpcaoDeEstender"];
+export type PedidoDeEstenderTeste = S["EstenderEntrada"];
+
+export type OpcoesDeSuspender = S["OpcoesDeSuspender"];
+export type PedidoDeSuspender = S["SuspenderEntrada"];
+
+export type PedidoDeReativar = S["ReativarEntrada"];
+
+export type OpcoesDeMudarPlano = S["OpcoesDeMudarPlano"];
+export type PlanoParaMudarNoPainel = S["PlanoDaMudanca"];
+export type PedidoDeSimulacao = S["MudancaEntrada"];
+export type SimulacaoDaMudanca = S["Simulacao"];
+export type PedidoDeMudarPlano = S["ConfirmarMudancaEntrada"];
+export type RespostaDeMudarPlano = S["MudancaFeita"];
+
+export type PedidoDeCriarEmpresa = S["CriarEmpresaEntrada"];
+export type PedidoDeEmpresaCriado = S["PedidoCriadoNoPainel"];
+export type AndamentoDoPedidoDoPainel = S["AndamentoDoPainel"];
+export type SituacaoDoCnpjDoPainel = S["SituacaoDoCnpj"];
+export type EnderecoDaNovaEmpresa = S["Subdominio"];

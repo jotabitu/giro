@@ -3,6 +3,21 @@
 import { ErroApi } from "@/lib/api/tipos";
 import type {
   AcessoDeSuporteAberto,
+  AndamentoDoPedidoDoPainel,
+  EnderecoDaNovaEmpresa,
+  OpcoesDeEstenderTeste,
+  OpcoesDeMudarPlano,
+  OpcoesDeSuspender,
+  PedidoDeCriarEmpresa,
+  PedidoDeEmpresaCriado,
+  PedidoDeEstenderTeste,
+  PedidoDeMudarPlano,
+  PedidoDeReativar,
+  PedidoDeSimulacao,
+  PedidoDeSuspender,
+  RespostaDeMudarPlano,
+  SimulacaoDaMudanca,
+  SituacaoDoCnpjDoPainel,
   Configurar2faPlataforma,
   ContadoresPlataforma,
   ConvitePlataforma,
@@ -152,6 +167,69 @@ export const detalheFalso: DetalheDaEmpresa = {
   reativar_recusa: null,
 };
 
+/** O detalhe da leva 2: o Dono vê todas as ações de uma empresa em teste (a `reativar` só vem na suspensa e na cancelada). */
+export const detalheComAcoesFalso: DetalheDaEmpresa = {
+  ...detalheFalso,
+  acoes: { entrar_como_suporte: true, estender_teste: true, mudar_plano: true, suspender: true, reativar: false },
+  suspensao: null,
+};
+export const detalheSuspensoFalso: DetalheDaEmpresa = {
+  ...detalheFalso,
+  status: "suspensa",
+  situacao: { codigo: "suspensa", rotulo: "Suspensa", tom: "perigo" },
+  acoes: { entrar_como_suporte: true, estender_teste: false, mudar_plano: false, suspender: false, reativar: true },
+  suspensao: { motivo: "uso_indevido", rotulo: "Uso indevido", desde: "2026-10-28T12:00:00Z" },
+};
+
+export const opcoesDeEstenderTesteFalsas: OpcoesDeEstenderTeste = {
+  teste_fim: "2026-10-21",
+  opcoes: [
+    { dias: 3, novo_fim: "2026-10-24", primeira_fatura: { vencimento: "2026-10-25", valor_centavos: 16000 } },
+    { dias: 7, novo_fim: "2026-10-28", primeira_fatura: { vencimento: "2026-10-29", valor_centavos: 16000 } },
+    { dias: 14, novo_fim: "2026-11-04", primeira_fatura: { vencimento: "2026-11-05", valor_centavos: 16000 } },
+  ],
+  motivos: [
+    { codigo: "implantacao_parada", rotulo: "Implantação parada" },
+    { codigo: "esperando_dados", rotulo: "Esperando dados do sistema antigo" },
+    { codigo: "pedido_comercial", rotulo: "Pedido comercial" },
+    { codigo: "problema_no_giro", rotulo: "Problema no Giro" },
+  ],
+};
+
+export const opcoesDeSuspenderFalsas: OpcoesDeSuspender = {
+  motivos: [{ codigo: "uso_indevido", rotulo: "Uso indevido" }],
+  confirmacao: { nome: "Moto Rápida" },
+};
+
+export const opcoesDeMudarPlanoFalsas: OpcoesDeMudarPlano = {
+  empresa: { id: 12, nome_exibicao: "Moto Rápida", status: "em_teste" },
+  atual: { plano: { id: 2, nome: "Profissional" }, ciclo: "mensal", preco_contratado_centavos: 16000 },
+  resumo: "Moto Rápida · hoje no Profissional, em teste",
+  ciclo_agendado: null,
+  planos: [
+    { id: 1, nome: "Essencial", atual: false, meses_cobrados_no_anual: 10, preco_centavos: { mensal: 13000, anual: 130000 }, limites: { veiculos: 30, filiais: 1, usuarios: 3 }, cabe: false, nao_cabe: "Não cabe: 86 veículos para um limite de 30" },
+    { id: 2, nome: "Profissional", atual: true, meses_cobrados_no_anual: 10, preco_centavos: { mensal: 16000, anual: 160000 }, limites: { veiculos: 150, filiais: 3, usuarios: 10 }, cabe: true, nao_cabe: null },
+  ],
+  aviso: "A empresa está em teste: o plano muda agora, sem cobrança. A 1ª fatura já vem com o valor novo.",
+};
+
+export const simulacaoDeCicloFalsa: SimulacaoDaMudanca = {
+  tipo: "ciclo",
+  vale_em: "2026-11-22",
+  preco_novo_centavos: 160000,
+  diferenca_centavos: 0,
+  fatura_diferenca: null,
+  proxima_fatura: { vencimento: "2026-11-22", valor_centavos: 160000, descricao: "Plano Profissional anual · nov 2026 a nov 2027" },
+  mensagem: "O plano Profissional anual vale a partir de 22 nov.",
+};
+
+let ultimaAcao: { acao: string; id?: number; corpo: unknown } | null = null;
+/** A última ação de empresa que a tela mandou (para o teste conferir o corpo). */
+export const ultimaAcaoDeEmpresaFalsa = () => ultimaAcao;
+export const registrarAcaoFalsa = (acao: string, corpo: unknown, id?: number) => {
+  ultimaAcao = { acao, id, corpo };
+};
+
 export const auditoriaFalsa: ListaDeEventosDaPlataforma = {
   indicadores: { acessos_suporte_30d: 14, acessos_suporte_com_edicao_30d: 3, logins_bloqueados_hoje: 1, ultimo_login_bloqueado_em: "2026-10-07T11:02:00Z", mudancas_de_preco_7d: 1, ultima_mudanca_de_preco_em: "2026-10-06T21:10:00Z" },
   resultados: [
@@ -259,6 +337,60 @@ export const plataformaFalso = {
   async abrirAcessoDeSuporte(id: number, corpo: PedidoDeAcessoDeSuporte): Promise<AcessoDeSuporteAberto> {
     ultimoPedidoDeSuporte = { id, corpo };
     return { acesso_suporte_id: 31, fim: "2026-10-07T17:10:00Z", url_entrada: "https://motorapida.girolocadoras.com.br/suporte/entrar#codigo-de-uso-unico" };
+  },
+
+  async opcoesDeEstenderTeste(): Promise<OpcoesDeEstenderTeste> {
+    return opcoesDeEstenderTesteFalsas;
+  },
+  async estenderTeste(id: number, corpo: PedidoDeEstenderTeste): Promise<DetalheDaEmpresa> {
+    registrarAcaoFalsa("estender-teste", corpo, id);
+    return detalheComAcoesFalso;
+  },
+  async opcoesDeSuspender(): Promise<OpcoesDeSuspender> {
+    return opcoesDeSuspenderFalsas;
+  },
+  async suspender(id: number, corpo: PedidoDeSuspender): Promise<DetalheDaEmpresa> {
+    registrarAcaoFalsa("suspender", corpo, id);
+    if (corpo.nome_confirmacao.trim() !== "Moto Rápida") throw new ErroApi(422, "nome_nao_confere", "O nome digitado não confere com o nome da empresa.");
+    return detalheSuspensoFalso;
+  },
+  async reativar(id: number, corpo: PedidoDeReativar): Promise<DetalheDaEmpresa> {
+    registrarAcaoFalsa("reativar", corpo, id);
+    return detalheComAcoesFalso;
+  },
+  async opcoesDeMudarPlano(): Promise<OpcoesDeMudarPlano> {
+    return opcoesDeMudarPlanoFalsas;
+  },
+  async simularMudancaDePlano(_id: number, corpo: PedidoDeSimulacao): Promise<SimulacaoDaMudanca> {
+    if (corpo.ciclo === "anual") return simulacaoDeCicloFalsa;
+    throw new ErroApi(422, "mesmo_plano", "Este já é o seu plano.");
+  },
+  async mudarPlano(id: number, corpo: PedidoDeMudarPlano): Promise<RespostaDeMudarPlano> {
+    registrarAcaoFalsa("mudar-plano", corpo, id);
+    return { mensagem: "Ciclo anual agendado a partir de 22 nov.", empresa: detalheComAcoesFalso };
+  },
+
+  async checarCnpjDaNovaEmpresa(cnpj: string): Promise<SituacaoDoCnpjDoPainel> {
+    if (cnpj === "12345678000195") return { pode_comprar: false, codigo: "cnpj_em_uso", mensagem: "Este CNPJ já tem uma assinatura no Giro. Para voltar, fale com a equipe Giro." } as SituacaoDoCnpjDoPainel;
+    if (cnpj === "98765432000110") return { pode_comprar: true, teste_gratis: false, aviso: "Este CNPJ já usou o teste grátis. A 1ª fatura vence hoje.", primeira_fatura: "2026-10-07" } as SituacaoDoCnpjDoPainel;
+    return { pode_comprar: true, teste_gratis: true, aviso: null, dados: { razao_social: "Motos Litoral Ltda", nome_fantasia: "Motos Litoral", cidade: "Natal", uf: "RN", ativo: true } } as SituacaoDoCnpjDoPainel;
+  },
+  async checarEnderecoDaNovaEmpresa(corpo: { subdominio: string } | { nome: string }): Promise<EnderecoDaNovaEmpresa> {
+    const pedido = "subdominio" in corpo ? corpo.subdominio : corpo.nome.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (pedido === "motorapida") return { subdominio: pedido, disponivel: false, sugestao: "motorapida2", mensagem: "Este endereço já está em uso. Escolha outro." };
+    return { subdominio: pedido, disponivel: true, endereco: `${pedido}.girolocadoras.com.br` };
+  },
+  async criarEmpresa(corpo: PedidoDeCriarEmpresa): Promise<PedidoDeEmpresaCriado> {
+    registrarAcaoFalsa("criar-empresa", corpo);
+    return { pedido: { chave: "pedido-falso", status: "criando" } };
+  },
+  async pedidoDaNovaEmpresa(): Promise<AndamentoDoPedidoDoPainel> {
+    return {
+      status: "pronto",
+      administrador: { nome: "Fernanda", email: "fernanda@motoslitoral.com.br" },
+      empresa: { id: 17, nome_exibicao: "Motos Litoral", endereco: "motoslitoral.girolocadoras.com.br" },
+      passos: [{ passo: "assinatura", texto: "Teste de 14 dias ativo, até 21 out", feito_em: "2026-10-07T12:12:10Z" }],
+    };
   },
 
   async auditoria(): Promise<ListaDeEventosDaPlataforma> {
