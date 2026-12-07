@@ -3,9 +3,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Panel, SegmentedControl } from "@/design-system";
-import { plataforma, type AcessoDeSuporteAberto, type PedidoDeAcessoDeSuporte } from "@/lib/api";
+import { plataforma, type PedidoDeAcessoDeSuporte } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { horaCurta } from "@/lib/formatos";
 import { nomeDaEmpresa } from "@/lib/painel-plataforma";
@@ -42,6 +42,14 @@ export function abrirEmAbaNova(url: string) {
   a.click();
 }
 
+/** Abre numa aba nova e diz se abriu: o navegador pode bloquear a aba aberta depois de uma espera (Safari, Firefox). */
+function tentarAbrirEmAbaNova(url: string): boolean {
+  const aba = window.open(url, "_blank");
+  if (!aba) return false;
+  aba.opener = null;
+  return true;
+}
+
 /** Entrar como suporte (`Plat-Suporte-Acesso`): motivo, duração e permissão; pede a 2ª etapa recente se a API pedir (ADR 0046, item 5). */
 export function EntrarComoSuporte({ id }: { id: number }) {
   const router = useRouter();
@@ -51,6 +59,9 @@ export function EntrarComoSuporte({ id }: { id: number }) {
   const [permissao, setPermissao] = useState<Permissao>("ver");
   // Só o fim do acesso fica na tela; o link já foi aberto e não volta mais (PLT-07).
   const [aberto, setAberto] = useState<string | null>(null);
+  // Aba bloqueada: o link fica só neste closure (ref), nunca em estado, cache ou armazenamento, e some ao ser usado.
+  const reabrir = useRef<(() => void) | null>(null);
+  const [bloqueado, setBloqueado] = useState(false);
 
   const empresa = useQuery({ queryKey: ["plataforma", "empresa", id], queryFn: () => plataforma.empresa(id) });
   const e = empresa.data;
@@ -61,12 +72,16 @@ export function EntrarComoSuporte({ id }: { id: number }) {
   }, [semAcao, aberto, id, router]);
 
   const abrir = useMutation({
-    mutationFn: (): Promise<AcessoDeSuporteAberto> => {
+    // O link é aberto aqui dentro e só `{ fim, bloqueado }` sai: `url_entrada` não chega ao cache do TanStack Query (PLT-07).
+    mutationFn: async (): Promise<{ fim: string; bloqueado: boolean }> => {
       const corpo: PedidoDeAcessoDeSuporte = { motivo: motivo.trim(), duracao_minutos: Number(duracao) as PedidoDeAcessoDeSuporte["duracao_minutos"], permissao };
-      return executarComReconfirmacao(() => plataforma.abrirAcessoDeSuporte(id, corpo));
+      const { url_entrada, fim } = await executarComReconfirmacao(() => plataforma.abrirAcessoDeSuporte(id, corpo));
+      const bloqueado = !tentarAbrirEmAbaNova(url_entrada);
+      reabrir.current = bloqueado ? () => { reabrir.current = null; setBloqueado(false); abrirEmAbaNova(url_entrada); } : null;
+      return { fim, bloqueado };
     },
-    onSuccess: ({ url_entrada, fim }) => {
-      abrirEmAbaNova(url_entrada);
+    onSuccess: ({ fim, bloqueado: foiBloqueado }) => {
+      setBloqueado(foiBloqueado);
       setAberto(fim);
     },
   });
@@ -95,10 +110,17 @@ export function EntrarComoSuporte({ id }: { id: number }) {
     return (
       <div className="mx-auto w-full max-w-[560px]">
         <Panel titulo="Acesso aberto" subtitulo={`na conta de ${nome}`}>
-          <p className="mt-0 mb-4 text-body">Uma aba nova abriu na conta da empresa. O acesso vale até {horaCurta(aberto)}.</p>
+          <p className="mt-0 mb-4 text-body">
+            {bloqueado ? "O navegador não deixou abrir a aba." : "Uma aba nova abriu na conta da empresa."} O acesso vale até {horaCurta(aberto)}.
+          </p>
           <p className="mt-0 mb-6 text-body text-ink-muted">O link vale para uma entrada só. Se a aba não abriu ou foi fechada, abra um novo acesso.</p>
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variante="quieto" onClick={() => { setAberto(null); abrir.reset(); }}>
+            {bloqueado && (
+              <Button variante="solido" onClick={() => reabrir.current?.()}>
+                Abrir a conta da empresa
+              </Button>
+            )}
+            <Button variante="quieto" onClick={() => { reabrir.current = null; setBloqueado(false); setAberto(null); abrir.reset(); }}>
               Abrir outro acesso
             </Button>
             <Link href={voltar} className="wl-btn wl-btn--solid">

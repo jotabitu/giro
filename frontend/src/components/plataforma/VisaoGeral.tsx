@@ -26,7 +26,7 @@ function Indicadores({ v }: { v: VisaoGeralPlataforma }) {
   const { receita_recorrente: receita, em_teste: teste, inadimplentes, cancelamentos } = v;
   // Sem cobranca_e_faturas a API manda receita, inadimplentes e cancelamentos como null (PLT-09, PLT-10): o cartão não aparece.
   return (
-    <KpiGrid colunas={[receita, true, inadimplentes, cancelamentos].filter(Boolean).length}>
+    <KpiGrid autoajuste>
       {receita && <KpiTile destaque rotulo="Receita recorrente" valor={dinheiro(receita.valor_centavos)} contexto={`${receita.empresas_pagantes} ${receita.empresas_pagantes === 1 ? "empresa pagante" : "empresas pagantes"}`} />}
       <KpiTile rotulo="Em teste grátis" valor={String(teste.empresas)} contexto={`${teste.com_primeira_locacao} já ${teste.com_primeira_locacao === 1 ? "fez" : "fizeram"} a 1ª locação`} />
       {inadimplentes && <KpiTile rotulo="Inadimplentes" valor={String(inadimplentes.empresas)} />}
@@ -79,7 +79,7 @@ function ListaDaVisaoGeral() {
   });
   const linhas = (consulta.data?.resultados ?? []).slice(0, LINHAS_DA_LISTA);
   return (
-    <Panel titulo={<Link href="/plataforma/empresas" className="text-inherit no-underline">Empresas</Link>} acao={<SegmentedControl rotulo="Filtro" opcoes={ABAS} valor={aba} aoMudar={setAba} />} className="min-w-0 flex-[999_1_560px] max-md:hidden">
+    <Panel titulo={<Link href="/plataforma/empresas" className="text-inherit no-underline">Empresas</Link>} acao={<div className="max-w-full overflow-x-auto [&_button]:whitespace-nowrap"><SegmentedControl rotulo="Filtro" opcoes={ABAS} valor={aba} aoMudar={setAba} /></div>} className="min-w-0 flex-[999_1_560px] max-md:hidden">
       {consulta.isError && (
         <p role="alert" className="text-body">
           {mensagemDoErro(consulta.error)}
@@ -91,7 +91,11 @@ function ListaDaVisaoGeral() {
         </p>
       )}
       {consulta.data && linhas.length === 0 && <p className="py-6 text-center text-body text-ink-muted">Nenhuma empresa nesta aba.</p>}
-      {linhas.length > 0 && <DataTable legenda="Empresas" colunas={COLUNAS_RESUMIDAS} linhas={linhas} chaveDaLinha={(e) => String(e.id)} />}
+      {linhas.length > 0 && (
+        <div className="overflow-x-auto [&_table]:min-w-[720px]">
+          <DataTable legenda="Empresas" colunas={COLUNAS_RESUMIDAS} linhas={linhas} chaveDaLinha={(e) => String(e.id)} />
+        </div>
+      )}
     </Panel>
   );
 }
@@ -119,7 +123,7 @@ export function VisaoGeral() {
             router.push(texto ? `/plataforma/empresas?busca=${encodeURIComponent(texto)}` : "/plataforma/empresas");
           }}
         >
-          <SearchField placeholder="Empresa, CNPJ ou subdomínio" aria-label="Buscar empresa" value={busca} onChange={(e) => setBusca(e.target.value)} cheio />
+          <SearchField placeholder="Empresa, CNPJ ou subdomínio" aria-label="Buscar empresa" atalho={false} value={busca} onChange={(e) => setBusca(e.target.value)} cheio />
         </form>
       </header>
 

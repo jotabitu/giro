@@ -47,7 +47,8 @@ export function SessaoDoPainelProvider({ children }: { children: ReactNode }) {
   }, [cliente, router]);
 
   const sair = useCallback(async () => {
-    await plataforma.sair();
+    // Sem rede o POST falha, mas a pessoa pediu para sair: a tela sai do mesmo jeito.
+    await plataforma.sair().catch(() => undefined);
     await cliente.cancelQueries();
     cliente.clear();
     router.replace("/plataforma/entrar");

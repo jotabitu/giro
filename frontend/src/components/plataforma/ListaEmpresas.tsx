@@ -78,7 +78,7 @@ export function ListaEmpresas() {
 
       <section className="md:wl-panel flex flex-col gap-4" aria-label="Empresas">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="max-w-full overflow-x-auto">
+          <div className="max-w-full overflow-x-auto [&_button]:whitespace-nowrap">
             <SegmentedControl
               rotulo="Filtro"
               opcoes={ABAS_DE_EMPRESAS.map((a) => ({ valor: a.valor, rotulo: c ? `${a.rotulo} ${c[a.contagem]}` : a.rotulo }))}
@@ -130,7 +130,7 @@ export function ListaEmpresas() {
         {d && linhas.length === 0 && <p className="py-6 text-center text-body text-ink-muted">{filtrado ? "Nenhuma empresa com esses filtros. Tire um filtro ou mude a busca." : "Nenhuma empresa ainda."}</p>}
         {d && linhas.length > 0 && (
           <>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto [&_table]:min-w-[720px]">
               <DataTable legenda="Empresas da plataforma" colunas={COLUNAS_COMPLETAS} linhas={linhas} chaveDaLinha={(e) => String(e.id)} />
             </div>
             <Paginacao texto={total === null ? `Mostrando ${linhas.length}` : `Mostrando ${linhas.length} de ${total}`} anterior={d.anterior} proximo={d.proximo} {...paginacao} />

@@ -6,7 +6,7 @@ import { iniciaisDaEmpresa, nomeDaEmpresa, tomDaSituacao, ultimoAcesso } from "@
 /** Empresa, com as iniciais no lugar do logo (AUD-08: a apagada mostra o CNPJ). */
 function Empresa({ e }: { e: EmpresaDaLista }) {
   return (
-    <span className="flex items-center gap-3">
+    <span className="flex items-center gap-3 whitespace-nowrap">
       <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-sunken text-caption font-semibold">
         {iniciaisDaEmpresa(e)}
       </span>

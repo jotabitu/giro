@@ -28,7 +28,7 @@ const Linha = ({ rotulo, children }: { rotulo: string; children: React.ReactNode
 
 function Implantacao({ e }: { e: NonNullable<DetalheDaEmpresa["implantacao"]> }) {
   return (
-    <Panel titulo="Implantação" acao={<span className="text-caption text-ink-muted">checklist do assistente · {e.concluidos} de {e.total}</span>}>
+    <Panel titulo="Implantação" acao={<span className="whitespace-nowrap text-caption text-ink-muted"><span className="max-md:hidden">checklist do assistente · </span>{e.concluidos} de {e.total}</span>}>
       <ul className="m-0 flex list-none flex-col p-0">
         {e.passos.map((p) => (
           <li key={p.passo} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
@@ -109,11 +109,11 @@ export function DetalheEmpresa({ id }: { id: number }) {
         <div className="hidden md:block">{voltar}</div>
       </div>
 
-      <header className="flex flex-wrap items-center gap-4">
-        <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-lg bg-surface-sunken text-heading font-semibold">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-solid text-caption font-bold text-on-solid">
           {e.nome_exibicao ? e.nome_exibicao.slice(0, 2).toUpperCase() : "—"}
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[200px] flex-1">
           <h1 className="text-title md:text-display">{nome}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             {e.plano && (
@@ -134,7 +134,7 @@ export function DetalheEmpresa({ id }: { id: number }) {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-md:basis-full">
           {e.acoes.entrar_como_suporte && (
             <Link href={`/plataforma/empresas/${e.id}/suporte`} className="wl-btn wl-btn--solid">
               Entrar como suporte
@@ -182,6 +182,7 @@ export function DetalheEmpresa({ id }: { id: number }) {
             {e.faturas_recentes.length === 0 ? (
               <p className="m-0 text-body text-ink-muted">Nenhuma fatura ainda.</p>
             ) : (
+              <div className="overflow-x-auto [&_td]:whitespace-nowrap">
               <table className="wl-table" aria-label="Faturas recentes">
                 <tbody>
                   {e.faturas_recentes.map((f) => (
@@ -200,6 +201,7 @@ export function DetalheEmpresa({ id }: { id: number }) {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </Panel>
         </div>
