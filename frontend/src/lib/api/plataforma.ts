@@ -10,6 +10,14 @@ import type {
   RespostaEntrarPlataforma,
   AcessoDeSuporteAberto,
   AndamentoDoPedidoDoPainel,
+  CancelamentosDoMes,
+  CobrancaDaFaturaDaPlataforma,
+  CobrancaEnviada,
+  DetalheDaFatura,
+  FiltroDeFaturas,
+  ListaDeFaturasDaPlataforma,
+  LoteCobrado,
+  PreviaDoLote,
   DetalheDaEmpresa,
   EnderecoDaNovaEmpresa,
   FiltroDaAuditoriaDaPlataforma,
@@ -153,6 +161,30 @@ export const plataformaApi = {
   },
   pedidoDaNovaEmpresa(chave: string): Promise<AndamentoDoPedidoDoPainel> {
     return httpPainel.get<AndamentoDoPedidoDoPainel>(`/api/plataforma/empresas/pedidos/${encodeURIComponent(chave)}/`);
+  },
+
+  // Faturas e cobrança, leva 2 (PLT-14, PLT-19). Só o Cobrar todas atrasadas pede 2 etapas recentes: quem chama envolve em `executarComReconfirmacao`.
+  faturas(f: FiltroDeFaturas = {}): Promise<ListaDeFaturasDaPlataforma> {
+    return httpPainel.get<ListaDeFaturasDaPlataforma>("/api/plataforma/faturas/", { ...f });
+  },
+  fatura(codigo: string): Promise<DetalheDaFatura> {
+    return httpPainel.get<DetalheDaFatura>(`/api/plataforma/faturas/${encodeURIComponent(codigo)}/`);
+  },
+  cobrancaDaFatura(codigo: string): Promise<CobrancaDaFaturaDaPlataforma> {
+    return httpPainel.get<CobrancaDaFaturaDaPlataforma>(`/api/plataforma/faturas/${encodeURIComponent(codigo)}/cobrar/`);
+  },
+  cobrarFatura(codigo: string): Promise<CobrancaEnviada> {
+    return httpPainel.post<CobrancaEnviada>(`/api/plataforma/faturas/${encodeURIComponent(codigo)}/cobrar/`);
+  },
+  atrasadasParaCobrar(): Promise<PreviaDoLote> {
+    return httpPainel.get<PreviaDoLote>("/api/plataforma/faturas/cobrar-atrasadas/");
+  },
+  cobrarAtrasadas(codigos: string[]): Promise<LoteCobrado> {
+    return httpPainel.post<LoteCobrado>("/api/plataforma/faturas/cobrar-atrasadas/", { codigos });
+  },
+
+  cancelamentos(mes?: string): Promise<CancelamentosDoMes> {
+    return httpPainel.get<CancelamentosDoMes>("/api/plataforma/cancelamentos/", mes ? { mes } : {});
   },
 
   auditoria(f: FiltroDaAuditoriaDaPlataforma = {}): Promise<ListaDeEventosDaPlataforma> {

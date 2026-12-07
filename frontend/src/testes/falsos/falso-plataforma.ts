@@ -4,6 +4,14 @@ import { ErroApi } from "@/lib/api/tipos";
 import type {
   AcessoDeSuporteAberto,
   AndamentoDoPedidoDoPainel,
+  CancelamentosDoMes,
+  CobrancaDaFaturaDaPlataforma,
+  CobrancaEnviada,
+  DetalheDaFatura,
+  FaturaDaLista,
+  ListaDeFaturasDaPlataforma,
+  LoteCobrado,
+  PreviaDoLote,
   EnderecoDaNovaEmpresa,
   OpcoesDeEstenderTeste,
   OpcoesDeMudarPlano,
@@ -223,6 +231,180 @@ export const simulacaoDeCicloFalsa: SimulacaoDaMudanca = {
   mensagem: "O plano Profissional anual vale a partir de 22 nov.",
 };
 
+// Cobrança das assinaturas em 07 out (docs/regras/dados-de-teste.md): 4 faturas, 1 atrasada (a FAT-0003 da Roda Vida).
+const empresaDaFatura = (id: number, nome: string) => ({ id, nome_exibicao: nome, cnpj: "12345678000195", apagada: false });
+const faturaDaLista = (p: Partial<FaturaDaLista> & Pick<FaturaDaLista, "codigo" | "empresa" | "vencimento" | "situacao">): FaturaDaLista => ({
+  plano: { id: 2, nome: "Profissional" },
+  tipo: "mensalidade",
+  descricao: "Plano Profissional",
+  valor_centavos: 16000,
+  status: "aberta",
+  forma: null,
+  forma_rotulo: null,
+  cartao_recusado: false,
+  pago_em: null,
+  acoes: { cobrar: true, recibo: false },
+  ...p,
+});
+
+export const faturaAtrasadaFalsa = faturaDaLista({
+  codigo: "FAT-0003",
+  empresa: empresaDaFatura(13, "Roda Vida Locações"),
+  vencimento: "2026-10-01",
+  status: "atrasada",
+  situacao: { rotulo: "6 dias atrasada", detalhe: null, tom: "alerta" },
+});
+export const faturaPagaFalsa = faturaDaLista({
+  codigo: "FAT-0002",
+  empresa: empresaDaFatura(14, "Pedalada Motos"),
+  plano: { id: 1, nome: "Essencial" },
+  vencimento: "2026-09-17",
+  valor_centavos: 13000,
+  status: "paga",
+  forma: "boleto",
+  forma_rotulo: "Boleto",
+  pago_em: "2026-09-17T15:00:00Z",
+  situacao: { rotulo: "Paga", detalhe: "Paga em 17 set", tom: "sucesso" },
+  acoes: { cobrar: false, recibo: true },
+});
+
+export const faturasFalsas: ListaDeFaturasDaPlataforma = {
+  mes: "2026-10-01",
+  resumo: { recebido_centavos: 0, faturas_pagas: 0, faturas_do_mes: 4, em_aberto: 3, atrasadas: 1, suspendem_em_3_dias: 0, cartao_recusado: 0, nova_tentativa_amanha: 0 },
+  contagens: { todas: 4, atrasadas: 1, abertas: 3, pagas: 0 },
+  resultados: [
+    faturaAtrasadaFalsa,
+    faturaDaLista({ codigo: "FAT-0001", empresa: empresaDaFatura(15, "Estrada Fácil Aluguel"), vencimento: "2026-10-15", situacao: { rotulo: "Vence em 8 dias", detalhe: null, tom: "info" } }),
+    faturaDaLista({ codigo: "FAT-0001", empresa: empresaDaFatura(16, "Vento Sul Veículos"), plano: { id: 1, nome: "Essencial" }, vencimento: "2026-10-17", valor_centavos: 13000, situacao: { rotulo: "Vence em 10 dias", detalhe: null, tom: "info" } }),
+    faturaDaLista({ codigo: "FAT-0001", empresa: empresaDaFatura(12, "Moto Rápida"), vencimento: "2026-10-22", situacao: { rotulo: "Vence em 15 dias", detalhe: null, tom: "info" } }),
+  ],
+  proximo: null,
+  anterior: null,
+};
+export const faturasSemAtrasadasFalsas: ListaDeFaturasDaPlataforma = {
+  ...faturasFalsas,
+  resumo: { ...faturasFalsas.resumo, atrasadas: 0, em_aberto: 3, faturas_do_mes: 3 },
+  contagens: { todas: 3, atrasadas: 0, abertas: 3, pagas: 0 },
+  resultados: faturasFalsas.resultados.slice(1),
+};
+
+export const detalheDaFaturaPagaFalso: DetalheDaFatura = {
+  codigo: "FAT-0002",
+  empresa: empresaDaFatura(14, "Pedalada Motos"),
+  plano: { id: 1, nome: "Essencial" },
+  descricao: "Plano Essencial · 17 set a 16 out",
+  vencimento: "2026-09-17",
+  valor_centavos: 13000,
+  status: "paga",
+  pagamento: { forma: "boleto", forma_rotulo: "Boleto", pago_em: "2026-09-17T15:00:00Z", recibo_url: "https://exemplo.test/recibo-FAT-0002.pdf" },
+  nota: { situacao: "processando", rotulo: "Processando", numero: "", url: "" },
+  historico: [
+    { em: "2026-09-12T12:00:00Z", rotulo: "Fatura criada" },
+    { em: "2026-09-17T15:00:00Z", rotulo: "Paga pelo boleto" },
+  ],
+  acoes: { cobrar: false, recibo: true },
+};
+export const detalheDaFaturaAtrasadaFalso: DetalheDaFatura = {
+  codigo: "FAT-0003",
+  empresa: empresaDaFatura(13, "Roda Vida Locações"),
+  plano: { id: 2, nome: "Profissional" },
+  descricao: "Plano Profissional · 01 out a 31 out",
+  vencimento: "2026-10-01",
+  valor_centavos: 16000,
+  status: "atrasada",
+  pagamento: null,
+  nota: null,
+  historico: [{ em: "2026-09-26T12:00:00Z", rotulo: "Fatura criada" }],
+  acoes: { cobrar: true, recibo: false },
+};
+
+export const cobrancaDaFaturaFalsa: CobrancaDaFaturaDaPlataforma = {
+  codigo: "FAT-0003",
+  empresa: { id: 13, nome_exibicao: "Roda Vida Locações" },
+  plano: { nome: "Profissional" },
+  valor_centavos: 16000,
+  vencimento: "2026-10-01",
+  dias_atraso: 6,
+  suspensao_automatica_em: "2026-10-16",
+  canais: [
+    { canal: "email", destinatarios: ["admin@rodavida.example"] },
+    { canal: "whatsapp", destino: null, vai: false, motivo: "Sem o aceite de mensagens pelo WhatsApp." },
+  ],
+  mensagem: "A fatura FAT-0003 da empresa Roda Vida Locações, de R$ 160,00, venceu em 01 out e ainda não foi paga. Para pagar: https://pagar.exemplo.test/f/0003.",
+  ja_enviado: [],
+};
+export const cobrancaEnviadaFalsa: CobrancaEnviada = {
+  enviado_em: "2026-10-07T15:00:00Z",
+  canais: ["email"],
+  ja_enviado: [{ em: "2026-10-07T15:00:00Z", rotulo: "Cobrança enviada por Você · e-mail" }],
+};
+export const loteFalso: PreviaDoLote = {
+  faturas: [{ codigo: "FAT-0003", empresa: { id: 13, nome_exibicao: "Roda Vida Locações" }, dias_atraso: 6, valor_centavos: 16000 }],
+  total_centavos: 16000,
+};
+export const loteVazioFalso: PreviaDoLote = { faturas: [], total_centavos: 0 };
+
+export const cancelamentosVaziosFalsos: CancelamentosDoMes = {
+  mes: "2026-10-01",
+  taxa: { taxa_percentual: "0.00", cancelamentos: 0, empresas_pagantes: 2 },
+  receita_que_sai: { valor_centavos: 0, empresas: 0 },
+  saindo: [],
+  por_que_cancelam: {
+    cancelamentos: 0,
+    motivos: [
+      { codigo: "preco_alto", rotulo: "Preço alto para o meu tamanho", empresas: 0, percentual: null },
+      { codigo: "faltou_funcao", rotulo: "Faltou alguma função", empresas: 0, percentual: null },
+      { codigo: "outro_sistema", rotulo: "Vou usar outro sistema", empresas: 0, percentual: null },
+      { codigo: "fechar_ou_pausar", rotulo: "Vou fechar ou pausar a locadora", empresas: 0, percentual: null },
+      { codigo: "outro", rotulo: "Outro motivo", empresas: 0, percentual: null },
+    ],
+  },
+  quando_saem: {
+    cancelamentos: 0,
+    faixas: [
+      { faixa: "ate_3_meses", rotulo: "Até 3 meses", empresas: 0, percentual: null },
+      { faixa: "3_a_12_meses", rotulo: "3 a 12 meses", empresas: 0, percentual: null },
+      { faixa: "mais_de_12_meses", rotulo: "Mais de 12 meses", empresas: 0, percentual: null },
+    ],
+  },
+};
+/** Casos (a) e (b) de dados-de-teste: a Pedalada cancelou e outra saiu; a Pedalada continua em "Saindo". */
+export const cancelamentosComCasosFalsos: CancelamentosDoMes = {
+  ...cancelamentosVaziosFalsos,
+  taxa: { taxa_percentual: "50.00", cancelamentos: 1, empresas_pagantes: 2 },
+  receita_que_sai: { valor_centavos: 13000, empresas: 1 },
+  saindo: [
+    {
+      empresa: { id: 14, nome_exibicao: "Pedalada Motos" },
+      plano: { id: 1, nome: "Essencial" },
+      meses_de_casa: 1,
+      cancela_em: "2026-10-17",
+      rotulo: "Cancela em 17 out",
+      valor_mensal_centavos: 13000,
+      motivo: { codigo: "faltou_funcao", rotulo: "Faltou alguma função" },
+    },
+    {
+      empresa: { id: 12, nome_exibicao: "Moto Rápida" },
+      plano: { id: 2, nome: "Profissional" },
+      meses_de_casa: 0,
+      cancela_em: "2026-10-22",
+      rotulo: "Cancela em 22 out",
+      valor_mensal_centavos: null,
+      motivo: null,
+    },
+  ],
+  por_que_cancelam: {
+    cancelamentos: 1,
+    motivos: cancelamentosVaziosFalsos.por_que_cancelam.motivos.map((m) => (m.codigo === "preco_alto" ? { ...m, empresas: 1, percentual: "100.00" } : m)),
+  },
+  quando_saem: {
+    cancelamentos: 1,
+    faixas: cancelamentosVaziosFalsos.quando_saem.faixas.map((f) => (f.faixa === "ate_3_meses" ? { ...f, empresas: 1, percentual: "100.00" } : f)),
+  },
+};
+
+let ultimaCobranca: string | null = null;
+export const ultimaCobrancaFalsa = () => ultimaCobranca;
 let ultimaAcao: { acao: string; id?: number; corpo: unknown } | null = null;
 /** A última ação de empresa que a tela mandou (para o teste conferir o corpo). */
 export const ultimaAcaoDeEmpresaFalsa = () => ultimaAcao;
@@ -391,6 +573,34 @@ export const plataformaFalso = {
       empresa: { id: 17, nome_exibicao: "Motos Litoral", endereco: "motoslitoral.girolocadoras.com.br" },
       passos: [{ passo: "assinatura", texto: "Teste de 14 dias ativo, até 21 out", feito_em: "2026-10-07T12:12:10Z" }],
     };
+  },
+
+  async faturas(): Promise<ListaDeFaturasDaPlataforma> {
+    return faturasFalsas;
+  },
+  async fatura(codigo: string): Promise<DetalheDaFatura> {
+    if (codigo === detalheDaFaturaPagaFalso.codigo) return detalheDaFaturaPagaFalso;
+    if (codigo === detalheDaFaturaAtrasadaFalso.codigo) return detalheDaFaturaAtrasadaFalso;
+    throw new ErroApi(404, "nao_encontrado", "Fatura não encontrada");
+  },
+  async cobrancaDaFatura(codigo: string): Promise<CobrancaDaFaturaDaPlataforma> {
+    if (codigo !== cobrancaDaFaturaFalsa.codigo) throw new ErroApi(409, "PLT-19", "Só a fatura aberta ou atrasada pode ser cobrada.");
+    return cobrancaDaFaturaFalsa;
+  },
+  async cobrarFatura(codigo: string): Promise<CobrancaEnviada> {
+    registrarAcaoFalsa("cobrar", {}, undefined);
+    ultimaCobranca = codigo;
+    return cobrancaEnviadaFalsa;
+  },
+  async atrasadasParaCobrar(): Promise<PreviaDoLote> {
+    return loteFalso;
+  },
+  async cobrarAtrasadas(codigos: string[]): Promise<LoteCobrado> {
+    registrarAcaoFalsa("cobrar-atrasadas", { codigos });
+    return { enviadas: codigos.length, ignoradas: [] };
+  },
+  async cancelamentos(): Promise<CancelamentosDoMes> {
+    return cancelamentosVaziosFalsos;
   },
 
   async auditoria(): Promise<ListaDeEventosDaPlataforma> {

@@ -89,3 +89,108 @@ export type PedidoDeEmpresaCriado = S["PedidoCriadoNoPainel"];
 export type AndamentoDoPedidoDoPainel = S["AndamentoDoPainel"];
 export type SituacaoDoCnpjDoPainel = S["SituacaoDoCnpj"];
 export type EnderecoDaNovaEmpresa = S["Subdominio"];
+
+// Faturas, cobrança e Cancelamentos (T-525 leva 2, docs/api/plataforma.md, "Faturas e cobrança · leva 2" e "Cancelamentos · leva 2").
+// PROVISÓRIO: escritos do contrato enquanto o backend (t-525-l2-backend-cobranca) não publica o OpenAPI. Quando `docs/api/openapi.yaml`
+// trouxer `plataforma/faturas/` e `plataforma/cancelamentos/`, troque cada tipo por `S["..."]` do cliente gerado.
+
+export type AbaDeFaturas = "todas" | "atrasadas" | "abertas" | "pagas";
+export type FormaDaFatura = "cartao" | "pix_automatico" | "boleto";
+
+export type FiltroDeFaturas = { aba?: AbaDeFaturas; mes?: string; empresa?: number; busca?: string; forma?: FormaDaFatura; nota?: "pendente"; cursor?: string };
+
+export type EmpresaDaFatura = { id: number; nome_exibicao: string | null; cnpj: string | null; apagada: boolean };
+export type SituacaoDaFatura = { rotulo: string; detalhe: string | null; tom: string };
+
+export type FaturaDaLista = {
+  codigo: string;
+  empresa: EmpresaDaFatura;
+  plano: { id: number; nome: string } | null;
+  tipo: string;
+  descricao: string;
+  vencimento: string;
+  valor_centavos: number;
+  status: "aberta" | "atrasada" | "paga" | "cancelada";
+  forma: string | null;
+  forma_rotulo: string | null;
+  cartao_recusado: boolean;
+  situacao: SituacaoDaFatura;
+  pago_em: string | null;
+  acoes: { cobrar: boolean; recibo: boolean };
+};
+
+export type ResumoDeFaturas = {
+  recebido_centavos: number;
+  faturas_pagas: number;
+  faturas_do_mes: number;
+  em_aberto: number;
+  atrasadas: number;
+  suspendem_em_3_dias: number;
+  cartao_recusado: number;
+  nova_tentativa_amanha: number;
+};
+
+export type ListaDeFaturasDaPlataforma = {
+  mes: string;
+  resumo: ResumoDeFaturas;
+  contagens: Record<AbaDeFaturas, number>;
+  resultados: FaturaDaLista[];
+  proximo: string | null;
+  anterior: string | null;
+};
+
+export type DetalheDaFatura = {
+  codigo: string;
+  empresa: EmpresaDaFatura;
+  plano: { id: number; nome: string } | null;
+  descricao: string;
+  vencimento: string;
+  valor_centavos: number;
+  status: FaturaDaLista["status"];
+  pagamento: { forma: string; forma_rotulo: string; pago_em: string; recibo_url: string | null } | null;
+  nota: { situacao: string; rotulo: string; numero: string; url: string } | null;
+  historico: { em: string; rotulo: string }[];
+  acoes: { cobrar: boolean; recibo: boolean };
+};
+
+export type EnvioJaFeito = { em: string; rotulo: string };
+
+export type CanalDaCobranca = { canal: "email"; destinatarios: string[] } | { canal: "whatsapp"; destino: string | null; vai: boolean; motivo: string | null };
+
+export type CobrancaDaFaturaDaPlataforma = {
+  codigo: string;
+  empresa: { id: number; nome_exibicao: string | null };
+  plano: { nome: string } | null;
+  valor_centavos: number;
+  vencimento: string;
+  dias_atraso: number;
+  suspensao_automatica_em: string | null;
+  canais: CanalDaCobranca[];
+  mensagem: string;
+  ja_enviado: EnvioJaFeito[];
+};
+
+export type CobrancaEnviada = { enviado_em: string; canais: string[]; ja_enviado: EnvioJaFeito[] };
+
+export type PreviaDoLote = {
+  faturas: { codigo: string; empresa: { id: number; nome_exibicao: string | null }; dias_atraso: number; valor_centavos: number }[];
+  total_centavos: number;
+};
+export type LoteCobrado = { enviadas: number; ignoradas: { codigo: string; motivo: string }[] };
+
+export type CancelamentosDoMes = {
+  mes: string;
+  taxa: { taxa_percentual: string | null; cancelamentos: number; empresas_pagantes: number | null };
+  receita_que_sai: { valor_centavos: number; empresas: number };
+  saindo: {
+    empresa: { id: number; nome_exibicao: string | null };
+    plano: { id: number; nome: string } | null;
+    meses_de_casa: number;
+    cancela_em: string;
+    rotulo: string;
+    valor_mensal_centavos: number | null;
+    motivo: { codigo: string; rotulo: string } | null;
+  }[];
+  por_que_cancelam: { cancelamentos: number; motivos: { codigo: string; rotulo: string; empresas: number; percentual: string | null }[] };
+  quando_saem: { cancelamentos: number; faixas: { faixa: string; rotulo: string; empresas: number; percentual: string | null }[] };
+};

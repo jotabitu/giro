@@ -1,7 +1,7 @@
 // Textos e tons do painel da plataforma, leva 1 (docs/api/plataforma.md). Rótulo, tom, contagem e ação vêm prontos da API (PLT-09, IMP-05);
 // aqui só o que a tela escolhe: ordem das abas, rota de cada cartão e formatação.
 import type { TomStatus } from "@/design-system";
-import type { CategoriaDaAuditoriaDaPlataforma, ContagensDeEmpresas, EmpresaDaLista, SituacaoDaAba } from "@/lib/api";
+import type { AbaDeFaturas, CategoriaDaAuditoriaDaPlataforma, DetalheDaFatura, ContagensDeEmpresas, EmpresaDaLista, SituacaoDaAba } from "@/lib/api";
 import { diaDe, horaCurta, iniciais, dataHoraCurta, mascaraCnpj } from "@/lib/formatos";
 
 export type AbaDeEmpresas = "todas" | SituacaoDaAba;
@@ -95,7 +95,6 @@ export function mesPorExtenso(iso: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** "150 veículos · 3 filiais · 10 usuários": os limites do plano como a API mandou; sem limite (`null`), "sem limite de {coisa}". */
 export function limitesDoPlano(l: { veiculos: number | null; filiais: number | null; usuarios: number | null }): string {
@@ -110,3 +109,36 @@ export const ROTULO_DO_CICLO = { mensal: "Mensal", anual: "Anual" } as const;
 
 /** "R$ 160,00 por mês" / "R$ 1.600,00 por ano": o preço que a API mandou, com o período do ciclo. */
 export const precoNoCiclo = (centavos: number, ciclo: "mensal" | "anual", formatar: (c: number) => string): string => `${formatar(centavos)} ${ciclo === "anual" ? "por ano" : "por mês"}`;
+
+/** "outubro" do `mes` (AAAA-MM-DD) da Cobrança: "Recebido em outubro", "Faturas de outubro". */
+export function nomeDoMes(iso: string): string {
+  return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", month: "long" }).format(new Date(`${iso}T12:00:00-03:00`));
+}
+
+/** As abas da Cobrança; o número de cada uma é o `contagens` da API. */
+export const ABAS_DE_FATURAS: { valor: AbaDeFaturas; rotulo: string }[] = [
+  { valor: "todas", rotulo: "Todas" },
+  { valor: "atrasadas", rotulo: "Atrasadas" },
+  { valor: "abertas", rotulo: "Em aberto" },
+  { valor: "pagas", rotulo: "Pagas" },
+];
+
+/** Os marcos da régua (PLT-02), só para ler: a régua é fixa e não se edita (PLT-20). */
+export const MARCOS_DA_REGUA = [
+  { marco: "D-3", titulo: "Lembrete", canais: "e-mail" },
+  { marco: "D0", titulo: "Vence hoje", canais: "e-mail e WhatsApp" },
+  { marco: "D+3", titulo: "Atrasada", canais: "e-mail e WhatsApp" },
+  { marco: "D+7", titulo: "Aviso de suspensão", canais: "e-mail e ligação" },
+  { marco: "D+15", titulo: "Suspensa", canais: "só leitura" },
+] as const;
+
+/** Situação da fatura em texto, para a gaveta da fatura (a lista traz a `situacao` pronta; o detalhe traz só o `status`). */
+export const ROTULO_DO_STATUS_DA_FATURA: Record<DetalheDaFatura["status"], { rotulo: string; tom: TomStatus }> = {
+  aberta: { rotulo: "Em aberto", tom: "info" },
+  atrasada: { rotulo: "Atrasada", tom: "alerta" },
+  paga: { rotulo: "Paga", tom: "sucesso" },
+  cancelada: { rotulo: "Cancelada", tom: "neutro" },
+};
+
+/** "1 cobrança" / "6 cobranças"; "1 fatura atrasada" / "6 faturas atrasadas". */
+export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
