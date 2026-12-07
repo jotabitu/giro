@@ -129,6 +129,43 @@ def test_plt_02_ca_ass_05_com_forma_inadimplente_em_d1_e_suspensa_em_d15(moto, r
     ]
 
 
+def test_plt_02_inadimplente_sem_virada_no_d15_suspende_na_proxima(moto, relogio):
+    """A virada não rodou em 06 nov (D+15): a próxima, em 25 nov, suspende a inadimplente, uma
+    vez só."""
+    _com_boleto(moto)
+    _virar(relogio, "2026-10-23")
+    assert _status(moto) == "inadimplente"
+    assert _virar(relogio, "2026-11-25").estados == {"suspensa": 1}
+    assert _status(moto) == "suspensa"
+    assert _virar(relogio, "2026-11-25").estados == {}
+    assert _virar(relogio, "2026-11-26").estados == {}
+    assert len(_eventos("empresa.suspensa", "public")) == 1
+
+
+def test_plt_02_virada_atrasada_leva_ate_suspensa_numa_rodada(moto, relogio):
+    """Sem virada do vencimento (22 out) até 25 nov, mais de 15 dias depois: uma rodada leva a
+    `em_teste` até `suspensa`, passando por `inadimplente`, com um evento de cada, nos dois
+    schemas; a de novo no mesmo dia não muda nada (Pedalada no local, T-525)."""
+    _com_boleto(moto)
+    virada = _virar(relogio, "2026-11-25")
+    assert (virada.atrasadas, virada.estados) == (1, {"suspensa": 1})
+    assert _status(moto) == "suspensa"
+    for schema in ("public", moto.empresa.schema_name):
+        assert [e.depois["status"] for e in _eventos("empresa.inadimplente", schema)] == [
+            "inadimplente"
+        ]
+        assert [e.depois["status"] for e in _eventos("empresa.suspensa", schema)] == ["suspensa"]
+    assert _virar(relogio, "2026-11-25").estados == {}
+    assert len(_eventos("empresa.suspensa", "public")) == 1
+
+
+def test_plt_02_virada_atrasada_antes_do_d15_para_em_inadimplente(moto, relogio):
+    """Sem virada até 05 nov (D+14): a rodada leva só até `inadimplente`."""
+    _com_boleto(moto)
+    assert _virar(relogio, "2026-11-05").estados == {"inadimplente": 1}
+    assert _status(moto) == "inadimplente"
+
+
 def test_plt_02_primeira_paga_depois_do_fim_do_teste_ativa_na_hora(moto, relogio):
     """Com forma, a 1ª paga no dia do vencimento (o teste já acabou): `ativa` na hora."""
     _com_boleto(moto)

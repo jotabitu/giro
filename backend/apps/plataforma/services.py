@@ -2678,15 +2678,23 @@ def estado_do_dia(empresa: Empresa, hoje: date) -> str | None:
 
 
 def virar_estado_da_empresa(empresa_id: int, hoje: date) -> str | None:
-    """Aplica `estado_do_dia` com a `Empresa` travada. Devolve o estado novo, se mudou."""
+    """Aplica `estado_do_dia` com a `Empresa` travada até não haver o que mudar e devolve o
+    estado final, se mudou. Uma rodada leva a empresa até onde as datas já mandam: a virada que
+    não rodou (beat parado, relógio que salta) não deixa a `ativa` com a atrasada de mais de 15
+    dias só `inadimplente` até o dia seguinte (PLT-02: D+15 → `suspensa`). Cada passo grava o
+    seu evento; rodar de novo no mesmo dia não muda nada."""
+    final: str | None = None
     with schema_context(get_public_schema_name()), transaction.atomic():
         empresa = Empresa.objects.prontas().select_for_update(of=("self",)).get(pk=empresa_id)
-        novo = estado_do_dia(empresa, hoje)
-        if novo is None:
-            return None
-        with usar_ator(ATOR_SISTEMA):
-            transicionar_empresa(empresa, novo, regra="PLT-02")
-    return novo
+        # em_teste → ativa → inadimplente → suspensa: no máximo 3 passos.
+        for _ in range(3):
+            novo = estado_do_dia(empresa, hoje)
+            if novo is None:
+                break
+            with usar_ator(ATOR_SISTEMA):
+                transicionar_empresa(empresa, novo, regra="PLT-02")
+            final = novo
+    return final
 
 
 def voltar_a_ativa_ao_pagar(empresa: Empresa, hoje: date) -> bool:
