@@ -2,7 +2,7 @@
 
 from django.urls import URLPattern, path
 
-from . import acoes, assinatura, auditoria, faturas, recebimentos, suporte
+from . import acoes, assinatura, auditoria, cancelamentos, faturas, recebimentos, suporte
 from .views import (
     AssinaturaView,
     ContadoresView,
@@ -74,6 +74,11 @@ urls_plataforma: list[URLPattern] = [
         "faturas/<int:pk>/cobrar/",
         faturas.CobrarView.as_view(),
         name="plataforma-fatura-cobrar",
+    ),
+    path(
+        "cancelamentos/",
+        cancelamentos.CancelamentosView.as_view(),
+        name="plataforma-cancelamentos",
     ),
     path(
         "auditoria/eventos/",
