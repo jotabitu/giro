@@ -36,7 +36,7 @@ Havia duas formas de resolver: guardar versões do plano (uma tabela `PrecoPlano
 
 - **Pedido antigo, sem `preco_centavos`:** usa o preço de tabela, como hoje. A migração não preenche nada.
 - **Empresa com `plano_proximo` e `preco_proximo_centavos` nulo** (agendada antes da migração): a migração de dados grava o preço de tabela de hoje, que é o valor que o e-mail e a simulação mostraram, porque o preço não mudou desde 16 nov 2026. A migração confere isso e falha se houver fatura da virada já gerada com outro valor.
-- `preco_proximo_centavos` é limpo junto com `plano_proximo` e `ciclo_proximo` em todos os lugares que os limpam hoje: desfazer, upgrade que desfaz o downgrade, downgrade que não cabe na virada e cancelamento. Uma `CheckConstraint` (os dois nulos ou os dois preenchidos) guarda isso no banco, e é gravada dentro do serviço `mudar_plano`, para valer em todas as portas (Segurança, #836, M-2).
+- `preco_proximo_centavos` é limpo junto com `plano_proximo` e `ciclo_proximo` em todos os lugares que os limpam hoje: desfazer, upgrade que desfaz o downgrade, downgrade que não cabe na virada e cancelamento. Uma `CheckConstraint` (os dois nulos ou os dois preenchidos) guarda isso no banco. O preço é gravado dentro do serviço `mudar_plano`, para valer em todas as portas (Segurança, #836, M-2).
 - A virada grava `preco_proximo_centavos` em `preco_contratado_centavos` e confere se ele é o valor da fatura da virada. Se o valor divergir, a mudança não é aplicada, e o erro é registrado (M-2).
 - Cada porta lê o preço de tabela uma vez, dentro da transação, confere e grava essa mesma variável. Nunca grava o valor do corpo nem relê a tabela (M-1).
 
