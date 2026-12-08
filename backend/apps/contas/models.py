@@ -277,6 +277,7 @@ class MotivoRevogacao(models.TextChoices):
     SENHA_ALTERADA = "senha_alterada", "Senha trocada ou redefinida"
     REFRESH_REUSADO = "refresh_reusado", "Renovação repetida (P-07)"
     AUTENTICADOR_TROCADO = "autenticador_trocado", "Aparelho das 2 etapas trocado"  # USR-13
+    EMAIL_ALTERADO = "email_alterado", "E-mail de acesso trocado"  # USR-12
 
 
 # USR-06: sem uso por este tempo, a sessão acaba. Não existe "manter conectado".
@@ -460,3 +461,40 @@ class RedefinicaoSenha(ModeloBase):
 
     def __str__(self) -> str:
         return f"Redefinição de senha {self.pk}"
+
+
+# --- Troca do e-mail de acesso (USR-12; A-2 da Segurança no #859) ---
+
+
+class TrocaEmail(ModeloBase):
+    """Pedido de troca do e-mail de acesso: link de 1 hora e uso único no e-mail novo. Só o hash
+    do token; o token sai no envio do e-mail. Um pedido em aberto por pessoa."""
+
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="trocas_de_email")
+    email_novo = models.EmailField()
+    token_hash = models.CharField(max_length=64, unique=True)
+    # A sessão que pediu: continua aberta ao confirmar; revogada, o pedido cai (A-2).
+    sessao = models.ForeignKey(
+        Sessao, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    pedido_em = models.DateTimeField()  # pelo relógio do Giro: conta os 3 pedidos por hora
+    expira_em = models.DateTimeField()
+    confirmada_em = models.DateTimeField(null=True, blank=True)
+    cancelada_em = models.DateTimeField(null=True, blank=True)
+
+    # O evento não leva endereço (USR-12, item 6).
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"omitir": ["email_novo", "token_hash"]}
+
+    class Meta:
+        verbose_name = "troca de e-mail"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["usuario"],
+                condition=models.Q(confirmada_em__isnull=True, cancelada_em__isnull=True),
+                name="troca_email_uma_aberta",
+            )
+        ]
+        indexes = [models.Index(fields=["usuario", "-pedido_em"], name="troca_email_usuario_idx")]
+
+    def __str__(self) -> str:
+        return f"Troca de e-mail {self.pk}"
