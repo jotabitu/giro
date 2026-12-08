@@ -208,6 +208,8 @@ Hoje `configurar` e `ativar` respondem 409 `2fa_ja_configurado` para quem já te
 
 `GET /api/auth/sessoes/` ganha `cidade` em cada item ("Fortaleza, CE" ou `""`, ADR 0048) e passa a trazer a sessão `atual` primeiro, depois as outras pelo `ultimo_uso` mais recente. `GET /api/usuarios/{id}/sessoes/` (administrador) ganha `cidade` também.
 
+- **Atribuição da base** (ADR 0048, item 6; decisão do dono de 08 dez 2026, M1 da Segurança no #863): as duas rotas ganham, ao lado de `resultados`, `atribuicao_cidade`: `{ "texto": "IP Geolocation by DB-IP", "url": "https://db-ip.com" }` quando pelo menos um item vem com `cidade`, senão `null`. O texto e o link saem de uma constante de `comum.geoip`, ligada à base em uso; a tela não escreve o nome da base. A tela mostra um link pequeno, com esse texto, no rodapé do bloco Aparelhos conectados (Meu perfil, desktop e celular) e da lista de sessões do usuário (administrador), em nova aba, com `rel="noopener noreferrer"`. Com `null`, não mostra nada. A tela só mostra a cidade junto com a atribuição.
+
 - `aparelho` vazio: a tela mostra "Navegador desconhecido". `tipo` escolhe o ícone. No celular, a atual diz "Este iPhone", "Este Android" ou "Este computador": a API manda `sistema` (`ios`, `android`, `windows`, `macos`, `linux`, `outro`), tirado do mesmo user agent que monta o `aparelho`, para a tela não interpretar texto.
 - Último uso: a tela formata pelas faixas da `USR-14` ("agora" com menos de 5 minutos). O `ultimo_uso` é atualizado no máximo a cada 5 minutos (ADR 0014).
 - `ip` continua na resposta, mascarado, mas a tela não mostra IP (`USR-14`).
@@ -358,7 +360,7 @@ São 7 PRs de implementação (com o sino, ponto T-538 · 3, B).
 - `test_usr_12_troca_email_cancelada_pela_troca_de_senha`, `test_usr_12_troca_email_cancelada_ao_encerrar_a_sessao_do_pedido`, `test_usr_12_troca_email_sessao_do_pedido_revogada_410`, `test_usr_12_integrity_error_vira_409`
 - `test_usr_13_senha_trocada_em_na_troca_redefinicao_e_convite`, `test_usr_13_desligar_e_codigos_pedem_2fa_recente`, `test_usr_13_obrigatorio_por`
 - `test_usr_02_trocar_autenticador_recusa_token_pre_2fa`, `test_usr_02_trocar_autenticador_antigo_vale_ate_confirmar_o_novo`, `test_usr_02_trocar_autenticador_invalida_codigos_antigos`, `test_usr_02_trocar_autenticador_confere_2fa_recente_no_ativar_e_encerra_as_outras_sessoes`
-- `test_usr_14_sessao_atual_primeiro_com_sistema` e os da ADR 0048
+- `test_usr_14_sessao_atual_primeiro_com_sistema`, `test_usr_14_atribuicao_cidade_so_com_cidade` (nas duas rotas) e os da ADR 0048
 - `test_usr_15_foto_recorta_256_sem_exif`, `test_usr_15_recusa_gif_e_acima_de_5mb`, `test_usr_15_foto_recusa_acima_de_50_mp`, `test_usr_15_link_assinado_de_15_min`, `test_usr_15_trocar_apaga_a_antiga`
 - `test_usr_16_tema_muda_sem_evento`
 - `test_usr_17_preferencia_desligada_nao_grava_no_sino_nem_manda_email`, `test_usr_17_aviso_urgente_ignora_preferencia`, `test_usr_17_grupos_por_perfil` (e `manutencao_chegando` fora da lista sem o módulo), `test_usr_17_atividade_so_da_propria_pessoa_sem_sistema_e_suporte`, `test_usr_17_atividade_sem_valores_para_qualquer_acao` (percorre `FRASES_CURTAS` e as frases genéricas: nenhuma com "R$" nem dígitos de CPF), `test_usr_17_ver_tudo_so_administrador`
