@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- ajustada no repositório: 08/12/2026, T-537 -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -91,6 +92,16 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <div class="row"><span style="flex: 1;">Clientes e tabelas de preço</span><span class="lbl">compartilhados (ou por filial, se preferir)</span></div>
 <div class="row"><span style="flex: 1;">Transferir veículo entre filiais</span><span class="lbl">pela ficha do veículo</span></div>
 <div class="row"><span style="flex: 1;">Quem vê o quê</span><span class="lbl">definido em Usuários</span></div></section>
+<section class="wl-panel" style="max-width: 760px;">
+<div class="wl-panel__head"><div><h2 class="wl-panel__title">Estados desta tela</h2><p class="wl-panel__sub">Excluir filial (FIL-07).</p></div></div>
+<div style="display: flex; flex-direction: column; gap: 28px;">
+<div style="display: flex; flex-direction: column; gap: 12px;"><h3 style="margin: 0; font-size: 15px; font-weight: 600;">Filial inativa na lista</h3>
+<div style="padding: 32px 24px; border-radius: 22px; background: var(--surface-sunken); display: flex; flex-direction: column; align-items: center; gap: 12px;"><div style="width: 100%; box-sizing: border-box; padding: 20px; border-radius: 24px; background: var(--surface); display: flex; flex-direction: column; gap: 12px;"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;"><span style="font-weight: 600; font-size: 20px;">Filial Messejana</span><span class="wl-badge wl-badge--sm">Inativa</span></div><span class="lbl">Av. Frei Cirilo, 3120 · Fortaleza, CE</span><div><a href="Filial-Desktop.dc.html" class="wl-btn wl-btn--sm wl-btn--quiet">Abrir filial</a></div></div></div></div>
+<div style="display: flex; flex-direction: column; gap: 12px;"><h3 style="margin: 0; font-size: 15px; font-weight: 600;">Depois de excluir: aviso, e a lista já vem sem a filial</h3>
+<div style="padding: 32px 24px; border-radius: 22px; background: var(--surface-sunken); display: flex; flex-direction: column; align-items: center; gap: 12px;"><div role="status" class="wl-note" style="width: 100%; box-sizing: border-box; background: var(--surface); color: var(--ink);">Filial Messejana excluída.</div></div></div>
+<span style="font-size: 13px; line-height: 18px; color: var(--ink-muted);">A lista não tem botão de excluir: "Excluir filial" fica na tela da filial inativa.</span>
+</div>
+</section>
 </main>
 </div>
 </x-dc>

@@ -643,7 +643,7 @@ paths:
               $ref: '#/components/schemas/CodigoDoAutenticador'
         required: true
       security:
-      - jwtAuth: []
+      - jwtPre2faOuAccess: []
       responses:
         '200':
           content:
@@ -848,6 +848,204 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EuDaEmpresa'
+          description: ''
+  /api/auth/eu/atividade/:
+    get:
+      operationId: auth_eu_atividade_retrieve
+      description: 'USR-17: os 3 eventos mais recentes da própria pessoa, com a frase
+        curta.'
+      summary: Atividade recente (USR-17)
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Atividade'
+          description: ''
+  /api/auth/eu/avisos/:
+    get:
+      operationId: auth_eu_avisos_retrieve
+      description: |-
+        Uma chave por clique, na hora, sem evento de auditoria (preferência pessoal). O suporte
+        recebe 403 `PLT-07` em todos os métodos, também no GET; o limite é o das rotas de `auth/`.
+      summary: Avisos para mim (USR-17)
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvisosParaMim'
+          description: ''
+    patch:
+      operationId: auth_eu_avisos_partial_update
+      description: |-
+        Uma chave por clique, na hora, sem evento de auditoria (preferência pessoal). O suporte
+        recebe 403 `PLT-07` em todos os métodos, também no GET; o limite é o das rotas de `auth/`.
+      summary: Ligar ou desligar um aviso
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenciaAviso'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenciaAviso'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenciaAviso'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvisosParaMim'
+          description: ''
+  /api/auth/eu/email/:
+    post:
+      operationId: auth_eu_email_create
+      description: 'USR-12: pedir (senha e 2 etapas recentes) e cancelar a troca do
+        e-mail de acesso.'
+      summary: Pedir a troca do e-mail de acesso (USR-12)
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedirTrocaEmail'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PedirTrocaEmail'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PedirTrocaEmail'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoDeTroca'
+          description: ''
+    delete:
+      operationId: auth_eu_email_destroy
+      description: 'USR-12: pedir (senha e 2 etapas recentes) e cancelar a troca do
+        e-mail de acesso.'
+      summary: Cancelar a troca (USR-12)
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/auth/eu/email/confirmar/:
+    post:
+      operationId: auth_eu_email_confirmar_create
+      description: |-
+        Pública: o link pode ser aberto em outro aparelho, sem sessão. O token vem no corpo,
+        nunca na URL, e o `Authorization` é ignorado (M-1 da Segurança no #859).
+      summary: Confirmar o e-mail novo (USR-12)
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenDaTroca'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenDaTroca'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenDaTroca'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mensagem'
+          description: ''
+  /api/auth/eu/foto/:
+    put:
+      operationId: auth_eu_foto_update
+      description: |-
+        USR-15: JPG, PNG ou WebP até 5 MB, regravada em 256 px sem metadados. 10 envios por hora
+        por pessoa.
+      summary: Trocar a foto (USR-15)
+      tags:
+      - auth
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FotoDePerfil'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EuDaEmpresa'
+          description: ''
+    delete:
+      operationId: auth_eu_foto_destroy
+      description: |-
+        USR-15: JPG, PNG ou WebP até 5 MB, regravada em 256 px sem metadados. 10 envios por hora
+        por pessoa.
+      summary: Remover a foto (USR-15)
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/auth/eu/tema/:
+    patch:
+      operationId: auth_eu_tema_partial_update
+      description: 'USR-16: muda na hora, sem "Salvar" e sem evento de auditoria.'
+      summary: Tema (USR-16)
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTema'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTema'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTema'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tema'
           description: ''
   /api/auth/renovar/:
     post:
@@ -2212,7 +2410,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Filial'
+                $ref: '#/components/schemas/FilialDetalhe'
           description: ''
     patch:
       operationId: filiais_partial_update
@@ -2279,6 +2477,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Filial'
+          description: ''
+  /api/filiais/{id}/excluir/:
+    post:
+      operationId: filiais_excluir_create
+      description: 'FIL-07: só o administrador; o suporte Giro, nos dois modos, 403
+        `PLT-07`.'
+      summary: Excluir a filial nunca usada (FIL-07)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - filiais
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExcluirEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExcluirEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExcluirEntrada'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Excluida'
           description: ''
   /api/filiais/{id}/feriados/:
     get:
@@ -4885,6 +5117,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/Quadro'
           description: ''
+  /api/notificacoes/:
+    get:
+      operationId: notificacoes_retrieve
+      description: 'O sino é da pessoa logada: o suporte Giro não tem sino (403 `PLT-07`,
+        também no GET).'
+      summary: Avisos do sino (AUT-22)
+      parameters:
+      - in: query
+        name: nao_lidas
+        schema:
+          type: boolean
+        description: Só as não lidas (aba Não lidas)
+      - in: query
+        name: pagina
+        schema:
+          type: integer
+        description: Página de 20, de 1 a 1000
+      tags:
+      - notificacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sino'
+          description: ''
+  /api/notificacoes/{id}/ler/:
+    post:
+      operationId: notificacoes_ler_create
+      description: 'O sino é da pessoa logada: o suporte Giro não tem sino (403 `PLT-07`,
+        também no GET).'
+      summary: Marcar um aviso como lido
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - notificacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/notificacoes/ler-todas/:
+    post:
+      operationId: notificacoes_ler_todas_create
+      description: 'O sino é da pessoa logada: o suporte Giro não tem sino (403 `PLT-07`,
+        também no GET).'
+      summary: Marcar todos como lidos
+      tags:
+      - notificacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/painel/contadores/:
     get:
       operationId: painel_contadores_retrieve
@@ -9131,6 +9423,43 @@ components:
       description: |-
         * `baixar` - Baixar
         * `ignorar` - Ignorar
+    AcaoExcluir:
+      type: object
+      description: '`acoes.excluir` (FIL-07): a tela mostra o botão só com `permitido`.'
+      properties:
+        permitido:
+          type: boolean
+        motivo:
+          type: string
+          nullable: true
+        uso:
+          type: array
+          items:
+            type: string
+        explicacao:
+          type: string
+          nullable: true
+        titulo:
+          type: string
+          nullable: true
+        texto:
+          type: string
+          nullable: true
+        rotulo_confirmacao:
+          type: string
+          nullable: true
+        nome_confirmacao:
+          type: string
+          nullable: true
+      required:
+      - explicacao
+      - motivo
+      - nome_confirmacao
+      - permitido
+      - rotulo_confirmacao
+      - texto
+      - titulo
+      - uso
     AcaoLocacao:
       type: object
       properties:
@@ -9537,6 +9866,16 @@ components:
       - registrar_km
       - transferir
       - voltar_para_frota
+    AcoesDaFilial:
+      type: object
+      properties:
+        excluir:
+          allOf:
+          - $ref: '#/components/schemas/AcaoExcluir'
+          nullable: true
+          description: '`null` para quem não exclui.'
+      required:
+      - excluir
     AcoesDaMovimentacao:
       type: object
       properties:
@@ -10292,6 +10631,18 @@ components:
       required:
       - access
       - codigos_recuperacao
+    Atividade:
+      type: object
+      properties:
+        resultados:
+          type: array
+          items:
+            $ref: '#/components/schemas/AtividadeItem'
+        ver_tudo:
+          type: boolean
+      required:
+      - resultados
+      - ver_tudo
     AtividadeDoRamo:
       type: object
       properties:
@@ -10327,6 +10678,21 @@ components:
         * `aluga` - Locação
         * `vende` - Venda
         * `ambos` - Locação e venda
+    AtividadeItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        ocorrido_em:
+          type: string
+          format: date-time
+        frase:
+          type: string
+          description: Frase curta, sem valores (USR-17).
+      required:
+      - frase
+      - id
+      - ocorrido_em
     AtividadesAceitasEnum:
       enum:
       - aluga
@@ -10354,6 +10720,17 @@ components:
       - iniciais
       - nome
       - tipo
+    AtribuicaoDaCidade:
+      type: object
+      properties:
+        texto:
+          type: string
+        url:
+          type: string
+          format: uri
+      required:
+      - texto
+      - url
     AtualDaMudanca:
       type: object
       properties:
@@ -10490,6 +10867,44 @@ components:
       required:
       - codigo
       - mensagem
+    AvisoDoSino:
+      type: object
+      properties:
+        id:
+          type: integer
+        tipo:
+          type: string
+        titulo:
+          type: string
+        link:
+          type: string
+          description: Caminho interno da locadora (começa com /) ou vazio
+        urgente:
+          type: boolean
+        criado_em:
+          type: string
+          format: date-time
+        lida_em:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - criado_em
+      - id
+      - lida_em
+      - link
+      - tipo
+      - titulo
+      - urgente
+    AvisosParaMim:
+      type: object
+      properties:
+        resultados:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreferenciaAviso'
+      required:
+      - resultados
     Baixar:
       type: object
       description: |-
@@ -11122,6 +11537,24 @@ components:
         * `auditoria` - auditoria
         * `exportar` - exportar
         * `suporte` - suporte
+    CartaoDoPerfil:
+      type: object
+      properties:
+        nome:
+          type: string
+        iniciais:
+          type: string
+        foto_url:
+          type: string
+          nullable: true
+        linha:
+          type: string
+          description: Perfil e filiais, pronto (USR-10).
+      required:
+      - foto_url
+      - iniciais
+      - linha
+      - nome
     CartaoPrecisamDeVoce:
       type: object
       properties:
@@ -14247,6 +14680,16 @@ components:
           type: boolean
         obrigatorio:
           type: boolean
+        obrigatorio_por:
+          nullable: true
+          description: |-
+            USR-13
+
+            * `perfil` - perfil
+            * `empresa` - empresa
+          oneOf:
+          - $ref: '#/components/schemas/ObrigatorioPorEnum'
+          - $ref: '#/components/schemas/NullEnum'
         codigos_recuperacao_restantes:
           type: integer
       required:
@@ -15149,6 +15592,35 @@ components:
           nullable: true
         empresa:
           $ref: '#/components/schemas/EmpresaDoEu'
+        apelido:
+          type: string
+        como_chamar:
+          type: string
+        iniciais:
+          type: string
+        foto_url:
+          type: string
+          nullable: true
+        tema:
+          $ref: '#/components/schemas/TemaEnum'
+        forma_de_tratamento:
+          oneOf:
+          - $ref: '#/components/schemas/FormaDeTratamentoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        senha_trocada_em:
+          type: string
+          format: date-time
+          nullable: true
+        troca_email_pendente:
+          allOf:
+          - $ref: '#/components/schemas/TrocaEmailPendente'
+          nullable: true
+        rotulo_perfil:
+          type: string
+        rotulo_filiais:
+          type: string
+        cartao:
+          $ref: '#/components/schemas/CartaoDoPerfil'
       required:
       - celular
       - dois_fatores
@@ -15425,6 +15897,16 @@ components:
             $ref: '#/components/schemas/Aberto'
         abertos_texto:
           type: string
+    Excluida:
+      type: object
+      properties:
+        id:
+          type: integer
+        mensagem:
+          type: string
+      required:
+      - id
+      - mensagem
     ExcluirCliente:
       type: object
       description: 'CLI-13 (T-515): a confirmação (`permitido`) ou o aviso, prontos
@@ -15471,6 +15953,15 @@ components:
         * `conta` - conta
         * `contrato` - contrato
         * `aprovacao` - aprovacao
+    ExcluirEntrada:
+      type: object
+      description: 'FIL-07: o nome digitado. Ausente ou vazio, o serviço responde
+        no campo.'
+      properties:
+        nome_confirmacao:
+          type: string
+          default: ''
+          maxLength: 200
     ExcluirVeiculo:
       type: object
       description: 'VEI-22 (T-515): a confirmação (`permitido`) ou o aviso com o histórico,
@@ -16211,6 +16702,78 @@ components:
       required:
       - id
       - nome
+    FilialDetalhe:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+        nome_curto:
+          type: string
+          nullable: true
+          description: O guardado (FIL-01).
+        matriz:
+          type: boolean
+        ativo:
+          type: boolean
+        cnpj:
+          type: string
+          nullable: true
+        inscricao_estadual:
+          type: string
+          nullable: true
+        inscricao_municipal:
+          type: string
+          nullable: true
+        endereco:
+          $ref: '#/components/schemas/Endereco'
+        contato:
+          $ref: '#/components/schemas/Contato'
+        preco_litro_centavos:
+          type: integer
+          nullable: true
+        horario:
+          $ref: '#/components/schemas/Horario'
+        horario_resumo:
+          type: string
+        endereco_resumo:
+          type: string
+        gerentes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Gerente'
+        feriados_proximos:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeriadoProximo'
+        feriados_ano_seguinte_pendentes:
+          type: boolean
+        criado_em:
+          type: string
+          format: date-time
+        acoes:
+          $ref: '#/components/schemas/AcoesDaFilial'
+      required:
+      - acoes
+      - ativo
+      - cnpj
+      - contato
+      - criado_em
+      - endereco
+      - endereco_resumo
+      - feriados_ano_seguinte_pendentes
+      - feriados_proximos
+      - gerentes
+      - horario
+      - horario_resumo
+      - id
+      - inscricao_estadual
+      - inscricao_municipal
+      - matriz
+      - nome
+      - nome_curto
+      - preco_litro_centavos
     FilialEntrada:
       type: object
       description: Forma do corpo. O horário vai como veio para o serviço validar
@@ -16413,6 +16976,15 @@ components:
         * `cartao` - cartao
         * `pix_automatico` - pix_automatico
         * `boleto` - boleto
+    FormaDeTratamentoEnum:
+      enum:
+      - feminino
+      - masculino
+      type: string
+      description: |-
+        * `` - Sem escolha
+        * `feminino` - Feminino
+        * `masculino` - Masculino
     FormaDespesaEnum:
       enum:
       - pix
@@ -16688,6 +17260,15 @@ components:
       required:
       - cartao
       - grande
+    FotoDePerfil:
+      type: object
+      properties:
+        arquivo:
+          type: string
+          format: uri
+          description: JPG, PNG ou WebP de até 5 MB (USR-15).
+      required:
+      - arquivo
     FotoEntrada:
       type: object
       properties:
@@ -16921,6 +17502,20 @@ components:
       required:
       - grupo
       - itens
+    GrupoEnum:
+      enum:
+      - parcela_atrasada
+      - aprovacao_pedida
+      - manutencao_chegando
+      - documento_vencendo
+      - resumo_do_dia
+      type: string
+      description: |-
+        * `parcela_atrasada` - Parcela atrasada
+        * `aprovacao_pedida` - Aprovação pedida
+        * `manutencao_chegando` - Manutenção chegando
+        * `documento_vencendo` - Documento vencendo
+        * `resumo_do_dia` - Resumo do dia por e-mail
     GrupoNavegacao:
       type: object
       properties:
@@ -20491,6 +21086,14 @@ components:
       - filial
       - id
       - tipo
+    ObrigatorioPorEnum:
+      enum:
+      - perfil
+      - empresa
+      type: string
+      description: |-
+        * `perfil` - perfil
+        * `empresa` - empresa
     Ocupacao:
       type: object
       properties:
@@ -21435,13 +22038,19 @@ components:
           default: false
     PatchedEditarEu:
       type: object
+      description: 'USR-11: e-mail, perfil e filiais não mudam por aqui (400 no campo).'
       properties:
         nome:
           type: string
-          maxLength: 150
+        apelido:
+          type: string
         celular:
           type: string
           maxLength: 20
+        forma_de_tratamento:
+          oneOf:
+          - $ref: '#/components/schemas/FormaDeTratamentoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
     PatchedEditarItemAcerto:
       type: object
       properties:
@@ -21710,6 +22319,13 @@ components:
         email_cobranca:
           type: string
           format: email
+    PatchedPreferenciaAviso:
+      type: object
+      properties:
+        grupo:
+          $ref: '#/components/schemas/GrupoEnum'
+        ligado:
+          type: boolean
     PatchedSalvarMarca:
       type: object
       description: O formato é conferido no serviço, com as mensagens do contrato.
@@ -21734,6 +22350,11 @@ components:
           type: string
         nome_exibicao:
           type: string
+    PatchedTema:
+      type: object
+      properties:
+        tema:
+          $ref: '#/components/schemas/TemaEnum'
     PatchedTrocarVendedor:
       type: object
       description: 'VEN-28: o vendedor novo, ativo e da filial da venda (validado
@@ -22030,6 +22651,16 @@ components:
           type: integer
       required:
       - meses
+    PedidoDeTroca:
+      type: object
+      properties:
+        mensagem:
+          type: string
+        troca_email_pendente:
+          $ref: '#/components/schemas/TrocaEmailPendente'
+      required:
+      - mensagem
+      - troca_email_pendente
     PedidoDoPainel:
       type: object
       properties:
@@ -22130,6 +22761,17 @@ components:
           maxLength: 300
       required:
       - desconto_pct
+    PedirTrocaEmail:
+      type: object
+      properties:
+        email_novo:
+          type: string
+          format: email
+        senha:
+          type: string
+      required:
+      - email_novo
+      - senha
     PendenciaPagamento:
       type: object
       properties:
@@ -22376,7 +23018,12 @@ components:
           type: string
         online:
           type: boolean
+        foto_url:
+          type: string
+          nullable: true
+          description: Link assinado de 15 minutos, ou null (USR-15).
       required:
+      - foto_url
       - nome
       - online
       - perfil
@@ -23452,6 +24099,16 @@ components:
       - km_excedente_centavos
       - multa_minima_centavos
       - valor_periodo_centavos
+    PreferenciaAviso:
+      type: object
+      properties:
+        grupo:
+          $ref: '#/components/schemas/GrupoEnum'
+        ligado:
+          type: boolean
+      required:
+      - grupo
+      - ligado
     Preparo:
       type: object
       properties:
@@ -24771,6 +25428,8 @@ components:
         ip:
           type: string
           nullable: true
+        cidade:
+          type: string
         criada_em:
           type: string
           format: date-time
@@ -24779,12 +25438,26 @@ components:
           format: date-time
         atual:
           type: boolean
+        sistema:
+          allOf:
+          - $ref: '#/components/schemas/SistemaEnum'
+          description: |-
+            Para 'Este iPhone', 'Este Android' ou 'Este computador' (USR-14).
+
+            * `ios` - ios
+            * `android` - android
+            * `windows` - windows
+            * `macos` - macos
+            * `linux` - linux
+            * `outro` - outro
       required:
       - aparelho
       - atual
+      - cidade
       - criada_em
       - id
       - ip
+      - sistema
       - tipo
       - ultimo_uso
     Sessoes:
@@ -24794,7 +25467,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Sessao'
+        atribuicao_cidade:
+          allOf:
+          - $ref: '#/components/schemas/AtribuicaoDaCidade'
+          nullable: true
+          description: Crédito da base de IP; null quando nenhuma sessão tem cidade.
       required:
+      - atribuicao_cidade
       - resultados
     Simulacao:
       type: object
@@ -25109,6 +25788,38 @@ components:
       - cancelamento_pendente
       - devolve_hoje
       - pagamento_atrasado
+    Sino:
+      type: object
+      properties:
+        resultados:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvisoDoSino'
+        nao_lidas:
+          type: integer
+        proxima:
+          type: integer
+          nullable: true
+      required:
+      - nao_lidas
+      - proxima
+      - resultados
+    SistemaEnum:
+      enum:
+      - ios
+      - android
+      - windows
+      - macos
+      - linux
+      - outro
+      type: string
+      description: |-
+        * `ios` - ios
+        * `android` - android
+        * `windows` - windows
+        * `macos` - macos
+        * `linux` - linux
+        * `outro` - outro
     Situacao:
       type: object
       properties:
@@ -25738,6 +26449,23 @@ components:
       - receita_que_sai
       - saindo
       - taxa
+    Tema:
+      type: object
+      properties:
+        tema:
+          $ref: '#/components/schemas/TemaEnum'
+      required:
+      - tema
+    TemaEnum:
+      enum:
+      - claro
+      - escuro
+      - sistema
+      type: string
+      description: |-
+        * `claro` - Claro
+        * `escuro` - Escuro
+        * `sistema` - Do sistema
     TendenciaEnum:
       enum:
       - sobe
@@ -26066,6 +26794,14 @@ components:
           maxLength: 200
       required:
       - token
+    TokenDaTroca:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+      required:
+      - token
     TokenDeAssinatura:
       type: object
       properties:
@@ -26241,6 +26977,18 @@ components:
           $ref: '#/components/schemas/TrocaCancelada'
       required:
       - troca
+    TrocaEmailPendente:
+      type: object
+      properties:
+        email_novo:
+          type: string
+          format: email
+        expira_em:
+          type: string
+          format: date-time
+      required:
+      - email_novo
+      - expira_em
     TrocaPedida:
       type: object
       properties:
@@ -26453,6 +27201,10 @@ components:
           type: boolean
         acoes:
           $ref: '#/components/schemas/AcoesDoUsuario'
+        foto_url:
+          type: string
+          nullable: true
+          description: Link assinado de 15 minutos, ou null (USR-15).
         permissoes_extras:
           type: array
           items:
@@ -26470,6 +27222,7 @@ components:
       - entrou_em
       - eu
       - filiais
+      - foto_url
       - id
       - nome
       - perfil
@@ -26514,6 +27267,10 @@ components:
           type: boolean
         acoes:
           $ref: '#/components/schemas/AcoesDoUsuario'
+        foto_url:
+          type: string
+          nullable: true
+          description: Link assinado de 15 minutos, ou null (USR-15).
       required:
       - acoes
       - celular
@@ -26522,6 +27279,7 @@ components:
       - email
       - eu
       - filiais
+      - foto_url
       - id
       - nome
       - perfil

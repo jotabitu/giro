@@ -228,6 +228,8 @@ REST_FRAMEWORK = {
         "marca_ip": "120/min",
         "marca_simular_usuario": "120/min",
         "marca_salvar_usuario": "30/hour",
+        # Foto de perfil (USR-15, T-538): 10 envios por hora por pessoa.
+        "foto_perfil_usuario": "10/hour",
         # Link de assinatura de contrato (S-15).
         "assinatura_ip": "10/min",
         "assinatura_token": "20/min",
@@ -517,6 +519,11 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
         "task": "loc_17_avisar_assinaturas_pendentes_de_todas",
         "schedule": crontab(hour=8, minute=0),
     },
+    # FIL-07 (B-3 da Segurança no #855): filial excluída com uso vai ao Sentry, às 03:30.
+    "filiais_conferir_filiais_excluidas": {
+        "task": "filiais.conferir_filiais_excluidas_de_todas",
+        "schedule": crontab(hour=3, minute=30),
+    },
     # LOC-08: aditivo sem assinatura em 7 dias vira tarefa para os gerentes da filial.
     "contratos_avisar_aditivos_sem_assinatura": {
         "task": "contratos_avisar_aditivos_sem_assinatura_de_todas",
@@ -532,6 +539,16 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
         "task": "aut_03_regua_de_cobranca_de_todas",
         "schedule": crontab(hour=9, minute=0),
     },
+    # AUT-21: parcela atrasada no sino (USR-17), às 09:00, uma vez por parcela.
+    "aut_21_parcelas_atrasadas": {
+        "task": "aut_21_parcelas_atrasadas_de_todas",
+        "schedule": crontab(hour=9, minute=0),
+    },
+    # AUT-20: resumo do dia por e-mail a quem ligou a chave em Meu perfil (USR-17), às 19:00.
+    "aut_20_resumo_do_dia": {
+        "task": "aut_20_resumo_do_dia_de_todas",
+        "schedule": crontab(hour=19, minute=0),
+    },
     # AUT-08: caixa não fechado fecha sozinho sem conferência (FIN-08), às 23:59.
     "aut_08_fechamento_automatico_do_caixa": {
         "task": "aut_08_fechamento_automatico_do_caixa_de_todas",
@@ -541,6 +558,11 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
     "importacao_limpar": {
         "task": "importacao_limpar_de_todas",
         "schedule": crontab(hour=4, minute=0),
+    },
+    # USR-12 (M-6 da Segurança no #859): trocas de e-mail encerradas há 30 dias saem.
+    "contas_limpar_trocas_de_email": {
+        "task": "contas_limpar_trocas_de_email_de_todas",
+        "schedule": crontab(hour=4, minute=10),
     },
     "aut_15_encerrar_acessos_de_suporte_vencidos": {
         "task": "aut_15_encerrar_acessos_de_suporte_vencidos",
@@ -564,6 +586,10 @@ CACHES = {
 # X-Forwarded-For só vale quando REMOTE_ADDR está numa destas redes (CIDR). Vazio: nunca.
 GIRO_REDES_PROXY = env.list("GIRO_REDES_PROXY", default=[])
 GIRO_PROXIES_CONFIAVEIS = env.int("GIRO_PROXIES_CONFIAVEIS", default=1)
+
+# Base local de IP para cidade (ADR 0048, USR-14): caminho do .mmdb da DB-IP "IP to City Lite".
+# Vazio ou arquivo ausente: o login funciona e a sessão nasce sem cidade. Nenhum IP sai do servidor.
+GIRO_GEOIP_ARQUIVO = env.str("GIRO_GEOIP_ARQUIVO", default="")
 
 # Piso de tempo de todo 201 do contato da vitrine (T-483; segurança, S4 de 01 dez 2026): o envio
 # verdadeiro, o repetido e o do robô respondem no mesmo tempo. Em milissegundos; 0 desliga.

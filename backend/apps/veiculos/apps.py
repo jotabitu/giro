@@ -22,6 +22,13 @@ class VeiculosConfig(AppConfig):
 
         registrar_contador("veiculos", selectors.contar_veiculos_do_plano)  # PLT-03
         exclusao.registrar()  # VEI-22: a transferência conta como histórico
+        # FIL-07: o veículo excluído (VEI-22) fica fora pelo manager e não conta.
+        from .models import TransferenciaVeiculo, Veiculo
+
+        leituras.registrar_uso_da_filial("veiculo", Veiculo)
+        leituras.registrar_uso_da_filial(
+            "transferencia", TransferenciaVeiculo, "filial_origem", "filial_destino"
+        )
         # Operação que impede desativar a filial (FIL-06) e indicadores da lista de filiais.
         leituras.registrar_contador(
             selectors.ALVO_FILIAL, "veiculos", selectors.veiculos_em_operacao

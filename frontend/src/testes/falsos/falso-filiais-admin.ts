@@ -2,7 +2,7 @@
 // Seed da tela: só a Filial Centro (matriz), plano Profissional com 1 de 3 filiais. O seletor do menu (falso-filiais.ts)
 // ainda lista a Aldeota; as telas de administração partem do seed da referência.
 import { ErroApi } from "@/lib/api/tipos";
-import type { CepEncontrado, CorpoDaFilial, FeriadoDaFilial, FeriadoNovo, FilialDaLista, FilialDetalhada, ListaFiliais, SugestaoDeFeriado } from "@/lib/api/tipos";
+import type { AcaoDeExcluirFilial, CepEncontrado, CorpoDaFilial, FeriadoDaFilial, FeriadoNovo, FilialComAcoes, FilialDaLista, FilialDetalhada, FilialExcluida, ListaFiliais, SugestaoDeFeriado } from "@/lib/api/tipos";
 import { pausa } from "./falso";
 
 const SEMANA = { abre: "08:00", fecha: "18:00" };
@@ -63,12 +63,15 @@ const CENTRO_SEED = montar(
 
 let lista: FilialDaLista[] = [];
 let feriadosDe: Record<number, FeriadoDaFilial[]> = {};
+// FIL-07: o uso de cada filial (os tipos da regra, na ordem) e as pessoas ligadas, marcados pelos testes.
+let usoDe: Record<number, { uso: string[]; pessoas: number }> = {};
 let proximoId = 10;
 let proximoFeriado = 100;
 
 export function reiniciarFiliaisAdminFalso() {
   lista = [{ ...CENTRO_SEED }];
   feriadosDe = { 1: [{ id: 14, data: "2026-10-12", nome: "Nossa Senhora Aparecida", origem: "nacional" }] };
+  usoDe = {};
   proximoId = 10;
   proximoFeriado = 100;
 }
@@ -85,6 +88,41 @@ const trocar = (id: number, mudanca: Partial<FilialDaLista>) => {
   return { ...nova };
 };
 const ativas = () => lista.filter((f) => f.ativo).length;
+
+/** Testes: a filial passa a ter uso (FIL-07), como a API contaria. */
+export function usarFilialFalso(id: number, uso: string[], pessoas = 0) {
+  usoDe[id] = { uso, pessoas };
+}
+
+const NOME_DO_USO: Record<string, string> = { veiculo: "veículo", despesa: "despesa", movimentacao: "movimentação", usuario_ligado: "usuário ligado" };
+const juntar = (n: string[]) => (n.length <= 1 ? n.join("") : `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}`);
+const FRASE_ATIVA = "Desative a filial antes de excluir.";
+
+function recusaDaExclusao(f: FilialDaLista): { motivo: string; uso: string[]; pessoas: number } | null {
+  if (f.ativo || f.matriz) return { motivo: FRASE_ATIVA, uso: [], pessoas: 0 };
+  const { uso, pessoas } = usoDe[f.id] ?? { uso: [], pessoas: 0 };
+  if (!uso.length) return null;
+  if (uso.length === 1 && uso[0] === "usuario_ligado") {
+    const motivo = pessoas === 1 ? "Esta filial está ligada a 1 pessoa. Tire a filial dela em Usuários para excluir." : `Esta filial está ligada a ${pessoas} pessoas. Tire a filial delas em Usuários para excluir.`;
+    return { motivo, uso, pessoas };
+  }
+  return { motivo: `Esta filial já tem ${juntar(uso.map((u) => NOME_DO_USO[u] ?? u))}. Ela fica desativada e não pode ser excluída.`, uso, pessoas };
+}
+
+function acaoDeExcluir(f: FilialDaLista): AcaoDeExcluirFilial {
+  const recusa = recusaDaExclusao(f);
+  if (recusa) return { permitido: false, motivo: recusa.motivo, uso: recusa.uso, explicacao: null, titulo: null, texto: null, rotulo_confirmacao: null, nome_confirmacao: null };
+  return {
+    permitido: true,
+    motivo: null,
+    uso: [],
+    explicacao: "Só para filial criada por engano e nunca usada",
+    titulo: `Excluir a ${f.nome}?`,
+    texto: "A filial sai de todas as listas e do seletor de filial, com o horário e os feriados. O nome fica livre para uma filial nova. Não dá para desfazer.",
+    rotulo_confirmacao: "Digite o nome da filial para confirmar",
+    nome_confirmacao: f.nome,
+  };
+}
 const semAcento = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 const NACIONAIS = [
@@ -124,9 +162,23 @@ export const filiaisAdminFalso = {
     };
   },
 
-  async obter(id: number): Promise<FilialDetalhada> {
+  async obter(id: number): Promise<FilialComAcoes> {
     await pausa(40);
-    return { ...achar(id) };
+    const f = achar(id);
+    return { ...f, acoes: { excluir: acaoDeExcluir(f) } };
+  },
+
+  async excluir(id: number, nomeConfirmacao: string): Promise<FilialExcluida> {
+    await pausa(60);
+    const f = achar(id);
+    const normalizar = (t: string) => t.normalize("NFC").trim().toLocaleLowerCase("pt-BR");
+    if (!nomeConfirmacao.trim() || normalizar(nomeConfirmacao) !== normalizar(f.nome)) {
+      throw new ErroApi(400, "validacao", "Dados inválidos.", undefined, { nome_confirmacao: `O nome não confere. Digite ${f.nome}.` });
+    }
+    const recusa = recusaDaExclusao(f);
+    if (recusa) throw new ErroApi(409, "FIL-07", recusa.motivo, { ativa: f.ativo, uso: recusa.uso, pessoas_ligadas: recusa.uso.includes("usuario_ligado") ? recusa.pessoas : 0 });
+    lista = lista.filter((x) => x.id !== id);
+    return { id, mensagem: `${f.nome} excluída.` };
   },
 
   async criar(corpo: CorpoDaFilial): Promise<FilialDetalhada> {

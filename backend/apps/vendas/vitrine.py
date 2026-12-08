@@ -16,6 +16,7 @@ from typing import Any
 from django.db import transaction
 
 from apps.contratos.selectors import marca_e_host
+from apps.filiais import services as filiais_services
 from apps.filiais.models import Filial
 from apps.veiculos import fotos as veiculos_fotos
 from apps.veiculos import selectors as veiculos_selectors
@@ -328,6 +329,12 @@ def configurar(dados: dict[str, Any]) -> ConfiguracaoVitrine:
     publicada: 409 `VEN-22`."""
     limpos = validar(dados)
     with transaction.atomic():
+        # FIL-07: relê a filial travada, à espera de uma exclusão ao mesmo tempo.
+        if (
+            "filial_exibida_id" in limpos
+            and not filiais_services.travar_para_gravar(limpos["filial_exibida_id"]).ativo
+        ):
+            raise ErroDeValidacao({"filial_exibida": ["Escolha uma filial ativa."]})
         selectors.configuracao_vitrine()
         configuracao = ConfiguracaoVitrine.objects.select_for_update().get(pk=1)
         antes = {c: getattr(configuracao, c) for c in CAMPOS_DA_CONFIGURACAO}

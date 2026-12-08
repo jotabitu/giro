@@ -3,6 +3,7 @@
 #   backup do banco completo (domingo 02:00) e diferencial (segunda a sábado 02:00)
 #   backup dos arquivos (todo dia 04:30) e conferência semanal dos dois repositórios (domingo 06:00)
 #   renovação do certificado (segunda 05:00)
+#   base local de IP para cidade (dia 2 de cada mês, 05:30; ADR 0048)
 #   monitoramento rápido (a cada 5 min) e completo (de hora em hora)
 # Os horários são do fuso do host: ajuste para America/Sao_Paulo (`timedatectl set-timezone
 # America/Sao_Paulo`). A AUD-08 apaga empresas às 03:30; o backup do banco das 02:00 já terminou.
@@ -48,11 +49,12 @@ unidade backup-banco-diferencial "backup diferencial do banco" "infra/backup/bac
 unidade backup-arquivos "backup dos arquivos" "infra/backup/backup-arquivos.sh" "*-*-* 04:30:00"
 unidade backup-arquivos-verificar "conferência do repositório de arquivos" "infra/backup/backup-arquivos.sh verificar" "Sun *-*-* 06:00:00"
 unidade certificado-renovar "renovação do certificado curinga" "infra/deploy/certificado.sh renovar" "Mon *-*-* 05:00:00"
+unidade geoip-atualizar "base de IP para cidade (DB-IP)" "infra/deploy/atualizar-geoip.sh" "*-*-02 05:30:00"
 unidade monitoramento-rapido "monitoramento rápido" "infra/monitoramento/verificar.sh rapido" "*:0/5"
 unidade monitoramento-completo "monitoramento completo" "infra/monitoramento/verificar.sh completo" "*:17:00"
 
 systemctl daemon-reload
-for t in backup-banco-completo backup-banco-diferencial backup-arquivos backup-arquivos-verificar certificado-renovar monitoramento-rapido monitoramento-completo; do
+for t in backup-banco-completo backup-banco-diferencial backup-arquivos backup-arquivos-verificar certificado-renovar geoip-atualizar monitoramento-rapido monitoramento-completo; do
   systemctl enable --now "giro-$t.timer"
 done
 systemctl list-timers 'giro-*' --no-pager

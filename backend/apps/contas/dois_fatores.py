@@ -129,10 +129,14 @@ def confirmar_autenticador(dispositivo: Autenticador) -> list[str]:
 
 
 def remover_2fa(usuario: Usuario) -> None:
-    """Apaga autenticador e códigos (desligar ou redefinir as 2 etapas)."""
+    """Apaga autenticador e códigos (desligar ou redefinir as 2 etapas). A troca de e-mail em
+    aberto cai junto (USR-12, A-2)."""
+    from .troca_email import cancelar_aberta
+
     with transaction.atomic():
         Autenticador.objects.filter(user=usuario).delete()
         CodigoRecuperacao.objects.filter(usuario=usuario).delete()
+        cancelar_aberta(usuario)
 
 
 def codigos_restantes(usuario: Usuario) -> int:

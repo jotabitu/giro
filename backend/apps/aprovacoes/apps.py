@@ -19,6 +19,7 @@ class AprovacoesConfig(AppConfig):
             return int(pedidos.exists())
 
         leituras.registrar_contador("clientes.Cliente", "historico_aprovacao", historico_do_cliente)
+        leituras.registrar_uso_da_filial("aprovacao", PedidoAprovacao)  # FIL-07
 
         # Os outros apps abrem pedidos só pela porta em `comum` (ADR 0019).
         aprovacoes.registrar(

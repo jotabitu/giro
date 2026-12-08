@@ -233,6 +233,8 @@ Os `menu_inicio` de cada variante seguem as telas `Gerente`, `Vendedor`, `Vistor
 ### PATCH /api/auth/eu/
 Corpo: `{ nome?, celular? }`. E-mail e perfil não mudam por aqui. 200: igual ao `GET`.
 
+Meu perfil (T-538) estende o `eu` (apelido, foto, tema, `senha_trocada_em`, cartão do pé do menu), as sessões (`cidade`), as 2 etapas (2 etapas recentes para trocar de aparelho, desligar e gerar códigos) e cria a troca de e-mail, os avisos e a atividade: `perfil.md`.
+
 ### Senha
 
 **POST /api/auth/senha/trocar/** · access com `otp` quando exigido · `{ senha_atual, senha_nova }` → 204. As outras sessões da pessoa são encerradas; a atual continua.

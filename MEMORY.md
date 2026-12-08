@@ -4,6 +4,9 @@ Histórico e contexto do projeto, consultado sob demanda. Regras fixas ficam no 
 
 ## Decisões de Design
 
+### [2026-12-08] Filial excluída pelo manager, como veículo e cliente (T-537, FIL-07)
+- `Filial` ganha `excluido_em`/`excluido_por`; `objects` e `ativos` tiram a excluída, `todas` vê; nome único só entre as não excluídas. O uso que impede vem de contadores `uso_<tipo>` no alvo `filiais.Filial`, sem `recurso=`, um por FK para `Filial` (teste de arquitetura cobra FK nova). A exclusão trava com `FOR UPDATE`; quem grava em filial inativa (edição, feriados, reativar, vitrine) relê por `travar_para_gravar` (`FOR NO KEY UPDATE`); a operação não trava a filial, porque só aceita filial ativa. Contrato em `docs/api/filiais.md`.
+
 ### [2026-12-07] Suíte do backend: schema de reserva e seed uma vez por worker (T-526)
 - Nos testes, o schema que o `plataforma.banco.criar_schema` cria é uma das 6 reservas (`reserva_t526_N`, migradas de verdade uma vez por sessão no `backend/conftest.py`), renomeada com `ALTER SCHEMA ... RENAME` na transação do teste; o rollback devolve a reserva. O código de produção não muda e o `migrate_schemas` de verdade roda em seguida. Fora disso (alias `migracao`, `SET ROLE`, retomada, reservas esgotadas no teste), segue pelas migrações.
 - **Não use o `clone_schema` do django-tenants (`TENANT_BASE_SCHEMA`):** no CI ele levou ~222 s por empresa, contra ~15 s da migração, e deixou a suíte em 2 h 34 min (#792, primeiro commit). O `SET search_path` de função é texto e não acompanha nem cópia nem rename: o conftest reescreve (senão o `auditoria_expurgar` apaga na reserva). Outro nome de schema gravado em texto por migração precisa do mesmo cuidado.
@@ -270,3 +273,7 @@ Favicon: o ícone do Giro aparece em todas as abas do navegador, inclusive no si
 
 ### [2026-12-07] Fatura no painel da plataforma pelo `id` (T-525)
 - O `FAT-` é sequencial por empresa e se repete entre empresas (FAT-0001 em várias no seed). No painel (`public`), rotas, páginas e o lote do Cobrar usam o pk da `FaturaAssinatura`; o `codigo` vem só para mostrar. A API da empresa continua por `{codigo}`.
+
+### [2026-12-08] Meu perfil: troca de e-mail e de autenticador (T-538, `docs/api/perfil.md`)
+- O pedido de troca de e-mail morre com a reação da vítima: troca ou redefinição de senha, desativação, 2 etapas desligadas ou trocadas e qualquer revogação da sessão do pedido o cancelam; a confirmação dá 410 sem a sessão do pedido ativa (A-2 da Segurança, #859). E-mail é único por schema, não global.
+- Trocar o aparelho das 2 etapas só com access de 2 etapas recentes, nunca com `token_pre_2fa` (que sai só com a senha); o antigo vale até o novo ser confirmado. A frase curta da atividade é lista fechada, sem cair no `resumo` (que traz R$). Cidade das sessões por base local de IP (ADR 0048).

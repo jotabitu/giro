@@ -123,6 +123,11 @@ export type HorarioDaFilial = Record<DiaDaSemana, Intervalo[]>;
 export type EnderecoDaFilial = components["schemas"]["Endereco"];
 export type FilialDaLista = Omit<components["schemas"]["FilialNaLista"], "horario"> & { horario: HorarioDaFilial };
 export type FilialDetalhada = Omit<components["schemas"]["Filial"], "horario"> & { horario: HorarioDaFilial };
+/** `GET /api/filiais/{id}/`: o detalhe traz `acoes` (FIL-07, T-537); as outras rotas, não. */
+export type FilialComAcoes = FilialDetalhada & { acoes: components["schemas"]["AcoesDaFilial"] };
+/** `acoes.excluir` da filial: a confirmação pronta, ou `permitido` falso com o `motivo`. */
+export type AcaoDeExcluirFilial = components["schemas"]["AcaoExcluir"];
+export type FilialExcluida = components["schemas"]["Excluida"];
 export type PlanoDeFiliais = components["schemas"]["PlanoDasFiliais"];
 export type ListaFiliais = Omit<components["schemas"]["ListaDeFiliais"], "resultados"> & { resultados: FilialDaLista[] };
 export type FeriadoDaFilial = components["schemas"]["Feriado"];

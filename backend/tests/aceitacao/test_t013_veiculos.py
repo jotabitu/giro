@@ -783,11 +783,12 @@ def test_vei_03_aut_06_ca_013_18_vencimento_tira_da_frota_disponivel(moto, frota
     _documento(pop, "rastreador", "2026-10-25")
     rodrigo, mariana = moto.pessoas["Rodrigo"], moto.pessoas["Mariana"]
 
-    # 30 dias antes: o alerta vai aos gerentes da Filial Centro, e nada muda de status.
+    # 30 dias antes: o alerta vai aos gerentes da Filial Centro e aos administradores (USR-17,
+    # T-538), e nada muda de status.
     relogio.em("2026-09-25 07:00")
     aut_06_vencimento_de_documentos("empresa_a")
     assert _avisos(rodrigo) == [("documento_vencendo", False)] * 4
-    assert _avisos(mariana) == []
+    assert _avisos(mariana) == [("documento_vencendo", False)] * 4
     assert set(
         Veiculo.objects.filter(pk__in=[sak.pk, pop.pk]).values_list("status", flat=True)
     ) == {"disponivel"}
@@ -851,7 +852,10 @@ def test_vei_03_aut_06_ca_013_28_reservado_ou_em_manutencao_no_vencimento(moto, 
             "Seguro da PMZ-3E17 venceu com o veículo em manutenção. Regularize o documento.",
         ),
     ]
-    assert not Notificacao.objects.filter(destinatario=moto.pessoas["Mariana"]).exists()
+    # A tarefa urgente é dos gerentes; a administradora só tem o alerta de 30 dias (USR-17).
+    assert not Notificacao.objects.filter(
+        destinatario=moto.pessoas["Mariana"], urgente=True
+    ).exists()
 
     # De novo no mesmo dia: nada se repete. IPVA e rastreador não geram tarefa.
     aut_06_vencimento_de_documentos("empresa_a")

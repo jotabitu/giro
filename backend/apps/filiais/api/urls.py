@@ -11,6 +11,7 @@ urlpatterns: list[URLPattern] = [
     path("filiais/<int:pk>/tornar-matriz/", views.TornarMatrizView.as_view(), name="filial-matriz"),
     path("filiais/<int:pk>/desativar/", views.DesativarView.as_view(), name="filial-desativar"),
     path("filiais/<int:pk>/reativar/", views.ReativarView.as_view(), name="filial-reativar"),
+    path("filiais/<int:pk>/excluir/", views.ExcluirView.as_view(), name="filial-excluir"),
     path("filiais/<int:pk>/feriados/", views.FeriadosView.as_view(), name="filial-feriados"),
     path(
         "filiais/<int:pk>/feriados/sugestoes/",

@@ -23,6 +23,23 @@ def aut_03_regua_de_cobranca_de_todas(**_: Any) -> int:
     return para_cada_empresa(aut_03_regua_de_cobranca)
 
 
+@shared_task(name="aut_21_parcelas_atrasadas")
+@tarefa_de_empresa
+def aut_21_parcelas_atrasadas(schema_name: str) -> int:
+    """AUT-21, às 09:00: aviso no sino de cada parcela vencida nos últimos 7 dias e em aberto,
+    uma vez por parcela (USR-17). Idempotente."""
+    from comum import relogio
+
+    from .services import avisar_parcelas_atrasadas
+
+    return avisar_parcelas_atrasadas(relogio.hoje())
+
+
+@shared_task(name="aut_21_parcelas_atrasadas_de_todas")
+def aut_21_parcelas_atrasadas_de_todas(**_: Any) -> int:
+    return para_cada_empresa(aut_21_parcelas_atrasadas)
+
+
 @shared_task(
     name="aut_05_processar_webhook",
     autoretry_for=(ParceiroIndisponivel,),

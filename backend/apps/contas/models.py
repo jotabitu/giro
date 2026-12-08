@@ -25,6 +25,7 @@ from django_otp.oath import TOTP
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from comum import cripto
+from comum.arquivos import armazenamento_privado, caminho_privado
 from comum.auditoria import Categoria
 from comum.campos import CampoCifrado
 from comum.conexao import conexao, schema_atual
@@ -64,6 +65,31 @@ class StatusUsuario(models.TextChoices):
     CONVITE_PENDENTE = "convite_pendente", "Convite pendente"
     ATIVO = "ativo", "Ativo"
     DESATIVADO = "desativado", "Desativado"
+
+
+class Tema(models.TextChoices):
+    """USR-16: vale só para a pessoa, em todos os aparelhos dela."""
+
+    CLARO = "claro", "Claro"
+    ESCURO = "escuro", "Escuro"
+    SISTEMA = "sistema", "Do sistema"
+
+
+class FormaDeTratamento(models.TextChoices):
+    """USR-11 (T-538 · 2, B): escolhida pela própria pessoa; nunca deduzida do nome."""
+
+    FEMININO = "feminino", "Feminino"
+    MASCULINO = "masculino", "Masculino"
+
+
+# USR-11: o nome do perfil no feminino. No masculino e sem escolha, vale o do cadastro.
+PERFIL_NO_FEMININO = {
+    "administrador": "Administradora",
+    "gerente": "Gerente",
+    "vendedor": "Vendedora",
+    "vistoriador": "Vistoriadora",
+    "financeiro": "Financeiro",
+}
 
 
 def no_schema_publico() -> bool:
@@ -114,6 +140,20 @@ class Usuario(  # type: ignore[django-manager-missing]
     tentativas_erradas = models.PositiveSmallIntegerField(default=0)
     senhas_erradas = models.PositiveSmallIntegerField(default=0)
     bloqueado_ate = models.DateTimeField(null=True, blank=True)
+    # Meu perfil (T-538). No `public` ficam vazios e sem uso.
+    apelido = models.CharField(max_length=30, blank=True, default="")  # USR-11
+    forma_de_tratamento = models.CharField(
+        max_length=10, choices=FormaDeTratamento.choices, blank=True, default=""
+    )
+    foto = models.FileField(  # USR-15: 256 px, sem metadados, link de 15 minutos
+        storage=armazenamento_privado,
+        upload_to=caminho_privado,
+        max_length=200,
+        null=True,
+        blank=True,
+    )
+    tema = models.CharField(max_length=10, choices=Tema.choices, default=Tema.CLARO)  # USR-16
+    senha_trocada_em = models.DateTimeField(null=True, blank=True)  # USR-13
 
     objects: ClassVar[UsuarioManager] = UsuarioManager()
 
@@ -126,9 +166,10 @@ class Usuario(  # type: ignore[django-manager-missing]
     CATEGORIA_AUDITORIA = Categoria.SEGURANCA
 
     # Funcionário é o ator dos eventos: nome, e-mail e celular vão inteiros (ADR 0014, item 3).
+    # A foto e a forma de tratamento não vão (USR-11, USR-15): só que mudaram.
     CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {
-        "omitir": ["password"],
-        "inteiro": ["nome", "email", "celular"],
+        "omitir": ["password", "foto", "forma_de_tratamento"],
+        "inteiro": ["nome", "email", "celular", "apelido", "tema", "senha_trocada_em"],
     }
 
     USERNAME_FIELD = "email"
@@ -235,6 +276,8 @@ class MotivoRevogacao(models.TextChoices):
     EXPIROU = "expirou", "Expirou"
     SENHA_ALTERADA = "senha_alterada", "Senha trocada ou redefinida"
     REFRESH_REUSADO = "refresh_reusado", "Renovação repetida (P-07)"
+    AUTENTICADOR_TROCADO = "autenticador_trocado", "Aparelho das 2 etapas trocado"  # USR-13
+    EMAIL_ALTERADO = "email_alterado", "E-mail de acesso trocado"  # USR-12
 
 
 # USR-06: sem uso por este tempo, a sessão acaba. Não existe "manter conectado".
@@ -255,6 +298,8 @@ class Sessao(ModeloBase):
     tipo = models.CharField(max_length=10, choices=TipoSessao.choices)
     aparelho = models.CharField(max_length=200, blank=True, default="")
     ip = models.GenericIPAddressField(null=True, blank=True)
+    # "Fortaleza, CE", calculada ao abrir a sessão pela base local (ADR 0048). Vazia sem base.
+    cidade = models.CharField(max_length=80, blank=True, default="")
     ultimo_uso = models.DateTimeField()
     expira_em = models.DateTimeField()
     # Só no painel: o fim absoluto, que o uso não estende (ADR 0046, item 2).
@@ -270,7 +315,7 @@ class Sessao(ModeloBase):
     )
 
     CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {
-        "omitir": ["refresh_jti"],
+        "omitir": ["refresh_jti", "cidade"],
         "mascarar": ["ip"],
     }
 
@@ -418,3 +463,40 @@ class RedefinicaoSenha(ModeloBase):
 
     def __str__(self) -> str:
         return f"Redefinição de senha {self.pk}"
+
+
+# --- Troca do e-mail de acesso (USR-12; A-2 da Segurança no #859) ---
+
+
+class TrocaEmail(ModeloBase):
+    """Pedido de troca do e-mail de acesso: link de 1 hora e uso único no e-mail novo. Só o hash
+    do token; o token sai no envio do e-mail. Um pedido em aberto por pessoa."""
+
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="trocas_de_email")
+    email_novo = models.EmailField()
+    token_hash = models.CharField(max_length=64, unique=True)
+    # A sessão que pediu: continua aberta ao confirmar; revogada, o pedido cai (A-2).
+    sessao = models.ForeignKey(
+        Sessao, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    pedido_em = models.DateTimeField()  # pelo relógio do Giro: conta os 3 pedidos por hora
+    expira_em = models.DateTimeField()
+    confirmada_em = models.DateTimeField(null=True, blank=True)
+    cancelada_em = models.DateTimeField(null=True, blank=True)
+
+    # O evento não leva endereço (USR-12, item 6).
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"omitir": ["email_novo", "token_hash"]}
+
+    class Meta:
+        verbose_name = "troca de e-mail"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["usuario"],
+                condition=models.Q(confirmada_em__isnull=True, cancelada_em__isnull=True),
+                name="troca_email_uma_aberta",
+            )
+        ]
+        indexes = [models.Index(fields=["usuario", "-pedido_em"], name="troca_email_usuario_idx")]
+
+    def __str__(self) -> str:
+        return f"Troca de e-mail {self.pk}"

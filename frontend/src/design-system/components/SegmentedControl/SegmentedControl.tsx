@@ -8,15 +8,18 @@ export function SegmentedControl<V extends string>({
   valor,
   aoMudar,
   rotulo,
+  cheio = false,
 }: {
   opcoes: ReadonlyArray<OpcaoSegmento<V>>;
   valor: V;
   aoMudar: (valor: V) => void;
   /** Nome do grupo para leitores de tela ("Período"). */
   rotulo: string;
+  /** Ocupa a largura toda do painel, com as opções do mesmo tamanho. */
+  cheio?: boolean;
 }) {
   return (
-    <div className="wl-seg" role="group" aria-label={rotulo}>
+    <div className={cheio ? "wl-seg wl-seg--cheio" : "wl-seg"} role="group" aria-label={rotulo}>
       {opcoes.map((o) => (
         <button key={o.valor} type="button" aria-pressed={o.valor === valor} onClick={() => aoMudar(o.valor)}>
           {o.rotulo}

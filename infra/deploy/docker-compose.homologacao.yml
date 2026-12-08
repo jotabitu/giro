@@ -51,6 +51,9 @@ services:
     # O web não recebe a credencial com DDL, mesmo que ela esteja no arquivo de variáveis (T-352).
     environment:
       DATABASE_URL_MIGRACAO: ""
+      GIRO_GEOIP_ARQUIVO: /geoip/dbip-city-lite.mmdb
+    volumes:
+      - geoip:/geoip:ro
     expose:
       - "8000"
     # Sem `command`: vale o CMD da imagem, o Gunicorn com infra/docker/gunicorn.conf.py.
@@ -64,6 +67,9 @@ services:
         condition: service_completed_successfully
     environment:
       DATABASE_URL_MIGRACAO: ""
+      GIRO_GEOIP_ARQUIVO: /geoip/dbip-city-lite.mmdb
+    volumes:
+      - geoip:/geoip:ro
     command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "-Q", "celery", "-n", "geral@%h"]
     stop_grace_period: 40s
 
@@ -91,6 +97,20 @@ services:
     environment:
       DATABASE_URL_MIGRACAO: ""
     command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+
+  # Atualiza a base DB-IP de IP para cidade no volume `geoip` (ADR 0048): uma vez por mês, pelo
+  # timer do systemd ou por `sh infra/deploy/atualizar-geoip.sh`. É o único serviço com escrita no
+  # volume. Sem env_file: não recebe segredo nenhum; baixa um arquivo público de URL fixa.
+  geoip:
+    image: giro-backend:producao
+    profiles: ["geoip"]
+    restart: "no"
+    # Direto no script: o entrypoint do backend esperaria o Postgres sem limite.
+    entrypoint: ["python", "scripts/atualizar_geoip.py"]
+    environment:
+      GIRO_GEOIP_ARQUIVO: /geoip/dbip-city-lite.mmdb
+    volumes:
+      - geoip:/geoip
 
   proxy:
     image: nginx:1.27
@@ -123,4 +143,5 @@ services:
         condition: service_started
 
 volumes:
+  geoip:
   estaticos:

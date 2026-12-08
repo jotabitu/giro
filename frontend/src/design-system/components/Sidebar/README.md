@@ -31,3 +31,8 @@ Sem `logoSrc`, o slot mostra as iniciais do nome (ou `iniciais`). O logo da empr
 ## Seletor de filial e menu do celular
 
 Passe `seletorDeFilial={<SeletorDeFilial ... />}` para trocar de filial pelo menu; ele tem prioridade sobre `filial`, que continua servindo só para mostrar a filial ativa. No celular, coloque a Sidebar dentro de uma `Gaveta` com `lado="esquerda"`.
+
+
+## Perfil no pé do menu
+
+Passe `perfil={<PerfilNoMenu ... />}` para pôr o perfil da pessoa no fim do menu (T-538, USR-10). Ele fica depois dos grupos, separado por um filete, e abre Meu perfil. Veja o README do `PerfilNoMenu`.

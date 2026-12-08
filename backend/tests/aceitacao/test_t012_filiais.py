@@ -156,6 +156,7 @@ def test_fil_01_ca_012_02_representacao(moto):
         "feriados_proximos",
         "feriados_ano_seguinte_pendentes",
         "criado_em",
+        "acoes",  # FIL-07 (T-537): só no detalhe
     }  # sem vagas, tabela de preço, conta de recebimento, centro de custo, nota, frota, status
 
 
