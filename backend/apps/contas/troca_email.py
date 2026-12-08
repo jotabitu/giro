@@ -10,9 +10,11 @@ M-2, M-3 e M-6 da Segurança no #859).
   aparelho das 2 etapas, redefinir as 2 etapas e qualquer revogação da sessão do pedido.
 """
 
-from datetime import timedelta
+from dataclasses import replace
+from datetime import datetime, timedelta
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.db.models.functions import Lower
 from rest_framework import status
 
@@ -166,16 +168,16 @@ def renovar_token(pedido: TrocaEmail) -> str:
     return token
 
 
-def _pedido_vale(pedido: TrocaEmail, agora: object) -> bool:
+def _pedido_vale(pedido: TrocaEmail, agora: datetime) -> bool:
     usuario = pedido.usuario
     sessao = pedido.sessao
     return (
         pedido.confirmada_em is None
         and pedido.cancelada_em is None
-        and pedido.expira_em > agora  # type: ignore[operator]
+        and pedido.expira_em > agora
         and usuario.status == StatusUsuario.ATIVO
         and sessao is not None
-        and sessao.ativa_em(agora)  # type: ignore[arg-type]
+        and sessao.ativa_em(agora)
     )
 
 
@@ -189,7 +191,7 @@ def confirmar(token: str) -> Usuario:
     erro: ErroDeNegocio | None = None
     with transaction.atomic():
         pedido = (
-            TrocaEmail.objects.select_for_update()
+            TrocaEmail.objects.select_for_update(of=("self",))
             .select_related("usuario", "sessao")
             .filter(token_hash=_hash(token))
             .first()
@@ -219,10 +221,10 @@ def confirmar(token: str) -> Usuario:
                     usuario, MotivoRevogacao.EMAIL_ALTERADO, exceto=pedido.sessao_id
                 )
                 # A própria pessoa é o ator, com o IP e o aparelho de quem confirmou.
-                ator = ator_atual()
-                from dataclasses import replace
-
-                with usar_ator(replace(ator, tipo=TipoAtor.USUARIO, id=usuario.pk, nome=usuario.nome)):
+                ator = replace(
+                    ator_atual(), tipo=TipoAtor.USUARIO, id=usuario.pk, nome=usuario.nome
+                )
+                with usar_ator(ator):
                     registrar_evento(
                         "usuario.trocar_email",
                         Categoria.SEGURANCA,
@@ -247,15 +249,6 @@ def limpar_antigas() -> int:
     """M-6: pedidos confirmados, cancelados ou vencidos há mais de 30 dias saem. O evento de
     auditoria não guarda o endereço e fica."""
     limite = relogio.agora() - GUARDAR_POR
-    apagados, _ = TrocaEmail.objects.filter(
-        models_q_encerrada_antes(limite)
-    ).delete()
+    encerrada = Q(confirmada_em__lt=limite) | Q(cancelada_em__lt=limite) | Q(expira_em__lt=limite)
+    apagados, _ = TrocaEmail.objects.filter(encerrada).delete()
     return int(apagados)
-
-
-def models_q_encerrada_antes(limite: object) -> object:
-    from django.db.models import Q
-
-    return (
-        Q(confirmada_em__lt=limite) | Q(cancelada_em__lt=limite) | Q(expira_em__lt=limite)
-    )

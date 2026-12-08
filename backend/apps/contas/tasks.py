@@ -139,3 +139,95 @@ def contas_avisar_bloqueio_da_equipe(usuario_id: int, canal: str, ip_mascarado: 
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=donos,
         )
+
+
+# --- Troca do e-mail de acesso (USR-12) ---
+
+
+def _remetente() -> str:
+    """O endereço de `DEFAULT_FROM_EMAIL` com o nome da locadora (o mesmo de
+    `notificacoes.remetente`, que fica acima de `contas`, ADR 0011)."""
+    from email.headerregistry import Address
+    from email.utils import parseaddr
+
+    _, endereco = parseaddr(settings.DEFAULT_FROM_EMAIL)
+    return str(Address(display_name=nome_da_empresa(), addr_spec=endereco))
+
+
+@shared_task(name="contas_enviar_troca_email")
+@tarefa_de_empresa
+def contas_enviar_troca_email(schema_name: str, pedido_id: int) -> None:
+    """O link de 1 hora ao e-mail novo e o aviso ao atual, sem link e com o novo mascarado (A-2).
+    O token é gerado aqui, na hora do envio, e nunca passa pela fila."""
+    from .models import TrocaEmail
+    from .troca_email import mascarar, renovar_token
+
+    pedido = TrocaEmail.objects.select_related("usuario").filter(pk=pedido_id).first()
+    agora = relogio.agora()
+    if (
+        pedido is None
+        or pedido.confirmada_em is not None
+        or pedido.cancelada_em is not None
+        or pedido.expira_em <= agora
+    ):
+        return
+    marca, host = _marca_e_host(schema_name)
+    token = renovar_token(pedido)
+    usuario = pedido.usuario
+    de = _remetente()
+    send_mail(
+        subject=f"{marca}: confirme seu novo e-mail de acesso",
+        message=(
+            f"Olá, {usuario.nome}. Para usar este e-mail no acesso à {marca}, confirme em:\n"
+            f"{enderecos.link(host, '/entrar/confirmar-email#' + token)}\n"
+            "O link vale por 1 hora e serve uma vez só. Se não foi você, ignore este e-mail."
+        ),
+        from_email=de,
+        recipient_list=[pedido.email_novo],
+    )
+    send_mail(
+        subject=f"{marca}: pedido para trocar seu e-mail de acesso",
+        message=(
+            f"Olá, {usuario.nome}. Pediram para trocar o seu e-mail de acesso para "
+            f"{mascarar(pedido.email_novo)}.\n"
+            "O e-mail só muda quando o novo endereço confirmar.\n"
+            "Se não foi você, troque sua senha: isso cancela a troca."
+        ),
+        from_email=de,
+        recipient_list=[usuario.email],
+    )
+
+
+@shared_task(name="contas_avisar_email_trocado")
+@tarefa_de_empresa
+def contas_avisar_email_trocado(schema_name: str, email_antigo: str, email_novo: str) -> None:
+    """Depois da confirmação, o aviso ao e-mail antigo, com o novo mascarado."""
+    from .troca_email import mascarar
+
+    marca, _ = _marca_e_host(schema_name)
+    send_mail(
+        subject=f"{marca}: seu e-mail de acesso mudou",
+        message=(
+            f"Seu e-mail de acesso mudou. Agora você entra com {mascarar(email_novo)}.\n"
+            "Se não foi você, fale com o administrador."
+        ),
+        from_email=_remetente(),
+        recipient_list=[email_antigo],
+    )
+
+
+@shared_task(name="contas_limpar_trocas_de_email")
+@tarefa_de_empresa
+def contas_limpar_trocas_de_email(schema_name: str) -> int:
+    """M-6: pedidos encerrados há mais de 30 dias saem."""
+    from .troca_email import limpar_antigas
+
+    return limpar_antigas()
+
+
+@shared_task(name="contas_limpar_trocas_de_email_de_todas")
+def contas_limpar_trocas_de_email_de_todas(**_: object) -> int:
+    """Chamada pelo Beat, uma vez por dia: uma tarefa por empresa que opera."""
+    from comum.tarefas import para_cada_empresa
+
+    return para_cada_empresa(contas_limpar_trocas_de_email)
