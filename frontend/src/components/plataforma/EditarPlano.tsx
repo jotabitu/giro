@@ -9,7 +9,7 @@ import { corpoDoQueMudou, empresasDoPlano, formularioDoPlano } from "@/lib/plano
 import { useSessaoDoPainel } from "@/lib/sessao-plataforma";
 import { EstadoDaPagina } from "./FormularioDeAcao";
 import { FormularioDePlano } from "./FormularioDePlano";
-import { CHAVE_DOS_PLANOS } from "./ListaDePlanos";
+import { CHAVE_DOS_PLANOS, ListaDePlanos } from "./ListaDePlanos";
 
 // Referência: docs/telas/html/Plat-Plano-Editar-Desktop.dc.html e -Mobile. Contrato: docs/api/plataforma.md, "GET planos/{id}/" e "PATCH planos/{id}/" (PLT-21).
 // A API diz o que não pode mudar (`travas`) e a frase do preço (`mensagem_do_preco`); o `PATCH` leva só o que mudou, com o `atualizado_em` que a tela abriu.
@@ -75,6 +75,12 @@ export function EditarPlano({ id }: { id: number }) {
   if (!pode) return null;
   if (consulta.isError) return <EstadoDaPagina erro={consulta.error} voltar="/planos" />;
   if (lista.isError) return <EstadoDaPagina erro={lista.error} voltar="/planos" />;
-  if (!consulta.data || !lista.data) return <EstadoDaPagina voltar="/planos" carregando="Carregando o plano…" />;
-  return <Editor plano={consulta.data} lista={lista.data} />;
+  // A gaveta abre por cima da lista (Plat-Plano-Editar): enquanto o plano carrega, só a lista aparece.
+  if (!consulta.data || !lista.data) return <ListaDePlanos />;
+  return (
+    <>
+      <ListaDePlanos />
+      <Editor plano={consulta.data} lista={lista.data} />
+    </>
+  );
 }

@@ -9,7 +9,7 @@ import { corpoDoFormulario, formularioDaCopia, formularioEmBranco } from "@/lib/
 import { useSessaoDoPainel } from "@/lib/sessao-plataforma";
 import { EstadoDaPagina } from "./FormularioDeAcao";
 import { FormularioDePlano } from "./FormularioDePlano";
-import { CHAVE_DOS_PLANOS } from "./ListaDePlanos";
+import { CHAVE_DOS_PLANOS, ListaDePlanos } from "./ListaDePlanos";
 
 // Referência: docs/telas/html/Plat-Plano-Novo-Desktop.dc.html e -Mobile. Contrato: docs/api/plataforma.md, "POST planos/" (PLT-21, CA-525-34 e 35).
 // "Começar de" preenche o formulário com o plano escolhido; nada é gravado até "Criar plano". O envio pede 2 etapas recentes.
@@ -88,6 +88,12 @@ export function NovoPlano() {
 
   if (!pode) return null;
   if (lista.isError) return <EstadoDaPagina erro={lista.error} voltar="/planos" />;
-  if (!lista.data) return <EstadoDaPagina voltar="/planos" carregando="Carregando os planos…" />;
-  return <Editor lista={lista.data} origemInicial={Number.isInteger(de) && de > 0 ? de : null} />;
+  // A gaveta abre por cima da lista (Plat-Plano-Novo): enquanto os planos carregam, só a lista aparece.
+  if (!lista.data) return <ListaDePlanos />;
+  return (
+    <>
+      <ListaDePlanos />
+      <Editor lista={lista.data} origemInicial={Number.isInteger(de) && de > 0 ? de : null} />
+    </>
+  );
 }

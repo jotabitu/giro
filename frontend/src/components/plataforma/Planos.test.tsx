@@ -125,7 +125,7 @@ describe("Planos e preços em 07 out (CA-525-28, PLT-11, PLT-21)", () => {
 
   it("carregando e erro da leitura", () => {
     expect(renderizar(<ListaDePlanos />)).toContain("Carregando os planos…");
-    expect(renderizar(<EditarPlano id={2} />)).toContain("Carregando o plano…");
+    expect(renderizar(<EditarPlano id={2} />)).toContain("Carregando os planos…");
     expect(renderizar(<NovoPlano />)).toContain("Carregando os planos…");
   });
 
@@ -158,7 +158,7 @@ describe("Editar plano (CA-525-29, CA-525-31, CA-525-32)", () => {
     for (const nome of Object.values(rotulosDeRecursosFalsos)) expect(h).toContain(nome);
     expect(h.match(/Todo plano tem\./g)).toHaveLength(3);
     sem(h, /Contas a receber e caixa/, /Relatórios e DRE/);
-    expect(h.match(/role="switch"[^>]*aria-checked="true"[^>]*disabled=""|role="switch"[^>]*disabled=""[^>]*aria-checked="true"/g)).toHaveLength(3);
+    expect(h.match(/type="checkbox"[^>]*disabled=""[^>]*checked=""/g)).toHaveLength(3);
   });
 
   it("o Preço anual não é campo; os textos da compra e a dica do selo dizem de quem ele sai", () => {
@@ -199,7 +199,7 @@ describe("Novo plano (CA-525-34, CA-525-35)", () => {
     expect(h).toContain("Começa sem nenhuma empresa");
     for (const t of ["Começar de", "Em branco", "Cópia do Essencial", "Cópia do Profissional", "Cópia do Completo", "Duplicar um plano preenche tudo com os dados dele.", "Ex.: Frota grande", "Criar plano"]) expect(h).toContain(t);
     sem(h, /Este plano tem/, /Preço novo vale só/, /O nome não muda/);
-    expect(h.match(/role="switch"[^>]*aria-checked="true"/g)).toHaveLength(3);
+    expect(h.match(/type="checkbox"[^>]*checked=""/g)).toHaveLength(3);
   });
 
   it("Duplicar o Profissional abre com a cópia: nome, R$ 160,00, 10 meses, 150/3/10, mesmos textos, fora da venda e sem selo", () => {

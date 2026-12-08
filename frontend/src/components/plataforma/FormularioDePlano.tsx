@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useId, type FormEvent, type ReactNode } from "react";
-import { Aviso, Button, CampoDeDinheiro, LigaDesliga, TextField } from "@/design-system";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { Aviso, Button, CampoDeDinheiro, Gaveta, LigaDesliga, TextField } from "@/design-system";
 import type { DetalheDoPlano } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { dicaDosMeses, RECURSOS_FIXOS, type FormularioDePlano as Formulario } from "@/lib/planos-plataforma";
@@ -16,7 +17,7 @@ import { erroDoCampo } from "./FormularioDeAcao";
 function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <section aria-label={titulo} className="flex flex-col gap-4">
-      <h2 className="m-0 text-body font-semibold">{titulo}</h2>
+      <h2 className="m-0 text-caption font-semibold uppercase tracking-wide text-ink-muted">{titulo}</h2>
       {children}
     </section>
   );
@@ -25,7 +26,7 @@ function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
 /** Uma chave com o nome e a dica ao lado (módulo, "Mostrar na página de compra", selo). */
 function LinhaLigada({ rotulo, dica, ligado, aoMudar, desabilitado }: { rotulo: string; dica?: string; ligado: boolean; aoMudar: (v: boolean) => void; desabilitado?: boolean }) {
   return (
-    <div className="flex items-center gap-3 py-1">
+    <div className="flex items-center gap-3 rounded-lg bg-surface-sunken px-4 py-3">
       <div className="min-w-0 flex-1">
         <div className="text-body">{rotulo}</div>
         {dica && <div className="text-caption text-ink-muted">{dica}</div>}
@@ -35,10 +36,37 @@ function LinhaLigada({ rotulo, dica, ligado, aoMudar, desabilitado }: { rotulo: 
   );
 }
 
+/** Módulo como caixa de marcar, em 2 colunas (referência Plat-Plano-Editar). Troca pelo CaixaDeMarcar do Design System quando ele sair. */
+function CaixaDoModulo({ rotulo, dica, marcado, aoMudar, desabilitado }: { rotulo: string; dica?: string; marcado: boolean; aoMudar: (v: boolean) => void; desabilitado?: boolean }) {
+  const id = useId();
+  return (
+    <label htmlFor={id} className={desabilitado ? "flex items-start gap-2.5 py-1.5 text-body opacity-60" : "flex items-start gap-2.5 py-1.5 text-body"}>
+      <input id={id} type="checkbox" className="mt-0.5 h-5 w-5 flex-none accent-solid" checked={marcado} disabled={desabilitado} onChange={(ev) => aoMudar(ev.target.checked)} />
+      <span>
+        {rotulo}
+        {dica && <span className="block text-caption text-ink-muted">{dica}</span>}
+      </span>
+    </label>
+  );
+}
+
+/** Celular: a gaveta sobe de baixo; no desktop vem da direita (Plat-Plano-Editar). */
+function useCelular() {
+  const [celular, setCelular] = useState(false);
+  useEffect(() => {
+    const consulta = window.matchMedia("(max-width: 720px)");
+    const ler = () => setCelular(consulta.matches);
+    ler();
+    consulta.addEventListener("change", ler);
+    return () => consulta.removeEventListener("change", ler);
+  }, []);
+  return celular;
+}
+
 function CampoDeLimite({ rotulo, valor, semLimite, aoMudar, erro }: { rotulo: string; valor: string; semLimite: boolean; aoMudar: (valor: string, semLimite: boolean) => void; erro?: string }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
       <TextField cheio rotulo={rotulo} inputMode="numeric" value={semLimite ? "" : valor} disabled={semLimite} onChange={(ev) => aoMudar(ev.target.value.replace(/\D/g, ""), false)} erro={erro} />
       <label htmlFor={id} className="flex items-center gap-2 text-caption text-ink-muted">
         <input id={id} type="checkbox" checked={semLimite} onChange={(ev) => aoMudar(valor, ev.target.checked)} />
@@ -96,19 +124,34 @@ export function FormularioDePlano({ titulo, apoio, valor: v, aoMudar, rotulos, t
   const erroDeCampo = erro !== null && typeof erro === "object" && "campos" in erro && (erro as { campos?: unknown }).campos !== undefined;
   const textoDoErro = erro === undefined || erro === null || erro instanceof ReconfirmacaoCancelada || erroDeCampo ? null : mensagemDoErro(erro);
 
+  const roteador = useRouter();
+  const celular = useCelular();
+  const idDoFormulario = useId();
+
   function enviar(ev: FormEvent) {
     ev.preventDefault();
     if (!enviando) aoEnviar();
   }
 
   return (
-    <div className="mx-auto w-full max-w-[640px]">
-      <form aria-label={titulo} className="wl-panel flex flex-col gap-6" onSubmit={enviar}>
-        <div>
-          <h1 className="text-title">{titulo}</h1>
-          <p className="mt-1 mb-0 text-caption text-ink-muted">{apoio}</p>
-        </div>
-
+    <Gaveta
+      aberto
+      lado={celular ? "baixo" : "direita"}
+      titulo={titulo}
+      descricao={apoio}
+      aoFechar={() => roteador.push(voltar)}
+      acoes={
+        <>
+          <Link href={voltar} className="wl-btn">
+            Cancelar
+          </Link>
+          <Button type="submit" form={idDoFormulario} variante="solido" disabled={enviando || desabilitado}>
+            {enviando ? "Salvando…" : rotuloDoBotao}
+          </Button>
+        </>
+      }
+    >
+      <form id={idDoFormulario} aria-label={titulo} className="flex flex-col gap-5" onSubmit={enviar}>
         {topo}
 
         <Secao titulo="Nome e preço">
@@ -123,32 +166,38 @@ export function FormularioDePlano({ titulo, apoio, valor: v, aoMudar, rotulos, t
             dica={nomeTravado ? (travas.empresas === 0 ? `O nome do ${v.nome} não muda.` : "O nome não muda com empresas no plano.") : undefined}
             erro={campo("nome")}
           />
-          <CampoDeDinheiro cheio prefixo rotulo="Preço mensal" value={v.preco} onChange={(ev) => aoMudar({ preco: ev.target.value })} erro={campo("preco_mensal_centavos")} />
-          <TextField
-            cheio
-            rotulo="Meses cobrados no anual"
-            inputMode="numeric"
-            value={v.meses}
-            maxLength={2}
-            onChange={(ev) => aoMudar({ meses: ev.target.value.replace(/\D/g, "") })}
-            dica={dicaDosMeses(v.meses)}
-            erro={campo("meses_cobrados_no_anual")}
-          />
+          <div className="grid grid-cols-2 items-start gap-3">
+            <CampoDeDinheiro cheio prefixo rotulo="Preço mensal" value={v.preco} onChange={(ev) => aoMudar({ preco: ev.target.value })} erro={campo("preco_mensal_centavos")} />
+            <TextField
+              cheio
+              rotulo="Meses cobrados no anual"
+              inputMode="numeric"
+              value={v.meses}
+              maxLength={2}
+              onChange={(ev) => aoMudar({ meses: ev.target.value.replace(/\D/g, "") })}
+              erro={campo("meses_cobrados_no_anual")}
+            />
+          </div>
+          {!campo("meses_cobrados_no_anual") && <p className="-mt-2 mb-0 text-caption text-ink-muted">{dicaDosMeses(v.meses)}</p>}
         </Secao>
 
         {comTrava && <Aviso>{travas.mensagem}</Aviso>}
 
         <Secao titulo="Limites">
+          <div className="grid grid-cols-3 items-start gap-3">
           <CampoDeLimite rotulo="Veículos" valor={v.veiculos} semLimite={v.semLimiteDeVeiculos} aoMudar={(valor, sem) => aoMudar({ veiculos: valor, semLimiteDeVeiculos: sem })} erro={campo("limite_veiculos")} />
           <CampoDeLimite rotulo="Filiais" valor={v.filiais} semLimite={v.semLimiteDeFiliais} aoMudar={(valor, sem) => aoMudar({ filiais: valor, semLimiteDeFiliais: sem })} erro={campo("limite_filiais")} />
           <CampoDeLimite rotulo="Usuários" valor={v.usuarios} semLimite={v.semLimiteDeUsuarios} aoMudar={(valor, sem) => aoMudar({ usuarios: valor, semLimiteDeUsuarios: sem })} erro={campo("limite_usuarios")} />
+          </div>
         </Secao>
 
         <Secao titulo="Módulos">
-          {Object.entries(rotulos).map(([chave, rotulo]) => {
-            const fixo = (RECURSOS_FIXOS as readonly string[]).includes(chave);
-            return <LinhaLigada key={chave} rotulo={rotulo} dica={fixo ? "Todo plano tem." : undefined} ligado={fixo || recursos.has(chave)} desabilitado={fixo} aoMudar={(ligado) => ligar(chave, ligado)} />;
-          })}
+          <div className="grid grid-cols-2 gap-x-3">
+            {Object.entries(rotulos).map(([chave, rotulo]) => {
+              const fixo = (RECURSOS_FIXOS as readonly string[]).includes(chave);
+              return <CaixaDoModulo key={chave} rotulo={rotulo} dica={fixo ? "Todo plano tem." : undefined} marcado={fixo || recursos.has(chave)} desabilitado={fixo} aoMudar={(ligado) => ligar(chave, ligado)} />;
+            })}
+          </div>
           {campo("recursos") && (
             <p role="alert" className="m-0 text-caption text-critical-ink">
               {campo("recursos")}
@@ -198,15 +247,7 @@ export function FormularioDePlano({ titulo, apoio, valor: v, aoMudar, rotulos, t
           </p>
         )}
 
-        <div className="flex flex-wrap justify-end gap-2">
-          <Link href={voltar} className="wl-btn">
-            Cancelar
-          </Link>
-          <Button type="submit" variante="solido" disabled={enviando || desabilitado}>
-            {enviando ? "Salvando…" : rotuloDoBotao}
-          </Button>
-        </div>
       </form>
-    </div>
+    </Gaveta>
   );
 }

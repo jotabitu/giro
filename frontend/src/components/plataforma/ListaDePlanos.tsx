@@ -34,8 +34,12 @@ function CartaoDoPlano({ plano: p }: { plano: PlanoDoPainel }) {
   const limites = [limiteDoCartao(p.limite_veiculos, "veículo", "veículos"), limiteDoCartao(p.limite_filiais, "filial", "filiais"), limiteDoCartao(p.limite_usuarios, "usuário", "usuários")];
   return (
     <article aria-label={p.nome} className={`flex min-w-0 flex-1 basis-[280px] flex-col gap-4 rounded-[28px] p-6 ${escuro ? "bg-solid text-on-solid" : "bg-surface text-ink"}`}>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-baseline gap-2">
         <h2 className="m-0 text-[22px] leading-7 font-semibold">{p.nome}</h2>
+        <span className={`ml-auto text-caption ${apoio}`}>{empresasDoPlano(p.empresas_no_plano)}</span>
+      </div>
+      {/* Linha própria dos selos, com altura fixa: os cartões com e sem selo ficam alinhados. */}
+      <div className="-mt-2 flex min-h-[26px] flex-wrap items-center gap-2">
         {p.destaque && (
           <StatusBadge tom="marca" compacto>
             Mais escolhido
@@ -46,7 +50,6 @@ function CartaoDoPlano({ plano: p }: { plano: PlanoDoPainel }) {
             Fora da venda
           </StatusBadge>
         )}
-        <span className={`ml-auto text-caption ${apoio}`}>{empresasDoPlano(p.empresas_no_plano)}</span>
       </div>
       <div>
         <span className="text-[36px] leading-10 font-semibold tracking-tight">{dinheiro(p.preco_mensal_centavos)}</span>
@@ -55,7 +58,7 @@ function CartaoDoPlano({ plano: p }: { plano: PlanoDoPainel }) {
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
         {limites.map((l) => (
-          <div key={l.rotulo} className="rounded-[14px] border border-line px-1 py-2.5">
+          <div key={l.rotulo} className={`rounded-[14px] border bg-transparent px-1 py-2.5 ${escuro ? "border-on-solid-muted" : "border-line"}`}>
             <div className="font-semibold">{l.valor}</div>
             <div className={`text-caption ${apoio}`}>{l.rotulo}</div>
           </div>
@@ -70,7 +73,7 @@ function CartaoDoPlano({ plano: p }: { plano: PlanoDoPainel }) {
         ))}
       </ul>
       <div className="mt-auto flex gap-2 border-t border-line pt-3">
-        <Link href={`/planos/${p.id}/editar`} className="wl-btn wl-btn--sm flex-1 justify-center" aria-label={`Editar ${p.nome}`}>
+        <Link href={`/planos/${p.id}/editar`} className={`wl-btn wl-btn--sm flex-1 justify-center ${escuro ? "bg-surface text-ink" : ""}`} aria-label={`Editar ${p.nome}`}>
           Editar
         </Link>
         <Link href={`/planos/novo?de=${p.id}`} className="wl-btn wl-btn--quiet wl-btn--sm" aria-label={`Duplicar ${p.nome}`}>
