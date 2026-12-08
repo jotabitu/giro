@@ -9,13 +9,18 @@ próprio serviço (ADR 0011); se o efeito falha, a decisão volta.
 from decimal import Decimal
 from typing import Any
 
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 
+from apps.notificacoes.models import GrupoAviso
+from apps.notificacoes.services import avisar
 from comum import estados, relogio
 from comum.aprovacoes import PedidoPendente, PedidoRef, Resumo
 from comum.auditoria import Categoria, registrar_evento, retrato
 from comum.erros import SemPermissao, TransicaoInvalida
 from comum.eventos import publicar
+from comum.permissoes import filiais_permitidas
 
 from .models import PedidoAprovacao
 
@@ -49,10 +54,8 @@ def pedir(
     dados: dict[str, Any] | None = None,
     resumo: Resumo | None = None,
 ) -> PedidoRef:
-    """Grava o pedido `pendente` e a auditoria (APR-10), na transação de quem chama.
-
-    O aviso ao gerente (sino e push) entra com o app `notificacoes`.
-    """
+    """Grava o pedido `pendente` e a auditoria (APR-10), na transação de quem chama, e avisa
+    quem pode aprovar (USR-17, "Aprovação pedida")."""
     with transaction.atomic():
         existente = _pendente_igual(tipo, origem_tipo, origem_id)
         if existente is not None:
@@ -87,7 +90,55 @@ def pedir(
             motivo=motivo or "",
             regra="APR-10",
         )
+        avisar_quem_decide(pedido)
     return ref(pedido)
+
+
+# APR-04: a diferença no caixa já avisa os gerentes pelo `financeiro`, sempre, fora dos grupos
+# de "Avisos para mim" (contrato `perfil.md`); um segundo aviso do mesmo pedido seria repetido.
+TIPOS_COM_AVISO_PROPRIO = frozenset({"APR-04"})
+EXTRAS_QUE_APROVAM = ("aprovar_desconto", "cancelar_contrato")
+
+
+def quem_decide(pedido: PedidoAprovacao) -> list[int]:
+    """Quem pode aprovar este pedido agora: o tipo (tabela "Quem decide") e a filial, menos
+    quem pediu (APR-09)."""
+    from .selectors import QUEM_DECIDE  # selectors importa services
+
+    decide = QUEM_DECIDE[pedido.tipo]
+    candidatos = (
+        get_user_model()
+        .objects.filter(status="ativo")
+        .filter(
+            Q(perfil__in=("administrador", "gerente"))
+            | Q(permissoes_extras__overlap=list(EXTRAS_QUE_APROVAM))
+        )
+        .exclude(pk=pedido.solicitante_id)
+    )
+    return [
+        pessoa.pk
+        for pessoa in candidatos
+        if decide(pessoa)
+        and (pessoa.perfil == "administrador" or pedido.filial_id in filiais_permitidas(pessoa))
+    ]
+
+
+def avisar_quem_decide(pedido: PedidoAprovacao) -> int:
+    """USR-17: o aviso "Aprovação pedida" no sino de quem pode aprovar, com o grupo (quem
+    desligou não recebe). O pedido continua em Aprovações e no início de todo jeito."""
+    if pedido.tipo in TIPOS_COM_AVISO_PROPRIO:
+        return 0
+    assunto = pedido.titulo
+    if pedido.origem_codigo:
+        assunto = f"{assunto} da {pedido.origem_codigo}"
+    return avisar(
+        quem_decide(pedido),
+        tipo="aprovacao_pedida",
+        titulo=f"Aprovação pedida: {assunto}"[:200],
+        link="/aprovacoes",
+        chave=f"pedido-aprovacao-{pedido.pk}",
+        grupo=GrupoAviso.APROVACAO_PEDIDA,
+    )
 
 
 def _publicar_decisao(pedido: PedidoAprovacao, decidido_por_id: int | None, motivo: str) -> None:

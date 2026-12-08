@@ -849,6 +849,52 @@ paths:
               schema:
                 $ref: '#/components/schemas/EuDaEmpresa'
           description: ''
+  /api/auth/eu/avisos/:
+    get:
+      operationId: auth_eu_avisos_retrieve
+      description: |-
+        Uma chave por clique, na hora, sem evento de auditoria (preferência pessoal). O suporte
+        recebe 403 `PLT-07` em todos os métodos, também no GET; o limite é o das rotas de `auth/`.
+      summary: Avisos para mim (USR-17)
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvisosParaMim'
+          description: ''
+    patch:
+      operationId: auth_eu_avisos_partial_update
+      description: |-
+        Uma chave por clique, na hora, sem evento de auditoria (preferência pessoal). O suporte
+        recebe 403 `PLT-07` em todos os métodos, também no GET; o limite é o das rotas de `auth/`.
+      summary: Ligar ou desligar um aviso
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenciaAviso'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenciaAviso'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenciaAviso'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvisosParaMim'
+          description: ''
   /api/auth/renovar/:
     post:
       operationId: auth_renovar_create
@@ -10571,6 +10617,15 @@ components:
       required:
       - codigo
       - mensagem
+    AvisosParaMim:
+      type: object
+      properties:
+        resultados:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreferenciaAviso'
+      required:
+      - resultados
     Baixar:
       type: object
       description: |-
@@ -17093,6 +17148,20 @@ components:
       required:
       - grupo
       - itens
+    GrupoEnum:
+      enum:
+      - parcela_atrasada
+      - aprovacao_pedida
+      - manutencao_chegando
+      - documento_vencendo
+      - resumo_do_dia
+      type: string
+      description: |-
+        * `parcela_atrasada` - Parcela atrasada
+        * `aprovacao_pedida` - Aprovação pedida
+        * `manutencao_chegando` - Manutenção chegando
+        * `documento_vencendo` - Documento vencendo
+        * `resumo_do_dia` - Resumo do dia por e-mail
     GrupoNavegacao:
       type: object
       properties:
@@ -21882,6 +21951,13 @@ components:
         email_cobranca:
           type: string
           format: email
+    PatchedPreferenciaAviso:
+      type: object
+      properties:
+        grupo:
+          $ref: '#/components/schemas/GrupoEnum'
+        ligado:
+          type: boolean
     PatchedSalvarMarca:
       type: object
       description: O formato é conferido no serviço, com as mensagens do contrato.
@@ -23624,6 +23700,16 @@ components:
       - km_excedente_centavos
       - multa_minima_centavos
       - valor_periodo_centavos
+    PreferenciaAviso:
+      type: object
+      properties:
+        grupo:
+          $ref: '#/components/schemas/GrupoEnum'
+        ligado:
+          type: boolean
+      required:
+      - grupo
+      - ligado
     Preparo:
       type: object
       properties:

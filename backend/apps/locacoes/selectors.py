@@ -495,6 +495,21 @@ def das_filiais(filiais: Iterable[int], vendedor_id: int | None = None) -> Query
     return qs.filter(vendedor_id=vendedor_id) if vendedor_id is not None else qs
 
 
+def movimento_do_dia(filiais: Iterable[int], dia: date) -> dict[str, int]:
+    """AUT-20 (leitura do Produto no #861): locações retiradas no dia (`retirada_em`) e
+    devoluções concluídas no dia (`devolvida_em`), no dia local (`America/Sao_Paulo`)."""
+    de, ate = _intervalo_do_dia(dia)
+    qs = Locacao.objects.filter(filial_id__in=list(filiais))
+    return {
+        "abertas": qs.filter(retirada_em__gte=de, retirada_em__lt=ate).count(),
+        "devolvidas": qs.filter(devolvida_em__gte=de, devolvida_em__lt=ate).count(),
+    }
+
+
+def devolucoes_atrasadas(filiais: Iterable[int]) -> int:
+    return Locacao.objects.filter(filial_id__in=list(filiais), status=S.DEVOLUCAO_ATRASADA).count()
+
+
 def devolucoes_da_semana(qs: QuerySet[Any]) -> list[Locacao]:
     """Fim previsto de hoje até 6 dias à frente, mais as `devolucao_atrasada`, por data."""
     comeco, _ = _intervalo_do_dia(relogio.hoje())

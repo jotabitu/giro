@@ -2,19 +2,22 @@
 WhatsApp entram com o contrato de notificações."""
 
 from collections.abc import Iterable
+from datetime import date
 from email.headerregistry import Address
 from email.utils import parseaddr
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.mail import send_mail
 from django.db import transaction
 from django_tenants.utils import tenant_context
 
+from comum import resumo_do_dia
 from comum.conexao import conexao
 from comum.empresa import nome_da_empresa
 
-from .models import Notificacao
+from .models import DESLIGADOS_POR_PADRAO, GrupoAviso, Notificacao, PreferenciaAviso
 
 
 def remetente() -> str:
@@ -44,15 +47,20 @@ def avisar(
     urgente: bool = False,
     chave: str = "",
     por_email: bool = False,
+    grupo: str = "",
 ) -> int:
     """Um aviso no sino de cada destinatário. Com `chave`, quem já recebeu não recebe de novo
     (tarefas automáticas que rodam mais de uma vez no dia). Com `por_email`, depois do commit,
     o mesmo título por e-mail só para quem recebeu o aviso agora, com o remetente da locadora.
-    Devolve quantos foram criados."""
+    Com `grupo` (USR-17), quem desligou o grupo fica de fora, no sino e no e-mail; o aviso
+    urgente (tarefa urgente da AUT-06) chega sempre. Devolve quantos foram criados."""
     criados = 0
     novos: list[int] = []
+    alvo = set(destinatarios)
+    if grupo and not urgente:
+        alvo = quem_recebe(alvo, grupo)
     with transaction.atomic():
-        for destinatario_id in set(destinatarios):
+        for destinatario_id in alvo:
             if chave:
                 _, novo = Notificacao.objects.get_or_create(
                     destinatario_id=destinatario_id,
@@ -81,3 +89,67 @@ def avisar(
 
             transaction.on_commit(_depois)
     return criados
+
+
+# --- Avisos para mim (USR-17) ---
+
+
+def quem_recebe(destinatarios: Iterable[int], grupo: str) -> set[int]:
+    """Os destinatários com o grupo ligado (sem linha, o padrão do grupo). Uma consulta só."""
+    alvo = set(destinatarios)
+    if not alvo:
+        return alvo
+    GrupoAviso(grupo)  # grupo fora do enum é erro de programação
+    escolhas = dict(
+        PreferenciaAviso.objects.filter(usuario_id__in=alvo, grupo=grupo).values_list(
+            "usuario_id", "ligado"
+        )
+    )
+    padrao = grupo not in DESLIGADOS_POR_PADRAO
+    return {pk for pk in alvo if escolhas.get(pk, padrao)}
+
+
+def ligar_aviso(usuario: object, grupo: str, ligado: bool) -> None:
+    """A chave de um grupo (USR-17). Quem chama já conferiu que o perfil recebe o grupo."""
+    PreferenciaAviso.objects.update_or_create(
+        usuario=usuario, grupo=grupo, defaults={"ligado": ligado}
+    )
+
+
+# --- Resumo do dia (AUT-20) ---
+
+PERFIS_DO_RESUMO = ("administrador", "gerente", "financeiro")
+DIAS_DA_MARCA_DO_RESUMO = 3  # a marca "já mandei hoje" só precisa durar o dia
+
+
+def mandar_resumo_do_dia(dia: date) -> int:
+    """AUT-20, às 19:00: o e-mail do resumo a quem está ativo, tem perfil que recebe e ligou a
+    chave (USR-17, desligada por padrão). Uma vez por pessoa por dia (a marca
+    `resumo:<aaaa-mm-dd>` no cache da empresa); dia sem movimento não sai. Sem auditoria por
+    envio. Devolve quantos e-mails saíram."""
+    pessoas = list(
+        get_user_model()
+        .objects.filter(perfil__in=PERFIS_DO_RESUMO, status="ativo")
+        .exclude(email="")
+        .order_by("pk")
+    )
+    ligados = quem_recebe([p.pk for p in pessoas], GrupoAviso.RESUMO_DO_DIA)
+    de = remetente()
+    enviados = 0
+    for pessoa in pessoas:
+        if pessoa.pk not in ligados:
+            continue
+        resumo = resumo_do_dia.montar(pessoa, dia)
+        if resumo is None or not resumo.tem_movimento:
+            continue
+        marca = f"resumo:{dia.isoformat()}:{pessoa.pk}"
+        if not cache.add(marca, 1, timeout=DIAS_DA_MARCA_DO_RESUMO * 24 * 60 * 60):
+            continue
+        send_mail(
+            subject=resumo.assunto,
+            message="\n".join(resumo.linhas),
+            from_email=de,
+            recipient_list=[pessoa.email],
+        )
+        enviados += 1
+    return enviados
