@@ -555,8 +555,9 @@ def test_plt_09_ca_010_14_funcoes_da_equipe(equipe):
         pode = api.get("/api/plataforma/auth/eu/").json()["pode"]
         assert tuple(pode[p] for p in ordem) == permissoes, nome
         assert api.get("/api/plataforma/empresas/").status_code == 200
-        fase_2 = api.post("/api/plataforma/planos/", {"nome": "Novo"}, format="json")
-        assert fase_2.status_code == 404, nome
+        # Desde a rodada de planos da T-525, o `POST planos/` existe e é só do Dono (PLT-21).
+        criar = api.post("/api/plataforma/planos/", {"nome": "Novo"}, format="json")
+        assert criar.status_code == (400 if permissoes[3] else 403), nome
 
 
 def test_plt_08_ca_010_15_convite_da_equipe_vence_em_7_dias(publico, relogio):

@@ -202,7 +202,7 @@ def catalogo_a_venda() -> dict[str, Any]:
     catálogo e as datas do teste de hoje."""
     planos = []
     for plano in _planos_a_venda():
-        textos = catalogo.textos(plano.nome)
+        textos = catalogo.textos(plano)
         planos.append(
             {
                 "codigo": codigo_do_plano(plano),
@@ -216,7 +216,7 @@ def catalogo_a_venda() -> dict[str, Any]:
                     "usuarios": plano.limite_usuarios,
                 },
                 "inclui": list(textos.inclui),
-                "destaque": plano.nome == catalogo.PLANO_EM_DESTAQUE,
+                "destaque": plano.destaque,
             }
         )
     datas = datas_do_teste(relogio.hoje())
