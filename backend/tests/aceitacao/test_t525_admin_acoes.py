@@ -516,7 +516,9 @@ def test_plt_04_admin_reenvio_nao_muda_de_novo(moto, relogio, dono):
     }
     assert _post(navegador, dados).status_code == 302
     assert moto.recarregar().ciclo_proximo == "anual"
-    Empresa.objects.filter(pk=pk).update(ciclo_proximo="", plano_proximo=None)  # desfeita
+    Empresa.objects.filter(pk=pk).update(
+        ciclo_proximo="", plano_proximo=None, preco_proximo_centavos=None
+    )  # desfeita
 
     reenvio = _post(navegador, dados)
     _reenviado(reenvio)

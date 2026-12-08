@@ -12204,6 +12204,11 @@ components:
         confirmar_valor_centavos:
           type: integer
           minimum: 0
+        confirmar_preco_centavos:
+          type: integer
+          minimum: 0
+          description: '`preco_novo_centavos` do simular (ADR 0047). Diferente: 409
+            valor_mudou.'
       required:
       - ciclo
       - confirmar_valor_centavos
@@ -12221,6 +12226,11 @@ components:
         confirmar_valor_centavos:
           type: integer
           minimum: 0
+        confirmar_preco_centavos:
+          type: integer
+          minimum: 0
+          description: '`preco_novo_centavos` do simular (ADR 0047). Diferente: 409
+            valor_mudou.'
       required:
       - ciclo
       - confirmar_valor_centavos
@@ -13284,6 +13294,11 @@ components:
           $ref: '#/components/schemas/CicloEnum'
         administrador:
           $ref: '#/components/schemas/AdministradorEntrada'
+        preco_centavos:
+          type: integer
+          minimum: 0
+          description: 'O preço do plano no ciclo que a tela mostrou (ADR 0047). Diferente
+            do de agora: 409 preco_mudou.'
       required:
       - administrador
       - cnpj
@@ -21832,6 +21847,11 @@ components:
           $ref: '#/components/schemas/EmpresaDaCompra'
         aceite_termos:
           type: boolean
+        preco_centavos:
+          type: integer
+          minimum: 0
+          description: 'O preço do plano no ciclo que a tela mostrou (ADR 0047). Diferente
+            do de agora: 409 preco_mudou.'
       required:
       - aceite_termos
       - administrador

@@ -109,3 +109,12 @@ Contrato: `docs/api/assinatura.md` ("Transições da empresa" e "Downgrade agend
 ## Para os outros apps
 
 Ao criar, desativar ou reativar filial, veículo ou usuário: `exigir_limite(item)` e `atualizar_uso(item, ±1)` na mesma transação. No `ready()`, registre a contagem real com `registrar_contador(item, funcao)` (contas já registra `usuarios`).
+
+## Implementado (T-525, planos, PR 1: o preço pela fotografia)
+
+Contrato: `docs/api/plataforma.md` ("Preço que muda no meio do caminho"), `compra.md`, `assinatura.md`; ADR 0047, itens 1 e 2; M-1, M-2 e B-3 da Segurança no #836.
+
+- `models.py`: `Empresa.preco_proximo_centavos` (o preço do downgrade ou do ciclo agendados, com a `CheckConstraint` `empresa_preco_proximo_com_plano_proximo`) e `PedidoCompra.preco_centavos` (migrações `0024`, com a foto das mudanças já agendadas, e `0025`, a restrição).
+- `services.py`: `plano_travado` e `conferir_preco_mostrado` (lê o preço uma vez, confere com o da tela, 409 `preco_mudou`, e devolve a leitura que se grava). `mudar_plano` trava o plano, confere `confirmar_preco_centavos` (409 `valor_mudou` com `preco_novo_centavos`) e grava `preco_proximo_centavos` no agendamento, em todas as portas. A fatura da virada, o `ciclo_agendado` e `aplicar_mudanca_agendada` usam o preço agendado; a virada não aplica se a fatura divergir (`empresa.mudar_plano_divergente`). Todo lugar que limpa `plano_proximo` limpa o preço.
+- `compra.py`: o pedido da compra, do painel e do Django Admin grava o preço lido com o plano travado; `executar_pedido_compra` cria a empresa com ele (pedido antigo, sem preço: o de tabela).
+- `api/`: `preco_centavos` em `POST compra/pedidos/` e `POST empresas/`, `confirmar_preco_centavos` nos dois mudar plano, opcionais e inteiros estritos (`api/campos.py`, `CentavosEstritoField`). O catálogo da compra com `max-age=60`.

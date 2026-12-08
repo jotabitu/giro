@@ -32,7 +32,7 @@ from django_tenants.utils import get_public_schema_name, schema_context, schema_
 
 from comum import relogio
 from comum.auditoria import Categoria, registrar_evento
-from comum.dinheiro import formatar_reais
+from comum.dinheiro import centavos_estritos, formatar_reais
 from comum.documentos import UFS, cnpj_valido, so_digitos
 from comum.erros import Conflito, ErroDeNegocio, ErroDeValidacao, MuitasTentativas, NaoEncontrado
 from comum.estados import transicionar
@@ -391,6 +391,35 @@ class DadosDoPedido:
     cidade: str
     uf: str
     subdominio: str
+    # O preço que a tela mostrou (ADR 0047): só para conferir, nunca gravado. `None` sem ele.
+    preco_centavos: int | None = None
+
+
+PRECO_INVALIDO = "Envie o preço em centavos, como número inteiro."
+
+
+def _preco_mostrado(corpo: dict[str, Any], erros: dict[str, list[str]]) -> int | None:
+    """`preco_centavos` do corpo (ADR 0047): opcional até o frontend mandá-lo. Inteiro estrito
+    (M-1 da Segurança, #836)."""
+    bruto = corpo.get("preco_centavos")
+    if bruto is None:
+        return None
+    valor = centavos_estritos(bruto)
+    if valor is None:
+        erros["preco_centavos"] = [PRECO_INVALIDO]
+    return valor
+
+
+def _preco_do_pedido(dados: DadosDoPedido) -> tuple[Plano, int]:
+    """Dentro da transação do pedido: o plano relido com a linha travada, conferido à venda, e
+    o preço lido uma vez e conferido com o que a tela mostrou. O preço devolvido é o que o pedido
+    grava (PLT-05, ADR 0047; M-1 e B-3 da Segurança, #836)."""
+    from .services import PlanoForaDaVenda, conferir_preco_mostrado, fora_da_venda, plano_travado
+
+    plano = plano_travado(dados.plano)
+    if not plano.ativo or not plano.a_venda:
+        raise PlanoForaDaVenda(fora_da_venda(plano))
+    return plano, conferir_preco_mostrado(plano, dados.ciclo, dados.preco_centavos)
 
 
 def _ler_pedido(corpo: Any) -> DadosDoPedido:
@@ -470,6 +499,7 @@ def _ler_pedido(corpo: Any) -> DadosDoPedido:
     erro_subdominio = _formato_do_subdominio(subdominio)
     if erro_subdominio:
         erros["empresa.subdominio"] = [erro_subdominio]
+    preco_mostrado = _preco_mostrado(corpo, erros)
     if erros:
         raise ErroDeValidacao(erros)
     return DadosDoPedido(
@@ -486,6 +516,7 @@ def _ler_pedido(corpo: Any) -> DadosDoPedido:
         cidade=cidade,
         uf=uf,
         subdominio=subdominio,
+        preco_centavos=preco_mostrado,
     )
 
 
@@ -538,6 +569,7 @@ def criar_pedido_compra(corpo: Any, ip: str | None) -> dict[str, Any]:
     agora = relogio.agora()
     codigo = _novo_codigo()
     with schema_context(get_public_schema_name()), transaction.atomic():
+        plano, preco = _preco_do_pedido(dados)
         _conferir_cnpj_e_subdominio(dados.cnpj, dados.subdominio)
         anteriores = list(
             PedidoCompra.objects.select_for_update().filter(
@@ -551,8 +583,9 @@ def criar_pedido_compra(corpo: Any, ip: str | None) -> dict[str, Any]:
         for anterior in anteriores:  # o pedido novo substitui o anterior
             transicionar(anterior, StatusPedidoCompra.EXPIRADO, acao="compra.substituir")
         pedido = PedidoCompra.objects.create(
-            plano=dados.plano,
+            plano=plano,
             ciclo=dados.ciclo,
+            preco_centavos=preco,
             forma_pagamento=dados.forma_pagamento,
             administrador_nome=dados.nome,
             administrador_email=dados.email,
@@ -843,8 +876,12 @@ def solicitar_criacao_pelo_admin(
     enfileira `plataforma.criar_empresa` na fila `banco`. O formulário já validou."""
     if not (getattr(usuario, "is_staff", False) and _verificado(usuario)):
         raise Conflito("permissao", "Só a equipe, com 2 etapas, cria empresa pelo Admin.")
+    from .services import plano_travado, preco_no_ciclo
+
     agora = relogio.agora()
     with schema_context(get_public_schema_name()), transaction.atomic():
+        # O preço de tabela lido uma vez, com a linha do plano travada (ADR 0047).
+        plano = plano_travado(plano)
         pedido = PedidoCompra.objects.create(
             status=StatusPedidoCompra.CONFIRMADO,
             origem=Origem.ADMIN,
@@ -852,6 +889,7 @@ def solicitar_criacao_pelo_admin(
             solicitado_verificado_em=agora,
             plano=plano,
             ciclo=Empresa.Ciclo.MENSAL,
+            preco_centavos=preco_no_ciclo(plano, Empresa.Ciclo.MENSAL),
             administrador_nome=administrador_nome.strip(),
             administrador_email=administrador_email.strip().lower(),
             administrador_celular=so_digitos(administrador_celular),
@@ -942,6 +980,7 @@ def _ler_pedido_do_painel(corpo: Any) -> DadosDoPedido:
     erro_subdominio = _formato_do_subdominio(subdominio)
     if erro_subdominio:
         erros["subdominio"] = [erro_subdominio]
+    preco_mostrado = _preco_mostrado(corpo, erros)
     if erros or plano is None:
         raise ErroDeValidacao(erros)
     return DadosDoPedido(
@@ -958,6 +997,7 @@ def _ler_pedido_do_painel(corpo: Any) -> DadosDoPedido:
         cidade=cidade,
         uf=uf,
         subdominio=subdominio,
+        preco_centavos=preco_mostrado,
     )
 
 
@@ -971,6 +1011,7 @@ def solicitar_criacao_pelo_painel(
     dados = _ler_pedido_do_painel(corpo)
     agora = relogio.agora()
     with schema_context(get_public_schema_name()), transaction.atomic():
+        plano, preco = _preco_do_pedido(dados)
         _conferir_cnpj_e_subdominio(dados.cnpj, dados.subdominio)
         pedido = PedidoCompra.objects.create(
             status=StatusPedidoCompra.CONFIRMADO,
@@ -978,8 +1019,9 @@ def solicitar_criacao_pelo_painel(
             solicitado_por_id=usuario.pk,
             solicitado_verificado_em=verificado_em,
             solicitado_em=agora,
-            plano=dados.plano,
+            plano=plano,
             ciclo=dados.ciclo,
+            preco_centavos=preco,
             administrador_nome=dados.nome,
             administrador_email=dados.email,
             administrador_celular=dados.celular,
@@ -1174,6 +1216,9 @@ def _executar(pedido_id: int) -> str:
             andamento=andamento,
             pedido_id=pedido_id,
             reserva=reserva,
+            # PLT-05, ADR 0047: o preço do pedido, mesmo se a tabela mudou depois. Nulo nos
+            # pedidos antigos: o preço de tabela.
+            preco_centavos=pedido.preco_centavos,
         )
     except Conflito as erro:
         da_regra = {

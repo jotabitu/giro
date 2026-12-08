@@ -33,6 +33,7 @@ from ..models import (
     SituacaoNota,
     StatusFatura,
 )
+from .campos import CentavosEstritoField
 from .serializers import (
     AndamentoDoAssistenteSerializer,
     AssinaturaSerializer,
@@ -128,6 +129,10 @@ class PedidoDeMudancaSerializer(serializers.Serializer[Any]):
 
 class ConfirmarMudancaSerializer(PedidoDeMudancaSerializer):
     confirmar_valor_centavos = serializers.IntegerField(min_value=0)
+    confirmar_preco_centavos = CentavosEstritoField(
+        required=False,
+        help_text="`preco_novo_centavos` do simular (ADR 0047). Diferente: 409 valor_mudou.",
+    )
 
 
 class FaturaDaDiferencaSerializer(serializers.Serializer[Any]):
@@ -229,6 +234,7 @@ class MudancaPlanoView(MudancaDePlano):
             plano,
             pedido.validated_data["ciclo"],
             confirmar_valor_centavos=pedido.validated_data["confirmar_valor_centavos"],
+            confirmar_preco_centavos=pedido.validated_data.get("confirmar_preco_centavos"),
         )
         return Response(_assinatura(request))
 

@@ -480,7 +480,7 @@ def test_plt_04_upgrade_proporcional(moto, relogio):
     assert recusa.json()["mensagem"] == (
         "O valor da diferença mudou. Confira o novo valor antes de confirmar."
     )  # T-290
-    assert recusa.json()["detalhes"] == {"diferenca_centavos": 50061}
+    assert recusa.json()["detalhes"] == {"diferenca_centavos": 50061, "preco_novo_centavos": 89900}
     assert moto.recarregar().plano.nome == "Profissional"
 
     resposta = _mudar(api, "Completo", valor=50061)
