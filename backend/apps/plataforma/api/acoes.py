@@ -25,6 +25,7 @@ from .. import compra, selectors, services
 from ..models import Empresa, Origem
 from ..permissoes import exige_permissao
 from .assinatura import SimulacaoSerializer, _simulacao
+from .campos import CentavosEstritoField
 from .compra import (
     AndamentoDoPedidoSerializer,
     CnpjEntradaSerializer,
@@ -179,6 +180,10 @@ class MudancaEntradaSerializer(serializers.Serializer[Any]):
 class ConfirmarMudancaEntradaSerializer(MudancaEntradaSerializer):
     motivo = TextoCurto(error_messages={"blank": "Escreva o motivo."})
     confirmar_valor_centavos = serializers.IntegerField(min_value=0)
+    confirmar_preco_centavos = CentavosEstritoField(
+        required=False,
+        help_text="`preco_novo_centavos` do simular (ADR 0047). Diferente: 409 valor_mudou.",
+    )
 
 
 class MudancaFeitaSerializer(serializers.Serializer[Any]):
@@ -206,6 +211,13 @@ class CriarEmpresaEntradaSerializer(serializers.Serializer[Any]):
     plano_id = serializers.IntegerField()
     ciclo = serializers.ChoiceField(choices=Empresa.Ciclo.choices, required=False)
     administrador = AdministradorEntradaSerializer()
+    preco_centavos = CentavosEstritoField(
+        required=False,
+        help_text=(
+            "O preço do plano no ciclo que a tela mostrou (ADR 0047). Diferente do de agora: "
+            "409 preco_mudou."
+        ),
+    )
 
 
 class PedidoDoPainelSerializer(serializers.Serializer[Any]):
@@ -332,6 +344,7 @@ class MudarPlanoView(APIView):
             pedido["ciclo"],
             pedido["motivo"],
             confirmar_valor_centavos=pedido["confirmar_valor_centavos"],
+            confirmar_preco_centavos=pedido.get("confirmar_preco_centavos"),
         )
         return Response({"mensagem": mensagem, "empresa": _detalhe(request, pk)})
 

@@ -226,6 +226,10 @@ class Empresa(TenantMixin, MaquinaDeEstados, ModeloBase):  # type: ignore[django
     )
     # Mudança de ciclo pela equipe, na próxima fatura (PLT-04).
     ciclo_proximo = models.CharField(max_length=10, choices=Ciclo.choices, blank=True, default="")
+    # O preço do plano agendado (downgrade ou ciclo), fotografado na confirmação (PLT-05, ADR
+    # 0047): a fatura da virada sai por ele, e a virada o copia para `preco_contratado_centavos`.
+    # Nulo junto com `plano_proximo` (CheckConstraint abaixo).
+    preco_proximo_centavos = CentavosField(null=True, blank=True)
     # PLT-01: dia de `teste_fim + 1`. Em mês sem esse dia, vence no último (`calendario`).
     dia_vencimento = models.PositiveSmallIntegerField(
         null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(31)]
@@ -323,6 +327,14 @@ class Empresa(TenantMixin, MaquinaDeEstados, ModeloBase):  # type: ignore[django
                 fields=["cnpj"],
                 condition=models.Q(apagada_em__isnull=True),
                 name="empresa_cnpj_unico_nao_apagada",
+            ),
+            # ADR 0047, M-2 da Segurança (#836): o agendamento e o preço dele andam juntos.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(plano_proximo__isnull=True, preco_proximo_centavos__isnull=True)
+                    | models.Q(plano_proximo__isnull=False, preco_proximo_centavos__isnull=False)
+                ),
+                name="empresa_preco_proximo_com_plano_proximo",
             ),
         ]
 
@@ -804,6 +816,9 @@ class PedidoCompra(MaquinaDeEstados, ModeloBase):
     )
     plano = models.ForeignKey(Plano, on_delete=models.PROTECT, related_name="+")
     ciclo = models.CharField(max_length=10, choices=Empresa.Ciclo.choices)
+    # O preço do plano no ciclo, lido uma vez na criação do pedido (PLT-05, ADR 0047): a empresa
+    # nasce com ele. Nulo nos pedidos de antes da T-525 (planos), que usam o preço de tabela.
+    preco_centavos = CentavosField(null=True, blank=True)
     forma_pagamento = models.CharField(
         max_length=20, choices=FormaAssinatura.choices, blank=True, default=""
     )
