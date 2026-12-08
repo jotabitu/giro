@@ -226,6 +226,17 @@ No perfil 4 GB a VPS não constrói nada: `db`, `backend` e `frontend` saem da m
 - **Demonstração da Moto Rápida (T-476):** com a empresa criada e só o administrador convidado, `docker compose ... exec backend python manage.py carregar_demo_moto_rapida --confirmar motorapida` carrega os dados de negócio do seed sem criar conta, com 07 out 2026 virando o dia da carga; rodar de novo não faz nada, e empresa com outro usuário ou dados próprios é recusada.
 - **Chave da cifra, acesso ao Admin e rotação de segredos:** a lista de IPs do Admin é o segredo `ADMIN_IPS` (vazio = fechado); mudar é regravar os segredos e `docker compose ... exec proxy nginx -s reload`.
 
+## Base de IP para cidade (ADR 0048, T-538)
+
+A tela Meu perfil mostra a cidade de cada aparelho conectado. O backend a acha por uma base local, sem mandar IP para fora (`comum.geoip.cidade_do_ip`, calculada uma vez ao abrir a sessão).
+
+- **Base:** DB-IP "IP to City Lite" (CC BY 4.0), formato `.mmdb`. Escolhida no lugar da GeoLite2 porque **não pede conta, chave nem aceite de licença**: o arquivo é público, de URL fixa (`https://download.db-ip.com/free/dbip-city-lite-AAAA-MM.mmdb.gz`), então não há segredo novo no Doppler. Tamanho: cerca de 60 MB baixados e 125 MB em disco (dez 2026). A atribuição vai na página de licenças de terceiros do Giro, não na tela da locadora.
+- **Onde fica:** volume `geoip` do Compose (desenvolvimento, homologação e produção), fora da imagem e fora do git. `backend` e `worker` montam em **só leitura** em `/geoip`; a variável `GIRO_GEOIP_ARQUIVO=/geoip/dbip-city-lite.mmdb` está no próprio Compose, não no `.env` nem no cofre. O serviço `geoip` (perfil `geoip`) é o único com escrita e não recebe `env_file`, nem segredo.
+- **Atualização:** `scripts/atualizar_geoip.py` baixa o arquivo do mês (ou do anterior, se o novo ainda não saiu), confere tamanho, tipo da base e uma consulta de teste, e troca o arquivo por renomeação. Fica um arquivo só. Se falhar, a base antiga continua. O backend relê o arquivo pela data de modificação: **não precisa reiniciar**.
+  - Desenvolvimento: `make geoip` (uma vez, e de vez em quando). Sem o arquivo, a sessão nasce sem cidade e o login funciona.
+  - VPS: `sh infra/deploy/atualizar-geoip.sh`. O timer `giro-geoip-atualizar` (dia 2 de cada mês, 05:30) é instalado por `infra/backup/systemd/instalar.sh`. Na primeira subida, rode o script uma vez à mão. Em quem já tinha a VPS no ar antes desta tarefa, suba de novo o `backend` e o `worker` para montar o volume.
+- **O que entra e sai da rede:** só o download mensal do arquivo público. O IP do usuário nunca é enviado a ninguém.
+
 ## IP do ator e proxies (ADR 0018, item 4, T-045)
 
 - O backend só confia no `X-Forwarded-For` quando `REMOTE_ADDR` está numa rede de `GIRO_REDES_PROXY` (CIDR, por ambiente); aí pega o IP contando `GIRO_PROXIES_CONFIAVEIS` da direita. Sem o cabeçalho, ou de fora dessas redes, vale `REMOTE_ADDR`.

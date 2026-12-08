@@ -5062,7 +5062,7 @@ paths:
         name: pagina
         schema:
           type: integer
-        description: Página de 20, a partir de 1
+        description: Página de 20, de 1 a 1000
       tags:
       - notificacoes
       security:
@@ -25325,6 +25325,8 @@ components:
         ip:
           type: string
           nullable: true
+        cidade:
+          type: string
         criada_em:
           type: string
           format: date-time
@@ -25348,6 +25350,7 @@ components:
       required:
       - aparelho
       - atual
+      - cidade
       - criada_em
       - id
       - ip
