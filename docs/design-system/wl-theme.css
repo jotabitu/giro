@@ -20,8 +20,26 @@
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 :root {
-  --space-0-5: 2px; --space-1: 4px; --space-1-5: 6px; --space-2: 8px; --space-2-5: 10px; --space-3: 12px; --space-3-5: 14px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px; --space-9: 36px; --space-10: 40px; --space-11: 44px; --space-12: 48px; --space-16: 64px; --space-40: 160px; --space-60: 240px; --space-64: 256px;
+  --space-0-5: 2px; --space-1: 4px; --space-1-5: 6px; --space-2: 8px; --space-2-5: 10px; --space-3: 12px; --space-3-5: 14px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px; --space-9: 36px; --space-10: 40px; --space-11: 44px; --space-12: 48px; --space-16: 64px; --space-22: 88px; --space-40: 160px; --space-60: 240px; --space-64: 256px;
   --radius-sm: 10px; --radius-md: 14px; --radius-lg: 24px; --radius-xl: 32px; --radius-pill: 999px;
   --font-sans: Geist, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, Menlo, monospace;
 }
+
+/* Avatar: iniciais na cor da marca, ou foto; 40 px (padrão) e 88 px (grande, Meu perfil) */
+.wl-avatar { position: relative; display: grid; place-items: center; width: var(--space-10); height: var(--space-10); flex: none; box-sizing: border-box; overflow: hidden; border-radius: 50%; background: var(--brand); color: var(--on-brand); font-size: 14px; font-weight: 600; }
+.wl-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.wl-avatar--lg { width: var(--space-22); height: var(--space-22); font-size: 30px; letter-spacing: -0.02em; }
+/* Perfil no pé da barra lateral */
+.wl-profile { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.wl-profile__me { display: flex; align-items: center; gap: var(--space-3); flex: 1; min-width: 0; padding: var(--space-2) 10px var(--space-2) var(--space-2); border-radius: var(--radius-lg); color: var(--ink); text-decoration: none; }
+.wl-profile__me:hover { background: var(--surface-sunken); color: var(--ink); }
+.wl-profile__me[aria-current="page"] { background: var(--surface-sunken); }
+.wl-profile__av { position: relative; display: grid; place-items: center; width: var(--space-10); height: var(--space-10); flex: none; border-radius: 50%; background: var(--brand); color: var(--on-brand); font-size: 14px; font-weight: 600; }
+.wl-profile__av::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 2px var(--surface); }
+.wl-profile__text { display: flex; flex-direction: column; min-width: 0; }
+.wl-profile__name { font-size: 15px; line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-profile__role { font-size: 13px; line-height: 18px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-profile__out { display: grid; place-items: center; width: var(--space-11); height: var(--space-11); flex: none; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ink-muted); font: inherit; cursor: pointer; }
+.wl-profile__out:hover { background: var(--surface-sunken); color: var(--ink); }
+.wl-profile__me:focus-visible, .wl-profile__out:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

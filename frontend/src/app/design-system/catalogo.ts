@@ -1,6 +1,7 @@
 // Lista dos componentes do preview (sem JSX: serve a páginas de servidor e de cliente).
 export const CATALOGO = [
   { slug: "alert-card", nome: "AlertCard", resumo: "Resumo do que pede ação hoje" },
+  { slug: "avatar", nome: "Avatar", resumo: "Iniciais na cor da marca ou foto, em 40 e 88 px" },
   { slug: "aviso", nome: "Aviso", resumo: "Nota curta de atenção, informação ou erro dentro de um painel" },
   { slug: "barra-de-acoes", nome: "BarraDeAcoes", resumo: "Barra flutuante com Cancelar e a ação principal no pé de telas de criar e editar" },
   { slug: "button", nome: "Button", resumo: "Sólido, cor da empresa, padrão, quieto e botão de ícone" },
@@ -18,10 +19,12 @@ export const CATALOGO = [
   { slug: "linha-de-lista", nome: "LinhaDeLista", resumo: "Linha com título, apoio e ação, para listas dentro de painéis" },
   { slug: "lista-com-rolagem", nome: "ListaComRolagem", resumo: "Lista longa com altura máxima e rolagem própria dentro de um painel" },
   { slug: "painel-de-acoes", nome: "PainelDeAcoes", resumo: "Painel Ações da coluna lateral das fichas: uma linha por ação, as de perigo por último" },
+  { slug: "perfil-no-menu", nome: "PerfilNoMenu", resumo: "Perfil no pé da barra lateral: abre Meu perfil e sai da conta" },
   { slug: "progress-bar", nome: "ProgressBar", resumo: "Andamento em porcentagem, como os primeiros passos" },
   { slug: "search-field", nome: "SearchField", resumo: "Busca global com atalho Ctrl K" },
   { slug: "segmented-control", nome: "SegmentedControl", resumo: "Período e filtros de visão" },
   { slug: "seletor-de-filial", nome: "SeletorDeFilial", resumo: "Troca de filial no topo do menu, com Todas as filiais para o administrador" },
+  { slug: "seletor-de-tema", nome: "SeletorDeTema", resumo: "Claro, Escuro e Do sistema; o TemaDaPessoa aplica o tema da pessoa" },
   { slug: "select-field", nome: "SelectField", resumo: "Campo de escolha com rótulo, dica e erro; dentro de linha de lista escolhe por item" },
   { slug: "sidebar", nome: "Sidebar", resumo: "Logo da empresa, seletor de filial e menu por módulo" },
   { slug: "valores", nome: "Valores", resumo: "Rótulo e valor em lista, como o resumo da venda" },

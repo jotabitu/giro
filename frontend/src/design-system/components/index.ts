@@ -1,4 +1,7 @@
 export { AlertCard, type ItemAlerta } from "./AlertCard/AlertCard";
+export { Avatar, type AvatarProps } from "./Avatar/Avatar";
+export { PerfilNoMenu, type PerfilNoMenuProps } from "./PerfilNoMenu/PerfilNoMenu";
+export { SeletorDeTema, TemaDaPessoa } from "./SeletorDeTema/SeletorDeTema";
 export { BarraDeAcoes, type CancelarDaBarra, type PrincipalDaBarra } from "./BarraDeAcoes/BarraDeAcoes";
 export { useBlocoVisivel, observarBlocos, type BlocoDosBotoes } from "./BarraDeAcoes/useBlocoVisivel";
 export { Button, IconButton, type BotaoIconeProps, type BotaoProps, type VarianteBotao } from "./Button/Button";

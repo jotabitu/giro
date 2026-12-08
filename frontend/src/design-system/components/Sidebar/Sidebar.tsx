@@ -42,6 +42,7 @@ export function Sidebar({
   filial,
   seletorDeFilial,
   grupos,
+  perfil,
   componenteLink: Link = "a",
 }: {
   marca: MarcaDaSidebar;
@@ -50,6 +51,8 @@ export function Sidebar({
   /** Seletor que troca de filial (<SeletorDeFilial />); tem prioridade sobre `filial`. */
   seletorDeFilial?: ReactNode;
   grupos: ReadonlyArray<GrupoMenu>;
+  /** Perfil no pé do menu (<PerfilNoMenu />), em todas as telas do sistema da locadora. */
+  perfil?: ReactNode;
   /** Troque por next/link nas telas (padrão: a). */
   componenteLink?: ComponentType<{ href: string; className?: string; "aria-current"?: "page"; children?: ReactNode }> | "a";
 }) {
@@ -91,6 +94,7 @@ export function Sidebar({
           ))}
         </div>
       ))}
+      {perfil}
     </nav>
   );
 }

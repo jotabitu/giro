@@ -15,3 +15,8 @@ import { SegmentedControl } from "@/design-system";
 ```
 
 Controlado: o consumidor guarda o `valor`. `rotulo` nomeia o grupo para leitores de tela. Componente de cliente.
+
+
+## Largura cheia
+
+`cheio` estica o controle na largura do painel e reparte as opções por igual: o seletor de tema de Meu perfil (`SeletorDeTema`). Classe `wl-seg--cheio`.

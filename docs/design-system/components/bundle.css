@@ -82,6 +82,10 @@ body { margin: 0; font-family: var(--font-sans); font-size: 15px; line-height: 2
 .wl-toggle[aria-checked="true"]::after { background: var(--on-solid); transform: translateX(18px); }
 .wl-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .wl-toggle:disabled { opacity: 0.5; cursor: not-allowed; }
+/* LigaDesliga compacto: chave de 40 x 24 px das telas de Meu perfil */
+.wl-toggle--compacto { width: var(--space-10); height: var(--space-6); }
+.wl-toggle--compacto::after { width: 18px; height: 18px; }
+.wl-toggle--compacto[aria-checked="true"]::after { transform: translateX(16px); }
 
 /* Aviso: nota curta dentro de um painel; o tom reforça o texto, que carrega o significado */
 .wl-note { box-sizing: border-box; padding: 10px 12px; border-radius: var(--radius-md); background: var(--warning-soft); color: var(--warning-ink); font-size: 13px; line-height: 18px; }

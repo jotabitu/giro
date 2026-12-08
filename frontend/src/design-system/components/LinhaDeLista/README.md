@@ -18,3 +18,8 @@ import { Button, LinhaDeLista, ListaDeLinhas } from "@/design-system";
   <LinhaDeLista titulo="Carlos Souza" apoio="Parcela 2 de 5 · venceu em 30 set" acao={<Button variante="quieto" compacto>Cobrar</Button>} />
 </ListaDeLinhas>
 ```
+
+## Variantes de Meu perfil (T-538)
+
+- `icone` na `LinhaDeLista` põe o ícone (`<Icone />`) num quadro de 44 px (`space-11`, `radius-md`, `surface-sunken`) à esquerda, com `space-4` de respiro: aparelhos conectados. Classes `wl-linha--icone` e `wl-linha__ic`.
+- `compacta` na `ListaDeLinhas`: título em peso normal e apoio de 13 px, sem altura mínima, para linhas com `LigaDesliga compacto` (avisos para mim). Classe `wl-linhas--compacta`.
