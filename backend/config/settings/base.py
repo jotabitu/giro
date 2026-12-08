@@ -570,6 +570,10 @@ CACHES = {
 GIRO_REDES_PROXY = env.list("GIRO_REDES_PROXY", default=[])
 GIRO_PROXIES_CONFIAVEIS = env.int("GIRO_PROXIES_CONFIAVEIS", default=1)
 
+# Base local de IP para cidade (ADR 0048, USR-14): caminho do .mmdb da DB-IP "IP to City Lite".
+# Vazio ou arquivo ausente: o login funciona e a sessão nasce sem cidade. Nenhum IP sai do servidor.
+GIRO_GEOIP_ARQUIVO = env.str("GIRO_GEOIP_ARQUIVO", default="")
+
 # Piso de tempo de todo 201 do contato da vitrine (T-483; segurança, S4 de 01 dez 2026): o envio
 # verdadeiro, o repetido e o do robô respondem no mesmo tempo. Em milissegundos; 0 desliga.
 GIRO_VITRINE_PISO_DO_CONTATO_MS = env.int("GIRO_VITRINE_PISO_DO_CONTATO_MS", default=300)

@@ -34,6 +34,7 @@ from comum.autenticacao import (
     registrar_sessoes,
 )
 from comum.erros import NaoAutenticado
+from comum.geoip import cidade_do_ip
 
 from .models import (
     DURACAO_DA_SESSAO,
@@ -107,6 +108,7 @@ class SessoesDoGiro:
             tipo=tipo,
             aparelho=resumir_aparelho(ator.aparelho or ""),
             ip=ator.ip,
+            cidade=cidade_do_ip(ator.ip),
             ultimo_uso=agora,
             expira_em=agora + DURACAO_DA_SESSAO[tipo],
             teto_em=agora + TETO_DA_SESSAO_DO_PAINEL if tipo == TipoSessao.PAINEL else None,

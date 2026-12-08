@@ -160,6 +160,9 @@ services:
     # A credencial com DDL só vai ao `migrar` e ao `worker-banco` (T-352, ADR 0016, 0025 e 0040).
     environment:
       DATABASE_URL_MIGRACAO: ""
+      GIRO_GEOIP_ARQUIVO: /geoip/dbip-city-lite.mmdb
+    volumes:
+      - geoip:/geoip:ro
     expose:
       - "8000"
     stop_grace_period: 40s
@@ -173,6 +176,9 @@ services:
         condition: service_completed_successfully
     environment:
       DATABASE_URL_MIGRACAO: ""
+      GIRO_GEOIP_ARQUIVO: /geoip/dbip-city-lite.mmdb
+    volumes:
+      - geoip:/geoip:ro
     command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "-Q", "celery", "--concurrency=${GIRO_CELERY_CONCORRENCIA:-2}", "-n", "geral@%h"]
     stop_grace_period: 40s
 
@@ -201,6 +207,19 @@ services:
     environment:
       DATABASE_URL_MIGRACAO: ""
     command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+
+  # Atualiza a base DB-IP de IP para cidade no volume `geoip` (ADR 0048): uma vez por mês, pelo
+  # timer do systemd ou por `sh infra/deploy/atualizar-geoip.sh`. É o único serviço com escrita no
+  # volume. Sem env_file: não recebe segredo nenhum; baixa um arquivo público de URL fixa.
+  geoip:
+    image: giro-backend:${GIRO_TAG:-producao}
+    profiles: ["geoip"]
+    restart: "no"
+    environment:
+      GIRO_GEOIP_ARQUIVO: /geoip/dbip-city-lite.mmdb
+    volumes:
+      - geoip:/geoip
+    command: ["python", "scripts/atualizar_geoip.py"]
 
   frontend:
     build:
@@ -325,6 +344,7 @@ networks:
         - subnet: 172.30.0.0/24
 
 volumes:
+  geoip:
   pgdata:
   redisdata:
   estaticos:

@@ -21,6 +21,10 @@ Achar a cidade pelo IP tem três caminhos:
 5. **Privacidade:** nenhum IP sai do servidor. A cidade é dado pessoal derivado do IP; segue a sessão: aparece só para a própria pessoa (`GET /api/auth/sessoes/`) e para o administrador da empresa nas sessões do usuário (`GET /api/usuarios/{id}/sessoes/`), como o `aparelho`. Não vai para evento de auditoria nem para log; o evento `usuario.entrar` já guarda o IP do ator (ADR 0014, item 3) e continua igual. Como o administrador passa a ver uma cidade aproximada de cada sessão (hoje vê o IP mascarado), o Produto põe a cidade no aviso de privacidade dos funcionários.
 6. **Atribuição:** a licença da base pede atribuição. Ela vai na página de licenças de terceiros do Giro (rodapé "Tecnologia Giro"), nunca na tela da locadora.
 
+## Escolha do DevOps (T-538, 08 dez 2026)
+
+DB-IP "IP to City Lite", como a Segurança preferiu. Conferido na base de dezembro de 2026: download público sem cadastro (59 MB; 125 MB descompactada), o estado vem só pelo nome em inglês, sem sigla (a função traduz para a UF), e a cidade vem com acento. O leitor é a biblioteca `maxminddb` direta, sem o `geoip2`: o `geoip2` arrasta `aiohttp` e `requests` só para o serviço web da MaxMind, que o Giro não usa e que contraria a regra de nenhum cliente HTTP no caminho do login. Operação em `infra/README.md`, "Base de IP para cidade".
+
 ## Consequências
 
 - Dependência nova de backend: `geoip2` (registrar no PR). Dependência de infraestrutura: o arquivo `.mmdb`, o volume e a atualização mensal (DevOps); com a DB-IP, sem conta nem segredo.

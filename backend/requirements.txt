@@ -32,3 +32,6 @@ gunicorn>=23,<24
 # texto, no processo filho isolado. Mínimo pelo pip-audit (6.21.1 sem aviso em 19 out 2026); o
 # limite de baixo sobe a cada aviso novo.
 pypdf>=6.21.1,<7
+# Leitor da base local de IP para cidade (ADR 0048, USR-14): só lê o .mmdb do disco, sem rede.
+# No lugar do geoip2, que arrasta aiohttp e requests só para o serviço web da MaxMind.
+maxminddb>=2.7,<4

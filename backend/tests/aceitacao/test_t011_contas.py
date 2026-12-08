@@ -477,6 +477,40 @@ def test_usr_06_ca_011_09_sair_e_sessoes(moto):
     assert caiu.json()["codigo"] == "sessao_encerrada"
 
 
+def test_usr_14_cidade_do_login_vem_do_ip_dos_proxies_confiaveis(moto, monkeypatch):
+    """A cidade é calculada no login, com o IP resolvido pelo proxy, nunca o REMOTE_ADDR."""
+    consultados: list[str] = []
+
+    def cidade(ip):
+        consultados.append(ip)
+        return {"200.10.20.30": "Fortaleza, CE"}.get(ip, "")
+
+    monkeypatch.setattr("apps.contas.sessoes.cidade_do_ip", cidade)
+    de_fortaleza = moto.logar("Bruna", ip="200.10.20.30")
+    sem_cidade = moto.logar("Bruna", "celular")
+    assert consultados == ["200.10.20.30", IP_DE_CASA]
+
+    lista = _get(de_fortaleza, SESSOES, moto.empresa).json()["resultados"]
+    assert {s["tipo"]: s["cidade"] for s in lista} == {"desktop": "Fortaleza, CE", "celular": ""}
+    assert _get(sem_cidade, SESSOES, moto.empresa).status_code == 200
+
+
+def test_usr_14_administrador_ve_a_cidade_das_sessoes_de_outro(moto, monkeypatch):
+    monkeypatch.setattr("apps.contas.sessoes.cidade_do_ip", lambda ip: "Fortaleza, CE")
+    moto.logar("Bruna")
+    adm = moto.logar("Mariana")
+    lista = _get(adm, f"/api/usuarios/{moto.pessoas['Bruna'].pk}/sessoes/", moto.empresa).json()
+    assert [s["cidade"] for s in lista["resultados"]] == ["Fortaleza, CE"]
+
+
+def test_usr_14_cidade_nao_vai_para_a_auditoria(moto, monkeypatch):
+    monkeypatch.setattr("apps.contas.sessoes.cidade_do_ip", lambda ip: "Fortaleza, CE")
+    moto.logar("Bruna")
+    eventos = EventoAuditoria.objects.filter(acao="usuario.entrar")
+    assert eventos.exists()
+    assert all("Fortaleza" not in json.dumps(e.depois or {}) for e in eventos)
+
+
 # --- Verificação em 2 etapas (USR-02) ---
 
 
