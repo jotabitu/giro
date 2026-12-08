@@ -228,6 +228,8 @@ REST_FRAMEWORK = {
         "marca_ip": "120/min",
         "marca_simular_usuario": "120/min",
         "marca_salvar_usuario": "30/hour",
+        # Foto de perfil (USR-15, T-538): 10 envios por hora por pessoa.
+        "foto_perfil_usuario": "10/hour",
         # Link de assinatura de contrato (S-15).
         "assinatura_ip": "10/min",
         "assinatura_token": "20/min",

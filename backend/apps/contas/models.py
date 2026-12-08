@@ -25,6 +25,7 @@ from django_otp.oath import TOTP
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from comum import cripto
+from comum.arquivos import armazenamento_privado, caminho_privado
 from comum.auditoria import Categoria
 from comum.campos import CampoCifrado
 from comum.conexao import conexao, schema_atual
@@ -64,6 +65,31 @@ class StatusUsuario(models.TextChoices):
     CONVITE_PENDENTE = "convite_pendente", "Convite pendente"
     ATIVO = "ativo", "Ativo"
     DESATIVADO = "desativado", "Desativado"
+
+
+class Tema(models.TextChoices):
+    """USR-16: vale só para a pessoa, em todos os aparelhos dela."""
+
+    CLARO = "claro", "Claro"
+    ESCURO = "escuro", "Escuro"
+    SISTEMA = "sistema", "Do sistema"
+
+
+class FormaDeTratamento(models.TextChoices):
+    """USR-11 (T-538 · 2, B): escolhida pela própria pessoa; nunca deduzida do nome."""
+
+    FEMININO = "feminino", "Feminino"
+    MASCULINO = "masculino", "Masculino"
+
+
+# USR-11: o nome do perfil no feminino. No masculino e sem escolha, vale o do cadastro.
+PERFIL_NO_FEMININO = {
+    "administrador": "Administradora",
+    "gerente": "Gerente",
+    "vendedor": "Vendedora",
+    "vistoriador": "Vistoriadora",
+    "financeiro": "Financeiro",
+}
 
 
 def no_schema_publico() -> bool:
@@ -114,6 +140,20 @@ class Usuario(  # type: ignore[django-manager-missing]
     tentativas_erradas = models.PositiveSmallIntegerField(default=0)
     senhas_erradas = models.PositiveSmallIntegerField(default=0)
     bloqueado_ate = models.DateTimeField(null=True, blank=True)
+    # Meu perfil (T-538). No `public` ficam vazios e sem uso.
+    apelido = models.CharField(max_length=30, blank=True, default="")  # USR-11
+    forma_de_tratamento = models.CharField(
+        max_length=10, choices=FormaDeTratamento.choices, blank=True, default=""
+    )
+    foto = models.FileField(  # USR-15: 256 px, sem metadados, link de 15 minutos
+        storage=armazenamento_privado,
+        upload_to=caminho_privado,
+        max_length=200,
+        null=True,
+        blank=True,
+    )
+    tema = models.CharField(max_length=10, choices=Tema.choices, default=Tema.CLARO)  # USR-16
+    senha_trocada_em = models.DateTimeField(null=True, blank=True)  # USR-13
 
     objects: ClassVar[UsuarioManager] = UsuarioManager()
 
@@ -126,9 +166,10 @@ class Usuario(  # type: ignore[django-manager-missing]
     CATEGORIA_AUDITORIA = Categoria.SEGURANCA
 
     # Funcionário é o ator dos eventos: nome, e-mail e celular vão inteiros (ADR 0014, item 3).
+    # A foto e a forma de tratamento não vão (USR-11, USR-15): só que mudaram.
     CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {
-        "omitir": ["password"],
-        "inteiro": ["nome", "email", "celular"],
+        "omitir": ["password", "foto", "forma_de_tratamento"],
+        "inteiro": ["nome", "email", "celular", "apelido", "tema", "senha_trocada_em"],
     }
 
     USERNAME_FIELD = "email"
@@ -235,6 +276,7 @@ class MotivoRevogacao(models.TextChoices):
     EXPIROU = "expirou", "Expirou"
     SENHA_ALTERADA = "senha_alterada", "Senha trocada ou redefinida"
     REFRESH_REUSADO = "refresh_reusado", "Renovação repetida (P-07)"
+    AUTENTICADOR_TROCADO = "autenticador_trocado", "Aparelho das 2 etapas trocado"  # USR-13
 
 
 # USR-06: sem uso por este tempo, a sessão acaba. Não existe "manter conectado".

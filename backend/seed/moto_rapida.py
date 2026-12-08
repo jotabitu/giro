@@ -307,6 +307,38 @@ def _pessoas(mariana: Usuario, centro: Filial, criado: list[str]) -> dict[str, U
     return pessoas
 
 
+# Meu perfil (T-538, `dados-de-teste.md`): a forma de tratamento que cada pessoa escolheu.
+FORMAS_DE_TRATAMENTO = {
+    "Mariana Costa": "feminino",
+    "Rodrigo Pinheiro": "masculino",
+    "Bruna Alves": "feminino",
+    "João Silva": "masculino",
+    "Lúcia Freitas": "feminino",
+}
+SENHA_DA_MARIANA_TROCADA_EM = "2026-08-07 10:00"
+
+
+def _meu_perfil(pessoas: dict[str, Usuario], criado: list[str]) -> None:
+    """Forma de tratamento de todos e, da Mariana, o apelido e a senha trocada em 07 ago (USR-11,
+    USR-13). Só na primeira vez (forma ainda vazia): o que a pessoa mudar depois fica."""
+    mudou = False
+    for nome, forma in FORMAS_DE_TRATAMENTO.items():
+        usuario = pessoas[nome]
+        if usuario.forma_de_tratamento:
+            continue
+        campos: dict[str, Any] = {"forma_de_tratamento": forma}
+        if nome == "Mariana Costa":
+            campos["apelido"] = "Mariana"
+            campos["senha_trocada_em"] = datetime.fromisoformat(
+                SENHA_DA_MARIANA_TROCADA_EM
+            ).replace(tzinfo=FUSO)
+        Usuario.objects.filter(pk=usuario.pk).update(**campos)
+        usuario.refresh_from_db()
+        mudou = True
+    if mudou:
+        criado.append("meu perfil")
+
+
 def semear() -> Resultado:
     criado: list[str] = []
     existente: list[str] = []
@@ -324,6 +356,7 @@ def semear() -> Resultado:
                     centro = filiais_services.criar_filial(CENTRO, mariana)
                     criado.append("filial")
                 pessoas = _pessoas(mariana, centro, criado)
+                _meu_perfil(pessoas, criado)
             carregar_negocio(empresa, centro, pessoas, relogio, criado, existente)
         # O resumo do painel com as locações do seed (`locacoes_total`, IMP-05, T-525).
         recalcular_uso(empresa)

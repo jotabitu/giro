@@ -107,9 +107,9 @@ const gerente = (): CorpoDoInicio<InicioGerente> => ({
     { chave: "em_manutencao", rotulo: "Em manutenção", valor: null, contexto: null },
   ],
   equipe_hoje: [
-    { usuario_id: 4, nome: "Bruna Alves", perfil: "vendedor", resumo: "3 locações hoje", online: true },
-    { usuario_id: 5, nome: "João Silva", perfil: "vistoriador", resumo: "2 de 6 vistorias feitas", online: true },
-    { usuario_id: 7, nome: "Lúcia Freitas", perfil: "financeiro", resumo: "último acesso ontem", online: false },
+    { usuario_id: 4, nome: "Bruna Alves", perfil: "vendedor", resumo: "3 locações hoje", online: true, foto_url: null },
+    { usuario_id: 5, nome: "João Silva", perfil: "vistoriador", resumo: "2 de 6 vistorias feitas", online: true, foto_url: null },
+    { usuario_id: 7, nome: "Lúcia Freitas", perfil: "financeiro", resumo: "último acesso ontem", online: false, foto_url: null },
   ],
   pendencias: { titulo: "Nenhuma transferência no Detran pendente", itens: [] },
   frota_filial: {

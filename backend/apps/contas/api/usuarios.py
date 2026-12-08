@@ -87,6 +87,9 @@ class UsuarioItemSerializer(serializers.Serializer[Any]):
     convite_expira_em = serializers.DateTimeField(allow_null=True)
     eu = serializers.BooleanField()
     acoes = AcoesDoUsuarioSerializer()
+    foto_url = serializers.CharField(
+        allow_null=True, help_text="Link assinado de 15 minutos, ou null (USR-15)."
+    )
 
 
 class ListaDeUsuariosSerializer(serializers.Serializer[Any]):
@@ -132,6 +135,17 @@ class AlterarUsuarioSerializer(serializers.Serializer[Any]):
     permissoes_extras = serializers.ListField(
         child=serializers.ChoiceField(choices=PermissaoExtra.choices), required=False
     )
+
+    # USR-11: só a própria pessoa muda, em Meu perfil; nem o administrador.
+    SO_A_PROPRIA_PESSOA = ("forma_de_tratamento", "apelido", "tema", "foto")
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        recusados = [c for c in self.SO_A_PROPRIA_PESSOA if c in self.initial_data]
+        if recusados:
+            raise serializers.ValidationError(
+                {c: ["Só a própria pessoa muda, em Meu perfil."] for c in recusados}
+            )
+        return attrs
 
 
 class MotivoOpcionalSerializer(serializers.Serializer[Any]):

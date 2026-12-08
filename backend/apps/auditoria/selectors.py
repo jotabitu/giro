@@ -214,6 +214,27 @@ def detalhar(evento: EventoAuditoria) -> dict[str, Any]:
     }
 
 
+QUANTOS_NA_ATIVIDADE = 3
+
+
+def atividade_de(usuario_id: int) -> list[dict[str, Any]]:
+    """USR-17: os 3 eventos mais recentes que a própria pessoa fez, sem limite de data. Os do
+    Sistema e os do modo suporte não contam. Só a frase curta, nunca `antes`, `depois`, IP nem
+    o resumo (A-3). Pelo índice `aud_ator_idx` (`ator_id`, `ocorrido_em`)."""
+    eventos = (
+        EventoAuditoria.objects.filter(
+            ator_tipo=TipoAtor.USUARIO, ator_id=usuario_id, acesso_suporte_id__isnull=True
+        )
+        .only("id", "ocorrido_em", "acao", "categoria", "objeto_codigo", "depois", "aparelho")
+        .order_by("-ocorrido_em", "-id")[:QUANTOS_NA_ATIVIDADE]
+    )
+    apoio: dict[str, Any] = {}
+    return [
+        {"id": e.pk, "ocorrido_em": e.ocorrido_em, "frase": textos.frase_curta(e, apoio)}
+        for e in eventos
+    ]
+
+
 def pessoas(parametros: Mapping[str, str]) -> list[dict[str, Any]]:
     """Quem aparece como ator no período (o nome mais recente de cada um), mais Sistema e
     Suporte Giro, para o filtro "Pessoa"."""

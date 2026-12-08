@@ -29,6 +29,7 @@ function pessoa(p: Pick<UsuarioDetalhado, "id" | "nome" | "email" | "perfil" | "
     eu: false,
     permissoes_extras: permissoes(p.perfil),
     entrou_em: null,
+    foto_url: null,
     ...p,
     // Os botões do convite, como a API manda ao administrador (T-249).
     acoes: { reenviar_convite: pendente, copiar_link_convite: pendente, cancelar_convite: pendente },
