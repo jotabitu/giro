@@ -1,6 +1,6 @@
 # Meu perfil: dados, foto, e-mail, segurança, aparência, avisos e atividade
 
-**Dono:** arquiteto · **Versão:** 08 dez 2026 (T-538, pedido do dono de 08 dez 2026) · **App:** `contas` (schema da empresa), com `notificacoes` e `auditoria` · **Regras:** USR-02, USR-06, USR-10 a USR-17, AUT-20, AUT-21 (Produto, #860), AUD-01, AUD-05, PLT-07 · **ADRs:** 0008, 0013, 0014, 0032, 0036, 0048 (nova) · **Telas:** `Perfil-Desktop`, `Perfil-Mobile`, `Componente-Perfil` (#858) · **Critérios:** `docs/qa/criterios/T-538.md` (Produto, #860) · **Pontos em aberto:** T-538 · 1 a 5 (`pontos-em-aberto.md`); até a resposta do dono vale o padrão (A), e este contrato diz o que muda em cada opção
+**Dono:** arquiteto · **Versão:** 08 dez 2026 (T-538, pedido do dono de 08 dez 2026) · **App:** `contas` (schema da empresa), com `notificacoes` e `auditoria` · **Regras:** USR-02, USR-06, USR-10 a USR-17, AUT-20, AUT-21 (Produto, #860), AUD-01, AUD-05, PLT-07 · **ADRs:** 0008, 0013, 0014, 0032, 0036, 0048 (nova) · **Telas:** `Perfil-Desktop`, `Perfil-Mobile`, `Componente-Perfil` (#858) · **Critérios:** `docs/qa/criterios/T-538.md` (Produto, #860; CA-538-23 e 24 cobrem os bloqueantes A-2 e A-1 da Segurança) · **Pontos em aberto:** T-538 · 1 a 5 (`pontos-em-aberto.md`); até a resposta do dono vale o padrão (A), e este contrato diz o que muda em cada opção
 
 Convenções gerais em `README.md`. Este contrato estende `contas.md` (login, `eu`, sessões, senha, 2 etapas) e não repete o que lá está; onde muda algo de lá, diz.
 
@@ -225,7 +225,7 @@ Hoje `configurar` e `ativar` respondem 409 `2fa_ja_configurado` para quem já te
   ]
 }
 ```
-Na ordem da tela, **só os grupos que o perfil da pessoa pode receber** (tabela da `USR-17`): `parcela_atrasada` (administrador, financeiro, gerente), `aprovacao_pedida` (quem aprova algum pedido: administrador, gerente, e quem tem `aprovar_desconto` ou `cancelar_contrato`), `manutencao_chegando` e `documento_vencendo` (administrador, gerente), `resumo_do_dia` (administrador, gerente, financeiro). Vendedor e vistoriador sem permissão extra recebem lista vazia; o que a tela mostra nesse caso é dos critérios do Produto. Títulos e descrições são textos fixos da tela.
+Na ordem da tela, **só os grupos que o perfil da pessoa pode receber** (tabela da `USR-17`): `parcela_atrasada` (administrador, financeiro, gerente), `aprovacao_pedida` (quem aprova algum pedido: administrador, gerente, e quem tem `aprovar_desconto` ou `cancelar_contrato`), `manutencao_chegando` e `documento_vencendo` (administrador, gerente; `manutencao_chegando` **só quando o app `manutencao` está em `GIRO_MODULOS_ATIVOS` e tem as preventivas**: até lá o grupo não vem na lista e o `PATCH` dele responde 400, `USR-17`), `resumo_do_dia` (administrador, gerente, financeiro). Vendedor e vistoriador sem permissão extra recebem lista vazia; o que a tela mostra nesse caso é dos critérios do Produto. Títulos e descrições são textos fixos da tela.
 
 ### PATCH /api/auth/eu/avisos/
 Corpo: `{ "grupo": "resumo_do_dia", "ligado": true }` (uma chave por clique; muda na hora). 200: a lista inteira. 400 `validacao` para grupo fora da lista ou que o perfil não recebe. Sem evento de auditoria (preferência pessoal, como o tema).
@@ -243,7 +243,7 @@ Corpo: `{ "grupo": "resumo_do_dia", "ligado": true }` (uma chave por clique; mud
 | `documento_vencendo` | `veiculos` avisa 30 dias antes (`AUT-06`) | passar `grupo` |
 | `aprovacao_pedida` | só `financeiro.despesa_para_aprovar` | passar `grupo`; e o aviso novo do pedido de aprovação (`aprovacoes`, ao criar o pedido, a quem pode aprovar menos quem pediu, `APR-09`), tipo `aprovacao_pedida`, link para Aprovações |
 | `parcela_atrasada` | não existe | tarefa `financeiro.avisar_parcelas_atrasadas` (`AUT-21`), 09:00, uma vez por parcela pela `chave` `parcela_atrasada:<id>`, à equipe da regra no escopo da filial da conta; execução perdida avisa na próxima |
-| `manutencao_chegando` | não existe: o app `manutencao` ainda não tem preventivas (`MAN-03`, `AUT-07`) | o aviso entra com o módulo de manutenção, já com o `grupo`; até lá a chave fica guardada sem efeito |
+| `manutencao_chegando` | não existe: o app `manutencao` ainda não tem preventivas (`MAN-03`, `AUT-07`) | o aviso entra com o módulo de manutenção, já com o `grupo`; até lá a chave não aparece (`USR-17`). O enum já tem o valor, para não pedir migração depois |
 | `resumo_do_dia` | não existe | `AUT-20`, abaixo |
 
 - **"No sino do sistema e no celular":** o sino é o mesmo no computador e na versão celular. Push nativo não entra nesta tarefa (pede ADR própria). Hoje não há API nem tela do sino; o que muda conforme o ponto T-538 · 3:
@@ -355,6 +355,6 @@ São 6 PRs de implementação. **Com a opção B do ponto 3 (o sino na T-538), s
 - `test_usr_14_sessao_atual_primeiro_com_sistema` e os da ADR 0048
 - `test_usr_15_foto_recorta_256_sem_exif`, `test_usr_15_recusa_gif_e_acima_de_5mb`, `test_usr_15_foto_recusa_acima_de_50_mp`, `test_usr_15_link_assinado_de_15_min`, `test_usr_15_trocar_apaga_a_antiga`
 - `test_usr_16_tema_muda_sem_evento`
-- `test_usr_17_preferencia_desligada_nao_grava_no_sino_nem_manda_email`, `test_usr_17_aviso_urgente_ignora_preferencia`, `test_usr_17_grupos_por_perfil`, `test_usr_17_atividade_so_da_propria_pessoa_sem_sistema_e_suporte`, `test_usr_17_atividade_sem_valores_para_qualquer_acao` (percorre `FRASES_CURTAS` e as frases genéricas: nenhuma com "R$" nem dígitos de CPF), `test_usr_17_ver_tudo_so_administrador`
+- `test_usr_17_preferencia_desligada_nao_grava_no_sino_nem_manda_email`, `test_usr_17_aviso_urgente_ignora_preferencia`, `test_usr_17_grupos_por_perfil` (e `manutencao_chegando` fora da lista sem o módulo), `test_usr_17_atividade_so_da_propria_pessoa_sem_sistema_e_suporte`, `test_usr_17_atividade_sem_valores_para_qualquer_acao` (percorre `FRASES_CURTAS` e as frases genéricas: nenhuma com "R$" nem dígitos de CPF), `test_usr_17_ver_tudo_so_administrador`
 - `test_aut_20_resumo_uma_vez_por_dia_e_nao_sai_sem_movimento`, `test_aut_21_parcela_atrasada_uma_vez_por_parcela`
 - `test_plt_07_suporte_recebe_403_nas_rotas_de_meu_perfil` (percorre a lista de rotas e métodos deste contrato, sem escolher alguns)
