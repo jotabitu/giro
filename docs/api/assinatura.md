@@ -170,6 +170,8 @@ O plano novo entra pelo preço de tabela dele no ciclo da empresa, que vira o `p
 
 Administrador. Mesmo corpo do simular, mais `"confirmar_valor_centavos"` = `diferenca_centavos` do simular (se o valor mudou entre simular e confirmar, 409 `{ "codigo": "valor_mudou", "detalhes": { "diferenca_centavos": ... } }` e nada é gravado).
 
+`"confirmar_preco_centavos"` = `preco_novo_centavos` do simular (T-525, planos, ADR 0047): o preço de tabela do plano novo pode mudar entre o simular e o confirmar, mesmo com a diferença 0 (teste e downgrade). Se mudou, o mesmo 409 `valor_mudou`, com `detalhes.preco_novo_centavos`, e a tela simula de novo. Opcional até o PR do frontend que passa a mandá-lo. No downgrade, esse preço fica em `Empresa.preco_proximo_centavos` e vale na virada, mesmo se a tabela mudar depois (`PLT-05`).
+
 200: o corpo de `GET /api/assinatura/` já atualizado.
 
 Erros:
