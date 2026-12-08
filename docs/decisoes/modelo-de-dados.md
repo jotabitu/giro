@@ -64,8 +64,12 @@ Apoio em `comum` (os dois schemas): `Sequencia` (contadores dos códigos, ADR 00
 | `limite_usuarios` | int, nulo | |
 | `recursos` | json (lista de enum `Recurso`) | módulos que o plano liga (`PLT-12`, ADR 0024): `locacoes_vistoria`, `contas_receber`, `contrato_digital`, `vendas_comissoes`, `manutencao_despesas`, `conciliacao`, `relatorios`, `recebimento_parceiro`, `cobranca_whatsapp`, `suporte_prioritario`. Os da empresa = estes menos o que o ramo (`ConfiguracaoEmpresa.atividade`) não pede; calculados, não guardados |
 | `ordem` | int | ordem na tela `Compra-Planos` |
+| `a_venda` | bool, padrão `true` | `PLT-11`: fora da venda, ninguém novo entra no plano, nem pela equipe (T-378; decisão do Produto em 08 dez 2026) |
+| `descricao` | texto(120) | frase curta da `Compra-Planos` (`PLT-11`; T-525 planos, ADR 0047; antes, `catalogo.py`) |
+| `inclui`, `a_mais` | json (lista de até 8 textos de até 120) | "O que inclui" e o cartão do plano acima (`PLT-11`; ADR 0047) |
+| `destaque` | bool, padrão `false` | selo "Mais escolhido"; no máximo um `true` (restrição única parcial; ADR 0047) |
 
-- `PLT-05`: preço novo vale só para assinaturas novas. Por isso a `Empresa` guarda o preço contratado; o `Plano` guarda o preço de tabela.
+- `PLT-05`: preço novo vale só para assinaturas novas. Por isso a `Empresa` guarda o preço contratado; o `Plano` guarda o preço de tabela. Sem versões do plano: quem promete um preço guarda o valor (ADR 0047), e o histórico do preço é a auditoria `plano.editar`.
 - Apoio: `PrecoAdicional` (`codigo` enum `filial`, `pacote_10_veiculos`, `assinatura_digital`; `preco_centavos`). Fase 2.
 
 ### 2. Empresa · `plataforma.Empresa(TenantMixin)` · máquina
@@ -86,6 +90,7 @@ Apoio em `comum` (os dois schemas): `Sequencia` (contadores dos códigos, ADR 00
 | `ciclo` | enum `mensal`, `anual` | |
 | `preco_contratado_centavos` | centavos | `PLT-05` |
 | `plano_proximo` | FK → `Plano`, nulo | downgrade ou mudança de ciclo agendados (`PLT-04`); o downgrade é conferido na geração da fatura e aplicado no vencimento (`aplicar_mudanca_agendada`, T-213) |
+| `preco_proximo_centavos` | centavos, nulo | o preço do downgrade ou do ciclo agendados, da simulação confirmada; vale na fatura da virada e vira `preco_contratado_centavos` (`PLT-05`, ADR 0047). Nulo junto com `plano_proximo` e `ciclo_proximo` |
 | `ciclo_proximo` | enum `mensal`, `anual`, nulo | mudança de ciclo pela equipe, na próxima fatura (`PLT-04`, T-193) |
 | `dia_vencimento` | int 1 a 31 | `PLT-01`: dia de `teste_fim + 1` (sem teste, `PLT-16`: dia da compra); muda na volta da pausa e na reativação depois do fim do período pago; na reativação com o período pago correndo, não muda (`PLT-06`, T-217) |
 | `status` | enum `em_teste`, `ativa`, `inadimplente`, `suspensa`, `pausada`, `cancelada` | transições da seção "Plataforma e assinatura" |
