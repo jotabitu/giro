@@ -1,6 +1,6 @@
 # Compra pública (self-service)
 
-**Dono:** arquiteto · **Versão:** 05 nov 2026 (T-435; criado na T-430) · **Fase:** 2 · **App:** `plataforma` (schema `public`, sem login) · **Regras:** PLT-01, PLT-11, PLT-13, PLT-16, USR-01, IMP-01, IMP-06 · **ADRs:** 0023 (cartão só na página do parceiro), 0008 (`public`) · **Telas:** Compra-Planos, Compra-Checkout, Compra-Pronto (desktop e celular, linhas 15 a 17 de `docs/telas/README.md`) · **Rota no frontend:** `(publico)/compra`
+**Dono:** arquiteto · **Versão:** 08 dez 2026 (T-525, rodada de planos: `preco_centavos` no pedido, 409 `preco_mudou`, textos e selo do plano, cache de 60 s, ADR 0047); 05 nov 2026 (T-435; criado na T-430) · **Fase:** 2 · **App:** `plataforma` (schema `public`, sem login) · **Regras:** PLT-01, PLT-11, PLT-13, PLT-16, USR-01, IMP-01, IMP-06 · **ADRs:** 0023 (cartão só na página do parceiro), 0008 (`public`) · **Telas:** Compra-Planos, Compra-Checkout, Compra-Pronto (desktop e celular, linhas 15 a 17 de `docs/telas/README.md`) · **Rota no frontend:** `(publico)/compra`
 
 Convenções gerais em `docs/api/README.md`. O serviço que cria a empresa é `plataforma.services.criar_empresa`, descrito em `plataforma.md` ("POST /api/plataforma/empresas/"), com a checagem do CNPJ (`plataforma.selectors.situacao_do_cnpj`, `PLT-16`).
 
@@ -48,6 +48,7 @@ Compra-Planos ──► Compra-Checkout ──► código no e-mail ──► Co
 | `status` | enum | `aguardando_confirmacao`, `confirmado`, `criando`, `pronto`, `falhou`, `expirado` |
 | `plano` | FK `Plano` | só plano à venda |
 | `ciclo` | enum | `mensal`, `anual` |
+| `preco_centavos` | centavos, nulo | o preço do plano no ciclo, gravado no `POST pedidos/`; a empresa nasce com ele em `preco_contratado_centavos` (`PLT-05`, ADR 0047). Nulo nos pedidos de antes da T-525 (planos), que usam o preço de tabela |
 | `forma_pagamento` | enum, nulo | `cartao`, `pix_automatico`, `boleto` ou nulo (`PLT-13`, opcional) |
 | `administrador_nome`, `administrador_email`, `administrador_celular` | texto | e-mail em minúsculas |
 | `aceita_whatsapp` | bool | aceite do WhatsApp do responsável (`PLT-02`, ADR 0034) |
@@ -72,10 +73,11 @@ Compra-Planos ──► Compra-Checkout ──► código no e-mail ──► Co
 
 ### GET /api/publico/compra/planos/
 
-Catálogo à venda (`PLT-11`), para a `Compra-Planos` e o resumo "Plano escolhido" do checkout. Sem limite de taxa próprio (é público e cacheável por 5 min).
+Catálogo à venda (`PLT-11`), para a `Compra-Planos` e o resumo "Plano escolhido" do checkout. Sem limite de taxa próprio (é público e cacheável por 1 min, `max-age=60`; antes, 5 min. T-525, ADR 0047).
 
 - Só planos à venda. Na fase 2, até o Completo ter o que o diferencia, ele fica fora (`PLT-11`, "Catálogo da fase 1"; campo `a_venda` da T-378). Antes de a T-378 entrar, a T-432 filtra pelo `codigo` do Completo e anota a troca no código.
 - Os textos de `inclui` são os da `PLT-11`, já no texto da fase 1 para o Profissional. A tela não escreve texto de plano.
+- Desde a rodada de planos da T-525 (ADR 0047, item 4), `descricao`, `inclui` e `destaque` vêm dos campos do `Plano`, editados pelo Dono no painel (`plataforma.md`, "Planos"), e não mais de `catalogo.py`. O formato da resposta não muda.
 - `teste` é calculado pela API para o dia de hoje (`America/Sao_Paulo`), para o quadro "Como funciona o teste" (`PLT-01`, `PLT-02`): início hoje, fim em hoje + 14, lembrete D-3 da 1ª fatura e 1ª fatura no dia seguinte ao fim.
 
 200:
@@ -151,6 +153,7 @@ Corpo:
 ```
 
 - `forma_pagamento` é opcional ("Opcional durante o teste"). Só grava a forma, como na `Admin-Assinatura` (`PLT-13`): escolher não ativa a empresa nem cobra. **Nenhum campo de cartão** é aceito (ADR 0023): corpo com `numero_cartao`, `validade`, `cvv` ou parecido é 400 `{ "codigo": "cartao_nao_aceito" }`, e o campo é descartado antes de qualquer log.
+- `preco_centavos` (T-525, planos, ADR 0047): o preço que a `Compra-Checkout` mostrou para o plano no ciclo escolhido (`mensal_centavos` ou `anual_centavos` do catálogo). Diferente do preço de agora: 409 `{ "codigo": "preco_mudou", "mensagem": "O preço do plano {plano} mudou para {valor}. Confira antes de continuar.", "detalhes": { "mensal_centavos": ..., "anual_centavos": ... } }`, e nenhum pedido é criado; a tela recarrega o catálogo e mostra o preço novo. Opcional até o PR do frontend que passa a mandá-lo; sem ele, vale o preço de agora. O pedido grava o preço, e a empresa nasce com ele mesmo se o plano mudar de preço ou sair da venda antes da confirmação do código.
 - `plano` fora do catálogo à venda: 400 `{ "codigo": "plano_fora_da_venda", "mensagem": "O plano Completo ainda não está à venda." }` para o Completo (`PLT-11`), "Escolha um dos planos da lista." para os outros.
 - `aceite_termos` diferente de `true`: 400 `validacao`, "Para continuar, aceite os Termos de uso e o Acordo de tratamento de dados.". A versão aceita é gravada no pedido e passa para a empresa. Os textos ainda não existem: `[decisão]` D-430-05, aberta. Não bloqueia a T-432 nem a T-433, mas a compra não entra no ar sem eles.
 - E-mail inválido: "Confira o e-mail."; celular: "Confira o celular com DDD."; nome vazio: "Informe seu nome completo.".
