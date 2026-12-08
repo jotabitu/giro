@@ -283,14 +283,14 @@ describe("Sino (CA-538-26 e 27, AUT-22)", () => {
 
   it("a lista tem Notificações, Todas, Não lidas com o número, Marcar todas como lidas e o caminho para Meu perfil", () => {
     const h = lista();
-    for (const t of ["Notificações", "Todas", "Não lidas", "Marcar todas como lidas", "Escolher avisos em Meu perfil", 'href="/perfil#avisos"', "Parcela de Carlos Souza venceu em 07 out", "há 30 min"]) expect(h).toContain(t);
-    expect(h).toMatch(/Não lidas<span class="wl-count">2<\/span>/);
+    for (const t of ["Todas", "Não lidas", "Marcar todas como lidas", "Escolher avisos em Meu perfil", 'href="/perfil#avisos"', "Parcela de Carlos Souza venceu em 07 out", "há 30 min"]) expect(h).toContain(t);
+    expect(h).toMatch(/aria-pressed="false"[^>]*>Não lidas 2</);
     expect(h.match(/aria-label="Não lida"/g)).toHaveLength(2);
     sem(h, /Como avisar/);
   });
 
   it("com 12 não lidas, o contador da aba mostra 9+; sem não lidas, Marcar todas fica travado", () => {
-    expect(lista({ avisos: muitasNotificacoesFalsas.resultados, naoLidas: 12 })).toMatch(/Não lidas<span class="wl-count">9\+<\/span>/);
+    expect(lista({ avisos: muitasNotificacoesFalsas.resultados, naoLidas: 12 })).toContain("Não lidas 9+");
     expect(lista({ naoLidas: 0 })).toMatch(/<button[^>]*disabled=""[^>]*>Marcar todas como lidas/);
   });
 

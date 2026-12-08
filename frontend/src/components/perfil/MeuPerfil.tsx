@@ -33,8 +33,8 @@ function Cabecalho({ eu, aoTrocarFoto, aoRemoverFoto, erroDaFoto, enviandoFoto }
   const p = perfilDaTela(eu);
   const entrada = useRef<HTMLInputElement>(null);
   return (
-    <div className="flex flex-wrap items-center gap-5">
-      <Avatar tamanho="lg" iniciais={p.iniciais} fotoUrl={p.foto_url} nome={`Foto de ${eu.nome}`} />
+    <div className="mb-2 flex flex-wrap items-center gap-5">
+      <Avatar tamanho="lg" iniciais={p.iniciais} fotoUrl={p.foto_url} />
       <div className="min-w-0 flex-1 basis-[220px]">
         <div className="text-title">{eu.nome}</div>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -145,7 +145,7 @@ export function MeuPerfil() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end gap-4">
         <div>
-          <div className="hidden text-body text-ink-muted md:block">Sua conta</div>
+          <div className="hidden text-caption text-ink-muted md:block">Sua conta</div>
           <h1 className="text-title md:text-display">Meu perfil</h1>
         </div>
         <button type="button" onClick={() => void sair()} className="wl-btn ml-auto">
@@ -330,7 +330,7 @@ export function MeuPerfil() {
           <Painel>
             <Titulo>Aparência</Titulo>
             <SeletorDeTema valor={p.tema} aoMudar={(t) => tema.mutate(t)} />
-            <p className="m-0 text-body text-ink-muted">
+            <p className="m-0 text-caption text-ink-muted">
               Vale só para você. As cores da marca vêm de {admin ? <Link href="/admin/marca">Empresa e marca</Link> : "Empresa e marca"}.
             </p>
           </Painel>
@@ -339,7 +339,7 @@ export function MeuPerfil() {
             <Painel id="avisos">
               <div>
                 <Titulo>Avisos para mim</Titulo>
-                <p className="m-0 mt-1 text-body text-ink-muted">No sino do sistema e no celular</p>
+                <p className="m-0 mt-1 text-caption text-ink-muted">No sino do sistema e no celular</p>
               </div>
               <ListaDeLinhas rotulo="Avisos para mim" compacta>
                 {grupos.map((g) => (
