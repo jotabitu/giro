@@ -33,6 +33,15 @@ class FinanceiroConfig(AppConfig):
         from . import eventos, exportacao, leituras  # noqa: F401 - registra os assinantes
 
         leituras.registrar()
+        from comum.leituras import registrar_uso_da_filial
+
+        from .models import Caixa, ContaReceber, Despesa, Reembolso
+
+        # FIL-07: em qualquer estado, inclusive fechado, cancelado e recusado.
+        registrar_uso_da_filial("caixa", Caixa)
+        registrar_uso_da_filial("conta_receber", ContaReceber)
+        registrar_uso_da_filial("reembolso", Reembolso)
+        registrar_uso_da_filial("despesa", Despesa)
         registrar_pendencia("vendas_comissoes", "comissoes", _comissoes_a_pagar)  # PLT-12
         registrar_pendencia(
             "manutencao_despesas",

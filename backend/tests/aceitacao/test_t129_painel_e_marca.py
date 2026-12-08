@@ -283,7 +283,8 @@ def test_fin_15_contador_receber_conta_parcelas_atrasadas(cenario, com_carteira,
 
 def test_usr_07_painel_respeita_o_escopo_de_filial(cenario, com_carteira):  # noqa: F811
     assert cenario.moto.api("Bruna", HTTP_X_FILIAL="todas").get(INICIO).status_code == 403
-    assert cenario.moto.api("Rodrigo", HTTP_X_FILIAL="99999").get(CONTADORES).status_code == 403
+    # A filial que não existe: 404 desde a T-537 (FIL-07, CA-537-02).
+    assert cenario.moto.api("Rodrigo", HTTP_X_FILIAL="99999").get(CONTADORES).status_code == 404
     resposta = cenario.moto.api("Rodrigo").get(INICIO, {"periodo": "ano"})
     assert resposta.status_code == 400
     assert resposta.json()["codigo"] == "validacao"

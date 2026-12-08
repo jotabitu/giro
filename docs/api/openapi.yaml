@@ -2212,7 +2212,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Filial'
+                $ref: '#/components/schemas/FilialDetalhe'
           description: ''
     patch:
       operationId: filiais_partial_update
@@ -2279,6 +2279,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Filial'
+          description: ''
+  /api/filiais/{id}/excluir/:
+    post:
+      operationId: filiais_excluir_create
+      description: 'FIL-07: só o administrador; o suporte Giro, nos dois modos, 403
+        `PLT-07`.'
+      summary: Excluir a filial nunca usada (FIL-07)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - filiais
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExcluirEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExcluirEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExcluirEntrada'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Excluida'
           description: ''
   /api/filiais/{id}/feriados/:
     get:
@@ -9131,6 +9165,43 @@ components:
       description: |-
         * `baixar` - Baixar
         * `ignorar` - Ignorar
+    AcaoExcluir:
+      type: object
+      description: '`acoes.excluir` (FIL-07): a tela mostra o botão só com `permitido`.'
+      properties:
+        permitido:
+          type: boolean
+        motivo:
+          type: string
+          nullable: true
+        uso:
+          type: array
+          items:
+            type: string
+        explicacao:
+          type: string
+          nullable: true
+        titulo:
+          type: string
+          nullable: true
+        texto:
+          type: string
+          nullable: true
+        rotulo_confirmacao:
+          type: string
+          nullable: true
+        nome_confirmacao:
+          type: string
+          nullable: true
+      required:
+      - explicacao
+      - motivo
+      - nome_confirmacao
+      - permitido
+      - rotulo_confirmacao
+      - texto
+      - titulo
+      - uso
     AcaoLocacao:
       type: object
       properties:
@@ -9537,6 +9608,16 @@ components:
       - registrar_km
       - transferir
       - voltar_para_frota
+    AcoesDaFilial:
+      type: object
+      properties:
+        excluir:
+          allOf:
+          - $ref: '#/components/schemas/AcaoExcluir'
+          nullable: true
+          description: '`null` para quem não exclui.'
+      required:
+      - excluir
     AcoesDaMovimentacao:
       type: object
       properties:
@@ -15425,6 +15506,16 @@ components:
             $ref: '#/components/schemas/Aberto'
         abertos_texto:
           type: string
+    Excluida:
+      type: object
+      properties:
+        id:
+          type: integer
+        mensagem:
+          type: string
+      required:
+      - id
+      - mensagem
     ExcluirCliente:
       type: object
       description: 'CLI-13 (T-515): a confirmação (`permitido`) ou o aviso, prontos
@@ -15471,6 +15562,15 @@ components:
         * `conta` - conta
         * `contrato` - contrato
         * `aprovacao` - aprovacao
+    ExcluirEntrada:
+      type: object
+      description: 'FIL-07: o nome digitado. Ausente ou vazio, o serviço responde
+        no campo.'
+      properties:
+        nome_confirmacao:
+          type: string
+          default: ''
+          maxLength: 200
     ExcluirVeiculo:
       type: object
       description: 'VEI-22 (T-515): a confirmação (`permitido`) ou o aviso com o histórico,
@@ -16211,6 +16311,78 @@ components:
       required:
       - id
       - nome
+    FilialDetalhe:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+        nome_curto:
+          type: string
+          nullable: true
+          description: O guardado (FIL-01).
+        matriz:
+          type: boolean
+        ativo:
+          type: boolean
+        cnpj:
+          type: string
+          nullable: true
+        inscricao_estadual:
+          type: string
+          nullable: true
+        inscricao_municipal:
+          type: string
+          nullable: true
+        endereco:
+          $ref: '#/components/schemas/Endereco'
+        contato:
+          $ref: '#/components/schemas/Contato'
+        preco_litro_centavos:
+          type: integer
+          nullable: true
+        horario:
+          $ref: '#/components/schemas/Horario'
+        horario_resumo:
+          type: string
+        endereco_resumo:
+          type: string
+        gerentes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Gerente'
+        feriados_proximos:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeriadoProximo'
+        feriados_ano_seguinte_pendentes:
+          type: boolean
+        criado_em:
+          type: string
+          format: date-time
+        acoes:
+          $ref: '#/components/schemas/AcoesDaFilial'
+      required:
+      - acoes
+      - ativo
+      - cnpj
+      - contato
+      - criado_em
+      - endereco
+      - endereco_resumo
+      - feriados_ano_seguinte_pendentes
+      - feriados_proximos
+      - gerentes
+      - horario
+      - horario_resumo
+      - id
+      - inscricao_estadual
+      - inscricao_municipal
+      - matriz
+      - nome
+      - nome_curto
+      - preco_litro_centavos
     FilialEntrada:
       type: object
       description: Forma do corpo. O horário vai como veio para o serviço validar

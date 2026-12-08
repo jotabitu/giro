@@ -66,6 +66,19 @@ class MotivoSerializer(serializers.Serializer[Any]):
     motivo = serializers.CharField()
 
 
+class ExcluirEntradaSerializer(serializers.Serializer[Any]):
+    """FIL-07: o nome digitado. Ausente ou vazio, o serviço responde no campo."""
+
+    nome_confirmacao = serializers.CharField(
+        required=False, allow_blank=True, default="", trim_whitespace=False, max_length=200
+    )
+
+
+class ExcluidaSerializer(serializers.Serializer[Any]):
+    id = serializers.IntegerField()
+    mensagem = serializers.CharField()
+
+
 class FeriadoEntradaSerializer(serializers.Serializer[Any]):
     data = serializers.DateField()  # type: ignore[assignment]
     nome = serializers.CharField(max_length=80)
@@ -108,6 +121,27 @@ class FilialSerializer(serializers.Serializer[Any]):
     feriados_proximos = FeriadoProximoSerializer(many=True)
     feriados_ano_seguinte_pendentes = serializers.BooleanField()
     criado_em = serializers.DateTimeField()
+
+
+class AcaoExcluirSerializer(serializers.Serializer[Any]):
+    """`acoes.excluir` (FIL-07): a tela mostra o botão só com `permitido`."""
+
+    permitido = serializers.BooleanField()
+    motivo = serializers.CharField(allow_null=True)
+    uso = serializers.ListField(child=serializers.CharField())
+    explicacao = serializers.CharField(allow_null=True)
+    titulo = serializers.CharField(allow_null=True)
+    texto = serializers.CharField(allow_null=True)
+    rotulo_confirmacao = serializers.CharField(allow_null=True)
+    nome_confirmacao = serializers.CharField(allow_null=True)
+
+
+class AcoesDaFilialSerializer(serializers.Serializer[Any]):
+    excluir = AcaoExcluirSerializer(allow_null=True, help_text="`null` para quem não exclui.")
+
+
+class FilialDetalheSerializer(FilialSerializer):
+    acoes = AcoesDaFilialSerializer()
 
 
 class IndicadoresSerializer(serializers.Serializer[Any]):

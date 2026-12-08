@@ -1,6 +1,6 @@
 // Filiais na API real (docs/api/filiais.md): só o seletor do topo do menu.
 import { chamar, http } from "./http";
-import type { CepEncontrado, CorpoDaFilial, FeriadoDaFilial, FeriadoNovo, FilialDetalhada, ListaFiliais, MinhasFiliais, SugestaoDeFeriado } from "./tipos";
+import type { CepEncontrado, CorpoDaFilial, FeriadoDaFilial, FeriadoNovo, FilialComAcoes, FilialDetalhada, FilialExcluida, ListaFiliais, MinhasFiliais, SugestaoDeFeriado } from "./tipos";
 
 export const filiaisApi = {
   /** As filiais ativas da pessoa e se ela pode escolher "Todas as filiais" (USR-07). */
@@ -13,7 +13,7 @@ export const filiaisApi = {
     return http.get("/api/filiais/", { ativo: f.ativo === undefined ? undefined : String(f.ativo), busca: f.busca, cursor: f.cursor });
   },
 
-  obter(id: number): Promise<FilialDetalhada> {
+  obter(id: number): Promise<FilialComAcoes> {
     return http.get(`/api/filiais/${id}/`);
   },
 
@@ -36,6 +36,11 @@ export const filiaisApi = {
 
   reativar(id: number, motivo: string): Promise<FilialDetalhada> {
     return http.post(`/api/filiais/${id}/reativar/`, { motivo });
+  },
+
+  /** FIL-07: a filial inativa e nunca usada. A API confere o nome de novo. */
+  excluir(id: number, nomeConfirmacao: string): Promise<FilialExcluida> {
+    return http.post(`/api/filiais/${id}/excluir/`, { nome_confirmacao: nomeConfirmacao });
   },
 
   async feriados(id: number, ano: number): Promise<FeriadoDaFilial[]> {

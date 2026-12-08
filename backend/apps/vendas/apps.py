@@ -12,6 +12,12 @@ class VendasConfig(AppConfig):
         from . import contrato, eventos, leituras, services, textos  # noqa: F401 (eventos assina)
 
         leituras.registrar()
+        from comum.leituras import registrar_uso_da_filial
+
+        from .models import MetaVenda, Venda
+
+        registrar_uso_da_filial("venda", Venda)  # FIL-07
+        registrar_uso_da_filial("meta_venda", MetaVenda)
         # VEN-15 (ADR 0042, item 6): a prévia do modelo de compra e venda com dados reais.
         contrato.registrar()
         # ADR 0042, item 1: o veículo com venda aberta não volta para a frota (VEN-10).
