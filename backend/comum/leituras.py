@@ -26,7 +26,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 
 from comum.empresa import tem_recurso
 
@@ -152,3 +152,20 @@ def total(alvo: str, nome: str, queryset: QuerySet[Any]) -> int | None:
     if somar is not None and _desligado("total", alvo, nome):
         return None
     return int(somar(queryset)) if somar is not None else None
+
+
+FILIAL = "filiais.Filial"
+
+
+def registrar_uso_da_filial(tipo: str, modelo: type[Any], *campos: str) -> None:
+    """FIL-07 (T-537): o contador `uso_<tipo>` no alvo `filiais.Filial`, sem `recurso=` (o uso
+    conta com o módulo desligado). Conta pelo manager padrão do model, em qualquer estado: o
+    registro com qualquer dos `campos` (FKs para a filial) apontando para ela."""
+
+    def contar(filial_id: int) -> int:
+        condicao = Q()
+        for campo in campos or ("filial",):
+            condicao |= Q(**{f"{campo}_id": filial_id})
+        return int(modelo._default_manager.filter(condicao).exists())
+
+    registrar_contador(FILIAL, f"uso_{tipo}", contar)

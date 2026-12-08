@@ -34,6 +34,14 @@ Contrato da API: `docs/api/filiais.md` (escrito pelo arquiteto antes da implemen
 - USR-07 (T-067): o financeiro, como o administrador, vê todas as filiais ativas, recebe `pode_escolher_todas: true` e usa `X-Filial: todas` (`comum.permissoes.PERFIS_QUE_VEEM_TODAS`). Quem tem só a extra `relatorios_todas_filiais` usa `todas` apenas nas views com `escopo_de_relatorio = True` (painel e relatórios); nas outras, 403 `USR-07`.
 - `GET /api/filiais/{id}/` de filial fora do escopo continua só para o administrador.
 
+## Implementado (T-537, FIL-07)
+
+- `models.py`: `Filial.excluido_em` e `excluido_por`. `objects` e `ativos` tiram a excluída; `todas` vê também as excluídas e só a conferência diária (`tasks.py`) a usa (B-1 da Segurança no #855; teste `test_fil_07_excluida_nao_aparece_pela_locadora`). `filial_nome_unico` vale só para as não excluídas; `filial_excluida_inativa` (CHECK) impede excluir a ativa ou a matriz.
+- `exclusao.py`: os 14 tipos de uso na ordem da frase, o `usuario_ligado` (deste app), as frases da recusa, a comparação do nome (NFC, pontas, `casefold`) e `acoes.excluir` do detalhe.
+- `services.py`: `excluir(filial, nome_confirmacao, por)` (conferências na ordem do contrato, com a filial em `FOR UPDATE`; feriados e vínculos ativos saem; publica `filiais.filial_excluida`; evento `filial.excluir` com os ids dos vínculos) e `travar_para_gravar(filial_id)` (relê pelo manager e responde 404 com a excluída), usado em editar, matriz, desativar, reativar, feriados e na vitrine.
+- `tasks.py`: `filiais.conferir_filiais_excluidas`, no Beat às 03:30, manda ao Sentry (`logger.error`, `filial_excluida_com_uso`) a excluída que um registro passou a apontar.
+- `comum.permissoes.filial_existe`: o `X-Filial` de filial que não existe ou foi excluída responde 404.
+
 ## Para os outros apps
 
 - Filtrar pelo escopo de filial (`USR-07`): só com `selectors.filtrar_por_filial(queryset, request, campo="filial")`. Ninguém lê `filial_da_requisicao` e filtra por conta própria (teste de arquitetura em `tests/test_permissoes_das_rotas.py`). "Todas" é `TodasAsFiliais`, com ids das ativas e das desativadas, e nunca `None`. Pessoa sem filial recebe 403 `USR-07`.
@@ -42,6 +50,7 @@ Contrato da API: `docs/api/filiais.md` (escrito pelo arquiteto antes da implemen
 
 - Operação que impede desativar (FIL-06): no `ready()`, `comum.leituras.registrar_contador("filiais.Filial", "veiculos" | "locacoes" | "caixas", contar)`, com `contar(filial_id) -> int`.
 - Indicadores da lista: `comum.leituras.registrar_anotacao("filiais.Filial", "indicadores", anotar, montar)`, devolvendo `veiculos`, `locacoes_ativas` ou `ocupacao_pct`.
+- Uso da filial (FIL-07): todo model com FK para `Filial` registra no `ready()` `comum.leituras.registrar_uso_da_filial("<tipo>", Model, "<campo>", ...)` e entra em `exclusao.USO` e em `FK_PARA_FILIAL` do teste `test_fil_07_todo_fk_de_filial_tem_contador`, que falha com FK sem contador.
 - Vínculo das pessoas: `contas` publica `contas.filiais_do_usuario_definidas` (`usuario_id`, `filiais_ids`); `filiais` assina e grava.
 
 ## Eventos assinados
@@ -49,3 +58,9 @@ Contrato da API: `docs/api/filiais.md` (escrito pelo arquiteto antes da implemen
 | Evento | O que faz |
 | --- | --- |
 | `contas.filiais_do_usuario_definidas` | troca as filiais da pessoa (`UsuarioFilial`) |
+
+## Eventos publicados
+
+| Evento | Quem assina |
+| --- | --- |
+| `filiais.filial_excluida(filial_id, matriz_id)` | `vendas`: a vitrine que guardava a filial passa a guardar a matriz (VEN-22) |

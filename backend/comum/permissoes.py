@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from django.http import Http404
 from django_tenants.utils import get_public_schema_name
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from comum import empresa as empresa_config
@@ -148,6 +149,19 @@ def filiais_permitidas(usuario: Any) -> set[int]:
     return _filiais_do_usuario(usuario) if _filiais_do_usuario is not None else set()
 
 
+_filial_existe: Callable[[int], bool] | None = None
+
+
+def registrar_filial_existe(funcao: Callable[[int], bool]) -> None:
+    """Chamado pelo `ready()` do app `filiais`: a filial existe para a locadora (FIL-07)."""
+    global _filial_existe
+    _filial_existe = funcao
+
+
+def filial_existe(filial_id: int) -> bool:
+    return _filial_existe(filial_id) if _filial_existe is not None else True
+
+
 _resumo_das_filiais: Callable[[Any], list[dict[str, Any]]] | None = None
 
 
@@ -203,7 +217,7 @@ def sem_acesso_a_filial() -> SemPermissao:
 def filial_pedida(request: "Request") -> int | str | None:
     """O `X-Filial` conferido: id, `"todas"` ou `None` (sem cabeçalho).
 
-    Filial fora do escopo da pessoa: 403 `USR-07`.
+    Filial fora do escopo da pessoa: 403 `USR-07`; que não existe ou foi excluída: 404.
     """
     valor = str(request.META.get(CABECALHO_FILIAL, "")).strip()
     if not valor:
@@ -214,7 +228,12 @@ def filial_pedida(request: "Request") -> int | str | None:
         if pode_todas_nesta_view(usuario, view):
             return TODAS_AS_FILIAIS
         raise sem_acesso_a_filial()
-    if not valor.isdigit() or int(valor) not in filiais_permitidas(usuario):
+    if not valor.isdigit():
+        raise sem_acesso_a_filial()
+    if int(valor) not in filiais_permitidas(usuario):
+        # FIL-07 (CA-537-02): a filial que não existe ou foi excluída responde 404.
+        if not filial_existe(int(valor)):
+            raise NotFound()
         raise sem_acesso_a_filial()
     return int(valor)
 

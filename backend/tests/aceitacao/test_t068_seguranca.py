@@ -66,10 +66,11 @@ def test_aud_08_empresa_cancelada_nao_le_nem_administra_filial(moto):  # noqa: F
 
 
 def test_usr_07_x_filial_fora_do_escopo_recusado_nas_rotas_de_administrar(moto):  # noqa: F811
-    """`EscopoDeFilial` vale também nas views só do administrador."""
+    """`EscopoDeFilial` vale também nas views só do administrador. A filial que não existe
+    responde 404 desde a T-537 (FIL-07, CA-537-02); antes era 403 `USR-07`."""
     centro = moto.centro()
     resposta = moto.api(HTTP_X_FILIAL="999999").get(f"/api/filiais/{centro.pk}/feriados/")
-    assert (resposta.status_code, resposta.json()["codigo"]) == (403, "USR-07")
+    assert (resposta.status_code, resposta.json()["codigo"]) == (404, "nao_encontrado")
 
 
 # --- F-02: "todas" e "sem filial" não são o mesmo valor ---

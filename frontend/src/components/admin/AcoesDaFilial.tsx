@@ -31,9 +31,20 @@ function Impedimentos({ erro }: { erro: unknown }) {
 }
 
 /** Menu "Mais ações" do cartão: tornar matriz, desativar e reativar (docs/api/filiais.md). */
-export function AcoesDaFilial({ filial, aoFechar, aoConcluir }: { filial: FilialDaLista; aoFechar: () => void; aoConcluir: (mensagem: string) => void }) {
+export function AcoesDaFilial({
+  filial,
+  aoFechar,
+  aoConcluir,
+  modoInicial = "menu",
+}: {
+  filial: Pick<FilialDaLista, "id" | "nome" | "ativo" | "matriz">;
+  aoFechar: () => void;
+  aoConcluir: (mensagem: string) => void;
+  /** "reativar": a tela Filial da filial inativa abre direto no motivo (FIL-07, nota do Design System no #854). */
+  modoInicial?: Modo;
+}) {
   const cliente = useQueryClient();
-  const [modo, setModo] = useState<Modo>("menu");
+  const [modo, setModo] = useState<Modo>(modoInicial);
   const [motivo, setMotivo] = useState("");
 
   const depois = async (mensagem: string) => {
@@ -61,8 +72,8 @@ export function AcoesDaFilial({ filial, aoFechar, aoConcluir }: { filial: Filial
           </Button>
         ) : (
           <>
-            <Button variante="quieto" onClick={() => (setModo("menu"), setMotivo(""))}>
-              Voltar
+            <Button variante="quieto" onClick={() => (modoInicial === "menu" ? (setModo("menu"), setMotivo("")) : aoFechar())}>
+              {modoInicial === "menu" ? "Voltar" : "Cancelar"}
             </Button>
             <Button variante="solido" disabled={motivo.trim() === "" || confirmar.isPending} onClick={() => confirmar.mutate()}>
               {modo === "desativar" ? "Desativar filial" : "Reativar filial"}
