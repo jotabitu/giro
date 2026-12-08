@@ -8,6 +8,7 @@ from typing import Any
 
 from apps.notificacoes import services as notificacoes
 from apps.notificacoes.models import Notificacao
+from apps.notificacoes.selectors import link_interno
 
 from .test_t012_filiais import MotoRapida
 from .test_t012_filiais import moto as moto
@@ -101,15 +102,49 @@ def test_aut_22_sino_20_por_pagina(moto):
     assert segunda["nao_lidas"] == 21
 
 
+# M1 da Segurança no #868: os mesmos casos do S1 do #864 (`linkSeguro` do frontend).
+LINKS_DE_FORA = (
+    "/\t/mal.com",
+    "/\n/mal.com",
+    "/\r/mal.com",
+    "/\x00/mal.com",
+    "/\x7f/mal.com",
+    "/ /mal.com",
+    "/\\mal.com",
+    "//mal.com",
+    "https://mal.com/x",
+    "javascript:alert(1)",
+    "",
+)
+
+
 def test_aut_22_link_sempre_interno(moto):
-    for link in ("https://fora.example/x", "//fora.example/x", "/\\fora.example", "javascript:x"):
-        _avisar(moto, "Mariana", link=link, titulo=link)
-    Notificacao.objects.create(
-        destinatario=moto.pessoas["Mariana"], tipo="x", titulo="gravado antes", link="http://x"
-    )
-    assert {a["link"] for a in _sino(moto)["resultados"]} == {""}
+    for link in LINKS_DE_FORA:
+        _avisar(moto, "Mariana", link=link, titulo=repr(link))
+    # Gravados antes da regra, direto no banco (o Postgres não guarda o byte nulo num texto).
+    for link in (x for x in LINKS_DE_FORA if "\x00" not in x):
+        Notificacao.objects.create(
+            destinatario=moto.pessoas["Mariana"], tipo="antigo", titulo=repr(link), link=link
+        )
+    assert {a["link"] for a in _sino(moto, pagina="1")["resultados"]} == {""}
+    assert {a["link"] for a in _sino(moto, pagina="2")["resultados"]} == {""}
     gravados = Notificacao.objects.filter(tipo="parcela_atrasada").values_list("link", flat=True)
     assert set(gravados) == {""}  # nem chega a ser gravado
+
+    # O caminho interno passa inteiro, com busca e âncora.
+    for link in ("/financeiro/receber?conta=1", "/locacoes/7#pagamento", "/aprovacoes"):
+        assert link_interno(link) == link
+
+
+def test_aut_22_pagina_ate_1000(moto):
+    """B1 da Segurança no #868: página sem teto passava o OFFSET do bigint (500)."""
+    _avisar(moto, "Mariana", 2)
+    for pagina in ("1001", "99999999999999999999", "-5", "abc"):
+        resposta = moto.api().get(SINO, {"pagina": pagina})
+        assert resposta.status_code == 200, (pagina, resposta.content)
+    assert _sino(moto, pagina="99999999999999999999")["resultados"] == []
+    assert _sino(moto, pagina="99999999999999999999")["proxima"] is None
+    assert len(_sino(moto, pagina="-5")["resultados"]) == 2
 
 
 def test_plt_07_suporte_recebe_403_no_sino(moto, relogio_jwt):

@@ -57,14 +57,14 @@ def _pagina(request: Request) -> int:
         pagina = int(request.query_params.get("pagina", "1"))
     except ValueError:
         pagina = 1
-    return max(pagina, 1)
+    return min(max(pagina, 1), selectors.PAGINA_MAXIMA)
 
 
 class SinoView(DoSino):
     @extend_schema(
         parameters=[
             OpenApiParameter("nao_lidas", bool, description="Só as não lidas (aba Não lidas)"),
-            OpenApiParameter("pagina", int, description="Página de 20, a partir de 1"),
+            OpenApiParameter("pagina", int, description="Página de 20, de 1 a 1000"),
         ],
         responses=SinoSerializer,
         summary="Avisos do sino (AUT-22)",

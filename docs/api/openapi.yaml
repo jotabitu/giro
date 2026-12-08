@@ -4981,7 +4981,7 @@ paths:
         name: pagina
         schema:
           type: integer
-        description: Página de 20, a partir de 1
+        description: Página de 20, de 1 a 1000
       tags:
       - notificacoes
       security:
