@@ -137,7 +137,7 @@ export function quandoDaAtividade(iso: string, agora: Date): string {
 export const contadorDoSino = (naoLidas: number): string | null => (naoLidas <= 0 ? null : naoLidas > 9 ? "9+" : String(naoLidas));
 
 /** O `link` do aviso é um caminho interno da locadora; qualquer outra coisa não é seguida (`AUT-22`). */
-export function linkSeguro(n: Pick<NotificacaoDoSino, "link">, origem: string = typeof window === "undefined" ? "http://localhost" : window.location.origin): string | null {
+export function linkSeguro(n: { link?: string | null }, origem: string = typeof window === "undefined" ? "http://localhost" : window.location.origin): string | null {
   const link = n.link;
   // Controle (tab, nova linha, retorno...) e barra invertida: o navegador os tira ou os trata como "/", e "/<tab>/evil.com" vira "//evil.com".
   if (!link || !/^\/(?!\/)/.test(link) || /[\u0000-\u001f\u007f\\]/.test(link)) return null;

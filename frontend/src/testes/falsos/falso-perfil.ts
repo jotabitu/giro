@@ -67,7 +67,7 @@ export const atividadeFalsa: AtividadeRecente = {
   ver_tudo: true,
 };
 
-const aviso = (id: number, titulo: string, lida: boolean, link: string | null = "/financeiro/contas-a-receber"): NotificacaoDoSino => ({ id, tipo: "parcela_atrasada", titulo, link, urgente: false, criado_em: "2026-10-08T12:00:00Z", lida_em: lida ? "2026-10-08T13:00:00Z" : null });
+const aviso = (id: number, titulo: string, lida: boolean, link: string = "/financeiro/contas-a-receber"): NotificacaoDoSino => ({ id, tipo: "parcela_atrasada", titulo, link, urgente: false, criado_em: "2026-10-08T12:00:00Z", lida_em: lida ? "2026-10-08T13:00:00Z" : null });
 
 export const notificacoesFalsas: ListaDeNotificacoes = {
   resultados: [aviso(3, "Parcela de Carlos Souza venceu em 07 out", false), aviso(2, "Parcela de Ana Lima venceu em 07 out", false), aviso(1, "CRLV da CDL-0B10 vence em 30 dias", true, "/veiculos")],
