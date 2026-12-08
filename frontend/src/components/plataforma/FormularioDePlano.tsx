@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
-import { Aviso, Button, CampoDeDinheiro, Gaveta, LigaDesliga, TextField } from "@/design-system";
+import { Aviso, Button, CaixaDeMarcar, CampoDeDinheiro, Gaveta, GradeDeCaixas, LigaDesliga, TextField } from "@/design-system";
 import type { DetalheDoPlano } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { dicaDosMeses, RECURSOS_FIXOS, type FormularioDePlano as Formulario } from "@/lib/planos-plataforma";
@@ -36,20 +36,6 @@ function LinhaLigada({ rotulo, dica, ligado, aoMudar, desabilitado }: { rotulo: 
   );
 }
 
-/** Módulo como caixa de marcar, em 2 colunas (referência Plat-Plano-Editar). Troca pelo CaixaDeMarcar do Design System quando ele sair. */
-function CaixaDoModulo({ rotulo, dica, marcado, aoMudar, desabilitado }: { rotulo: string; dica?: string; marcado: boolean; aoMudar: (v: boolean) => void; desabilitado?: boolean }) {
-  const id = useId();
-  return (
-    <label htmlFor={id} className={desabilitado ? "flex items-start gap-2.5 py-1.5 text-body opacity-60" : "flex items-start gap-2.5 py-1.5 text-body"}>
-      <input id={id} type="checkbox" className="mt-0.5 h-5 w-5 flex-none accent-solid" checked={marcado} disabled={desabilitado} onChange={(ev) => aoMudar(ev.target.checked)} />
-      <span>
-        {rotulo}
-        {dica && <span className="block text-caption text-ink-muted">{dica}</span>}
-      </span>
-    </label>
-  );
-}
-
 /** Celular: a gaveta sobe de baixo; no desktop vem da direita (Plat-Plano-Editar). */
 function useCelular() {
   const [celular, setCelular] = useState(false);
@@ -64,14 +50,10 @@ function useCelular() {
 }
 
 function CampoDeLimite({ rotulo, valor, semLimite, aoMudar, erro }: { rotulo: string; valor: string; semLimite: boolean; aoMudar: (valor: string, semLimite: boolean) => void; erro?: string }) {
-  const id = useId();
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <TextField cheio rotulo={rotulo} inputMode="numeric" value={semLimite ? "" : valor} disabled={semLimite} onChange={(ev) => aoMudar(ev.target.value.replace(/\D/g, ""), false)} erro={erro} />
-      <label htmlFor={id} className="flex items-center gap-2 text-caption text-ink-muted">
-        <input id={id} type="checkbox" checked={semLimite} onChange={(ev) => aoMudar(valor, ev.target.checked)} />
-        Sem limite
-      </label>
+      <CaixaDeMarcar rotulo="Sem limite" marcado={semLimite} aoMudar={(marcado) => aoMudar(valor, marcado)} />
     </div>
   );
 }
@@ -151,6 +133,8 @@ export function FormularioDePlano({ titulo, apoio, valor: v, aoMudar, rotulos, t
         </>
       }
     >
+      {/* O corpo da gaveta não rola sozinho: o formulário rola dentro dele e o rodapé com os botões fica à vista. */}
+      <div className="h-full min-h-0 overflow-y-auto">
       <form id={idDoFormulario} aria-label={titulo} className="flex flex-col gap-5" onSubmit={enviar}>
         {topo}
 
@@ -192,12 +176,12 @@ export function FormularioDePlano({ titulo, apoio, valor: v, aoMudar, rotulos, t
         </Secao>
 
         <Secao titulo="Módulos">
-          <div className="grid grid-cols-2 gap-x-3">
+          <GradeDeCaixas rotulo="Módulos">
             {Object.entries(rotulos).map(([chave, rotulo]) => {
               const fixo = (RECURSOS_FIXOS as readonly string[]).includes(chave);
-              return <CaixaDoModulo key={chave} rotulo={rotulo} dica={fixo ? "Todo plano tem." : undefined} marcado={fixo || recursos.has(chave)} desabilitado={fixo} aoMudar={(ligado) => ligar(chave, ligado)} />;
+              return <CaixaDeMarcar key={chave} rotulo={rotulo} apoio={fixo ? "Todo plano tem." : undefined} marcado={fixo || recursos.has(chave)} desabilitado={fixo} aoMudar={(ligado) => ligar(chave, ligado)} />;
             })}
-          </div>
+          </GradeDeCaixas>
           {campo("recursos") && (
             <p role="alert" className="m-0 text-caption text-critical-ink">
               {campo("recursos")}
@@ -248,6 +232,7 @@ export function FormularioDePlano({ titulo, apoio, valor: v, aoMudar, rotulos, t
         )}
 
       </form>
+      </div>
     </Gaveta>
   );
 }

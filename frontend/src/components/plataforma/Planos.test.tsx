@@ -158,7 +158,7 @@ describe("Editar plano (CA-525-29, CA-525-31, CA-525-32)", () => {
     for (const nome of Object.values(rotulosDeRecursosFalsos)) expect(h).toContain(nome);
     expect(h.match(/Todo plano tem\./g)).toHaveLength(3);
     sem(h, /Contas a receber e caixa/, /Relatórios e DRE/);
-    expect(h.match(/type="checkbox"[^>]*disabled=""[^>]*checked=""/g)).toHaveLength(3);
+    expect(h.match(/type="checkbox"[^>]*checked=""[^>]*disabled=""|type="checkbox"[^>]*disabled=""[^>]*checked=""/g)).toHaveLength(3);
   });
 
   it("o Preço anual não é campo; os textos da compra e a dica do selo dizem de quem ele sai", () => {
