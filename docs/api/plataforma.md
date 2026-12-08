@@ -1,6 +1,6 @@
 # Plataforma
 
-**Dono:** arquiteto · **Versão:** 08 dez 2026 (T-525, rodada de planos e preços: listar, criar e editar plano no painel, textos e selo no plano, travas do plano com empresas, preço pela fotografia na compra, no criar empresa, no mudar plano e no agendamento, ADR 0047); 07 dez 2026 (T-525, Cancelamentos: o tempo de casa pelo relógio do domínio e `receita_que_sai.empresas` só com as pagantes, #828; a fatura no painel pelo `id`, porque o `FAT-` se repete entre empresas; leva 2 fechada: ações sobre a empresa com as `acoes`, mudar plano pela tela, criar empresa pela tela, Cancelamentos, contadores e menu, divisão em PRs); 06 dez 2026 (T-525, link de entrada do suporte de uso único, ADR 0013, adendo; levas 1 e 2 do painel: login, menu, Visão geral da `PLT-10`, conferência de empresas, detalhe, acesso de suporte e auditoria; suspender (`PLT-17`), estender o teste (`PLT-18`), faturas de todas as empresas e Cobrar (`PLT-19`); ADR 0046); 30 nov 2026 (T-522 B2: sem o passo e a etapa Preços, ADR 0043; T-236, empresa apagada e compra de quem já foi cliente; T-201, andamento do assistente; T-193; T-183; T-055; T-030) · **App:** `plataforma` (+ `contas` no schema `public`, ADR 0008) · **Regras:** PLT-01, PLT-02, PLT-03, PLT-04, PLT-05, PLT-06, PLT-07, PLT-08, PLT-09, PLT-10, PLT-11, PLT-12, PLT-14, PLT-16, PLT-17, PLT-18, PLT-19, AUD-02, AUD-08, IMP-01, IMP-05 · **ADRs:** 0013, 0029, 0046, 0047 · **Critérios:** `docs/qa/criterios/T-525.md` · **Telas:** Plat-Login, Plat-Login-Recuperar, Plataforma, Plat-Empresas, Plat-Empresa-Detalhe, Plat-Suporte-Acesso, Plat-Auditoria, Plat-Estender-Teste, Plat-Suspender, Plat-Mudar-Plano, Plat-Empresa-Nova, Plat-Empresa-Acoes, Plat-Cancelamentos, Plat-Cobranca, Plat-Fatura, Plat-Cobrar, Plat-Cobrar-Lote, Plat-Planos, Plat-Plano-Novo, Plat-Plano-Editar, Plat-Equipe, Admin-Assinatura, a moldura do assistente (`Onboarding-*`)
+**Dono:** arquiteto · **Versão:** 08 dez 2026 (T-525, rodada de planos e preços: listar, criar e editar plano no painel, textos e selo no plano, travas do plano com empresas, preço pela fotografia na compra, no criar empresa, no mudar plano e no agendamento, ADR 0047); 07 dez 2026 (T-525, Cancelamentos: o tempo de casa pelo relógio do domínio e `receita_que_sai.empresas` só com as pagantes, #828; a fatura no painel pelo `id`, porque o `FAT-` se repete entre empresas; leva 2 fechada: ações sobre a empresa com as `acoes`, mudar plano pela tela, criar empresa pela tela, Cancelamentos, contadores e menu, divisão em PRs); 06 dez 2026 (T-525, link de entrada do suporte de uso único, ADR 0013, adendo; levas 1 e 2 do painel: login, menu, Visão geral da `PLT-10`, conferência de empresas, detalhe, acesso de suporte e auditoria; suspender (`PLT-17`), estender o teste (`PLT-18`), faturas de todas as empresas e Cobrar (`PLT-19`); ADR 0046); 30 nov 2026 (T-522 B2: sem o passo e a etapa Preços, ADR 0043; T-236, empresa apagada e compra de quem já foi cliente; T-201, andamento do assistente; T-193; T-183; T-055; T-030) · **App:** `plataforma` (+ `contas` no schema `public`, ADR 0008) · **Regras:** PLT-01, PLT-02, PLT-03, PLT-04, PLT-05, PLT-06, PLT-07, PLT-08, PLT-09, PLT-10, PLT-11, PLT-12, PLT-14, PLT-16, PLT-17, PLT-18, PLT-19, PLT-21, AUD-02, AUD-08, IMP-01, IMP-05 · **ADRs:** 0013, 0029, 0046, 0047 · **Critérios:** `docs/qa/criterios/T-525.md` · **Telas:** Plat-Login, Plat-Login-Recuperar, Plataforma, Plat-Empresas, Plat-Empresa-Detalhe, Plat-Suporte-Acesso, Plat-Auditoria, Plat-Estender-Teste, Plat-Suspender, Plat-Mudar-Plano, Plat-Empresa-Nova, Plat-Empresa-Acoes, Plat-Cancelamentos, Plat-Cobranca, Plat-Fatura, Plat-Cobrar, Plat-Cobrar-Lote, Plat-Planos, Plat-Plano-Novo, Plat-Plano-Editar, Plat-Equipe, Admin-Assinatura, a moldura do assistente (`Onboarding-*`)
 
 Convenções gerais em `docs/api/README.md`. Modelo em `docs/decisoes/modelo-de-dados.md` (itens 1 a 5 e apoio do public).
 
@@ -365,7 +365,7 @@ O frontend pode ir em dois PRs (empresa; cobrança e cancelamentos), cada um dep
 
 ## Planos
 
-Leitura desde a fase 1. A edição entra na **rodada de planos e preços da T-525** (liberada pelo dono em 08 dez 2026, antes do resto da leva 3). Regras: `PLT-03`, `PLT-04`, `PLT-05`, `PLT-09`, `PLT-11`, `PLT-12`. Critérios: CA-525-28 em diante. Modelo: ADR 0047.
+Leitura desde a fase 1. A edição entra na **rodada de planos e preços da T-525** (liberada pelo dono em 08 dez 2026, antes do resto da leva 3). Regras: `PLT-03`, `PLT-04`, `PLT-05`, `PLT-09`, `PLT-11`, `PLT-12`, `PLT-21` (edição de planos, do Produto). Critérios: CA-525-28 a 35. Modelo: ADR 0047.
 
 **Nesta rodada não entram:** o reajuste de quem já assina (`PLT-05`, aviso de 30 dias), desativar ou apagar plano (`ativo` não muda pela tela) e os adicionais (`PLT-03`; `GET adicionais/` não existe e responde 404). A rota `POST planos/{id}/duplicar/` da fase 2 sai: duplicar é abrir o "Novo plano" já preenchido (abaixo).
 
@@ -406,15 +406,15 @@ Leitura desde a fase 1. A edição entra na **rodada de planos e preços da T-52
 - `descricao`, `inclui`, `a_mais`: os textos da `PLT-11`, que antes ficavam em `catalogo.py` (ADR 0047, item 4). `inclui` é o "O que inclui" da compra e da `Admin-Assinatura`; `a_mais` é o cartão "Precisa de mais veículos ou filiais?" do plano de baixo.
 - `empresas_no_plano`: as empresas não `cancelada` com este `plano`, mais as não `cancelada` com este `plano_proximo` (downgrade ou ciclo agendado para ele). É o `{N}` das travas abaixo. *Antes, contava só o `plano`.*
 - `atualizado_em`: vai de volta no `PATCH`.
-- Valores de `recursos` (ADR 0024, `PLT-12`): `locacoes_vistoria`, `contas_receber`, `contrato_digital`, `vendas_comissoes`, `manutencao_despesas`, `conciliacao`, `relatorios`, `recebimento_parceiro`, `cobranca_whatsapp`, `suporte_prioritario`. Os três planos de hoje:
+- Valores de `recursos` (ADR 0024, `PLT-12`): `locacoes_vistoria`, `contas_receber`, `contrato_digital`, `vendas_comissoes`, `manutencao_despesas`, `conciliacao`, `relatorios`, `recebimento_parceiro`, `cobranca_whatsapp`, `suporte_prioritario`, `vitrine` (só o Completo, `VEN-23`, ADR 0044). Os três planos de hoje:
 
 | Plano | `recursos` |
 | --- | --- |
 | Essencial | `locacoes_vistoria`, `contas_receber`, `contrato_digital` |
 | Profissional | os do Essencial, mais `vendas_comissoes`, `manutencao_despesas`, `conciliacao`, `relatorios`, `recebimento_parceiro`, `cobranca_whatsapp` |
-| Completo | os do Profissional, mais `suporte_prioritario` |
+| Completo | os do Profissional, mais `suporte_prioritario` e `vitrine` |
 
-- **Rótulos dos módulos na tela** (o card e a lista de liga e desliga): a tela não guarda os rótulos. Eles vêm de `GET planos/` em `"rotulos_recursos": { "locacoes_vistoria": "Locações e vistoria", ... }`, no mesmo nível de `resultados`, com os textos do Produto (CA-525-28 em diante).
+- **Rótulos dos módulos na tela** (o card e a lista de liga e desliga): a tela não guarda os rótulos. Eles vêm de `GET planos/` em `"rotulos_recursos": { "locacoes_vistoria": "Locações e vistoria", ... }`, no mesmo nível de `resultados`, com os mesmos nomes do 403 `PLT-12` (`Recurso.label`): "Locação e vistoria", "Contas a receber", "Contrato digital", "Vendas e comissões", "Manutenção e despesas", "Conciliação", "Relatórios", "Pix e boleto automáticos", "Cobrança pelo WhatsApp" e "Suporte prioritário". São os `label` de hoje do enum `Recurso`, mais "Vitrine de vendas" para `vitrine`.
 
 ### GET /api/plataforma/planos/{id}/
 
@@ -430,7 +430,7 @@ Leitura desde a fase 1. A edição entra na **rodada de planos e preços da T-52
 
 - `travas.empresas` = `empresas_no_plano`. Com 0, `travas` vem `{ "empresas": 0, "mensagem": null, "nome": false }`, e tudo fica livre.
 - `travas.nome`: `true` quando o nome não pode mudar (abaixo, "Nome").
-- `mensagem_do_preco`: a frase da tela de edição, pronta. Com 0 empresas, vem `null`. Texto final do Produto.
+- `mensagem_do_preco`: a frase da tela de edição, pronta. Com 0 empresas, vem `null`.
 - 404 `nao_encontrado`.
 
 ### POST /api/plataforma/planos/ · criar
@@ -446,16 +446,16 @@ Leitura desde a fase 1. A edição entra na **rodada de planos e preços da T-52
   "duplicado_de": 2 }
 ```
 
-- **201:** o plano como em `GET planos/{id}/`. A tela volta para `/planos`.
+- **201:** `{ "mensagem": "Plano {nome} criado.", "plano": { ...GET planos/{id}/... } }`. A tela volta para `/planos` e mostra a `mensagem`.
 - O plano nasce `ativo`, com `ordem` = a maior + 1, e sem nenhuma empresa.
-- `duplicado_de` (opcional): o `id` do plano usado em "Começar de". Só vai para a auditoria (`plano.duplicar` em vez de `plano.criar`). A tela preenche o formulário com o `GET planos/{id}/` do plano escolhido e troca o nome para "{nome} (cópia)". A API não copia nada sozinha.
+- `duplicado_de` (opcional): o `id` do plano usado em "Começar de". Só vai para a auditoria (`plano.duplicar` em vez de `plano.criar`). A tela preenche o formulário com o `GET planos/{id}/` do plano escolhido, com o nome "{nome} (cópia)", `a_venda` `false` e `destaque` `false` (Produto, 08 dez 2026). A API não copia nada sozinha.
 - Validações em "Campos e validações", abaixo.
 
 ### PATCH /api/plataforma/planos/{id}/ · editar
 
 `planos_e_precos`, 2 etapas recentes. Corpo: os campos do `POST` que mudam (sem `duplicado_de`), mais `atualizado_em`, obrigatório, o do `GET`.
 
-- **200:** `{ "mensagem": "Plano Profissional salvo.", "plano": { ...GET planos/{id}/... } }`. Quando o preço mudou e o plano tem empresas, a `mensagem` é a `mensagem_do_preco`. Texto final do Produto.
+- **200:** `{ "mensagem": "Plano Profissional salvo.", "plano": { ...GET planos/{id}/... } }` ("Plano {nome} salvo."). Quando o preço mudou e o plano tem empresas, a `mensagem` é a `mensagem_do_preco`.
 - **409 `plano_mudou`:** o `atualizado_em` não bate. "Este plano mudou depois que você abriu. Abra de novo para ver como ficou." Nada é gravado.
 - **409 `plano_com_empresas`** (`PLT-03`, `PLT-12`; decisão do Produto em 08 dez 2026): com `empresas_no_plano` > 0, baixar um limite (inclusive de sem limite para um número) ou tirar um recurso. "Este plano tem {N} empresas. Para baixar limite ou tirar módulo, crie um plano novo e mude as empresas para ele.", com `detalhes: { "empresas": N, "campos": ["limite_veiculos", "recursos"] }`. Nada é gravado. Subir limite e pôr recurso valem na hora para todas as empresas do plano (módulos pela `PLT-12`, limites pela `PLT-03`, no próximo pedido). Sem empresas, tudo é livre.
 - Validações em "Campos e validações", abaixo.
@@ -469,7 +469,7 @@ Não valem para o preço novo: a fatura do período, a volta da pausa, a reativa
 
 ### Campos e validações
 
-Erros de campo em 400 `validacao`, com `detalhes` por campo, como no resto da API. Textos finais do Produto.
+Erros de campo em 400 `validacao`, com `detalhes` por campo, como no resto da API. Os textos de cada campo estão nos CA-525-28 a 35 (Produto).
 
 | Campo | Regra |
 | --- | --- |
@@ -477,7 +477,7 @@ Erros de campo em 400 `validacao`, com `detalhes` por campo, como no resto da AP
 | `preco_mensal_centavos` | inteiro de 100 a 10.000.000 (R$ 1,00 a R$ 100.000,00) |
 | `meses_cobrados_no_anual` | inteiro de 1 a 12 |
 | `limite_veiculos`, `limite_filiais`, `limite_usuarios` | `null` (sem limite) ou inteiro de 1 a 100.000 |
-| `recursos` | lista sem repetição, só valores do enum (ADR 0024), com `locacoes_vistoria` (sem ele a empresa não opera, `IMP-01`) |
+| `recursos` | lista sem repetição, só valores do enum (ADR 0024), sempre com `locacoes_vistoria`, `contas_receber` e `contrato_digital` (`PLT-11`, `PLT-12`, `PLT-21`). Sem algum deles: "Locação e vistoria, Contas a receber e Contrato digital estão em todo plano." |
 | `descricao` | até 120, sem quebra de linha |
 | `inclui`, `a_mais` | listas de até 8 textos, cada um de 1 a 120, sem quebra de linha |
 | `a_venda` | bool. `true` pede `descricao` e `inclui` não vazios (a `Compra-Planos` mostra os dois, `PLT-11`) |
