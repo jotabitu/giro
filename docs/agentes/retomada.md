@@ -98,16 +98,25 @@ Ao pegar a tarefa: PR rascunho para a develop. Ao terminar: commit no formato do
 - **Validar celular** no portal "Giro Celular" ou com Playwright em 390 px. O Edge headless não abre janela menor que 492 px.
 - **Terminal aberto no worktree.** Recrute cada agente com `--dir` no worktree dele, por exemplo `maestri recruit "Backend" --command "claude --model claude-opus-5-5" --role "Backend" --dir 'C:\Users\Jota\Documents\giro-backend' --replace "Backend"`. Aberto na cópia principal, o Claude Code pede permissão a cada leitura fora do diretório e o agente trava.
 - **`.env` e Postgres.** Se as permissões negarem acesso a `.env`, o dono do produto cria o arquivo (`cp ../giro-integracao/.env.example ../giro-integracao/.env`). O compose sobe uma vez só, a partir de `giro-integracao` (`docker compose -p giro up -d --build`); os agentes não sobem outro. Para o pytest antes disso, o backend usa um Postgres descartável na porta 55432, com `infra/postgres` montado, e o remove no fim (comando no handoff da T-010).
+- **Maestri reiniciou (atualização) e o `maestri` diz "no daemon pipe found":** ache o pipe novo com `[System.IO.Directory]::GetFiles("\\.\pipe\") | ? { $_ -like "*maestri*" }` e chame pelo PowerShell com `$env:MAESTRI_PIPE='\\.\pipe\maestri-<novo>'`. O Git Bash estraga o caminho do pipe. Mensagem longa: ler de arquivo UTF-8 e mandar sem aspas duplas no texto (o PowerShell corta a mensagem nelas).
+- **Código de 2 etapas para o QA ou o Frontend:** o agente diz o arquivo do scratchpad e o horário em que o roteiro começou a esperar; o orquestrador grava os 6 dígitos de `seed_moto_rapida --codigo <email>` **depois** desse horário (um código novo a cada pedido; o da 2ª etapa, de outra janela de 30 s). Roteiro que recarrega a página perde a 2ª etapa recente: navegar só por clique.
+- **Deploy com migração:** antes de subir, o DevOps roda `infra/scripts/testar-migracao-na-copia.sh` na VPS, contra uma cópia do banco de produção em rede interna (T-535). A v0.3.0 caiu na `vendas.0006` por dado real que os testes não tinham (T-534).
+- **Limite de uso dos agentes:** quando um terminal mostra "Usage limit reached" ou "send a prompt to continue", mande uma mensagem curta de retomada com a tarefa e a branch.
 
 ## 5. Onde paramos
 
-Pausa de 08/10, depois da T-012 (PR #35). O estado de cada tarefa está nos PRs (`gh pr list`, abertos e mesclados); até 09 nov 2026, também em `tarefas/feito.md` e `tarefas/handoffs/`. A próxima leva quando o time voltar:
+Retomada de 08 dez 2026, noite. O estado de cada tarefa está nos PRs (`gh pr list`, abertos e mesclados).
 
-- **Backend:** T-058 (P-01 a P-04 da revisão T-057), antes de qualquer ambiente com dados reais; depois T-011, T-013 e T-014.
-- **Produto:** T-059 (carteira de outubro, textos da T-010, `PLT-08` e CNPJ da Messejana).
-- **Design System:** T-060 (telas do Receber e do Financeiro; FleetBar conferido no navegador a 390 px).
-- **Frontend:** T-061 (rotas do menu da T-055).
-- **Arquiteto:** conferir as 5 decisões de implementação do handoff da T-012.
-- **DevOps:** limite de requisições no proxy (P-03, S-17) quando houver homologação.
-- **QA:** T-019 (seed Moto Rápida) quando o backend de T-013 a T-017 existir.
-- **Seguranca:** revisar cada entrega de backend que toca dados pessoais, dinheiro ou acesso; a T-012 ainda não foi revisada.
+**Produção (giro.ceo):** v0.3.2 no ar (lote #845, hotfix #846 da `vendas.0006`, hotfix #851 da filial no novo veículo). A `main` voltou para a develop (#848, #853). O dono criou a conta de dono da plataforma (`criar_dono_da_plataforma`); o sócio entra por `convidar_equipe_plataforma`. `GIRO_PROPOSTA_PUBLICA` segue desligado até o dono mandar. Rollback: imagens v0.2.0, v0.3.0 e v0.3.1 na VPS.
+
+**Na develop, ainda fora da produção (vão no próximo deploy):** planos e preços no painel (backend #844 e #847; tela #840 ainda em rascunho), exclusão de filial (T-537, #857), contrato de compra e venda e o layout novo da locação (T-532, #838), e o que entrar da T-538. O próximo deploy precisa do teste da cópia (há migrações) e de rodar `infra/deploy/atualizar-geoip.sh` uma vez na VPS e recriar backend e worker (cidade do aparelho, T-538).
+
+**Em andamento:**
+
+- **T-538, Meu perfil** (tela idêntica à referência do dono; decisões 1A, 2B, 3B, 4A, 5A, 6A, T-538 · 6 opção B e atribuição da DB-IP opção A, em `docs/regras/pontos-em-aberto.md`). Mesclados: #858 a #863, #865 a #870. #866 (Backend 1, perfil) mesclado. Aberto: #864 (frontend, rascunho; falta trazer a develop, usar `atribuicao_cidade` da API e as capturas). Também aberto: #871 (Backend 2, troca de e-mail, com `atribuicao_cidade` nas rotas de sessões; o #866 já entrou; Segurança revisando). Faltam: o agrupamento da AUT-21 acima de 5 (Fullstack), a revisão final do Design System e o QA.
+- **T-525, leva 2 do painel:** o QA está na rodada que muda dados (criar empresa, mudar plano e ciclo, estender, suspender, reativar), na stack local (develop 8d67ec5a, seed de 07 out). Achados até aqui: o rótulo "Celular" onde o critério pede "WhatsApp" e as abas Atrasadas e Em aberto da Cobrança sem filtrar (em produção; se confirmar, vale hotfix). Quando o QA liberar a stack: recriar o banco com o seed e montar a develop com o #840 e o #864 para as capturas dos planos e do Meu perfil.
+- **Depois:** leva 3 do painel (Equipe e Implantações) e leva 4 (Notas, Financeiro, Despesas e Configurações da plataforma). Backlog para depois da T-525: T-527, T-528, T-529 e T-533.
+
+**Pendências do dono:** nenhuma decisão aberta. O erro de `pg_stat_statements` no log do banco vem do painel-vps (repositório à parte); só se o dono pedir.
+
+**Memória do orquestrador:** as notas de sessão do Claude Code ficam só no computador de antes, em `C:\Users\Jota\.claude\projects\C--Users-Jota-Documents-giro\memory\`. Para levar, copie essa pasta para o mesmo caminho (com o usuário do computador novo).
