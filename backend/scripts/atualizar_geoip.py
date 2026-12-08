@@ -12,24 +12,36 @@ falhar, a base que já estava instalada continua valendo. Fica um arquivo só, `
 
 import gzip
 import os
-import shutil
 import sys
 import urllib.error
 import urllib.request
 from datetime import date
 from pathlib import Path
+from typing import IO, Any
 
 import maxminddb
 
 URL = "https://download.db-ip.com/free/dbip-city-lite-{ano:04d}-{mes:02d}.mmdb.gz"
 NOME = "dbip-city-lite.mmdb"
 TAMANHO_MINIMO = 20 * 1024 * 1024  # a base de 2026 tem mais de 100 MB
+TETO_BAIXADO = 200 * 1024 * 1024  # hoje 59 MB
+TETO_DESCOMPACTADO = 400 * 1024 * 1024  # hoje 125 MB
 PAIS_DE_TESTE = ("8.8.8.8", "US")
 
 
 def meses(hoje: date) -> list[tuple[int, int]]:
     anterior = (hoje.year, hoje.month - 1) if hoje.month > 1 else (hoje.year - 1, 12)
     return [(hoje.year, hoje.month), anterior]
+
+
+def copiar_com_teto(origem: Any, saida: IO[bytes], teto: int) -> None:
+    """Copia e para acima do teto: origem comprometida ou bomba de gzip não enche o disco."""
+    total = 0
+    while bloco := origem.read(1024 * 1024):
+        total += len(bloco)
+        if total > teto:
+            raise SystemExit(f"Arquivo acima de {teto} bytes; nada foi trocado.")
+        saida.write(bloco)
 
 
 def baixar(url: str, destino: Path) -> bool:
@@ -39,7 +51,7 @@ def baixar(url: str, destino: Path) -> bool:
             urllib.request.urlopen(requisicao, timeout=120) as resposta,  # noqa: S310
             destino.open("wb") as saida,
         ):
-            shutil.copyfileobj(resposta, saida)
+            copiar_com_teto(resposta, saida, TETO_BAIXADO)
     except urllib.error.HTTPError as erro:
         if erro.code == 404:
             return False
@@ -56,10 +68,8 @@ def conferir(arquivo: Path) -> None:
         tipo = base.metadata().database_type
         if "City" not in tipo:
             raise SystemExit(f"Tipo de base inesperado: {tipo}; nada foi trocado.")
-        achado = base.get(PAIS_DE_TESTE[0])
-        pais = (
-            (achado or {}).get("country", {}).get("iso_code") if isinstance(achado, dict) else None
-        )
+        achado: Any = base.get(PAIS_DE_TESTE[0])
+        pais = achado.get("country", {}).get("iso_code") if isinstance(achado, dict) else None
         if pais != PAIS_DE_TESTE[1]:
             raise SystemExit("A consulta de teste não bateu; nada foi trocado.")
 
@@ -78,7 +88,7 @@ def main(pasta: Path) -> int:
             print("A DB-IP não publicou o arquivo deste mês nem do anterior.", file=sys.stderr)
             return 1
         with gzip.open(compactado, "rb") as origem, novo.open("wb") as saida:
-            shutil.copyfileobj(origem, saida)
+            copiar_com_teto(origem, saida, TETO_DESCOMPACTADO)
         conferir(novo)
         novo.chmod(0o644)
         os.replace(novo, pasta / NOME)

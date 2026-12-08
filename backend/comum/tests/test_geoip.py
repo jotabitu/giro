@@ -93,6 +93,34 @@ def test_usr_14_sem_base_a_sessao_nasce_sem_cidade(tmp_path: Any) -> None:
         assert geoip.cidade_do_ip("200.1.1.1") == ""
 
 
+def test_usr_14_erro_inesperado_da_base_nao_vira_500(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    class Quebrado:
+        def get(self, ip: str) -> Any:
+            raise RuntimeError("leitor fechado por outra thread")
+
+    monkeypatch.setattr(geoip, "_leitor", lambda: Quebrado())
+    assert geoip.cidade_do_ip("200.1.1.1") == ""
+    monkeypatch.setattr(geoip, "_leitor", lambda: LeitorFalso({"200.1.1.1": {"city": 1}}))
+    assert geoip.cidade_do_ip("200.1.1.1") == ""
+    assert "200.1.1.1" not in caplog.text
+
+
+def test_usr_14_download_da_base_tem_teto_de_tamanho() -> None:
+    import io
+    import sys
+
+    sys.path.insert(0, str(Path(geoip.__file__).parents[1] / "scripts"))
+    import atualizar_geoip
+
+    saida = io.BytesIO()
+    atualizar_geoip.copiar_com_teto(io.BytesIO(b"x" * 10), saida, 10)
+    assert len(saida.getvalue()) == 10
+    with pytest.raises(SystemExit):
+        atualizar_geoip.copiar_com_teto(io.BytesIO(b"x" * 11), io.BytesIO(), 10)
+
+
 def test_usr_14_geoip_nao_usa_cliente_http(
     monkeypatch: pytest.MonkeyPatch, base: LeitorFalso
 ) -> None:

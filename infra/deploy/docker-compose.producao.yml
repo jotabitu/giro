@@ -215,11 +215,12 @@ services:
     image: giro-backend:${GIRO_TAG:-producao}
     profiles: ["geoip"]
     restart: "no"
+    # Direto no script: o entrypoint do backend esperaria o Postgres sem limite.
+    entrypoint: ["python", "scripts/atualizar_geoip.py"]
     environment:
       GIRO_GEOIP_ARQUIVO: /geoip/dbip-city-lite.mmdb
     volumes:
       - geoip:/geoip
-    command: ["python", "scripts/atualizar_geoip.py"]
 
   frontend:
     build:

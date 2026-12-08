@@ -134,13 +134,16 @@ def cidade_do_ip(ip: str | None) -> str:
     """ "Fortaleza, CE", "Lisboa, Portugal" ou "" (ADR 0048, item 3). Nunca levanta erro."""
     if not ip or not _publico(ip):
         return ""
-    leitor = _leitor()
-    if leitor is None:
-        return ""
     try:
+        leitor = _leitor()
+        if leitor is None:
+            return ""
         registro = leitor.get(ip)
-    except (ValueError, maxminddb.InvalidDatabaseError, OSError):
+        if not isinstance(registro, dict):
+            return ""
+        return _texto(registro)[:TAMANHO_MAXIMO]
+    except Exception:
+        # Troca mensal do arquivo com outra thread lendo, registro fora do formato: a cidade é
+        # enfeite, nunca pode virar 500 no login. O aviso não leva o IP.
+        logger.warning("Falha ao achar a cidade do IP; a cidade fica vazia.", exc_info=False)
         return ""
-    if not isinstance(registro, dict):
-        return ""
-    return _texto(registro)[:TAMANHO_MAXIMO]

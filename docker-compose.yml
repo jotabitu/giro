@@ -92,13 +92,16 @@ services:
     profiles: ["geoip"]
     restart: "no"
     depends_on: []
+    # Sem o .env (ADR 0048): não recebe segredo nem credencial de banco.
+    env_file: []
+    # Direto no script: o entrypoint do backend esperaria o Postgres sem limite.
+    entrypoint: ["python", "scripts/atualizar_geoip.py"]
     environment:
       GIRO_GEOIP_ARQUIVO: /geoip/dbip-city-lite.mmdb
       DATABASE_URL_MIGRACAO: ""
     volumes:
       - ./backend:/app
       - geoip:/geoip
-    command: ["python", "scripts/atualizar_geoip.py"]
 
   frontend:
     build:
