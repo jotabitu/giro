@@ -199,7 +199,7 @@ Na mesma transação, com o pedido (`select_for_update`, busca só pelo `token_h
 
 Hoje `configurar` e `ativar` respondem 409 `2fa_ja_configurado` para quem já tem autenticador confirmado, e o `configurar` aceita o `token_pre_2fa`, que sai só com a senha. A troca é um fluxo novo, com estas travas:
 
-1. **Só access com 2 etapas recentes.** Para quem já tem autenticador confirmado, `configurar` e `ativar` aceitam só o access com `auth_time` dos últimos 15 minutos. Com `token_pre_2fa`: 403 `2fa_ja_configurado` (o comportamento de hoje continua para esse token). Com access sem 2 etapas recentes: 403 `2fa_recente`, "Confirme o código do autenticador para trocar o aparelho." A reconfirmação aceita código de recuperação, então quem perdeu o celular ainda troca.
+1. **Só access com 2 etapas recentes.** Para quem já tem autenticador confirmado, `configurar` e `ativar` aceitam só o access com `auth_time` dos últimos 15 minutos. Com `token_pre_2fa`: 409 `2fa_ja_configurado`, no `configurar` e no `ativar`, conferido antes das 2 etapas recentes (o comportamento de hoje continua para esse token; um 403 `2fa_recente` levaria a tela a pedir uma reconfirmação que esse token não consegue fazer). Com access sem 2 etapas recentes: 403 `2fa_recente`, "Confirme o código do autenticador para trocar o aparelho." A reconfirmação aceita código de recuperação, então quem perdeu o celular ainda troca.
 2. **O antigo vale até o novo ser confirmado.** `configurar` cria o autenticador novo não confirmado; o `novo_autenticador` continua apagando só os não confirmados. Se a pessoa desistir no meio, ela continua com o antigo.
 3. **`ativar` da troca** confere as 2 etapas recentes de novo (a janela pode vencer entre os dois passos) e o código do aparelho novo. Na mesma transação, com o usuário travado: apaga o autenticador antigo, confirma o novo, gera 8 códigos de recuperação novos (os antigos deixam de valer), cancela a troca de e-mail em aberto, encerra as outras sessões com o motivo novo `autenticador_trocado` e grava `usuario.trocar_autenticador`. 200: `{ "codigos_recuperacao": [...], "access": "..." }`, como o `ativar` de hoje.
 4. Desligar as 2 etapas também cancela a troca de e-mail em aberto.
@@ -329,8 +329,8 @@ Já existem e ganham só a frase curta: `usuario.entrar`, `usuario.editar_meus_d
 | --- | --- | --- |
 | 400 | `validacao` | campo inválido; senha errada no pedido de troca de e-mail; e-mail igual ao atual; foto recusada; grupo de aviso fora do perfil |
 | 403 | `2fa_recente` | troca de e-mail, trocar de aparelho, desligar 2 etapas, gerar códigos, sem 2 etapas recentes |
-| 403 | `2fa_ja_configurado` | `configurar` ou `ativar` com `token_pre_2fa` de quem já tem autenticador |
 | 403 | `PLT-07` | token de suporte em qualquer rota nova |
+| 409 | `2fa_ja_configurado` | `configurar` ou `ativar` com `token_pre_2fa` de quem já tem autenticador (antes da conferência das 2 etapas recentes) |
 | 409 | `email_em_uso` | e-mail de outra pessoa da empresa, no pedido ou na confirmação |
 | 410 | `link_expirado` | link de confirmação vencido, usado, substituído ou inexistente |
 | 429 | `USR-06` / `muitas_requisicoes` | bloqueio por tentativas; limites da tabela de rotas |
