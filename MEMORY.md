@@ -4,6 +4,9 @@ Histórico e contexto do projeto, consultado sob demanda. Regras fixas ficam no 
 
 ## Decisões de Design
 
+### [2026-12-08] Filial excluída pelo manager, como veículo e cliente (T-537, FIL-07)
+- `Filial` ganha `excluido_em`/`excluido_por`; `objects` e `ativos` tiram a excluída, `todas` vê; nome único só entre as não excluídas. O uso que impede vem de contadores `uso_<tipo>` no alvo `filiais.Filial`, sem `recurso=`, um por FK para `Filial` (teste de arquitetura cobra FK nova). A exclusão trava com `FOR UPDATE`; quem grava em filial inativa (edição, feriados, reativar, vitrine) relê por `travar_para_gravar` (`FOR NO KEY UPDATE`); a operação não trava a filial, porque só aceita filial ativa. Contrato em `docs/api/filiais.md`.
+
 ### [2026-12-07] Suíte do backend: schema de reserva e seed uma vez por worker (T-526)
 - Nos testes, o schema que o `plataforma.banco.criar_schema` cria é uma das 6 reservas (`reserva_t526_N`, migradas de verdade uma vez por sessão no `backend/conftest.py`), renomeada com `ALTER SCHEMA ... RENAME` na transação do teste; o rollback devolve a reserva. O código de produção não muda e o `migrate_schemas` de verdade roda em seguida. Fora disso (alias `migracao`, `SET ROLE`, retomada, reservas esgotadas no teste), segue pelas migrações.
 - **Não use o `clone_schema` do django-tenants (`TENANT_BASE_SCHEMA`):** no CI ele levou ~222 s por empresa, contra ~15 s da migração, e deixou a suíte em 2 h 34 min (#792, primeiro commit). O `SET search_path` de função é texto e não acompanha nem cópia nem rename: o conftest reescreve (senão o `auditoria_expurgar` apaga na reserva). Outro nome de schema gravado em texto por migração precisa do mesmo cuidado.
