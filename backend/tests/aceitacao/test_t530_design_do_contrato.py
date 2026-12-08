@@ -57,7 +57,8 @@ def test_s_09_prontos_novos_so_com_tags_e_marcadores_da_lista(chave, texto, fina
     assert sanitizacao.limpar(texto) == texto, chave
     assert "class=" not in texto and "style" not in texto
     marcadores.conferir(texto, finalidade)
-    assert marcadores.tem_clausula_juros(texto) or chave == "aditivo"  # FIN-03
+    # FIN-03: os de locação; o aditivo segue o contrato, a compra e venda é o texto do dono.
+    assert marcadores.tem_clausula_juros(texto) or chave in ("aditivo", "compra_venda")
 
 
 def test_s_09_pdf_do_contrato_so_busca_logo_e_fontes_locais():
@@ -155,8 +156,9 @@ def test_s_09_cor_da_marca_so_no_preenchimento_do_selo():
 def test_loc_15_contrato_com_o_layout_novo_e_o_texto_da_versao(
     moto, django_capture_on_commit_callbacks, monkeypatch
 ):
-    """O PDF da LOC-2856 sai com o cabeçalho novo (logo da locadora, "Contrato nº", o código,
-    a versão do modelo e a data) e o corpo é o texto da versão publicada, como foi salvo."""
+    """O PDF da LOC-2856 sai com o cabeçalho da referência do dono (T-532: iniciais ou logo, a
+    marca à esquerda; "Data do contrato", a data, a cidade e o código à direita) e o corpo é o
+    texto da versão publicada, como foi salvo."""
     espiao = _Espiao(monkeypatch)
     locacao = moto.confirmada()
     assert locacao["codigo"] == "LOC-2856"
@@ -165,14 +167,17 @@ def test_loc_15_contrato_com_o_layout_novo_e_o_texto_da_versao(
     contrato = _contrato(locacao["id"])
     assert contrato.versao_texto_html == "<p>Lucas Ferreira</p>"  # o modelo salvo, sem mudança
     ((html,),) = [espiao.htmls]
-    assert '<body class="contrato">' in html
-    assert '<span class="codigo mono">LOC-2856</span>' in html
-    assert "<span>Contrato nº</span>" in html
+    assert '<body class="contrato referencia">' in html
+    assert '<span class="iniciais">MR</span>' in html  # a Moto Rápida do cenário não tem logo
+    assert "<span>Data do contrato</span>" in html
     # A data é a da criação do contrato no fuso da filial (o `relogio` dos testes não congela o
     # `criado_em`): o PDF assinado repete o mesmo cabeçalho.
     emitido = contrato.criado_em.astimezone(ZoneInfo(contrato.filial.fuso)).strftime("%d/%m/%Y")
-    assert f"<span>Modelo v1 · emitido em {emitido}</span>" in html
-    assert 'content: "LOC-2856 · Contrato de locação semanal"' in html
+    filial = contrato.filial
+    assert f'<span class="data mono">{emitido}</span>' in html
+    assert f"<span>{filial.cidade}-{filial.uf}</span>" in html
+    assert '<span class="mono">LOC-2856</span>' in html
+    assert 'content: "MOTO RÁPIDA' in html
     assert "<main><p>Lucas Ferreira</p></main>" in html
     assert 'src: url("giro-fonte:geist-400")' in html
     assert contrato.pdf.open().read().startswith(b"%PDF-")
@@ -213,7 +218,7 @@ def test_loc_15_pdf_assinado_nao_e_gerado_de_novo(
     assert '<section class="registro"><h2>Registro da assinatura eletrônica</h2>' in html
     assert f'<td class="mono">{contrato.hash_pdf}</td>' in html
     assert html.index("</main>") < html.index('class="registro"')
-    assert '<span class="codigo mono">LOC-2856</span>' in html
+    assert '<span class="mono">LOC-2856</span>' in html
     nome, hash_assinado = contrato.pdf_assinado.name, contrato.hash_pdf_assinado
 
     with _tarefas(django_capture_on_commit_callbacks):

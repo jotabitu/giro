@@ -1,12 +1,14 @@
 """Modelos prontos (passo 9 da implantação e "Novo modelo") e o texto padrão do aditivo.
 
-Todos usam só marcadores da lista e já trazem a cláusula de multa e juros (`FIN-03`).
+Todos usam só marcadores da lista. Os de locação trazem a cláusula de multa e juros (`FIN-03`);
+o de compra e venda é o texto do dono (T-532), que não a tem.
 
-Estrutura (T-530, `docs/telas/html/Contrato-Documento.dc.html`), só com as tags da lista branca
-(`sanitizacao.TAGS`), sem atributos; o `pdf.py` dá o desenho:
+Estrutura (T-530 e T-532, layout da referência do dono), só com as tags da lista branca
+(`sanitizacao.TAGS`), sem atributos além de `colspan`; o `pdf.py` dá o desenho:
 
 - `h1` com o título e a abertura num `<p><em>` (o PDF a mostra em cinza, sem itálico);
-- as partes numa tabela de duas colunas (`thead` com "Locadora" e "Locatário");
+- cada parte num bloco: `thead` com uma célula (`colspan="2"`, o rótulo), a linha do nome
+  (`colspan="2"`) e as linhas de rótulo (`th`) e valor;
 - o veículo e o período, e o quadro-resumo de valores, em tabelas de rótulo (`th`) e valor;
 - "Vencimentos" com a tabela montada pelo sistema (`{{locacao.parcelas}}`);
 - "Cláusulas" com cada cláusula num `h3` numerado ("Cláusula 1 · Objeto");
@@ -33,26 +35,27 @@ _PERIODO = {
 }
 _VEICULO = {"moto": ("moto", "a motocicleta"), "carro": ("carro", "o automóvel")}
 
-_PARTES = """<table><thead><tr><th>{rotulo_empresa}</th><th>{rotulo_cliente}</th></tr></thead>
-<tbody><tr><td><strong>{{{{empresa.razao_social}}}}</strong><br>CNPJ {{{{empresa.cnpj}}}}<br>\
-{{{{empresa.endereco}}}}, {{{{empresa.cidade}}}}<br>\
-{{{{filial.nome}}}}, {{{{filial.endereco}}}}<br>Telefone {{{{filial.telefone}}}}</td>
-<td><strong>{{{{cliente.nome}}}}</strong><br>CPF ou CNPJ {{{{cliente.cpf}}}}<br>\
-{cliente_extra}{{{{cliente.endereco}}}}<br>\
-{{{{cliente.celular}}}} · {{{{cliente.email}}}}{cnh}</td>\
-</tr></tbody></table>"""
-_CNH = (
-    "<br>CNH {{cliente.cnh_numero}}, categoria {{cliente.cnh_categoria}}, válida até "
-    "{{cliente.cnh_validade}}"
-)
 
-
-def _partes(rotulo_empresa: str, rotulo_cliente: str, *, locacao: bool = True) -> str:
-    return _PARTES.format(
-        rotulo_empresa=rotulo_empresa,
-        rotulo_cliente=rotulo_cliente,
-        cliente_extra="Nascido em {{cliente.nascimento}}<br>" if locacao else "",
-        cnh=_CNH if locacao else "",
+def _partes(rotulo_empresa: str, rotulo_cliente: str) -> str:
+    """As partes da locação em dois blocos, como os de VENDEDOR e COMPRADOR da referência do dono
+    (T-532), com os mesmos dados de antes."""
+    return (
+        f'<table><thead><tr><th colspan="2">{rotulo_empresa}</th></tr></thead><tbody>\n'
+        '<tr><td colspan="2"><strong>{{empresa.razao_social}}</strong></td></tr>\n'
+        "<tr><th>CNPJ</th><td>{{empresa.cnpj}}</td></tr>\n"
+        "<tr><th>Endereço</th><td>{{empresa.endereco}}</td></tr>\n"
+        "<tr><th>Filial</th><td>{{filial.nome}}, {{filial.endereco}}</td></tr>\n"
+        "<tr><th>Telefone</th><td>{{filial.telefone}}</td></tr>\n"
+        "</tbody></table>\n"
+        f'<table><thead><tr><th colspan="2">{rotulo_cliente}</th></tr></thead><tbody>\n'
+        '<tr><td colspan="2"><strong>{{cliente.nome}}</strong></td></tr>\n'
+        "<tr><th>CPF ou CNPJ</th><td>{{cliente.cpf}}</td></tr>\n"
+        "<tr><th>Nascimento</th><td>{{cliente.nascimento}}</td></tr>\n"
+        "<tr><th>Endereço</th><td>{{cliente.endereco}}</td></tr>\n"
+        "<tr><th>Contato</th><td>{{cliente.celular}} · {{cliente.email}}</td></tr>\n"
+        "<tr><th>CNH</th><td>{{cliente.cnh_numero}}, categoria {{cliente.cnh_categoria}}, "
+        "válida até {{cliente.cnh_validade}}</td></tr>\n"
+        "</tbody></table>"
     )
 
 
@@ -198,48 +201,104 @@ PRONTOS = (
     ),
 )
 
-# VEN-15 (T-502, fase 1b; ADR 0042, item 6): RASCUNHO do backend, só com os marcadores e as
-# cláusulas mínimas. O texto é do dono do produto com o advogado; o pronto vira um modelo em
-# rascunho na empresa e nunca se publica sozinho.
+# VEN-15 (T-532): o contrato de compra e venda do dono, com o texto das 8 cláusulas igual ao da
+# referência dele (transcrita sem dados pessoais). O pronto vira um modelo em rascunho na empresa
+# e nunca se publica sozinho. Os pontos que a referência deixava para preencher seguem o padrão
+# do Produto até a decisão do dono: a garantia conta 90 dias da entrega ou o km da geração +
+# 3.000; a transferência é uma frase fixa, sem valor; as testemunhas são linhas em branco; sem
+# RG (CLI-11). O desenho (cabeçalho, blocos, faixa da garantia e assinaturas) é o do `pdf.py`,
+# variante `venda`: os blocos são as tabelas com `thead` de uma célula, a tabela com duas no
+# `thead` é a do preço (sem caixa), o parágrafo logo depois da lista é a faixa da garantia.
 TEXTO_COMPRA_E_VENDA = (
-    "<h1>Contrato de compra e venda de veículo</h1>\n"
-    "<p><em>As partes abaixo firmam este contrato de compra e venda de veículo, nas condições a "
-    "seguir.</em></p>\n"
-    + _partes("Vendedora", "Comprador", locacao=False)
-    + "\n<h2>Veículo</h2>\n<table><tbody>\n"
-    "<tr><th>Veículo</th><td>{{veiculo.marca}} {{veiculo.modelo}}, ano {{veiculo.ano}}, cor "
-    "{{veiculo.cor}}</td></tr>\n"
-    "<tr><th>Placa</th><td>{{veiculo.placa}}</td></tr>\n"
+    "<h1>Contrato de Compra e Venda</h1>\n"
+    "<p><em>As partes acima referidas e qualificadas resolvem entabular a presente compra e venda "
+    "na forma e termos a seguir expostos:</em></p>\n"
+    '<table><thead><tr><th colspan="2">Vendedor</th></tr></thead><tbody>\n'
+    '<tr><td colspan="2"><strong>{{empresa.razao_social}}</strong></td></tr>\n'
+    "<tr><th>Qualificação</th><td>Pessoa jurídica de direito privado</td></tr>\n"
+    "<tr><th>CNPJ</th><td>{{empresa.cnpj}}</td></tr>\n"
+    "<tr><th>Sede</th><td>{{empresa.endereco}}</td></tr>\n"
+    "<tr><th>Telefone</th><td>{{filial.telefone}}</td></tr>\n"
+    "</tbody></table>\n"
+    '<table><thead><tr><th colspan="2">Comprador</th></tr></thead><tbody>\n'
+    '<tr><td colspan="2"><strong>{{cliente.nome}}</strong></td></tr>\n'
+    "<tr><th>RG/IE n.</th><td>—</td></tr>\n"  # decisão do dono (#834, ponto 4): sem campo
+    "<tr><th>CPF/CNPJ n.</th><td>{{cliente.cpf}}</td></tr>\n"
+    "<tr><th>Endereço</th><td>{{cliente.endereco}}, CEP {{cliente.cep}}</td></tr>\n"
+    "<tr><th>E-mail</th><td>{{cliente.email}}</td></tr>\n"
+    "<tr><th>Telefone</th><td>{{cliente.celular}}</td></tr>\n"
+    "</tbody></table>\n"
+    "<h3>Cláusula Primeira — Do Objeto</h3>\n"
+    "<table><tbody>\n"
+    "<tr><th>Marca / Modelo</th><td><strong>{{veiculo.marca}}</strong> · {{veiculo.modelo}}"
+    "</td></tr>\n"
+    "<tr><th>Cor / Combustível</th><td>{{veiculo.cor}} · {{veiculo.combustivel}}</td></tr>\n"
+    "<tr><th>Ano Fab/Mod</th><td>{{veiculo.ano}}</td></tr>\n"
     "<tr><th>Chassi</th><td>{{veiculo.chassi}}</td></tr>\n"
+    "<tr><th>Placa</th><td>{{veiculo.placa}}</td></tr>\n"
     "<tr><th>Renavam</th><td>{{veiculo.renavam}}</td></tr>\n"
-    "<tr><th>Venda</th><td>{{venda.codigo}}</td></tr>\n"
+    "<tr><th>KM</th><td>{{venda.km_veiculo}}</td></tr>\n"
     "</tbody></table>\n"
-    "<h2>Valores</h2>\n<table><tbody>\n"
-    "<tr><th>Preço de tabela</th><td>{{venda.preco_tabela}}</td></tr>\n"
-    "<tr><th>Desconto</th><td>{{venda.desconto}}</td></tr>\n"
-    "<tr><th>Preço final</th><td><strong>{{venda.preco_final}}</strong></td></tr>\n"
-    "<tr><th>Forma de pagamento</th><td>{{venda.forma}}</td></tr>\n"
-    "<tr><th>Entrada</th><td>{{venda.entrada}}</td></tr>\n"
-    "<tr><th>Parcelas</th><td>{{venda.parcelas}}, juros de {{venda.juros_mes}} ao mês</td></tr>\n"
-    "<tr><th>Primeiro vencimento</th><td>{{venda.primeiro_vencimento}}</td></tr>\n"
+    "<h3>Cláusula Segunda — Do Preço e Forma de Pagamento</h3>\n"
+    "<table><thead><tr><th>Descrição</th><th>Valor</th></tr></thead><tbody>\n"
+    "<tr><td>Valor do veículo</td><td>{{venda.preco_tabela}}</td></tr>\n"
+    "<tr><td>Valor do desconto</td><td>{{venda.desconto}}</td></tr>\n"
+    "<tr><td><strong>Valor da venda</strong></td><td><strong>{{venda.preco_final}}</strong>"
+    "</td></tr>\n"
     "</tbody></table>\n"
-    "<h2>Cláusulas</h2>\n"
-    "<h3>Cláusula 1 · Objeto</h3>\n"
-    "<p>A vendedora vende ao comprador o veículo {{veiculo.marca}} {{veiculo.modelo}}, placa "
-    "{{veiculo.placa}}, no estado em que se encontra, na venda {{venda.codigo}}.</p>\n"
-    "<h3>Cláusula 2 · Preço</h3>\n"
-    "<p>O preço de tabela é {{venda.preco_tabela}}, com desconto de {{venda.desconto}}. O preço "
-    "final é {{venda.preco_final}}, pago por {{venda.forma}}.</p>\n"
-    "<h3>Cláusula 3 · Pagamento</h3>\n"
-    "<p>A entrada (ou o valor à vista) é de {{venda.entrada}}, paga antes da entrega. O saldo, "
-    "quando houver, é pago em {{venda.parcelas}}, com juros de {{venda.juros_mes}} ao mês. O "
-    "primeiro vencimento é {{venda.primeiro_vencimento}}, e os outros no mesmo dia dos meses "
-    "seguintes.</p>\n"
-    "<h3>Cláusula 4 · Atraso no pagamento</h3>\n" + _ATRASO_NO_PAGAMENTO + "\n"
-    "<h3>Cláusula 5 · Entrega e transferência</h3>\n"
-    "<p>A venda se conclui com este contrato assinado e a entrada paga. A vendedora faz a "
-    "transferência no Detran para o nome do comprador.</p>\n"
-    + _assinaturas("Vendedora", "Comprador")
+    "<p><strong>Forma de pagamento:</strong> O pagamento se dará da seguinte forma: "
+    "{{venda.forma_pagamento}}.</p>\n"
+    "<h3>Cláusula Terceira — Da Vistoria e Avaliação do Veículo</h3>\n"
+    "<p>O COMPRADOR declara ter vistoriado e avaliado o estado em que se encontra o veículo ora "
+    "negociado, estando o mesmo em perfeitas condições de funcionamento e estado de "
+    "conservação.</p>\n"
+    "<h3>Cláusula Quarta — Da Responsabilidade Civil e Criminal</h3>\n"
+    "<p>A partir desta data {{contrato.data_extenso}}, o COMPRADOR se responsabiliza por "
+    "quaisquer danos, seja no âmbito civil ou penal, decorrente da utilização do veículo ora "
+    "adquirido, inclusive multas e pontuações na CNH decorrentes de tais infrações, sejam elas "
+    "de âmbito Municipal, Estadual e ou Federal, bem como, fica responsável também, nos mesmos "
+    "termos acima, até a presente data e hora, por eventual veículo dado na compra do objeto do "
+    "presente, respondendo ainda o comprador, pela evicção e eventuais vícios redibitórios do "
+    "mesmo.</p>\n"
+    "<h3>Cláusula Quinta — Da Garantia</h3>\n"
+    "<p>Para os veículos usados a VENDEDORA fornece a garantia pelo tempo exigido por lei de 90 "
+    "(Noventa) dias ou 3.000 (Três Mil) quilômetros (O QUE OCORRER PRIMEIRO), e somente para os "
+    "componentes internos de motor e caixa de câmbio.</p>\n"
+    "<p>COMPONENTES COBERTOS PELA GARANTIA:</p>\n"
+    "<ul>\n"
+    "<li>MOTOR DA MOTO: Cilindro, pistão, anéis, pino; Biela, virabrequim, rolamentos do "
+    "virabrequim; Bloco e cabeçote; Válvulas, comando de válvulas, corrente de comando, "
+    "tensionador; Bomba de óleo; Vira e junta do cabeçote.</li>\n"
+    "<li>CAIXA DE MARCHA: Engrenagens da caixa (1ª a 6ª); Eixo primário e secundário; Tambor "
+    "seletor e garfos; Eixo seletor de marchas; Rolamentos internos da caixa.</li>\n"
+    "</ul>\n"
+    "<p><strong>Garantia específica desta venda:</strong> 90 dias a contar da entrega do veículo "
+    "ou até {{venda.garantia_km}} km, o que vier primeiro.</p>\n"
+    "<h3>Cláusula Sexta — Da Transferência do Bem</h3>\n"
+    "<p>A transferência do bem objeto do presente instrumento para o nome do comprador ou de "
+    "alguém por ele determinado, só se dará após a total quitação do bem descrito na cláusula "
+    "primeira deste.</p>\n"
+    "<p>A transferência no Detran e as taxas ficam a cargo do COMPRADOR.</p>\n"
+    "<h3>Cláusula Sétima — Cláusula Resolutiva</h3>\n"
+    "<p>As partes VENDEDOR(A) e COMPRADOR(A), estabelecem desde já, que no caso de não "
+    "cumprimento do presente, quanto aos pagamentos devidos pelo COMPRADOR ao VENDEDOR, na forma "
+    "e prazos estabelecidos no bojo deste instrumento particular de contrato, permitirá ao "
+    "VENDEDOR, como melhor lhe aprouver, pedir a resolução do contrato ou, se preferir, exigir o "
+    "cumprimento do mesmo, independentemente de notificação ou interpelação, nos termos do que "
+    "reza o artigo 475 do Código Civil.</p>\n"
+    "<h3>Cláusula Oitava — Foro de Eleição</h3>\n"
+    "<p>Para dirimir quaisquer dúvidas decorrentes do presente, as partes estabelecem desde já, "
+    "com exclusividade, o foro da Comarca de {{contrato.cidade_assinatura}}.</p>\n"
+    "<p>E, para que produza seus legais efeitos, firmo o presente termo, na presença de 2 (duas) "
+    "testemunhas.</p>\n"
+    "<p>{{contrato.cidade_assinatura}}, {{contrato.data_extenso}}.</p>\n"
+    "<hr>\n"
+    "<table><tbody>\n"
+    "<tr><td><strong>{{empresa.razao_social}}</strong><br>CNPJ: {{empresa.cnpj}} · Vendedor</td>"
+    "<td><strong>{{cliente.nome}}</strong><br>CPF: {{cliente.cpf}} · Comprador</td></tr>\n"
+    "<tr><td><strong>Testemunha 1</strong><br>RG/CPF</td>"
+    "<td><strong>Testemunha 2</strong><br>RG/CPF</td></tr>\n"
+    "</tbody></table>\n"
 )
 PRONTOS = (
     *PRONTOS,

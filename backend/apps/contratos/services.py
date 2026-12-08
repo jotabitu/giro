@@ -435,16 +435,58 @@ def gerar_link(contrato: Contrato, por: Any, ip: str | None = None) -> tuple[str
 
 
 def cabecalho_do_pdf(contrato: Contrato) -> pdf.Cabecalho:
-    """O código, a versão do modelo e a data de emissão no cabeçalho do PDF (T-530). A data é a
-    de criação do contrato, no fuso da filial: o PDF assinado repete o cabeçalho do enviado."""
+    """O cabeçalho e o rodapé do PDF no layout da referência do dono (T-532), na venda e na
+    locação. A data é a de criação do contrato, no fuso da filial: o PDF assinado repete o
+    cabeçalho do enviado."""
     emitido = contrato.criado_em.astimezone(ZoneInfo(contrato.filial.fuso)).strftime("%d/%m/%Y")
-    versao = f"Modelo v{contrato.versao_modelo} · " if contrato.versao_modelo else ""
-    aditivo = contrato.tipo == TipoContrato.ADITIVO
+    return _cabecalho_da_referencia(contrato, emitido)
+
+
+def _digitos_formatados(digitos: str) -> str:
+    """CNPJ (14) ou telefone (10 ou 11), como nos marcadores; fora disso, como está."""
+    if len(digitos) == 14:
+        return f"{digitos[:2]}.{digitos[2:5]}.{digitos[5:8]}/{digitos[8:12]}-{digitos[12:]}"
+    if len(digitos) == 11:
+        return f"({digitos[:2]}) {digitos[2:7]}-{digitos[7:]}"
+    if len(digitos) == 10:
+        return f"({digitos[:2]}) {digitos[2:6]}-{digitos[6:]}"
+    return digitos
+
+
+def _cabecalho_da_referencia(contrato: Contrato, emitido: str) -> pdf.Cabecalho:
+    """O cabeçalho da referência do dono (T-532): o nome da marca, "CNPJ · Tel" e o endereço da
+    filial à esquerda; "Data do contrato", a data e a cidade-UF à direita (na locação, também o
+    código: "LOC-2856" ou "Aditivo · LOC-2856"); no rodapé, a empresa, o telefone e o e-mail da
+    filial. Iniciais da marca quando não há logo. A venda fica igual à referência, sem código."""
+    from django.db import connection
+
+    from comum.empresa import marca as marca_da_empresa
+
+    filial = contrato.filial
+    empresa: Any = getattr(connection, "tenant", None)
+    dados = marca_da_empresa()
+    cnpj = _digitos_formatados(str(getattr(empresa, "cnpj", "") or filial.cnpj or ""))
+    telefone = _digitos_formatados(filial.telefone)
+    cep = f"CEP {filial.cep[:5]}-{filial.cep[5:]}" if len(filial.cep) == 8 else ""
+    rua = f"{filial.logradouro}, {filial.numero}".strip(", ")
+    partes = (rua, filial.complemento, filial.bairro, f"{filial.cidade}/{filial.uf}", cep)
+    contato = " · ".join(
+        p for p in (f"CNPJ: {cnpj}" if cnpj else "", f"Tel: {telefone}" if telefone else "") if p
+    )
+    nome = str(dados.get("nome_exibicao") or "")
+    codigo = ""
+    if contrato.origem_tipo != OrigemContrato.VENDA:
+        aditivo = contrato.tipo == TipoContrato.ADITIVO
+        codigo = f"Aditivo · {contrato.origem_codigo}" if aditivo else contrato.origem_codigo
     return pdf.Cabecalho(
-        codigo=contrato.origem_codigo,
-        rotulo="Aditivo do contrato" if aditivo else "Contrato nº",
-        detalhe=f"{versao}emitido em {emitido}",
-        rodape=f"{contrato.origem_codigo} · {contrato.titulo}",
+        codigo_documento=codigo,
+        codigo=emitido,
+        rotulo="Data do contrato",
+        detalhe=f"{filial.cidade}-{filial.uf}",
+        rodape=" | ".join(p for p in (nome.upper(), telefone, filial.email) if p),
+        variante="referencia",
+        linhas_da_marca=tuple(p for p in (contato, ", ".join(p for p in partes if p)) if p),
+        iniciais=str(dados.get("iniciais") or ""),
     )
 
 

@@ -24,6 +24,14 @@ Contrato da API: `docs/api/contratos.md` (escrito pelo arquiteto antes da implem
   assinaturas); o cabeçalho leva o logo e o código (`pdf.Cabecalho`); a cor da marca só preenche
   o selo do código. Fontes Geist em `fontes/` (SIL OFL), servidas pelo `url_fetcher` por
   endereço interno fixo. A prévia da tela repete o desenho (`PreviaDoModelo.tsx`).
+- Layout da referência do dono (T-532): todo contrato (venda e locação, contrato e aditivo) sai com
+  `pdf.Cabecalho(variante="referencia")`, montado em `services.cabecalho_do_pdf`: iniciais ou
+  logo, nome, "CNPJ · Tel" e endereço à esquerda; "Data do contrato", a data e a cidade à direita
+  (na locação, também o código); rodapé "EMPRESA | telefone | e-mail". O CSS `body.referencia`
+  lê só a estrutura das tags: bloco = tabela com `thead` de uma célula (`colspan`), preço = tabela
+  com exatamente duas no `thead` (sem caixa, total com linha), faixa da garantia = parágrafo
+  logo depois de uma lista (borda na cor da marca), assinaturas = tabela depois do `hr`. O pronto
+  `compra_venda` é o texto do dono, com os pontos decididos em 07 dez 2026 (#834).
 - `tasks.py`: PDF e envio do link (tempo limite de 60 s), PDF assinado com o registro da assinatura no fim e
   o aviso do aditivo sem assinatura em 7 dias (Beat, 08:00).
 
