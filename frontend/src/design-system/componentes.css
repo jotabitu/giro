@@ -87,6 +87,20 @@
 .wl-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .wl-toggle:disabled { opacity: 0.5; cursor: not-allowed; }
 
+/* CaixaDeMarcar: opção que só vale ao salvar (módulos do plano, "Sem limite"). O input é de verdade e fica escondido sobre a caixa. */
+.wl-check { position: relative; display: flex; align-items: flex-start; gap: var(--space-2-5); padding: var(--space-1-5) 0; font-size: 15px; cursor: pointer; }
+.wl-check__input { position: absolute; width: 20px; height: 20px; margin: 0; opacity: 0; cursor: inherit; }
+.wl-check__box { display: grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--ink-muted); }
+.wl-check__input:checked + .wl-check__box { background: var(--solid); box-shadow: none; }
+.wl-check__input:checked + .wl-check__box::after { content: ""; width: 9px; height: 5px; margin-top: -2px; border-left: 2px solid var(--on-solid); border-bottom: 2px solid var(--on-solid); transform: rotate(-45deg); }
+.wl-check__input:focus-visible + .wl-check__box { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wl-check__input:disabled ~ * { opacity: 0.6; }
+.wl-check:has(.wl-check__input:disabled) { cursor: not-allowed; }
+.wl-check__texto { min-width: 0; }
+.wl-check__texto small { display: block; color: var(--ink-muted); font-size: 13px; line-height: 18px; }
+.wl-checks { display: grid; grid-template-columns: 1fr; column-gap: var(--space-3); }
+@media (min-width: 721px) { .wl-checks--2 { grid-template-columns: 1fr 1fr; } }
+
 /* Aviso: nota curta dentro de um painel; o tom reforça o texto, que carrega o significado */
 .wl-note { box-sizing: border-box; padding: 10px 12px; border-radius: var(--radius-md); background: var(--warning-soft); color: var(--warning-ink); font-size: 13px; line-height: 18px; }
 .wl-note--info { background: var(--info-soft); color: var(--info-ink); }

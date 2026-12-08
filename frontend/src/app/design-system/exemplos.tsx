@@ -31,6 +31,8 @@ import {
   KpiVariacao,
   LigaDesliga,
   Avatar,
+  CaixaDeMarcar,
+  GradeDeCaixas,
   PerfilNoMenu,
   SeletorDeTema,
   type PreferenciaDeTema,
@@ -751,6 +753,23 @@ function ExemploSidebar() {
   );
 }
 
+function ExemploCaixaDeMarcar() {
+  const [vendas, setVendas] = useState(true);
+  const [pix, setPix] = useState(false);
+  const [semLimite, setSemLimite] = useState(false);
+  return (
+    <div className="flex flex-col gap-4" style={{ maxWidth: 560 }}>
+      <GradeDeCaixas rotulo="Módulos">
+        <CaixaDeMarcar marcado desabilitado rotulo="Locação e vistoria" apoio="Todo plano tem." aoMudar={() => {}} />
+        <CaixaDeMarcar marcado desabilitado rotulo="Contas a receber" apoio="Todo plano tem." aoMudar={() => {}} />
+        <CaixaDeMarcar marcado={vendas} rotulo="Vendas e comissões" aoMudar={setVendas} />
+        <CaixaDeMarcar marcado={pix} rotulo="Pix e boleto automáticos" aoMudar={setPix} />
+      </GradeDeCaixas>
+      <CaixaDeMarcar marcado={semLimite} rotulo="Sem limite" aoMudar={setSemLimite} />
+    </div>
+  );
+}
+
 function ExemploAvatar() {
   return (
     <div className="flex flex-wrap items-center gap-6">
@@ -792,6 +811,7 @@ function ExemploSeletorDeTema() {
 const EXEMPLOS: Record<SlugExemplo, () => ReactNode> = {
   "alert-card": ExemploAlertCard,
   "avatar": ExemploAvatar,
+  "caixa-de-marcar": ExemploCaixaDeMarcar,
   "perfil-no-menu": ExemploPerfilNoMenu,
   "seletor-de-tema": ExemploSeletorDeTema,
   "aviso": ExemploAviso,
