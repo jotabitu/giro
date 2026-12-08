@@ -9,6 +9,7 @@ import { BarraDeAcoes, CampoDeDinheiro, Button, Icone, ProgressBar, SegmentedCon
 import { CampoSelecao } from "@/components/lista/CampoSelecao";
 import { filiais, type FilialDetalhada } from "@/lib/api";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
+import { invalidarFiliais } from "@/lib/filial";
 import { corpoDaFilial, filialCompleta, horarioPedeCuidado, mascaraTelefone, resumoDaLinha, UFS, valoresDaFilial, VALORES_INICIAIS_DA_FILIAL, type LinhaDeHorario, type ValoresDaFilial } from "@/lib/filiais";
 import { mascaraCep, mascaraCnpj, soDigitos } from "@/lib/formatos";
 import { useSessao } from "@/lib/sessao";
@@ -155,7 +156,7 @@ function Formulario({ filial }: { filial?: FilialDetalhada }) {
       return filiais.alterar(filial.id, alteracao);
     },
     onSuccess: async () => {
-      await Promise.all([cliente.invalidateQueries({ queryKey: ["filiais-admin"] }), cliente.invalidateQueries({ queryKey: ["filiais-minhas"] })]);
+      await invalidarFiliais(cliente);
       router.push(`/admin/filiais?ok=${filial ? "salva" : "criada"}`);
     },
   });
