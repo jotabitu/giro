@@ -101,8 +101,10 @@ export function gruposDaRota(nav: Navegacao, rotaAtual: string): GrupoNavegacao[
  * A pessoa pode abrir esta rota? Vale o que o menu do perfil mostra (menu do início e menu completo), mais as telas
  * que o menu não lista mas que um item dele leva a (D-26, USR-09). A API continua respondendo 403 ao que o perfil não pode ler.
  */
-export function rotaPermitida(eu: Pick<Eu, "pode" | "navegacao">, rota: string): boolean {
+export function rotaPermitida(eu: Pick<Eu, "pode" | "navegacao"> & { suporte?: Eu["suporte"] }, rota: string): boolean {
   const { pode, navegacao: nav } = eu;
+  // Meu perfil é de toda pessoa da empresa; o token de suporte não tem perfil (USR-10, PLT-07).
+  if (rota === "/perfil") return !eu.suporte;
   if (estaEm(rota, nav.inicio.rota) || estaEm(rota, "/mais")) return true;
   const noMenu = (...chaves: string[]) => chaves.some((c) => chavesDe(nav.menu_completo).includes(c) || chavesDe(nav.menu_inicio).includes(c));
   if (rota === "/locacoes/nova") return pode.locacoes_criar && noMenu("locacoes");

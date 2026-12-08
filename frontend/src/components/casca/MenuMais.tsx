@@ -4,20 +4,9 @@ import { ChevronRight, LogOut } from "lucide-react";
 import Link from "next/link";
 import { Contador, Icone } from "@/design-system";
 import { useMarcaDaEmpresa } from "@/lib/marca-empresa";
+import { CartaoDoPerfilEmMais } from "@/components/perfil/CartaoDoPerfilEmMais";
 import { useSessao } from "@/lib/sessao";
 import { useGruposDoMenu } from "./CascaDoApp";
-
-const ROTULO_PERFIL = {
-  administrador: "Administrador",
-  gerente: "Gerente",
-  vendedor: "Vendedor",
-  vistoriador: "Vistoriador",
-  financeiro: "Financeiro",
-} as const;
-
-function iniciais(nome: string) {
-  return nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("");
-}
 
 /** Menu Mais do celular (Menu-Mobile): perfil, módulos por grupo e Sair. Só aparece o que a API liberou. */
 export function MenuMais() {
@@ -36,15 +25,7 @@ export function MenuMais() {
         </p>
       </header>
 
-      <div className="flex items-center gap-3 rounded-xl bg-surface p-4">
-        <div className="wl-logo-slot rounded-full" aria-hidden="true">
-          {iniciais(eu.nome)}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-body-strong">{eu.nome}</div>
-          <div className="text-caption text-ink-muted">{ROTULO_PERFIL[eu.perfil]}</div>
-        </div>
-      </div>
+      <CartaoDoPerfilEmMais />
 
       {grupos.map((g, i) => (
         <section key={g.rotulo ?? i} aria-label={g.rotulo ?? "Atalhos"} className="flex flex-col gap-2">
