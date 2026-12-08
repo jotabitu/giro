@@ -137,6 +137,11 @@ class Migration(migrations.Migration):
             ),
         ),
         migrations.RunPython(migrar, migrations.RunPython.noop),
+        # T-534 (hotfix da v0.3.0): as vendas gravadas acima deixam checagens de FK adiadas na
+        # fila da transação, e o PostgreSQL recusa o `CREATE INDEX` seguinte ("pending trigger
+        # events"). Conferir as restrições agora esvazia a fila antes do DDL. Não muda o grafo:
+        # quem já aplicou a 0006 não roda de novo.
+        migrations.RunSQL("SET CONSTRAINTS ALL IMMEDIATE", migrations.RunSQL.noop),
         migrations.AddIndex(
             model_name="venda",
             index=models.Index(fields=["filial", "vendida_em"], name="venda_filial_vendida_em"),
