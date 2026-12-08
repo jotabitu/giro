@@ -336,6 +336,45 @@ def test_aut_20_resumo_nao_sai_sem_movimento_do_dia(moto, centro, relogio):
     assert mail.outbox == []
 
 
+def test_aut_20_erro_de_email_nao_para_as_outras_pessoas(
+    moto, centro, relogio, caplog, monkeypatch
+):
+    """B2 da Segurança no #865: um erro do servidor de e-mail numa pessoa não deixa as seguintes
+    sem o resumo; o registro não leva o endereço nem a mensagem do servidor."""
+    import smtplib
+
+    from django.core.mail import send_mail as enviar_de_verdade
+
+    for quem in ("Mariana", "Rodrigo", "Lúcia"):
+        _ligar(moto, quem, "resumo_do_dia", True)
+    _paga(centro, date(2026, 10, 7), "LOC-2856", "2026-10-07 11:30")
+    relogio.em("2026-10-07 19:00")
+    mail.outbox.clear()
+
+    def falha_na_mariana(**kwargs: Any) -> int:
+        if kwargs["recipient_list"] == ["mariana@motorapida.com.br"]:
+            raise smtplib.SMTPRecipientsRefused({"mariana@motorapida.com.br": (550, b"recusado")})
+        return enviar_de_verdade(**kwargs)
+
+    monkeypatch.setattr(notificacoes, "send_mail", falha_na_mariana)
+    with caplog.at_level("WARNING", logger="apps.notificacoes.services"):
+        assert aut_20_resumo_do_dia("empresa_a") == 2
+    assert sorted(m.to[0] for m in mail.outbox) == [
+        "lucia@motorapida.com.br",
+        "rodrigo@motorapida.com.br",
+    ]
+    registros = [r for r in caplog.records if r.getMessage() == "Resumo do dia não enviado"]
+    assert len(registros) == 1
+    assert registros[0].usuario_id == moto.pessoas["Mariana"].pk
+    assert registros[0].erro == "SMTPRecipientsRefused"
+    assert "mariana@" not in caplog.text
+
+    # A marca da Mariana saiu: uma nova execução do mesmo dia tenta de novo só para ela.
+    monkeypatch.setattr(notificacoes, "send_mail", enviar_de_verdade)
+    assert aut_20_resumo_do_dia("empresa_a") == 1
+    assert mail.outbox[-1].to == ["mariana@motorapida.com.br"]
+
+
 def test_aut_20_resumo_so_para_quem_recebe_e_no_escopo(moto, centro, relogio):
     relogio.em("2026-10-07 19:00")
     outra = Filial.objects.create(**{**_dados_da_filial(centro), "nome": "Filial Messejana"})

@@ -20,7 +20,6 @@ from comum.aprovacoes import PedidoPendente, PedidoRef, Resumo
 from comum.auditoria import Categoria, registrar_evento, retrato
 from comum.erros import SemPermissao, TransicaoInvalida
 from comum.eventos import publicar
-from comum.permissoes import filiais_permitidas
 
 from .models import PedidoAprovacao
 
@@ -101,11 +100,11 @@ EXTRAS_QUE_APROVAM = ("aprovar_desconto", "cancelar_contrato")
 
 
 def quem_decide(pedido: PedidoAprovacao) -> list[int]:
-    """Quem pode aprovar este pedido agora: o tipo (tabela "Quem decide") e a filial, menos
-    quem pediu (APR-09)."""
-    from .selectors import QUEM_DECIDE  # selectors importa services
+    """Quem pode aprovar este pedido agora, pela mesma conta da tela de Aprovações
+    (`selectors.decisor`: tipo, filial e APR-09), menos quem pediu, também o administrador
+    (nota da Segurança no #865)."""
+    from .selectors import decisor  # selectors importa services
 
-    decide = QUEM_DECIDE[pedido.tipo]
     candidatos = (
         get_user_model()
         .objects.filter(status="ativo")
@@ -115,12 +114,7 @@ def quem_decide(pedido: PedidoAprovacao) -> list[int]:
         )
         .exclude(pk=pedido.solicitante_id)
     )
-    return [
-        pessoa.pk
-        for pessoa in candidatos
-        if decide(pessoa)
-        and (pessoa.perfil == "administrador" or pedido.filial_id in filiais_permitidas(pessoa))
-    ]
+    return [pessoa.pk for pessoa in candidatos if decisor(pessoa).decide(pedido)]
 
 
 def avisar_quem_decide(pedido: PedidoAprovacao) -> int:

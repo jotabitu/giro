@@ -1,6 +1,7 @@
 """Envio de avisos: o sino e, quando pedido, o e-mail (AUT-17, ADR 0035, item 6). Push e
 WhatsApp entram com o contrato de notificações."""
 
+import logging
 from collections.abc import Iterable
 from datetime import date
 from email.headerregistry import Address
@@ -18,6 +19,8 @@ from comum.conexao import conexao
 from comum.empresa import nome_da_empresa
 
 from .models import DESLIGADOS_POR_PADRAO, GrupoAviso, Notificacao, PreferenciaAviso
+
+logger = logging.getLogger(__name__)
 
 
 def remetente() -> str:
@@ -145,11 +148,22 @@ def mandar_resumo_do_dia(dia: date) -> int:
         marca = f"resumo:{dia.isoformat()}:{pessoa.pk}"
         if not cache.add(marca, 1, timeout=DIAS_DA_MARCA_DO_RESUMO * 24 * 60 * 60):
             continue
-        send_mail(
-            subject=resumo.assunto,
-            message="\n".join(resumo.linhas),
-            from_email=de,
-            recipient_list=[pessoa.email],
-        )
+        try:
+            send_mail(
+                subject=resumo.assunto,
+                message="\n".join(resumo.linhas),
+                from_email=de,
+                recipient_list=[pessoa.email],
+            )
+        except Exception as erro:  # B2 da Segurança no #865: uma falha não para as outras
+            # Sem dado pessoal no registro: nem o endereço nem a mensagem do servidor de e-mail,
+            # que pode repeti-lo; só o id da pessoa e o tipo do erro. A marca sai, para uma
+            # nova execução do mesmo dia poder tentar de novo.
+            cache.delete(marca)
+            logger.warning(
+                "Resumo do dia não enviado",
+                extra={"usuario_id": pessoa.pk, "erro": type(erro).__name__},
+            )
+            continue
         enviados += 1
     return enviados
