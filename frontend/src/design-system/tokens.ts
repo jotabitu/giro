@@ -79,6 +79,7 @@ export const espacamento = {
   "11": "44px",
   "12": "48px",
   "16": "64px",
+  "22": "88px",
   "40": "160px",
   "60": "240px",
   "64": "256px",
@@ -134,6 +135,12 @@ export const tipografia = {
     "fontWeight": 600,
     "family": "sans"
   },
+  "section": {
+    "fontSize": "20px",
+    "lineHeight": "26px",
+    "fontWeight": 600,
+    "family": "sans"
+  },
   "body": {
     "fontSize": "15px",
     "lineHeight": "22px",
@@ -149,6 +156,12 @@ export const tipografia = {
   "caption": {
     "fontSize": "14px",
     "lineHeight": "20px",
+    "fontWeight": 400,
+    "family": "sans"
+  },
+  "small": {
+    "fontSize": "13px",
+    "lineHeight": "18px",
     "fontWeight": 400,
     "family": "sans"
   },

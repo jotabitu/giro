@@ -41,3 +41,40 @@ class Notificacao(ModeloBase):
 
     def __str__(self) -> str:
         return f"{self.tipo} · {self.destinatario_id}"
+
+
+class GrupoAviso(models.TextChoices):
+    """As chaves de "Avisos para mim" (USR-17), na ordem da tela."""
+
+    PARCELA_ATRASADA = "parcela_atrasada", "Parcela atrasada"
+    APROVACAO_PEDIDA = "aprovacao_pedida", "Aprovação pedida"
+    # Sem aviso até o módulo de manutenção ter as preventivas (USR-17); o valor já existe para
+    # não pedir migração depois.
+    MANUTENCAO_CHEGANDO = "manutencao_chegando", "Manutenção chegando"
+    DOCUMENTO_VENCENDO = "documento_vencendo", "Documento vencendo"
+    RESUMO_DO_DIA = "resumo_do_dia", "Resumo do dia por e-mail"
+
+
+# USR-17: sem linha, vale o padrão do grupo (os quatro avisos ligados, o resumo desligado).
+DESLIGADOS_POR_PADRAO = frozenset({GrupoAviso.RESUMO_DO_DIA.value})
+
+
+class PreferenciaAviso(models.Model):
+    """A chave de um grupo de avisos de uma pessoa (USR-17). Só existe a linha do grupo que a
+    pessoa mudou; os outros valem o padrão. Preferência pessoal, sem auditoria (como o tema)."""
+
+    usuario = models.ForeignKey(
+        "contas.Usuario", on_delete=models.CASCADE, related_name="preferencias_de_aviso"
+    )
+    grupo = models.CharField(max_length=30, choices=GrupoAviso.choices)
+    ligado = models.BooleanField()
+
+    class Meta:
+        verbose_name = "preferência de aviso"
+        verbose_name_plural = "preferências de aviso"
+        constraints = [
+            models.UniqueConstraint(fields=["usuario", "grupo"], name="preferencia_aviso_unica")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.usuario_id} · {self.grupo} · {self.ligado}"

@@ -539,6 +539,16 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
         "task": "aut_03_regua_de_cobranca_de_todas",
         "schedule": crontab(hour=9, minute=0),
     },
+    # AUT-21: parcela atrasada no sino (USR-17), às 09:00, uma vez por parcela.
+    "aut_21_parcelas_atrasadas": {
+        "task": "aut_21_parcelas_atrasadas_de_todas",
+        "schedule": crontab(hour=9, minute=0),
+    },
+    # AUT-20: resumo do dia por e-mail a quem ligou a chave em Meu perfil (USR-17), às 19:00.
+    "aut_20_resumo_do_dia": {
+        "task": "aut_20_resumo_do_dia_de_todas",
+        "schedule": crontab(hour=19, minute=0),
+    },
     # AUT-08: caixa não fechado fecha sozinho sem conferência (FIN-08), às 23:59.
     "aut_08_fechamento_automatico_do_caixa": {
         "task": "aut_08_fechamento_automatico_do_caixa_de_todas",
@@ -571,6 +581,10 @@ CACHES = {
 # X-Forwarded-For só vale quando REMOTE_ADDR está numa destas redes (CIDR). Vazio: nunca.
 GIRO_REDES_PROXY = env.list("GIRO_REDES_PROXY", default=[])
 GIRO_PROXIES_CONFIAVEIS = env.int("GIRO_PROXIES_CONFIAVEIS", default=1)
+
+# Base local de IP para cidade (ADR 0048, USR-14): caminho do .mmdb da DB-IP "IP to City Lite".
+# Vazio ou arquivo ausente: o login funciona e a sessão nasce sem cidade. Nenhum IP sai do servidor.
+GIRO_GEOIP_ARQUIVO = env.str("GIRO_GEOIP_ARQUIVO", default="")
 
 # Piso de tempo de todo 201 do contato da vitrine (T-483; segurança, S4 de 01 dez 2026): o envio
 # verdadeiro, o repetido e o do robô respondem no mesmo tempo. Em milissegundos; 0 desliga.

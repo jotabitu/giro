@@ -10,9 +10,12 @@ x-backend: &backend
   restart: unless-stopped
   environment:
     GIRO_ARQUIVOS_FALSOS_DIRETORIO: /arquivos-dev
+    GIRO_GEOIP_ARQUIVO: /geoip/dbip-city-lite.mmdb
   volumes:
     - ./backend:/app
     - arquivosdev:/arquivos-dev
+    # Base local de IP para cidade (ADR 0048), só leitura. Make geoip baixa e atualiza.
+    - geoip:/geoip:ro
   depends_on:
     db:
       condition: service_healthy
@@ -57,6 +60,7 @@ services:
     <<: *backend
     environment:
       GIRO_ARQUIVOS_FALSOS_DIRETORIO: /arquivos-dev
+      GIRO_GEOIP_ARQUIVO: /geoip/dbip-city-lite.mmdb
       RODAR_MIGRACOES: "1"
       # Credencial com DDL só no worker (T-352): o web não a recebe, mesmo vindo do .env.
       DATABASE_URL_MIGRACAO: ""
@@ -77,8 +81,27 @@ services:
     <<: *backend
     environment:
       GIRO_ARQUIVOS_FALSOS_DIRETORIO: /arquivos-dev
+      GIRO_GEOIP_ARQUIVO: /geoip/dbip-city-lite.mmdb
       DATABASE_URL_MIGRACAO: ""
     command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+
+  # Baixa a base DB-IP de IP para cidade para o volume `geoip` (ADR 0048). Só sob demanda:
+  # `make geoip` (perfil `geoip`). É o único serviço com escrita no volume; não abre o banco.
+  geoip:
+    <<: *backend
+    profiles: ["geoip"]
+    restart: "no"
+    depends_on: []
+    # Sem o .env (ADR 0048): não recebe segredo nem credencial de banco.
+    env_file: []
+    # Direto no script: o entrypoint do backend esperaria o Postgres sem limite.
+    entrypoint: ["python", "scripts/atualizar_geoip.py"]
+    environment:
+      GIRO_GEOIP_ARQUIVO: /geoip/dbip-city-lite.mmdb
+      DATABASE_URL_MIGRACAO: ""
+    volumes:
+      - ./backend:/app
+      - geoip:/geoip
 
   frontend:
     build:
@@ -102,5 +125,6 @@ volumes:
   pgdata:
   redisdata:
   arquivosdev:
+  geoip:
   frontend_node_modules:
   frontend_next:

@@ -44,5 +44,6 @@ Contrato da API: `docs/api/aprovacoes.md` (escrito pelo arquiteto antes da imple
 
 ## Falta
 
-- O aviso ao gerente quando o pedido nasce, e a quem pediu quando é decidido (com `notificacoes`).
+- O aviso a quem pediu quando o pedido é decidido (com `notificacoes`). O aviso de quando o
+  pedido nasce entrou na T-538 (`avisar_quem_decide`, grupo `aprovacao_pedida`, `USR-17`).
 - A tela `Gerente` com 1 toque (`APR-07`) e o lembrete de 4 horas úteis (`APR-08`, `AUT-09`), na fase 2.

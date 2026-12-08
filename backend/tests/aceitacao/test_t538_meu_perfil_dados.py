@@ -303,7 +303,7 @@ def test_usr_13_senha_trocada_em_na_troca_redefinicao_e_convite(equipe, relogio)
 
 
 def test_usr_13_migracao_preenche_pelo_convite_aceito(equipe, relogio):
-    migracao = importlib.import_module("apps.contas.migrations.0008_meu_perfil")
+    migracao = importlib.import_module("apps.contas.migrations.0009_meu_perfil")
     with tenant_context(equipe.empresa):
         bruna = equipe.recarregar("Bruna")
         convite, _ = services.criar_convite(bruna)

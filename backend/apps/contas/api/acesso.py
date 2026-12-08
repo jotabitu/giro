@@ -405,6 +405,7 @@ class SessaoSerializer(serializers.Serializer[Any]):
     tipo = serializers.ChoiceField(choices=APARELHOS_DA_EMPRESA)
     aparelho = serializers.CharField()
     ip = serializers.CharField(allow_null=True)
+    cidade = serializers.CharField(allow_blank=True)
     criada_em = serializers.DateTimeField()
     ultimo_uso = serializers.DateTimeField()
     atual = serializers.BooleanField()
@@ -813,6 +814,7 @@ def _sessao_para_lista(sessao: Any, atual: int | None) -> dict[str, Any]:
         "tipo": sessao.tipo,
         "aparelho": sessao.aparelho,
         "ip": sessoes.mascarar_ip(sessao.ip),
+        "cidade": sessao.cidade,
         "criada_em": sessao.criado_em,
         "ultimo_uso": sessao.ultimo_uso,
         "atual": sessao.pk == atual,
