@@ -28,7 +28,8 @@ from apps.contas.models import (
 )
 from apps.empresas.models import ConfiguracaoEmpresa
 from apps.filiais import services as filiais_services
-from comum import arquivos, relogio as relogio_do_giro
+from comum import arquivos
+from comum import relogio as relogio_do_giro
 from comum.auditoria import Categoria, frases_curtas
 from comum.autenticacao import AMR_SENHA_E_CODIGO, emitir_pre_2fa, emitir_tokens
 
@@ -74,9 +75,7 @@ class Equipe:
             mariana = self.recarregar("Mariana")
             self.centro = filiais_services.criar_filial(CENTRO, mariana)
             for nome in ("Rodrigo", "Bruna", "João", "Lúcia"):
-                filiais_services.definir_filiais_do_usuario(
-                    self.pessoas[nome].pk, [self.centro.pk]
-                )
+                filiais_services.definir_filiais_do_usuario(self.pessoas[nome].pk, [self.centro.pk])
         connection.set_schema_to_public()
 
     def recarregar(self, nome: str) -> Usuario:
@@ -582,6 +581,32 @@ def test_usr_15_foto_recusa_acima_de_50_mp(equipe):
     assert resposta.json()["campos"]["arquivo"] == [MENSAGEM_DA_FOTO]
 
 
+def test_usr_15_jpg_grande_reduzido_ao_decodificar_e_png_ate_16_mp(equipe):
+    """M1 da Segurança no #866: o JPG chega a 50 MP porque é decodificado reduzido; PNG e WebP,
+    sem essa redução, só até 16 MP."""
+    saida = io.BytesIO()
+    Image.new("L", (8000, 5000), 128).save(saida, format="JPEG", quality=50)  # 40 MP
+    resposta = _enviar(equipe.api(), saida.getvalue())
+    assert resposta.status_code == 200, resposta.json()
+    saida = io.BytesIO()
+    Image.new("1", (5000, 4000)).save(saida, format="PNG")  # 20 MP
+    resposta = _enviar(equipe.api(), saida.getvalue(), "foto.png")
+    assert resposta.status_code == 400
+    assert resposta.json()["campos"]["arquivo"] == [MENSAGEM_DA_FOTO]
+
+
+def test_usr_15_erro_ao_ler_o_exif_e_foto_recusada(equipe, monkeypatch):
+    """B1 do #866: exceção fora da lista no `exif_transpose` vira 400, não 500."""
+
+    def quebrar(_imagem: Any) -> Any:
+        raise KeyError("tag")
+
+    monkeypatch.setattr("PIL.ImageOps.exif_transpose", quebrar)
+    resposta = _enviar(equipe.api(), _jpg_com_dados())
+    assert resposta.status_code == 400
+    assert resposta.json()["campos"]["arquivo"] == [MENSAGEM_DA_FOTO]
+
+
 def test_usr_15_link_assinado_de_15_min(equipe):
     assert _enviar(equipe.api(), _imagem("JPEG")).status_code == 200
     primeiro = _eu(equipe, "Mariana")["foto_url"]
@@ -630,9 +655,12 @@ def test_usr_16_tema_muda_sem_evento(equipe):
     assert _eu(equipe, "Rodrigo")["tema"] == "claro"
     assert _pedir(equipe.api(), "patch", TEMA, {"tema": "rosa"}).status_code == 400
     with tenant_context(equipe.empresa):
-        assert not EventoAuditoria.objects.filter(objeto_tipo="usuario").exclude(
-            acao__startswith="usuario.aceitar"
-        ).filter(acao__icontains="tema").exists()
+        assert (
+            not EventoAuditoria.objects.filter(objeto_tipo="usuario")
+            .exclude(acao__startswith="usuario.aceitar")
+            .filter(acao__icontains="tema")
+            .exists()
+        )
     connection.set_schema_to_public()
 
 
@@ -673,9 +701,11 @@ def test_usr_17_atividade_so_da_propria_pessoa_sem_sistema_e_suporte(equipe, rel
     rodrigo = _pedir(equipe.api("Rodrigo"), "get", ATIVIDADE).json()
     assert rodrigo == {
         "resultados": [
-            {"id": rodrigo["resultados"][0]["id"], "ocorrido_em": rodrigo["resultados"][0][
-                "ocorrido_em"
-            ], "frase": "criou a locação LOC-2856"}
+            {
+                "id": rodrigo["resultados"][0]["id"],
+                "ocorrido_em": rodrigo["resultados"][0]["ocorrido_em"],
+                "frase": "criou a locação LOC-2856",
+            }
         ],
         "ver_tudo": False,
     }

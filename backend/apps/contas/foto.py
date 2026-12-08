@@ -19,6 +19,10 @@ from comum.erros import ErroDeValidacao
 FORMATOS_DA_FOTO = frozenset({"jpg", "png", "webp"})
 TAMANHO_MAXIMO = 5 * 1024 * 1024  # 5 MB
 PIXELS_MAXIMOS = 50_000_000  # A-4: lido do cabeçalho, antes de decodificar
+# M1 da Segurança no #866: o JPG é decodificado já reduzido (`draft`, 1/2 a 1/8 do tamanho),
+# então chega a 50 MP sem ocupar a memória inteira. PNG e WebP não têm essa redução: até 16 MP,
+# que decodificam em até cerca de 64 MB.
+PIXELS_MAXIMOS_SEM_REDUCAO = 16_000_000
 LADO = 256
 QUALIDADE = 85
 MENSAGEM = "Envie uma foto JPG, PNG ou WebP de até 5 MB."
@@ -46,8 +50,12 @@ def _pixels(conteudo: bytes, formato: str) -> Any:
         if PILLOW_PARA_FORMATO.get(str(original.format)) != formato:
             raise ValueError("Formato diferente do conteúdo.")
         largura, altura = original.size
-        if largura < 1 or altura < 1 or largura * altura > PIXELS_MAXIMOS:
+        teto = PIXELS_MAXIMOS if formato == "jpg" else PIXELS_MAXIMOS_SEM_REDUCAO
+        if largura < 1 or altura < 1 or largura * altura > teto:
             raise ValueError("Imagem fora do tamanho em pixels aceito.")
+        if formato == "jpg":
+            # Decodifica na menor escala que ainda cobre o dobro dos 256 px (M1).
+            original.draft("RGB", (LADO * 2, LADO * 2))
         original.seek(0)
         original.load()
         de_pe = ImageOps.exif_transpose(original)
@@ -83,6 +91,8 @@ def foto_de_perfil(arquivo: Any) -> "ContentFile[bytes]":
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             imagem = _pixels(conteudo, formato.extensao)
     except erros as erro:
+        raise _recusar() from erro
+    except Exception as erro:  # B1 do #866: EXIF estranho é foto recusada, não 500
         raise _recusar() from erro
     reduzida = _quadrado_do_centro(imagem).resize((LADO, LADO), Image.Resampling.LANCZOS)
     # Imagem nova, sem `info`: nada de EXIF, GPS, ICC nem texto (ADR 0036, item 2).
