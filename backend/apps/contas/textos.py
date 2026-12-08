@@ -118,6 +118,9 @@ FORMATADORES: dict[str, Formatador] = {
     "usuario.trocar_foto": _fixo("Trocou a foto"),
     "usuario.remover_foto": _fixo("Removeu a foto"),
     "usuario.trocar_autenticador": _fixo("Trocou o aparelho das 2 etapas"),
+    "usuario.pedir_troca_email": _fixo("Pediu para trocar o e-mail de acesso"),
+    "usuario.cancelar_troca_email": _fixo("Cancelou a troca do e-mail de acesso"),
+    "usuario.trocar_email": _fixo("Trocou o e-mail de acesso"),
 }
 
 
@@ -159,6 +162,9 @@ FRASES_CURTAS: dict[str, Callable[[Any, dict[str, Any]], str]] = {
     "usuario.trocar_foto": _frase_fixa("trocou a foto"),
     "usuario.remover_foto": _frase_fixa("removeu a foto"),
     "usuario.trocar_autenticador": _frase_fixa("trocou o aparelho das 2 etapas"),
+    "usuario.pedir_troca_email": _frase_fixa("pediu para trocar o e-mail de acesso"),
+    "usuario.cancelar_troca_email": _frase_fixa("cancelou a troca do e-mail de acesso"),
+    "usuario.trocar_email": _frase_fixa("trocou o e-mail de acesso"),
     "sessao.encerrar": _frase_fixa("desconectou um aparelho"),
     "usuario.desativar": _frase_com_nome("desativou {nome}", "desativou uma pessoa"),
     "usuario.reativar": _frase_com_nome("reativou {nome}", "reativou uma pessoa"),

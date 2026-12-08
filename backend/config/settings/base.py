@@ -559,6 +559,11 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
         "task": "importacao_limpar_de_todas",
         "schedule": crontab(hour=4, minute=0),
     },
+    # USR-12 (M-6 da Segurança no #859): trocas de e-mail encerradas há 30 dias saem.
+    "contas_limpar_trocas_de_email": {
+        "task": "contas_limpar_trocas_de_email_de_todas",
+        "schedule": crontab(hour=4, minute=10),
+    },
     "aut_15_encerrar_acessos_de_suporte_vencidos": {
         "task": "aut_15_encerrar_acessos_de_suporte_vencidos",
         "schedule": crontab(minute="*"),

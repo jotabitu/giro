@@ -45,6 +45,7 @@ from comum.erros import (
     NaoAutenticado,
     SemPermissao,
 )
+from comum.geoip import atribuicao_se_houver_cidade
 from comum.limites import (
     LIMITES_DE_ENTRAR,
     AcessoPorIP,
@@ -415,8 +416,16 @@ class SessaoSerializer(serializers.Serializer[Any]):
     )
 
 
+class AtribuicaoDaCidadeSerializer(serializers.Serializer[Any]):
+    texto = serializers.CharField()
+    url = serializers.URLField()
+
+
 class SessoesSerializer(serializers.Serializer[Any]):
     resultados = SessaoSerializer(many=True)
+    atribuicao_cidade = AtribuicaoDaCidadeSerializer(
+        allow_null=True, help_text="Crédito da base de IP; null quando nenhuma sessão tem cidade."
+    )
 
 
 class MensagemSerializer(serializers.Serializer[Any]):
@@ -788,6 +797,98 @@ class FotoView(Logada):
         return [AcessoPorIP()]
 
 
+class PedirTrocaEmailSerializer(serializers.Serializer[dict[str, str]]):
+    email_novo = serializers.EmailField()
+    senha = serializers.CharField(trim_whitespace=False)
+
+
+class TokenDaTrocaSerializer(serializers.Serializer[dict[str, str]]):
+    token = serializers.CharField(max_length=100)
+
+
+class PedidoDeTrocaSerializer(serializers.Serializer[Any]):
+    mensagem = serializers.CharField()
+    troca_email_pendente = TrocaEmailPendenteSerializer()
+
+
+PEDE_2FA_PARA_TROCAR_EMAIL = "Confirme o código do autenticador para trocar o e-mail de acesso."
+
+
+class TrocaEmailView(Logada):
+    """USR-12: pedir (senha e 2 etapas recentes) e cancelar a troca do e-mail de acesso."""
+
+    @extend_schema(
+        request=PedirTrocaEmailSerializer,
+        responses={202: PedidoDeTrocaSerializer},
+        summary="Pedir a troca do e-mail de acesso (USR-12)",
+    )
+    def post(self, request: Request) -> Response:
+        from .. import troca_email
+
+        usuario = _usuario(request)
+        dados = PedirTrocaEmailSerializer(data=request.data)
+        dados.is_valid(raise_exception=True)
+        # A senha antes: o 403 das 2 etapas não serve de oráculo da senha.
+        _conferir_senha_de_quem_esta_logado(usuario, dados.validated_data["senha"], "senha")
+        if dois_fatores.tem_2fa(usuario):
+            _exigir_2fa_recente(request, PEDE_2FA_PARA_TROCAR_EMAIL)
+        pedido = troca_email.pedir(
+            usuario,
+            dados.validated_data["email_novo"],
+            sessao_id=sessoes.sid_da_requisicao(request),
+        )
+        return Response(
+            {
+                "mensagem": (
+                    f"Enviamos um link para {pedido.email_novo}. "
+                    "O e-mail só muda quando você confirmar."
+                ),
+                "troca_email_pendente": {
+                    "email_novo": pedido.email_novo,
+                    "expira_em": pedido.expira_em,
+                },
+            },
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+    @extend_schema(request=None, responses={204: None}, summary="Cancelar a troca (USR-12)")
+    def delete(self, request: Request) -> Response:
+        from .. import troca_email
+
+        troca_email.cancelar(_usuario(request))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ConfirmarTrocaEmailView(APIView):
+    """Pública: o link pode ser aberto em outro aparelho, sem sessão. O token vem no corpo,
+    nunca na URL, e o `Authorization` é ignorado (M-1 da Segurança no #859)."""
+
+    authentication_classes: list[Any] = []
+    permission_classes = [AllowAny]
+    throttle_classes: list[Any] = [AcessoPorIP]
+
+    @extend_schema(
+        request=TokenDaTrocaSerializer,
+        responses=MensagemSerializer,
+        summary="Confirmar o e-mail novo (USR-12)",
+    )
+    def post(self, request: Request) -> Response:
+        from .. import troca_email
+
+        dados = TokenDaTrocaSerializer(data=request.data)
+        dados.is_valid(raise_exception=True)
+        troca_email.confirmar(dados.validated_data["token"])
+        return Response({"mensagem": "Pronto. Seu e-mail de acesso mudou."})
+
+    def finalize_response(
+        self, request: Request, response: Response, *args: Any, **kwargs: Any
+    ) -> Response:
+        resposta = super().finalize_response(request, response, *args, **kwargs)
+        resposta["Cache-Control"] = "no-store"
+        resposta["Referrer-Policy"] = "no-referrer"
+        return resposta
+
+
 class AtividadeView(Logada):
     """USR-17: os 3 eventos mais recentes da própria pessoa, com a frase curta."""
 
@@ -828,11 +929,20 @@ def lista_de_sessoes(lista: Any, atual: int | None) -> list[dict[str, Any]]:
     return sorted(itens, key=lambda item: not item["atual"])
 
 
+def resposta_de_sessoes(lista: Any, atual: int | None) -> dict[str, Any]:
+    """`resultados` e `atribuicao_cidade` (ADR 0048, item 6), nas duas listas de sessões."""
+    itens = lista_de_sessoes(lista, atual)
+    return {
+        "resultados": itens,
+        "atribuicao_cidade": atribuicao_se_houver_cidade([i["cidade"] for i in itens]),
+    }
+
+
 class SessoesView(Logada):
     @extend_schema(responses=SessoesSerializer, summary="Minhas sessões ativas")
     def get(self, request: Request) -> Response:
         atual = sessoes.sid_da_requisicao(request)
-        return Response({"resultados": lista_de_sessoes(sessoes.ativas(_usuario(request)), atual)})
+        return Response(resposta_de_sessoes(sessoes.ativas(_usuario(request)), atual))
 
 
 class EncerrarSessaoView(Logada):
@@ -985,6 +1095,8 @@ VIEWS_DE_ACESSO: tuple[type[APIView], ...] = (
     TemaView,
     FotoView,
     AtividadeView,
+    TrocaEmailView,
+    ConfirmarTrocaEmailView,
     SessoesView,
     EncerrarSessaoView,
     EncerrarOutrasSessoesView,

@@ -23,6 +23,16 @@ logger = logging.getLogger(__name__)
 
 TAMANHO_MAXIMO = 80
 
+# ADR 0048, item 6 (decisão do dono de 08 dez 2026): a licença CC BY 4.0 da base pede atribuição.
+# Ligada à base em uso; a tela só mostra o que vem aqui, ao lado das sessões com cidade.
+ATRIBUICAO = {"texto": "IP Geolocation by DB-IP", "url": "https://db-ip.com"}
+
+
+def atribuicao_se_houver_cidade(cidades: list[str]) -> dict[str, str] | None:
+    """`atribuicao_cidade` das listas de sessões: só quando algum item tem cidade."""
+    return dict(ATRIBUICAO) if any(cidades) else None
+
+
 # A DB-IP traz o estado só pelo nome em inglês, sem `iso_code`; a GeoLite2 traz os dois.
 _UF_POR_NOME = {
     "acre": "AC",

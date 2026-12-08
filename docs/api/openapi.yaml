@@ -912,6 +912,77 @@ paths:
               schema:
                 $ref: '#/components/schemas/AvisosParaMim'
           description: ''
+  /api/auth/eu/email/:
+    post:
+      operationId: auth_eu_email_create
+      description: 'USR-12: pedir (senha e 2 etapas recentes) e cancelar a troca do
+        e-mail de acesso.'
+      summary: Pedir a troca do e-mail de acesso (USR-12)
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedirTrocaEmail'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PedirTrocaEmail'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PedirTrocaEmail'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoDeTroca'
+          description: ''
+    delete:
+      operationId: auth_eu_email_destroy
+      description: 'USR-12: pedir (senha e 2 etapas recentes) e cancelar a troca do
+        e-mail de acesso.'
+      summary: Cancelar a troca (USR-12)
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/auth/eu/email/confirmar/:
+    post:
+      operationId: auth_eu_email_confirmar_create
+      description: |-
+        Pública: o link pode ser aberto em outro aparelho, sem sessão. O token vem no corpo,
+        nunca na URL, e o `Authorization` é ignorado (M-1 da Segurança no #859).
+      summary: Confirmar o e-mail novo (USR-12)
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenDaTroca'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenDaTroca'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenDaTroca'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mensagem'
+          description: ''
   /api/auth/eu/foto/:
     put:
       operationId: auth_eu_foto_update
@@ -10649,6 +10720,17 @@ components:
       - iniciais
       - nome
       - tipo
+    AtribuicaoDaCidade:
+      type: object
+      properties:
+        texto:
+          type: string
+        url:
+          type: string
+          format: uri
+      required:
+      - texto
+      - url
     AtualDaMudanca:
       type: object
       properties:
@@ -22569,6 +22651,16 @@ components:
           type: integer
       required:
       - meses
+    PedidoDeTroca:
+      type: object
+      properties:
+        mensagem:
+          type: string
+        troca_email_pendente:
+          $ref: '#/components/schemas/TrocaEmailPendente'
+      required:
+      - mensagem
+      - troca_email_pendente
     PedidoDoPainel:
       type: object
       properties:
@@ -22669,6 +22761,17 @@ components:
           maxLength: 300
       required:
       - desconto_pct
+    PedirTrocaEmail:
+      type: object
+      properties:
+        email_novo:
+          type: string
+          format: email
+        senha:
+          type: string
+      required:
+      - email_novo
+      - senha
     PendenciaPagamento:
       type: object
       properties:
@@ -25364,7 +25467,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Sessao'
+        atribuicao_cidade:
+          allOf:
+          - $ref: '#/components/schemas/AtribuicaoDaCidade'
+          nullable: true
+          description: Crédito da base de IP; null quando nenhuma sessão tem cidade.
       required:
+      - atribuicao_cidade
       - resultados
     Simulacao:
       type: object
@@ -26683,6 +26792,14 @@ components:
         token:
           type: string
           maxLength: 200
+      required:
+      - token
+    TokenDaTroca:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
       required:
       - token
     TokenDeAssinatura:

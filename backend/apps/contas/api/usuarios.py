@@ -32,7 +32,7 @@ from .acesso import (
     SessoesSerializer,
     _etapa,
     _pronto,
-    _sessao_para_lista,
+    resposta_de_sessoes,
 )
 
 SO_ADMINISTRADOR: list[type[BasePermission]] = com_padrao(exige_perfil(Perfil.ADMINISTRADOR))
@@ -369,7 +369,7 @@ class SessoesDoUsuarioView(AcaoSobreUsuario):
     def get(self, request: Request, pk: int) -> Response:
         atual = sessoes.sid_da_requisicao(request)
         lista = sessoes.ativas(_usuario(pk))
-        return Response({"resultados": [_sessao_para_lista(s, atual) for s in lista]})
+        return Response(resposta_de_sessoes(lista, atual))
 
 
 class EncerrarSessaoDoUsuarioView(AcaoSobreUsuario):
