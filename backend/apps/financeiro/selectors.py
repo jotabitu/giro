@@ -390,6 +390,14 @@ def receita_de_locacao(filiais: Iterable[int], de: datetime, ate: datetime) -> i
     ).centavos
 
 
+def recebido_entre(filiais: Iterable[int], de: datetime, ate: datetime) -> int:
+    """O recebido no período (AUT-20): contas pagas, de qualquer origem, sem caução, pelo valor
+    da conta (como a FIN-15)."""
+    return _somar(
+        contas_do_painel(filiais).filter(status=StatusConta.PAGA, pago_em__gte=de, pago_em__lt=ate)
+    ).centavos
+
+
 def reembolsos_a_fazer(filiais: Iterable[int]) -> QuerySet[Reembolso]:
     return (
         Reembolso.objects.filter(filial_id__in=list(filiais), status="a_fazer")

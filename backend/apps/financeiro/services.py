@@ -31,6 +31,7 @@ from apps.auditoria.models import EventoAuditoria
 from apps.clientes import services as clientes_services
 from apps.filiais.models import Filial
 from apps.filiais.selectors import gerentes
+from apps.notificacoes.models import GrupoAviso
 from apps.notificacoes.services import avisar
 from apps.plataforma.models import ContaPagamento, StatusContaPagamento
 from comum import aprovacoes, arquivos, estados, relogio
@@ -1673,6 +1674,59 @@ def regua_de_cobranca() -> int:
     return publicados
 
 
+# --- Parcela atrasada no sino (AUT-21, USR-17) ---
+
+# AUT-21 (leitura do Produto no #861): só a parcela vencida nos últimos 7 dias. A execução
+# perdida pega o que ainda está na janela; a mais antiga nunca gera aviso, nem na 1ª execução.
+JANELA_DO_AVISO_DE_ATRASO = 7
+
+
+def _quem_ve_a_parcela(filial_id: int, cache: dict[int, list[int]]) -> list[int]:
+    """Administrador, financeiro e o gerente da filial da conta (USR-17)."""
+    if filial_id not in cache:
+        todas = get_user_model().objects.filter(
+            perfil__in=("administrador", "financeiro"), status="ativo"
+        )
+        cache[filial_id] = [
+            *todas.values_list("pk", flat=True),
+            *(g["id"] for g in gerentes(Filial.objects.get(pk=filial_id))),
+        ]
+    return cache[filial_id]
+
+
+def avisar_parcelas_atrasadas(hoje: date) -> int:
+    """AUT-21, às 09:00: um aviso por parcela que venceu e segue em aberto, uma vez (a `chave`
+    da parcela), no grupo "Parcela atrasada". A caução não entra, nem a conta à espera da
+    retirada (`q_atrasada`). Devolve quantos avisos criou."""
+    contas = (
+        ContaReceber.objects.filter(
+            selectors.q_atrasada(hoje),
+            vencimento__gte=hoje - timedelta(days=JANELA_DO_AVISO_DE_ATRASO),
+        )
+        .exclude(tipo=TipoConta.CAUCAO)
+        .order_by("vencimento", "id")
+    )
+    destinatarios: dict[int, list[int]] = {}
+    criados = 0
+    for conta in contas:
+        parcela = "Parcela"
+        if conta.numero_parcela and conta.total_parcelas:
+            parcela = f"Parcela {conta.numero_parcela}/{conta.total_parcelas}"
+        de_onde = f" da {conta.origem_codigo}" if conta.origem_codigo else ""
+        criados += avisar(
+            _quem_ve_a_parcela(conta.filial_id, destinatarios),
+            tipo="parcela_atrasada",
+            titulo=(
+                f"{parcela}{de_onde} de {formatar_reais(conta.valor_centavos)} venceu em "
+                f"{conta.vencimento:%d/%m} e segue em aberto"
+            )[:200],
+            link=f"/financeiro/receber?conta={conta.pk}",
+            chave=f"parcela_atrasada:{conta.pk}",
+            grupo=GrupoAviso.PARCELA_ATRASADA,
+        )
+    return criados
+
+
 # --- Despesas (FIN-05, FIN-06, APR-03) ---
 
 LIMITE_SEM_APROVACAO = 50000  # R$ 500,00 (FIN-05, APR-03)
@@ -1752,14 +1806,8 @@ def lancar_despesa(
                 resumo=_resumo_da_despesa(despesa),
             )
             despesa.pedido_aprovacao_id = pedido.id
+            # O aviso "Aprovação pedida" (USR-17) sai do próprio `pedir`, a quem pode aprovar.
             despesa.save(update_fields=["pedido_aprovacao_id", "atualizado_em"])
-            avisar(
-                [g["id"] for g in gerentes(filial) if g["id"] != _id(usuario)],
-                tipo="despesa_para_aprovar",
-                titulo=f"Aprovar despesa de {formatar_reais(valor_centavos)}: {descricao}"[:200],
-                link="/aprovacoes",
-                chave=f"despesa-{despesa.pk}",
-            )
     return despesa
 
 
