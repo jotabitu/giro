@@ -404,7 +404,7 @@ Leitura desde a fase 1. A edição entra na **rodada de planos e preços da T-52
 - `a_venda` passa a ser o campo do plano. Antes era `ativo e a_venda`. Os planos de hoje estão todos `ativo`, então nada muda para quem já lê.
 - `destaque`: o selo "Mais escolhido" da `Compra-Planos` e do card. No máximo um plano tem `true`.
 - `descricao`, `inclui`, `a_mais`: os textos da `PLT-11`, que antes ficavam em `catalogo.py` (ADR 0047, item 4). `inclui` é o "O que inclui" da compra e da `Admin-Assinatura`; `a_mais` é o cartão "Precisa de mais veículos ou filiais?" do plano de baixo.
-- `empresas_no_plano`: as empresas não `cancelada` com este `plano`, mais as não `cancelada` com este `plano_proximo` (downgrade ou ciclo agendado para ele). É o `{N}` das travas abaixo. *Antes, contava só o `plano`.*
+- `empresas_no_plano`: as empresas não `cancelada` com este `plano`, mais as não `cancelada` com este `plano_proximo` (downgrade ou ciclo agendado para ele), mais os `PedidoCompra` em `aguardando_confirmacao`, `confirmado` ou `criando` com este plano (empresas que estão nascendo; parecer da Segurança no #836, B-2). É o `{N}` das travas abaixo. *Antes, contava só o `plano`.*
 - `atualizado_em`: vai de volta no `PATCH`.
 - Valores de `recursos` (ADR 0024, `PLT-12`): `locacoes_vistoria`, `contas_receber`, `contrato_digital`, `vendas_comissoes`, `manutencao_despesas`, `conciliacao`, `relatorios`, `recebimento_parceiro`, `cobranca_whatsapp`, `suporte_prioritario`, `vitrine` (só o Completo, `VEN-23`, ADR 0044). Os três planos de hoje:
 
@@ -456,6 +456,7 @@ Leitura desde a fase 1. A edição entra na **rodada de planos e preços da T-52
 `planos_e_precos`, 2 etapas recentes. Corpo: os campos do `POST` que mudam (sem `duplicado_de`), mais `atualizado_em`, obrigatório, o do `GET`.
 
 - **200:** `{ "mensagem": "Plano Profissional salvo.", "plano": { ...GET planos/{id}/... } }` ("Plano {nome} salvo."). Quando o preço mudou e o plano tem empresas, a `mensagem` é a `mensagem_do_preco`.
+- **Trava** (parecer da Segurança no #836, B-3): o `PATCH` trava a linha do `Plano` (`select_for_update`) e, com ela travada, confere o `atualizado_em` e as travas e grava. As portas que põem uma empresa no plano (`criar_empresa`, a criação do pedido, `mudar_plano`) também travam a linha do plano escolhido antes de conferir e gravar. Assim, uma empresa não entra no plano entre a conferência das travas e a gravação.
 - **409 `plano_mudou`:** o `atualizado_em` não bate. "Este plano mudou depois que você abriu. Abra de novo para ver como ficou." Nada é gravado.
 - **409 `plano_com_empresas`** (`PLT-03`, `PLT-12`; decisão do Produto em 08 dez 2026): com `empresas_no_plano` > 0, baixar um limite (inclusive de sem limite para um número) ou tirar um recurso. "Este plano tem {N} empresas. Para baixar limite ou tirar módulo, crie um plano novo e mude as empresas para ele.", com `detalhes: { "empresas": N, "campos": ["limite_veiculos", "recursos"] }`. Nada é gravado. Subir limite e pôr recurso valem na hora para todas as empresas do plano (módulos pela `PLT-12`, limites pela `PLT-03`, no próximo pedido). Sem empresas, tudo é livre.
 - Validações em "Campos e validações", abaixo.
@@ -473,25 +474,26 @@ Erros de campo em 400 `validacao`, com `detalhes` por campo, como no resto da AP
 
 | Campo | Regra |
 | --- | --- |
-| `nome` | obrigatório, 1 a 40, sem quebra de linha (`validar_nome_sem_quebra`), único sem diferença de maiúscula, acento ou espaço nas pontas ("Já existe um plano com esse nome."). Ver "Nome", abaixo |
+| `nome` | obrigatório, 1 a 40, texto público (abaixo), único sem diferença de maiúscula, acento ou espaço nas pontas ("Já existe um plano com esse nome."). Ver "Nome", abaixo |
 | `preco_mensal_centavos` | inteiro de 100 a 10.000.000 (R$ 1,00 a R$ 100.000,00) |
 | `meses_cobrados_no_anual` | inteiro de 1 a 12 |
 | `limite_veiculos`, `limite_filiais`, `limite_usuarios` | `null` (sem limite) ou inteiro de 1 a 100.000 |
 | `recursos` | lista sem repetição, só valores do enum (ADR 0024), sempre com `locacoes_vistoria`, `contas_receber` e `contrato_digital` (`PLT-11`, `PLT-12`, `PLT-21`). Sem algum deles: "Locação e vistoria, Contas a receber e Contrato digital estão em todo plano." |
-| `descricao` | até 120, sem quebra de linha |
-| `inclui`, `a_mais` | listas de até 8 textos, cada um de 1 a 120, sem quebra de linha |
+| `descricao` | até 120, texto público (abaixo) |
+| `inclui`, `a_mais` | listas de até 8 textos, cada um de 1 a 120, texto público (abaixo) |
 | `a_venda` | bool. `true` pede `descricao` e `inclui` não vazios (a `Compra-Planos` mostra os dois, `PLT-11`) |
 | `destaque` | bool. `true` só com `a_venda` `true`. Ligar num plano tira do outro na mesma transação, e a auditoria grava os dois |
 | `ordem` | inteiro de 1 a 100. Não precisa ser única: o desempate é o `id` |
 | `ativo`, `id`, `preco_anual_centavos`, `empresas_no_plano`, `travas` | ignorados se vierem |
 
+- **Texto público** (`nome`, `descricao`, `inclui`, `a_mais`; parecer da Segurança no #836, B-1): vão à página de compra, à `Admin-Assinatura`, aos e-mails e ao PDF da fatura. A API tira os espaços das pontas, normaliza em NFC e só então conta os caracteres. Recusa caractere de controle C0 e C1 (`\x00-\x1f`, `\x7f-\x9f`, inclusive o NEL), `U+2028`, `U+2029` e os controles bidi (`U+202A` a `U+202E`, `U+2066` a `U+2069`). Um validador só, `validar_texto_publico`, em `plataforma.models`, que `validar_nome_sem_quebra` passa a chamar. Nenhum template usa `|safe` com esses textos, e o frontend nunca os põe por `dangerouslySetInnerHTML`. Em `metadata` ou JSON-LD, eles entram por `JSON.stringify`.
 - **Tirar da venda** (`a_venda` `false`; decisão do Produto em 08 dez 2026): ninguém novo entra no plano, nem pela compra nem pela equipe (`Criar empresa` e `Mudar plano` oferecem só `a_venda` mais o plano atual da empresa, como hoje com o Completo). Quem já está continua, com o mesmo preço contratado, e pode mudar de plano normalmente. O downgrade ou o ciclo já agendados para ele continuam. Desligar o `a_venda` tira o `destaque`.
 - **Último plano à venda:** tirar da venda o único plano com `a_venda` é recusado com 409 `ultimo_a_venda`, "Deixe pelo menos um plano na página de compra.".
 - **Nome:** muda só enquanto `empresas_no_plano` é 0 (`travas.nome`). Com empresas, 409 `plano_com_empresas`, "O nome não muda com empresas no plano.". O nome vai nas faturas, nos e-mails e no endereço da compra (`?plano=profissional`, `codigo_do_plano`). O Essencial também tem o nome travado, porque a oferta do cancelamento o procura pelo nome (`PLT-06`, `PLANO_DA_ALTERNATIVA`).
 
 ### Auditoria
 
-Só no `public`, categoria `configuracoes`, regra `PLT-11`, ator a pessoa da equipe, `canal: "painel"`:
+Só no `public`, categoria `configuracoes`, regra `PLT-11`, ator a pessoa da equipe, `canal: "painel"`, com IP e aparelho (`AUD-01`), como os outros eventos do painel:
 
 | Ação | Evento | `antes` e `depois` |
 | --- | --- | --- |
@@ -510,11 +512,13 @@ O preço que a pessoa viu é o que vale. Cada porta confere esse preço e guarda
 - **Criar empresa pelo painel** (`POST empresas/`): o mesmo `preco_centavos` e o mesmo 409, gravado no mesmo `PedidoCompra`. A tela manda o preço que mostrou, o de `GET planos/`.
 - **Mudar plano** (empresa, `assinatura.md`; painel, "Mudar plano ou ciclo"): o corpo do `POST` ganha `confirmar_preco_centavos` = `preco_novo_centavos` do simular. Diferente do de agora: o mesmo 409 `valor_mudou`, com `detalhes.preco_novo_centavos` ao lado de `detalhes.diferenca_centavos`. A tela simula de novo.
 - **Downgrade e ciclo agendados:** `Empresa.preco_proximo_centavos` guarda o `preco_novo_centavos` da simulação confirmada. A fatura da virada sai por ele, e `aplicar_mudanca_agendada` o copia para `preco_contratado_centavos`. O e-mail da equipe (L2-1), a `Admin-Assinatura` e o `ciclo_agendado` do painel mostram esse valor.
+- **Ler uma vez, conferir e gravar a mesma variável** (parecer da Segurança no #836, M-1): dentro da transação, o serviço lê `preco_no_ciclo(plano, ciclo)` uma vez, compara com o valor do corpo e grava essa mesma variável em `PedidoCompra.preco_centavos` ou em `Empresa.preco_proximo_centavos` (e em `preco_contratado_centavos`, quando vale na hora). Nunca grava o valor do corpo, e não lê a tabela de novo depois da comparação. Os campos do corpo são `IntegerField` estritos: `true`, `"16000"` e `16000.0` dão 400 `validacao`.
+- **O agendamento em todas as portas** (M-2): `preco_proximo_centavos` é gravado dentro do serviço `mudar_plano`, e não na view, para valer também no "Mudar plano ou ciclo" do Django Admin (#771), no painel e na `Admin-Assinatura`. `aplicar_mudanca_agendada` grava `preco_proximo_centavos` em `preco_contratado_centavos` e confere se ele é o `valor_centavos` da fatura da virada. Se o valor divergir, a mudança não é aplicada, e o erro vai ao Sentry e à auditoria (`empresa.mudar_plano_divergente`). Uma `CheckConstraint` garante que `plano_proximo` e `preco_proximo_centavos` estão os dois nulos ou os dois preenchidos. Ela entra depois da migração de dados, para que nenhum dos cinco lugares que limpam o agendamento esqueça o preço.
 - **Compatibilidade:** `preco_centavos` e `confirmar_preco_centavos` são opcionais no PR 1 do backend, para o frontend que já está no ar não quebrar. Sem eles, a porta usa o preço de agora, como hoje. Os dois passam a ser obrigatórios no PR do frontend que começa a mandá-los, junto com o OpenAPI.
 
 Outros pontos do código que leem o plano e mudam nesta rodada:
 - `selectors.primeiro_plano_com` (o aviso "Vendas faz parte do plano Profissional."): passa a olhar só os planos `a_venda`, para não indicar um plano que ninguém pode contratar;
-- `catalogo.textos(plano)`, `compra.catalogo_a_venda` e as ofertas da `Admin-Assinatura` passam a ler `descricao`, `inclui`, `a_mais` e `destaque` do plano (ADR 0047, item 4).
+- `catalogo.textos(plano)`, `compra.catalogo_a_venda` e as ofertas da `Admin-Assinatura` passam a ler `descricao`, `inclui`, `a_mais` e `destaque` do plano (ADR 0047, item 4). O serializer do catálogo público tem uma lista fechada de campos: nunca leva `empresas_no_plano`, `travas`, `atualizado_em` nem plano fora da venda.
 
 Testes:
 - `test_plt_05_editar_preco_nao_muda_quem_assina`: Profissional de R$ 160,00 para R$ 180,00. A Moto Rápida continua com 16000, e a fatura de 22 nov também. Um pedido novo e a simulação de mudança para ele dão 18000;
@@ -527,13 +531,14 @@ Testes:
 - `test_plt_11_ultimo_a_venda`;
 - `test_plt_11_nome_travado_com_empresas`;
 - `test_plt_11_editar_plano_concorrente` (409 `plano_mudou`);
-- `test_plt_11_auditoria_do_plano` (criar, duplicar, editar só com o que mudou, selo nos dois).
+- `test_plt_11_auditoria_do_plano` (criar, duplicar, editar só com o que mudou, selo nos dois);
+- do parecer da Segurança (#836): `test_plt_05_preco_gravado_e_o_lido_na_conferencia` (M-1, com o corpo de tipo errado), `test_plt_05_virada_usa_preco_proximo_e_confere_a_fatura` (M-2, com a `CheckConstraint`), `test_plt_11_texto_do_plano_recusa_controle_e_bidi` (B-1), `test_plt_12_pedido_aberto_trava_o_plano` (B-2). No frontend, o teste "sem HTML cru" da vitrine (`components/vitrine/SemHtmlCru.test.ts`) passa a cobrir `(publico)/compra` e a `Admin-Assinatura`.
 
 ### Divisão em PRs da rodada de planos
 
 O backend vai em **dois PRs**, nesta ordem. O 1 precisa entrar antes de o preço poder ser editado:
 
-1. **Preço pela fotografia** (`PLT-05`, `PLT-04`, ADR 0047, itens 1 e 2): `Empresa.preco_proximo_centavos` e `PedidoCompra.preco_centavos`, com as migrações; a virada, a geração da fatura e o `ciclo_agendado` pelo preço agendado; `preco_centavos` na compra e no `POST empresas/`, e `confirmar_preco_centavos` nos dois mudar plano, opcionais; o `max-age=60`. Não tem tela nova. Os testes mudam o preço direto no banco.
+1. **Preço pela fotografia** (`PLT-05`, `PLT-04`, ADR 0047, itens 1 e 2; critérios M-1 e M-2 da Segurança): `Empresa.preco_proximo_centavos` e `PedidoCompra.preco_centavos`, com as migrações e a `CheckConstraint`; a virada, a geração da fatura e o `ciclo_agendado` pelo preço agendado; `preco_centavos` na compra e no `POST empresas/`, e `confirmar_preco_centavos` nos dois mudar plano, opcionais; o `max-age=60`. Não tem tela nova. Os testes mudam o preço direto no banco.
 2. **Planos no painel** (`PLT-11`, `PLT-12`, `PLT-09`, ADR 0047, itens 3 e 4): `descricao`, `inclui`, `a_mais` e `destaque` no `Plano`, com a migração de dados a partir de `catalogo.py`; o catálogo da compra, a `Admin-Assinatura` e o `primeiro_plano_com` lendo o plano; `GET planos/` com os campos novos e `rotulos_recursos`; `GET planos/{id}/`, `POST` e `PATCH`, com as travas, a auditoria e o item `planos` no `MENU`.
 
 **O frontend em paralelo**, a partir deste contrato:
