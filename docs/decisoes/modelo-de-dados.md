@@ -238,7 +238,8 @@ O mesmo model do item 7 (ADR 0008). No `public`: `funcao_plataforma` enum `dono`
 | `exige_2fa` | **propriedade**, não é coluna | derivada do schema, do perfil, de `exige_2fa_todos` e de dispositivo ativo (ADR 0013) |
 | `tentativas_erradas`, `bloqueado_ate` | int, momento nulo | `USR-06`, `PLT-08` |
 | `ultimo_acesso` | momento, nulo | |
-| `apelido` | texto(40), vazio | "Como prefere ser chamado" (T-538, `docs/api/perfil.md`) |
+| `apelido` | texto(30), vazio | "Primeiro nome ou apelido" (T-538, `docs/api/perfil.md`) |
+| `forma_de_tratamento` | enum `feminino`, `masculino`, vazio | escolhida pela pessoa; ajusta o nome do perfil no menu (T-538 · 2, B) |
 | `foto` | arquivo privado, vazio | 256 × 256 JPG, link assinado de 15 min (T-538) |
 | `tema` | enum `claro`, `escuro`, `sistema`; padrão `claro` | aparência por pessoa (T-538) |
 | `senha_trocada_em` | momento, nulo | troca, redefinição e aceite do convite (T-538) |

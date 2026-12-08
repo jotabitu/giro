@@ -1,6 +1,6 @@
 # Meu perfil: dados, foto, e-mail, segurança, aparência, avisos e atividade
 
-**Dono:** arquiteto · **Versão:** 08 dez 2026 (T-538, pedido do dono de 08 dez 2026) · **App:** `contas` (schema da empresa), com `notificacoes` e `auditoria` · **Regras:** USR-02, USR-06, USR-10 a USR-17, AUT-20, AUT-21 (Produto, #860), AUD-01, AUD-05, PLT-07 · **ADRs:** 0008, 0013, 0014, 0032, 0036, 0048 (nova) · **Telas:** `Perfil-Desktop`, `Perfil-Mobile`, `Componente-Perfil` (#858) · **Critérios:** `docs/qa/criterios/T-538.md` (Produto, #860; CA-538-23 e 24 cobrem os bloqueantes A-2 e A-1 da Segurança) · **Pontos em aberto:** T-538 · 1 a 5 (`pontos-em-aberto.md`); até a resposta do dono vale o padrão (A), e este contrato diz o que muda em cada opção
+**Dono:** arquiteto · **Versão:** 08 dez 2026 (T-538, pedido do dono de 08 dez 2026) · **App:** `contas` (schema da empresa), com `notificacoes` e `auditoria` · **Regras:** USR-02, USR-06, USR-10 a USR-17, AUT-20, AUT-21 (Produto, #860), AUD-01, AUD-05, PLT-07 · **ADRs:** 0008, 0013, 0014, 0032, 0036, 0048 (nova) · **Telas:** `Perfil-Desktop`, `Perfil-Mobile`, `Componente-Perfil` (#858) · **Critérios:** `docs/qa/criterios/T-538.md` (Produto, #860; CA-538-23 e 24 cobrem os bloqueantes A-2 e A-1 da Segurança) · **Decisões do dono (08 dez 2026):** T-538 · 1 A, 2 B, 3 B, 4 A, 5 A (`pontos-em-aberto.md`): a pessoa escolhe a forma de tratamento, e o sino entra nesta tarefa
 
 Convenções gerais em `README.md`. Este contrato estende `contas.md` (login, `eu`, sessões, senha, 2 etapas) e não repete o que lá está; onde muda algo de lá, diz.
 
@@ -26,7 +26,7 @@ O usuário da plataforma (`public`, painel `admin.`) **não** tem Meu perfil nes
 | 2 etapas | configurar, ativar, desativar, códigos de recuperação, reconfirmar; eventos `usuario.ativar_2fa`, `desativar_2fa`, `novos_codigos_recuperacao` | `obrigatorio_por` no `eu`; 2 etapas recentes para trocar de aparelho, desligar e gerar códigos |
 | Aparelhos conectados | `GET /api/auth/sessoes/`, encerrar uma, encerrar as outras; evento `sessao.encerrar` | `cidade` (ADR 0048); a sessão atual primeiro |
 | Aparência | — | `tema` no `Usuario`, no `eu` e num `PATCH` próprio |
-| Avisos para mim | `notificacoes.Notificacao` e `avisar()` (sino gravado, e-mail opcional). **Não existe:** API do sino, sino na tela, push | `PreferenciaAviso`; `GET`/`PATCH /api/auth/eu/avisos/`; `grupo` no `avisar()`; avisos novos (`AUT-21`, pedido de aprovação, manutenção chegando); resumo do dia (`AUT-20`) |
+| Avisos para mim | `notificacoes.Notificacao` e `avisar()` (sino gravado, e-mail opcional). **Não existe:** API do sino, sino na tela, push | `PreferenciaAviso`; `GET`/`PATCH /api/auth/eu/avisos/`; `grupo` no `avisar()`; API do sino e o sino na casca (ponto T-538 · 3, B); avisos novos (`AUT-21`, pedido de aprovação, manutenção chegando); resumo do dia (`AUT-20`) |
 | Atividade recente | auditoria com textos prontos; consulta só do administrador | `GET /api/auth/eu/atividade/` (só os eventos da própria pessoa) e a frase curta |
 | Perfil no pé do menu | botão "Sair" na casca | `cartao` no `eu` |
 
@@ -39,6 +39,7 @@ O usuário da plataforma (`public`, painel `admin.`) **não** tem Meu perfil nes
 | `apelido` | texto(30), vazio | "Primeiro nome ou apelido" (`USR-11`). Vazio: a primeira palavra do nome |
 | `foto` | `FileField` privado, vazio | `comum.arquivos.armazenamento_privado`, caminho `<schema>/contas/usuario/<id>/<uuid>.jpg` (`USR-15`) |
 | `tema` | enum `claro`, `escuro`, `sistema`; padrão `claro` | `USR-16` |
+| `forma_de_tratamento` | enum `feminino`, `masculino`, vazio; padrão vazio | escolhida pela própria pessoa (ponto T-538 · 2, B; `USR-10`, `USR-11`). Nunca deduzida do nome |
 | `senha_trocada_em` | momento, nulo | gravado por `trocar_senha`, `redefinir_senha` e pelo aceite do convite (`USR-13`) |
 
 - Migração de dados de `senha_trocada_em`: quem tem convite aceito recebe o `Convite.aceito_em` mais recente; quem não tem fica nulo (a linha fica sem data, `USR-13`). Idempotente (só preenche nulo).
@@ -88,6 +89,7 @@ Os campos de hoje continuam iguais. Entram:
   "iniciais": "MC",
   "foto_url": null,
   "tema": "claro",
+  "forma_de_tratamento": "",
   "senha_trocada_em": "2026-08-07T14:20:00Z",
   "troca_email_pendente": null,
   "dois_fatores": { "ativo": true, "obrigatorio": true, "obrigatorio_por": "perfil", "codigos_recuperacao_restantes": 8 },
@@ -105,16 +107,17 @@ Os campos de hoje continuam iguais. Entram:
 - `senha_trocada_em`: `null` quando não se sabe (`USR-13`). A frase "trocada há 2 meses · 07 ago" é formatação da tela a partir da data, pelas faixas da `USR-13`.
 - `troca_email_pendente`: `{ "email_novo": "...", "expira_em": "..." }` com pedido em aberto e não vencido, senão `null`.
 - `dois_fatores.obrigatorio_por`: `perfil` (administrador ou financeiro), `empresa` (o administrador tornou obrigatório para todos) ou `null`. Quando o perfil já obriga, vale `perfil`. A tela escolhe a frase da `USR-13` ("obrigatória para administradores", "obrigatória para o financeiro", "obrigatória na empresa") com `obrigatorio_por` e o `perfil`.
-- `rotulo_perfil`: o nome do perfil ("Administrador"; ponto T-538 · 2 do dono). `rotulo_filiais`: o valor do campo Filiais (`USR-11`): "Todas ({n})" para administrador e financeiro, com n as filiais ativas; para os outros, os nomes curtos das filiais da pessoa, separados por vírgula.
+- `forma_de_tratamento`: `feminino`, `masculino` ou `""`.
+- `rotulo_perfil`: o nome do perfil na forma escolhida ("Administradora" ou "Administrador"); sem escolha, o nome do cadastro ("Administrador"). As formas de cada perfil são as da `USR-10` (#860), numa tabela fechada no backend; a tela nunca flexiona. `rotulo_filiais`: o valor do campo Filiais (`USR-11`): "Todas ({n})" para administrador e financeiro, com n as filiais ativas; para os outros, os nomes curtos das filiais da pessoa, separados por vírgula.
 - `cartao.linha` (`USR-10`): o administrador, só o perfil; os outros, o perfil e as filiais separados por " · ": uma filial, o nome dela ("Gerente · Filial Centro"); mais de uma, "{n} filiais"; o financeiro, "todas as filiais".
-- **Se o dono escolher a opção B do ponto T-538 · 2** (a pessoa escolhe o feminino ou o masculino): `Usuario.forma_de_tratamento` enum `feminino`, `masculino`, vazio; `rotulo_perfil` e `cartao.linha` saem na forma escolhida ("Administradora"); o `PATCH /api/auth/eu/` aceita o campo; o rótulo do apelido é texto da tela. Sem escolha, como na A. Só acréscimo; não muda o resto deste contrato.
+- **Forma de tratamento** (ponto T-538 · 2, B): `rotulo_perfil` e o perfil em `cartao.linha` saem na forma escolhida ("Administradora · Filial Centro"), no menu, no cabeçalho e no cartão de Mais. O rótulo do apelido ("Como prefere ser chamada" ou "chamado") e o da escolha são textos da tela, pela `USR-11`, a partir de `forma_de_tratamento`. Sem escolha, os textos neutros. Em Usuários e nas outras telas da equipe, o perfil continua com o nome do cadastro.
 - No token de suporte, o `eu` continua o de hoje (`dados_do_eu_suporte`); nenhum destes campos vem nele.
 
 ## PATCH /api/auth/eu/ (acréscimos)
 
-Corpo: `{ nome?, apelido?, celular? }` ("Salvar alterações", `USR-11`). E-mail, perfil e filiais continuam fora (400 `validacao` no campo). 200: igual ao `GET`.
+Corpo: `{ nome?, apelido?, celular?, forma_de_tratamento? }` ("Salvar alterações", `USR-11`). E-mail, perfil e filiais continuam fora (400 `validacao` no campo). 200: igual ao `GET`.
 
-- `nome`: obrigatório, até 120, sem espaço nas pontas ("Informe o nome."). `apelido`: até 30; vazio volta à primeira palavra do nome. `celular`: 10 ou 11 dígitos com DDD, ou vazio ("Informe o celular com DDD.").
+- `nome`: obrigatório, até 120, sem espaço nas pontas ("Informe o nome."). `apelido`: até 30; vazio volta à primeira palavra do nome. `celular`: 10 ou 11 dígitos com DDD, ou vazio ("Informe o celular com DDD."). `forma_de_tratamento`: `feminino`, `masculino` ou `""` (volta aos textos neutros); outro valor, 400 `validacao`.
 - Grava `usuario.editar_meus_dados` (já existe) com os campos que mudaram, sem o valor. Nada mudado: 200 sem evento.
 
 ### PATCH /api/auth/eu/tema/
@@ -246,17 +249,17 @@ Corpo: `{ "grupo": "resumo_do_dia", "ligado": true }` (uma chave por clique; mud
 | `manutencao_chegando` | não existe: o app `manutencao` ainda não tem preventivas (`MAN-03`, `AUT-07`) | o aviso entra com o módulo de manutenção, já com o `grupo`; até lá a chave não aparece (`USR-17`). O enum já tem o valor, para não pedir migração depois |
 | `resumo_do_dia` | não existe | `AUT-20`, abaixo |
 
-- **"No sino do sistema e no celular":** o sino é o mesmo no computador e na versão celular. Push nativo não entra nesta tarefa (pede ADR própria). Hoje não há API nem tela do sino; o que muda conforme o ponto T-538 · 3:
-  - **A (padrão):** as chaves valem já para o e-mail que acompanha cada aviso e para o que fica gravado; o sino vem em tarefa própria logo depois.
-  - **B (o sino entra na T-538):** entram as rotas da seção "Sino" abaixo e o sino na casca; mais um PR de backend e o frontend maior.
+- **"No sino do sistema e no celular":** o sino é o mesmo no computador e na versão celular. Push nativo não entra nesta tarefa (pede ADR própria). Hoje não há API nem tela do sino; pela decisão do dono (ponto T-538 · 3, B), o sino entra nesta tarefa, com as rotas abaixo e o sino na casca. As chaves valem para o que fica no sino e para o e-mail que acompanha cada aviso.
 
-### Sino (só se o dono escolher T-538 · 3 B)
+### Sino (ponto T-538 · 3, B)
 
 App `notificacoes`, a pessoa logada, 403 `PLT-07` ao suporte:
 
 - `GET /api/notificacoes/?nao_lidas=true&pagina=` → `{ "resultados": [ { "id", "tipo", "titulo", "link", "urgente", "criado_em", "lida_em" } ], "nao_lidas": 3, "proxima": null }`, mais recentes primeiro, 20 por página.
 - `POST /api/notificacoes/{id}/ler/` → 204; `POST /api/notificacoes/ler-todas/` → 204. Só as da própria pessoa (de outra: 404).
-- O contador do sino na casca relê a cada 60 s com a aba visível (sem WebSocket).
+- O contador do sino na casca relê a cada 60 s com a aba visível (sem WebSocket). Abrir a lista não marca como lida; clicar num aviso marca aquele e segue o `link`.
+- Só a lista, sem escolha por canal (`USR-17`). Os avisos que a pessoa desligou não chegam a ser gravados para ela (`avisar()` com `grupo`, acima), então não há filtro na leitura.
+- `link` é sempre um caminho interno da locadora (começa com `/`); o frontend não segue link de fora.
 
 ### Resumo do dia (`AUT-20`)
 
@@ -301,7 +304,7 @@ O `cartao` do `eu` alimenta o `.wl-profile` em todas as telas da locadora (deskt
 | `POST /api/auth/eu/email/confirmar/` | público, token no corpo | 30 por minuto por IP |
 | `GET`, `PATCH /api/auth/eu/avisos/` | a pessoa | o das rotas de `auth/` |
 | `GET /api/auth/eu/atividade/` | a pessoa | o das rotas de `auth/` |
-| `GET /api/notificacoes/`, `POST .../ler/`, `POST .../ler-todas/` | a pessoa; só na opção B do ponto 3 | o padrão |
+| `GET /api/notificacoes/`, `POST .../ler/`, `POST .../ler-todas/` | a pessoa | o padrão |
 
 Rotas do frontend: `/perfil` (desktop e celular) e a página pública `/entrar/confirmar-email`.
 
@@ -338,15 +341,17 @@ Depois deste PR (contrato), do #860 (regras e critérios) e do #858 (telas):
 1. **Backend 1, dados e segurança da conta:** campos do `Usuario` com a migração de `senha_trocada_em`, `eu` estendido (rótulos, cartão, `obrigatorio_por`), `PATCH eu` e `eu/tema/`, foto (`validar` com tipos e tamanho por rota, WebP, 50 MP, recorte) e `foto_url` em Usuários e na equipe da filial, 2 etapas recentes em desligar e gerar códigos, a troca de aparelho do autenticador, sessões (`sistema`, a atual primeiro), atividade com a frase curta, eventos, OpenAPI.
 2. **Backend 2, troca de e-mail:** `TrocaEmail` e a limpeza, as três rotas, os e-mails, os cancelamentos (senha, redefinição, desativação, 2 etapas, revogação da sessão do pedido), `MotivoRevogacao.email_alterado`, eventos. Depois do Backend 1 (o cancelamento pela troca de aparelho é dele).
 3. **Backend 3, avisos:** `PreferenciaAviso`, `eu/avisos`, `grupo` no `avisar()` e nas chamadas de hoje, o aviso do pedido de aprovação, `AUT-21` e `AUT-20` no Beat.
-4. **DevOps + Backend 4, cidade (ADR 0048):** volume e atualização mensal do `.mmdb` (DevOps); `comum.geoip`, `Sessao.cidade` e `cidade` nas duas listas (backend). Em paralelo aos outros; até entrar, as sessões vêm sem cidade (ponto T-538 · 4, B).
-5. **Design System:** tema escuro no frontend (`[data-theme="dark"]` de `wl-theme.css` em `frontend/src/design-system`), com o contraste da marca no escuro (`USR-16`), e o `.wl-profile` como componente.
-6. **Frontend:** `/perfil` (desktop e celular, iguais às referências salvo os textos da regra), janelas de trocar senha, gerenciar 2 etapas e trocar e-mail, `/entrar/confirmar-email`, o pé do menu e o cartão de Mais, o tema na casca e o diálogo `2fa_recente` de sempre. Começa pelo contrato, com os falsos, sem esperar os backends.
+4. **Backend 4, sino:** as três rotas de `notificacoes` (seção "Sino"), 403 ao suporte, OpenAPI. Em paralelo ao Backend 3 (o sino lê o que já é gravado hoje).
+5. **DevOps + Backend 5, cidade (ADR 0048, ponto T-538 · 4, A):** volume e atualização mensal do `.mmdb` (DevOps); `comum.geoip`, `Sessao.cidade` e `cidade` nas duas listas (backend). Em paralelo aos outros; até entrar, as sessões vêm sem cidade.
+6. **Design System:** tema escuro no frontend (`[data-theme="dark"]` de `wl-theme.css` em `frontend/src/design-system`), com o contraste da marca no escuro (`USR-16`), e o `.wl-profile` como componente.
+7. **Frontend:** `/perfil` (desktop e celular, iguais às referências salvo os textos da regra), janelas de trocar senha, gerenciar 2 etapas e trocar e-mail, `/entrar/confirmar-email`, o pé do menu e o cartão de Mais, o tema na casca, o sino na casca (contador e lista, computador e celular) e o diálogo `2fa_recente` de sempre. Começa pelo contrato, com os falsos, sem esperar os backends.
 
-São 6 PRs de implementação. **Com a opção B do ponto 3 (o sino na T-538), são 7:** o sino entra num PR de backend próprio (rotas do sino) e o frontend 6 leva o sino na casca.
+São 7 PRs de implementação (com o sino, ponto T-538 · 3, B).
 
 ## Testes obrigatórios
 
 - `test_usr_10_cartao_linha_por_perfil_e_filiais`, `test_usr_10_iniciais`
+- `test_usr_10_rotulo_perfil_na_forma_escolhida_e_neutro_sem_escolha`, `test_usr_11_patch_eu_forma_de_tratamento`
 - `test_usr_11_patch_eu_apelido_nome_120_e_evento_sem_valor`, `test_usr_11_como_chamar_sem_apelido_e_a_primeira_palavra`, `test_usr_11_rotulo_filiais`
 - `test_usr_12_pedido_pede_senha_e_2fa_recente`, `test_usr_12_email_so_muda_ao_confirmar`, `test_usr_12_confirmar_encerra_as_outras_sessoes_menos_a_do_pedido`, `test_usr_12_link_vencido_usado_ou_substituido_410`, `test_usr_12_email_em_uso_no_pedido_e_na_confirmacao`, `test_usr_12_avisa_o_email_antigo_no_pedido_e_na_confirmacao`, `test_usr_12_mesmo_email_em_outra_empresa`, `test_usr_12_evento_sem_os_enderecos`, `test_usr_12_tres_pedidos_por_hora`
 - `test_usr_12_troca_email_cancelada_pela_troca_de_senha`, `test_usr_12_troca_email_cancelada_ao_encerrar_a_sessao_do_pedido`, `test_usr_12_troca_email_sessao_do_pedido_revogada_410`, `test_usr_12_integrity_error_vira_409`
@@ -356,5 +361,6 @@ São 6 PRs de implementação. **Com a opção B do ponto 3 (o sino na T-538), s
 - `test_usr_15_foto_recorta_256_sem_exif`, `test_usr_15_recusa_gif_e_acima_de_5mb`, `test_usr_15_foto_recusa_acima_de_50_mp`, `test_usr_15_link_assinado_de_15_min`, `test_usr_15_trocar_apaga_a_antiga`
 - `test_usr_16_tema_muda_sem_evento`
 - `test_usr_17_preferencia_desligada_nao_grava_no_sino_nem_manda_email`, `test_usr_17_aviso_urgente_ignora_preferencia`, `test_usr_17_grupos_por_perfil` (e `manutencao_chegando` fora da lista sem o módulo), `test_usr_17_atividade_so_da_propria_pessoa_sem_sistema_e_suporte`, `test_usr_17_atividade_sem_valores_para_qualquer_acao` (percorre `FRASES_CURTAS` e as frases genéricas: nenhuma com "R$" nem dígitos de CPF), `test_usr_17_ver_tudo_so_administrador`
+- `test_usr_17_sino_so_os_avisos_da_propria_pessoa` (de outra: 404), `test_usr_17_sino_ler_e_ler_todas`, `test_usr_17_sino_contador_de_nao_lidas`
 - `test_aut_20_resumo_uma_vez_por_dia_e_nao_sai_sem_movimento`, `test_aut_21_parcela_atrasada_uma_vez_por_parcela`
 - `test_plt_07_suporte_recebe_403_nas_rotas_de_meu_perfil` (percorre a lista de rotas e métodos deste contrato, sem escolher alguns)
