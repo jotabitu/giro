@@ -214,8 +214,10 @@ O mesmo model do item 7 (ADR 0008). No `public`: `funcao_plataforma` enum `dono`
 | `matriz` | bool | |
 | `horario` | json: `{seg..dom: [{abre, fecha}]}`, até 2 intervalos por dia | `LOC-11`; formato em `docs/api/filiais.md` |
 | `fuso` | texto, fixo `America/Sao_Paulo` | |
+| `excluido_em`, `excluido_por` | data e hora, nulo; FK → `contas.Usuario`, nulo, `PROTECT` | `FIL-07` (T-537): a filial inativa e nunca usada, excluída pelo administrador; fica guardada e some de tudo para a locadora |
 
-- `nome` único com `Lower(nome)`. Sem status de rascunho, sem gerente como campo, vagas, centro de custo, tabela de preço ou conta de recebimento (`FIL-01`, `FIL-02`, `FIL-04`).
+- `nome` único com `Lower(nome)`, só entre as não excluídas (`condition=Q(excluido_em__isnull=True)`, `FIL-07`: o nome fica livre).
+- Managers (T-537): `objects` (padrão) sem as excluídas, `ativos` sem elas, `todas` com elas; o `_base_manager` sem filtro. `CHECK (excluido_em IS NULL OR (NOT ativo AND NOT matriz))`. O uso que impede excluir vem dos contadores `uso_<tipo>` no alvo `filiais.Filial` (ADR 0015), um por FK de outro app (`docs/api/filiais.md`, "O que conta como uso"). Sem status de rascunho, sem gerente como campo, vagas, centro de custo, tabela de preço ou conta de recebimento (`FIL-01`, `FIL-02`, `FIL-04`).
 - Restrições: no máximo uma matriz (`UniqueConstraint(fields=["matriz"], condition=Q(matriz=True))`); a última filial ativa não pode ser desativada (serviço). `PLT-03` checado no serviço de criação.
 - Apoio: `FeriadoFilial` (ativável): `filial` FK, `data`, `nome` texto(80), `origem` enum `nacional`, `local`. Único `(filial, data)` quando ativo (`FIL-03`, `LOC-11`).
 - Apoio: `UsuarioFilial` (`usuario` FK → `contas.Usuario` CASCADE, `filial` FK) único por `(usuario, filial)` (`USR-07`, ADR 0008).
