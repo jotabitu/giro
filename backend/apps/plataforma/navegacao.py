@@ -70,6 +70,8 @@ MENU: list[tuple[str | None, list[Item]]] = [
     (
         "Configurar",
         [
+            # PLT-09, PLT-21: só o Dono (rodada de planos da T-525), sem contador.
+            Item("planos", "Planos e preços", _com("planos_e_precos")),
             Item("equipe", "Equipe interna", _com("equipe_interna")),
             Item("auditoria", "Auditoria de acessos", _so_o_dono),
         ],

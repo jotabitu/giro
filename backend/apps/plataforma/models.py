@@ -6,6 +6,7 @@ Modelo em `docs/decisoes/modelo-de-dados.md` (itens 1 a 3 e apoio). Empresa nasc
 """
 
 import re
+import unicodedata
 import uuid
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -83,6 +84,14 @@ class Plano(ModeloBase, ModeloAtivavel):
     # PLT-11, catálogo da fase 1 (T-378): fora da venda, o plano não aparece na compra, em Mudar
     # de plano nem em Comparar planos, e a API recusa a mudança para ele. Quem já está nele fica.
     a_venda = models.BooleanField(default=True)
+    # Os textos da PLT-11, editados pelo Dono no painel (ADR 0047, item 4): a frase curta da
+    # `Compra-Planos`, o "O que inclui" e o que o plano tem a mais que o de baixo (o cartão
+    # "Precisa de mais veículos ou filiais?"). Texto público: `validar_texto_publico`.
+    descricao = models.CharField(max_length=120, blank=True, default="")
+    inclui = models.JSONField(default=list, blank=True)
+    a_mais = models.JSONField(default=list, blank=True)
+    # O selo "Mais escolhido": no máximo um plano (restrição abaixo).
+    destaque = models.BooleanField(default=False)
 
     # Nome de coisa, não de pessoa (R-02 da T-050): vai inteiro para a auditoria.
     CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"inteiro": ["nome"]}
@@ -90,6 +99,13 @@ class Plano(ModeloBase, ModeloAtivavel):
     class Meta:
         verbose_name = "plano"
         ordering = ["ordem", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["destaque"],
+                condition=models.Q(destaque=True),
+                name="plano_um_so_destaque",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.nome
@@ -105,14 +121,30 @@ class Plano(ModeloBase, ModeloAtivavel):
 
 
 NOME_SEM_QUEBRA = "Use um nome sem quebra de linha."
-_CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
+# Controles C0 e C1 (inclusive o NEL), os separadores de linha e de parágrafo do Unicode e os
+# controles bidi (as marcas LRM, RLM e ALM também), que conseguem inverter na tela um texto
+# como "R$ 99" (B-1 da Segurança, #836 e #847).
+_CONTROLE = re.compile(
+    "[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
+)
+
+
+def limpar_texto_publico(valor: str) -> str:
+    """Sem espaços nas pontas e em NFC: é o que se conta e o que se grava (B-1, #836)."""
+    return unicodedata.normalize("NFC", valor.strip())
+
+
+def validar_texto_publico(valor: str, mensagem: str = NOME_SEM_QUEBRA) -> None:
+    """Texto que vai à página de compra, à `Admin-Assinatura`, aos e-mails e ao PDF (nomes e os
+    textos do plano; `plataforma.md`, "Texto público"): recusa os controles de `_CONTROLE`."""
+    if _CONTROLE.search(valor):
+        raise ValidationError(mensagem, code="nome_com_quebra")
 
 
 def validar_nome_sem_quebra(valor: str) -> None:
     """M-02 da T-304: o nome vai no assunto dos e-mails, e o Django recusa assunto com quebra de
     linha. Nem quebra de linha nem caractere de controle, no cadastro, na compra e na edição."""
-    if _CONTROLE.search(valor):
-        raise ValidationError(NOME_SEM_QUEBRA, code="nome_com_quebra")
+    validar_texto_publico(valor, NOME_SEM_QUEBRA)
 
 
 class MotivoCancelamento(models.TextChoices):

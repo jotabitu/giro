@@ -183,9 +183,7 @@ def test_plt_05_preco_novo_nao_muda_o_que_foi_prometido_entre_simular_e_confirma
     assert recusa.status_code == 409
     assert recusa.json() == {
         "codigo": "valor_mudou",
-        "mensagem": (
-            "O preço do plano Profissional mudou para R$ 180,00. Confira antes de confirmar."
-        ),
+        "mensagem": ("O valor mudou para R$ 180,00. Confira e confirme de novo."),
         "detalhes": {"diferenca_centavos": 0, "preco_novo_centavos": 18000},
     }
     assert moto.recarregar().plano_id == Plano.objects.get(nome="Essencial").pk

@@ -2147,8 +2147,8 @@ def mudar_plano(
         ):
             raise Conflito(
                 "valor_mudou",
-                f"O preço do plano {plano.nome} mudou para "
-                f"{formatar_reais(simulacao.preco_novo_centavos)}. Confira antes de confirmar.",
+                f"O valor mudou para {formatar_reais(simulacao.preco_novo_centavos)}. "
+                "Confira e confirme de novo.",
                 detalhes,
             )
         if (

@@ -2,20 +2,29 @@
 
 from django.urls import URLPattern, path
 
-from . import acoes, assinatura, auditoria, cancelamentos, faturas, recebimentos, suporte
+from . import (
+    acoes,
+    assinatura,
+    auditoria,
+    cancelamentos,
+    faturas,
+    planos,
+    recebimentos,
+    suporte,
+)
 from .views import (
     AssinaturaView,
     ContadoresView,
     EmpresaDetalheView,
     EmpresasView,
-    PlanosView,
     VisaoGeralView,
 )
 
 urls_plataforma: list[URLPattern] = [
     path("visao-geral/", VisaoGeralView.as_view(), name="plataforma-visao-geral"),
     path("contadores/", ContadoresView.as_view(), name="plataforma-contadores"),
-    path("planos/", PlanosView.as_view(), name="plataforma-planos"),
+    path("planos/", planos.PlanosView.as_view(), name="plataforma-planos"),
+    path("planos/<int:pk>/", planos.PlanoView.as_view(), name="plataforma-plano"),
     path("empresas/", EmpresasView.as_view(), name="plataforma-empresas"),
     path(
         "empresas/checar-cnpj/",

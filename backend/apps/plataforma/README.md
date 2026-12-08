@@ -118,3 +118,14 @@ Contrato: `docs/api/plataforma.md` ("Preço que muda no meio do caminho"), `comp
 - `services.py`: `plano_travado` e `conferir_preco_mostrado` (lê o preço uma vez, confere com o da tela, 409 `preco_mudou`, e devolve a leitura que se grava). `mudar_plano` trava o plano, confere `confirmar_preco_centavos` (409 `valor_mudou` com `preco_novo_centavos`) e grava `preco_proximo_centavos` no agendamento, em todas as portas. A fatura da virada, o `ciclo_agendado` e `aplicar_mudanca_agendada` usam o preço agendado; a virada não aplica se a fatura divergir (`empresa.mudar_plano_divergente`). Todo lugar que limpa `plano_proximo` limpa o preço.
 - `compra.py`: o pedido da compra, do painel e do Django Admin grava o preço lido com o plano travado; `executar_pedido_compra` cria a empresa com ele (pedido antigo, sem preço: o de tabela).
 - `api/`: `preco_centavos` em `POST compra/pedidos/` e `POST empresas/`, `confirmar_preco_centavos` nos dois mudar plano, opcionais e inteiros estritos (`api/campos.py`, `CentavosEstritoField`). O catálogo da compra com `max-age=60`.
+
+## Implementado (T-525, planos, PR 2: planos pelo painel)
+
+Contrato: `docs/api/plataforma.md` ("Planos"); ADR 0047, itens 3 e 4; `PLT-21`; B-1 e B-2 da Segurança no #836.
+
+- `models.py`: `Plano.descricao`, `inclui`, `a_mais` e `destaque`, com a restrição `plano_um_so_destaque` (migrações `0026`, que copia os textos do antigo `CATALOGO` e liga o selo no Profissional, e `0027`). `validar_texto_publico` e `limpar_texto_publico` (sem controles C0 e C1, `U+2028`, `U+2029` e bidi; NFC e sem espaços nas pontas); `validar_nome_sem_quebra` passa a chamá-lo.
+- `catalogo.py`: só o `TITULO_DA_OFERTA` e `textos(plano)`, que lê os campos do plano.
+- `planos.py`: `empresas_nos_planos` (o `{N}` das travas, com o plano agendado e os pedidos de compra em andamento), `travas`, `mensagem_do_preco`, `criar_plano` e `editar_plano` (trava só linhas de `Plano`, por `id`; confere o `atualizado_em` até o segundo, as travas, o último à venda e o selo; auditoria `plano.criar`, `plano.duplicar` e `plano.editar` no `public`, com `canal: "painel"`).
+- `api/planos.py`: `GET planos/` (com os campos novos e `rotulos_recursos`), `POST planos/`, `GET` e `PATCH planos/{id}/`. Só o Dono escreve, com 2 etapas recentes.
+- `navegacao.py`: o item `planos` ("Planos e preços", grupo "Configurar"), com `planos_e_precos` e a chave em `GIRO_TELAS_PLATAFORMA`.
+- `selectors.primeiro_plano_com` olha só os planos à venda.
