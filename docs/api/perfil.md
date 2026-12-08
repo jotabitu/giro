@@ -1,6 +1,6 @@
 # Meu perfil: dados, foto, e-mail, segurança, aparência, avisos e atividade
 
-**Dono:** arquiteto · **Versão:** 08 dez 2026 (T-538, pedido do dono de 08 dez 2026) · **App:** `contas` (schema da empresa), com `notificacoes` e `auditoria` · **Regras:** USR-02, USR-06, USR-10 a USR-17, AUT-20, AUT-21 (Produto, #860), AUD-01, AUD-05, PLT-07 · **ADRs:** 0008, 0013, 0014, 0032, 0036, 0048 (nova) · **Telas:** `Perfil-Desktop`, `Perfil-Mobile`, `Componente-Perfil` (#858) · **Critérios:** `docs/qa/criterios/T-538.md` (Produto, #860; CA-538-23 e 24 cobrem os bloqueantes A-2 e A-1 da Segurança) · **Decisões do dono (08 dez 2026):** T-538 · 1 A, 2 B, 3 B, 4 A, 5 A (`pontos-em-aberto.md`): a pessoa escolhe a forma de tratamento, e o sino entra nesta tarefa
+**Dono:** arquiteto · **Versão:** 08 dez 2026 (T-538, pedido do dono de 08 dez 2026) · **App:** `contas` (schema da empresa), com `notificacoes` e `auditoria` · **Regras:** USR-02, USR-06, USR-10 a USR-17, AUT-20 a AUT-22 (Produto, #860), AUD-01, AUD-05, PLT-07 · **ADRs:** 0008, 0013, 0014, 0032, 0036, 0048 (nova) · **Telas:** `Perfil-Desktop`, `Perfil-Mobile`, `Componente-Perfil` (#858) · **Critérios:** `docs/qa/criterios/T-538.md` (Produto, #860; CA-538-23 e 24 cobrem os bloqueantes A-2 e A-1 da Segurança; CA-538-25 a 27, a forma de tratamento e o sino) · **Decisões do dono (08 dez 2026):** T-538 · 1 A, 2 B, 3 B, 4 A, 5 A (`pontos-em-aberto.md`): a pessoa escolhe a forma de tratamento, e o sino entra nesta tarefa
 
 Convenções gerais em `README.md`. Este contrato estende `contas.md` (login, `eu`, sessões, senha, 2 etapas) e não repete o que lá está; onde muda algo de lá, diz.
 
@@ -108,7 +108,7 @@ Os campos de hoje continuam iguais. Entram:
 - `troca_email_pendente`: `{ "email_novo": "...", "expira_em": "..." }` com pedido em aberto e não vencido, senão `null`.
 - `dois_fatores.obrigatorio_por`: `perfil` (administrador ou financeiro), `empresa` (o administrador tornou obrigatório para todos) ou `null`. Quando o perfil já obriga, vale `perfil`. A tela escolhe a frase da `USR-13` ("obrigatória para administradores", "obrigatória para o financeiro", "obrigatória na empresa") com `obrigatorio_por` e o `perfil`.
 - `forma_de_tratamento`: `feminino`, `masculino` ou `""`.
-- `rotulo_perfil`: o nome do perfil na forma escolhida ("Administradora" ou "Administrador"); sem escolha, o nome do cadastro ("Administrador"). As formas de cada perfil são as da `USR-10` (#860), numa tabela fechada no backend; a tela nunca flexiona. `rotulo_filiais`: o valor do campo Filiais (`USR-11`): "Todas ({n})" para administrador e financeiro, com n as filiais ativas; para os outros, os nomes curtos das filiais da pessoa, separados por vírgula.
+- `rotulo_perfil`: o nome do perfil na forma escolhida (`USR-11`): no feminino, "Administradora", "Gerente", "Vendedora", "Vistoriadora", "Financeiro"; no masculino e sem escolha, o nome do cadastro ("Administrador"). Tabela fechada no backend; a tela nunca flexiona. `rotulo_filiais`: o valor do campo Filiais (`USR-11`): "Todas ({n})" para administrador e financeiro, com n as filiais ativas; para os outros, os nomes curtos das filiais da pessoa, separados por vírgula.
 - `cartao.linha` (`USR-10`): o administrador, só o perfil; os outros, o perfil e as filiais separados por " · ": uma filial, o nome dela ("Gerente · Filial Centro"); mais de uma, "{n} filiais"; o financeiro, "todas as filiais".
 - **Forma de tratamento** (ponto T-538 · 2, B): `rotulo_perfil` e o perfil em `cartao.linha` saem na forma escolhida ("Administradora · Filial Centro"), no menu, no cabeçalho e no cartão de Mais. O rótulo do apelido ("Como prefere ser chamada" ou "chamado") e o da escolha são textos da tela, pela `USR-11`, a partir de `forma_de_tratamento`. Sem escolha, os textos neutros. Em Usuários e nas outras telas da equipe, o perfil continua com o nome do cadastro.
 - No token de suporte, o `eu` continua o de hoje (`dados_do_eu_suporte`); nenhum destes campos vem nele.
@@ -117,7 +117,7 @@ Os campos de hoje continuam iguais. Entram:
 
 Corpo: `{ nome?, apelido?, celular?, forma_de_tratamento? }` ("Salvar alterações", `USR-11`). E-mail, perfil e filiais continuam fora (400 `validacao` no campo). 200: igual ao `GET`.
 
-- `nome`: obrigatório, até 120, sem espaço nas pontas ("Informe o nome."). `apelido`: até 30; vazio volta à primeira palavra do nome. `celular`: 10 ou 11 dígitos com DDD, ou vazio ("Informe o celular com DDD."). `forma_de_tratamento`: `feminino`, `masculino` ou `""` (volta aos textos neutros); outro valor, 400 `validacao`.
+- `nome`: obrigatório, até 120, sem espaço nas pontas ("Informe o nome."). `apelido`: até 30; vazio volta à primeira palavra do nome. `celular`: 10 ou 11 dígitos com DDD, ou vazio ("Informe o celular com DDD."). `forma_de_tratamento`: `feminino`, `masculino` ou `""` (volta aos textos neutros); outro valor, 400 `validacao`. Só a própria pessoa muda, nem o administrador (`USR-11`): a rota de editar usuário não aceita o campo.
 - Grava `usuario.editar_meus_dados` (já existe) com os campos que mudaram, sem o valor. Nada mudado: 200 sem evento.
 
 ### PATCH /api/auth/eu/tema/
@@ -251,13 +251,14 @@ Corpo: `{ "grupo": "resumo_do_dia", "ligado": true }` (uma chave por clique; mud
 
 - **"No sino do sistema e no celular":** o sino é o mesmo no computador e na versão celular. Push nativo não entra nesta tarefa (pede ADR própria). Hoje não há API nem tela do sino; pela decisão do dono (ponto T-538 · 3, B), o sino entra nesta tarefa, com as rotas abaixo e o sino na casca. As chaves valem para o que fica no sino e para o e-mail que acompanha cada aviso.
 
-### Sino (ponto T-538 · 3, B)
+### Sino (`AUT-22`, ponto T-538 · 3, B)
 
 App `notificacoes`, a pessoa logada, 403 `PLT-07` ao suporte:
 
 - `GET /api/notificacoes/?nao_lidas=true&pagina=` → `{ "resultados": [ { "id", "tipo", "titulo", "link", "urgente", "criado_em", "lida_em" } ], "nao_lidas": 3, "proxima": null }`, mais recentes primeiro, 20 por página.
 - `POST /api/notificacoes/{id}/ler/` → 204; `POST /api/notificacoes/ler-todas/` → 204. Só as da própria pessoa (de outra: 404).
 - O contador do sino na casca relê a cada 60 s com a aba visível (sem WebSocket). Abrir a lista não marca como lida; clicar num aviso marca aquele e segue o `link`.
+- Na tela (`AUT-22`): o contador mostra "9+" acima de 9 (a API manda o número); filtros Todas e Não lidas (`nao_lidas=true`); "Marcar todas como lidas"; "Escolher avisos em Meu perfil" leva a `/perfil`.
 - Só a lista, sem escolha por canal (`USR-17`). Os avisos que a pessoa desligou não chegam a ser gravados para ela (`avisar()` com `grupo`, acima), então não há filtro na leitura.
 - `link` é sempre um caminho interno da locadora (começa com `/`); o frontend não segue link de fora.
 
@@ -361,6 +362,7 @@ São 7 PRs de implementação (com o sino, ponto T-538 · 3, B).
 - `test_usr_15_foto_recorta_256_sem_exif`, `test_usr_15_recusa_gif_e_acima_de_5mb`, `test_usr_15_foto_recusa_acima_de_50_mp`, `test_usr_15_link_assinado_de_15_min`, `test_usr_15_trocar_apaga_a_antiga`
 - `test_usr_16_tema_muda_sem_evento`
 - `test_usr_17_preferencia_desligada_nao_grava_no_sino_nem_manda_email`, `test_usr_17_aviso_urgente_ignora_preferencia`, `test_usr_17_grupos_por_perfil` (e `manutencao_chegando` fora da lista sem o módulo), `test_usr_17_atividade_so_da_propria_pessoa_sem_sistema_e_suporte`, `test_usr_17_atividade_sem_valores_para_qualquer_acao` (percorre `FRASES_CURTAS` e as frases genéricas: nenhuma com "R$" nem dígitos de CPF), `test_usr_17_ver_tudo_so_administrador`
-- `test_usr_17_sino_so_os_avisos_da_propria_pessoa` (de outra: 404), `test_usr_17_sino_ler_e_ler_todas`, `test_usr_17_sino_contador_de_nao_lidas`
+- `test_aut_22_sino_so_os_avisos_da_propria_pessoa` (de outra: 404), `test_aut_22_sino_ler_e_ler_todas`, `test_aut_22_sino_contador_de_nao_lidas`, `test_aut_22_sino_20_por_pagina`
+- `test_usr_11_admin_nao_muda_forma_de_tratamento_de_outro`
 - `test_aut_20_resumo_uma_vez_por_dia_e_nao_sai_sem_movimento`, `test_aut_21_parcela_atrasada_uma_vez_por_parcela`
 - `test_plt_07_suporte_recebe_403_nas_rotas_de_meu_perfil` (percorre a lista de rotas e métodos deste contrato, sem escolher alguns)
