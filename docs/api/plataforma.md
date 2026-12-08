@@ -414,7 +414,7 @@ Leitura desde a fase 1. A edição entra na **rodada de planos e preços da T-52
 | Profissional | os do Essencial, mais `vendas_comissoes`, `manutencao_despesas`, `conciliacao`, `relatorios`, `recebimento_parceiro`, `cobranca_whatsapp` |
 | Completo | os do Profissional, mais `suporte_prioritario` e `vitrine` |
 
-- **Rótulos dos módulos na tela** (o card e a lista de liga e desliga): a tela não guarda os rótulos. Eles vêm de `GET planos/` em `"rotulos_recursos": { "locacoes_vistoria": "Locações e vistoria", ... }`, no mesmo nível de `resultados`, com os mesmos nomes do 403 `PLT-12` (`Recurso.label`): "Locação e vistoria", "Contas a receber", "Contrato digital", "Vendas e comissões", "Manutenção e despesas", "Conciliação", "Relatórios", "Pix e boleto automáticos", "Cobrança pelo WhatsApp" e "Suporte prioritário". São os `label` de hoje do enum `Recurso`, mais "Vitrine de vendas" para `vitrine`.
+- **Rótulos dos módulos na tela** (o card e a lista de liga e desliga): a tela não guarda os rótulos. Eles vêm de `GET planos/` em `"rotulos_recursos": { "locacoes_vistoria": "Locação e vistoria", ... }`, no mesmo nível de `resultados`, com os mesmos nomes do 403 `PLT-12` (`Recurso.label`): "Locação e vistoria", "Contas a receber", "Contrato digital", "Vendas e comissões", "Manutenção e despesas", "Conciliação", "Relatórios", "Pix e boleto automáticos", "Cobrança pelo WhatsApp" e "Suporte prioritário". São os `label` de hoje do enum `Recurso`, mais "Vitrine de vendas" para `vitrine`.
 
 ### GET /api/plataforma/planos/{id}/
 
