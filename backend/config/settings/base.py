@@ -537,6 +537,16 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
         "task": "aut_03_regua_de_cobranca_de_todas",
         "schedule": crontab(hour=9, minute=0),
     },
+    # AUT-21: parcela atrasada no sino (USR-17), às 09:00, uma vez por parcela.
+    "aut_21_parcelas_atrasadas": {
+        "task": "aut_21_parcelas_atrasadas_de_todas",
+        "schedule": crontab(hour=9, minute=0),
+    },
+    # AUT-20: resumo do dia por e-mail a quem ligou a chave em Meu perfil (USR-17), às 19:00.
+    "aut_20_resumo_do_dia": {
+        "task": "aut_20_resumo_do_dia_de_todas",
+        "schedule": crontab(hour=19, minute=0),
+    },
     # AUT-08: caixa não fechado fecha sozinho sem conferência (FIN-08), às 23:59.
     "aut_08_fechamento_automatico_do_caixa": {
         "task": "aut_08_fechamento_automatico_do_caixa_de_todas",
