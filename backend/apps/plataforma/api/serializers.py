@@ -11,10 +11,13 @@ from ..models import MotivoCancelamento, Plano
 
 
 class PlanoSerializer(serializers.ModelSerializer[Plano]):
+    """`GET planos/` (T-525, planos: os textos, o selo e o `atualizado_em`, ADR 0047)."""
+
     preco_anual_centavos = serializers.IntegerField(read_only=True)
     empresas_no_plano = serializers.IntegerField(read_only=True)
     recursos = serializers.ListField(child=serializers.CharField())
-    a_venda = serializers.SerializerMethodField()
+    inclui = serializers.ListField(child=serializers.CharField())
+    a_mais = serializers.ListField(child=serializers.CharField())
 
     class Meta:
         model = Plano
@@ -22,6 +25,8 @@ class PlanoSerializer(serializers.ModelSerializer[Plano]):
             "id",
             "nome",
             "ativo",
+            "a_venda",
+            "destaque",
             "ordem",
             "preco_mensal_centavos",
             "meses_cobrados_no_anual",
@@ -30,13 +35,12 @@ class PlanoSerializer(serializers.ModelSerializer[Plano]):
             "limite_filiais",
             "limite_usuarios",
             "recursos",
+            "descricao",
+            "inclui",
+            "a_mais",
             "empresas_no_plano",
-            "a_venda",
+            "atualizado_em",
         ]
-
-    def get_a_venda(self, plano: Plano) -> bool:
-        """PLT-11: o que a compra vende (o mesmo filtro de `compra.catalogo_a_venda`)."""
-        return bool(plano.ativo and plano.a_venda)
 
 
 class SituacaoSerializer(serializers.Serializer[Any]):
@@ -320,6 +324,7 @@ class ListaDeEmpresasSerializer(serializers.Serializer[Any]):
 
 
 class ListaDePlanosSerializer(serializers.Serializer[Any]):
+    rotulos_recursos = serializers.DictField(child=serializers.CharField())
     resultados = PlanoSerializer(many=True)
     proximo = serializers.CharField(allow_null=True)
     anterior = serializers.CharField(allow_null=True)

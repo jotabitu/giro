@@ -6,7 +6,7 @@ como rota que ainda não existe, e não 405.
 
 from typing import Any, NoReturn
 
-from django.db.models import Count, DateTimeField, Q, Value
+from django.db.models import DateTimeField, Value
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -17,10 +17,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from comum.erros import ErroDeValidacao
-from comum.paginacao import PaginacaoPorCursor, envelope_sem_paginas
+from comum.paginacao import PaginacaoPorCursor
 
 from .. import navegacao, selectors
-from ..models import Plano
 from ..permissoes import exige_permissao
 from . import acoes
 from .serializers import (
@@ -29,8 +28,6 @@ from .serializers import (
     EmpresaDetalheSerializer,
     EmpresaListaSerializer,
     ListaDeEmpresasSerializer,
-    ListaDePlanosSerializer,
-    PlanoSerializer,
     VisaoGeralSerializer,
     representar_assinatura,
 )
@@ -46,21 +43,6 @@ NUNCA = Value("1970-01-01T00:00:00Z", output_field=DateTimeField())
 class SoFase1(APIView):
     def http_method_not_allowed(self, request: Any, *args: Any, **kwargs: Any) -> NoReturn:
         raise NotFound("Não encontrado.")
-
-
-class PlanosView(SoFase1):
-    permission_classes = [IsAuthenticated, exige_permissao("ver_empresas")]
-
-    @extend_schema(
-        responses=ListaDePlanosSerializer,
-        operation_id="plataforma_planos_list",
-        summary="Planos (PLT-03)",
-    )
-    def get(self, request: Request) -> Response:
-        planos = Plano.objects.annotate(
-            empresas_no_plano=Count("empresas", filter=~Q(empresas__status="cancelada"))
-        ).order_by("ordem", "id")
-        return envelope_sem_paginas(PlanoSerializer(planos, many=True).data)
 
 
 class EmpresasView(SoFase1):

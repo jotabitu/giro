@@ -5876,7 +5876,7 @@ paths:
   /api/plataforma/planos/:
     get:
       operationId: plataforma_planos_list
-      summary: Planos (PLT-03)
+      summary: Planos (PLT-03, PLT-11, PLT-21)
       tags:
       - plataforma
       security:
@@ -5887,6 +5887,84 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListaDePlanos'
+          description: ''
+    post:
+      operationId: plataforma_planos_create
+      summary: Criar plano (PLT-21; só o Dono, 2 etapas recentes)
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CriarPlano'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CriarPlano'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CriarPlano'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanoGravado'
+          description: ''
+  /api/plataforma/planos/{id}/:
+    get:
+      operationId: plataforma_planos_retrieve
+      summary: Um plano, com as travas (PLT-21, PLT-12)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanoDetalhe'
+          description: ''
+    patch:
+      operationId: plataforma_planos_partial_update
+      summary: Editar plano (PLT-21, PLT-05; só o Dono, 2 etapas recentes)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarPlano'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarPlano'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarPlano'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanoGravado'
           description: ''
   /api/plataforma/visao-geral/:
     get:
@@ -12204,6 +12282,11 @@ components:
         confirmar_valor_centavos:
           type: integer
           minimum: 0
+        confirmar_preco_centavos:
+          type: integer
+          minimum: 0
+          description: '`preco_novo_centavos` do simular (ADR 0047). Diferente: 409
+            valor_mudou.'
       required:
       - ciclo
       - confirmar_valor_centavos
@@ -12221,6 +12304,11 @@ components:
         confirmar_valor_centavos:
           type: integer
           minimum: 0
+        confirmar_preco_centavos:
+          type: integer
+          minimum: 0
+          description: '`preco_novo_centavos` do simular (ADR 0047). Diferente: 409
+            valor_mudou.'
       required:
       - ciclo
       - confirmar_valor_centavos
@@ -13284,6 +13372,11 @@ components:
           $ref: '#/components/schemas/CicloEnum'
         administrador:
           $ref: '#/components/schemas/AdministradorEntrada'
+        preco_centavos:
+          type: integer
+          minimum: 0
+          description: 'O preço do plano no ciclo que a tela mostrou (ADR 0047). Diferente
+            do de agora: 409 preco_mudou.'
       required:
       - administrador
       - cnpj
@@ -13291,6 +13384,74 @@ components:
       - plano_id
       - razao_social
       - subdominio
+    CriarPlano:
+      type: object
+      description: |-
+        Só descreve o corpo: a validação é a de `planos._validar`, que junta os erros de campo
+        num 400. `ativo`, `id`, `preco_anual_centavos`, `empresas_no_plano` e `travas` são
+        ignorados.
+      properties:
+        nome:
+          type: string
+          maxLength: 40
+        preco_mensal_centavos:
+          type: integer
+          maximum: 10000000
+          minimum: 100
+        meses_cobrados_no_anual:
+          type: integer
+          maximum: 12
+          minimum: 1
+        limite_veiculos:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          nullable: true
+        limite_filiais:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          nullable: true
+        limite_usuarios:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          nullable: true
+        recursos:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecursosEnum'
+        descricao:
+          type: string
+          maxLength: 120
+        inclui:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+          maxItems: 8
+        a_mais:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+          maxItems: 8
+        a_venda:
+          type: boolean
+        destaque:
+          type: boolean
+        duplicado_de:
+          type: integer
+          nullable: true
+          description: O plano de 'Começar de'. Só para a auditoria.
+      required:
+      - limite_filiais
+      - limite_usuarios
+      - limite_veiculos
+      - meses_cobrados_no_anual
+      - nome
+      - preco_mensal_centavos
+      - recursos
     CriarVenda:
       type: object
       description: Os campos da proposta que a pessoa digita (VEN-02, VEN-03, VEN-04).
@@ -18771,6 +18932,10 @@ components:
     ListaDePlanos:
       type: object
       properties:
+        rotulos_recursos:
+          type: object
+          additionalProperties:
+            type: string
         resultados:
           type: array
           items:
@@ -18785,6 +18950,7 @@ components:
       - anterior
       - proximo
       - resultados
+      - rotulos_recursos
     ListaDeReembolsos:
       type: object
       properties:
@@ -21285,6 +21451,66 @@ components:
         valor_centavos:
           type: integer
           minimum: 0
+    PatchedEditarPlano:
+      type: object
+      description: Só os campos que mudam, mais o `atualizado_em` do `GET`.
+      properties:
+        nome:
+          type: string
+          maxLength: 40
+        preco_mensal_centavos:
+          type: integer
+          maximum: 10000000
+          minimum: 100
+        meses_cobrados_no_anual:
+          type: integer
+          maximum: 12
+          minimum: 1
+        limite_veiculos:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          nullable: true
+        limite_filiais:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          nullable: true
+        limite_usuarios:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          nullable: true
+        recursos:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecursosEnum'
+        descricao:
+          type: string
+          maxLength: 120
+        inclui:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+          maxItems: 8
+        a_mais:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+          maxItems: 8
+        a_venda:
+          type: boolean
+        destaque:
+          type: boolean
+        ordem:
+          type: integer
+          maximum: 100
+          minimum: 1
+        atualizado_em:
+          type: string
+          format: date-time
     PatchedEditarVenda:
       type: object
       description: Os campos da proposta que a pessoa digita (VEN-02, VEN-03, VEN-04).
@@ -21832,6 +22058,11 @@ components:
           $ref: '#/components/schemas/EmpresaDaCompra'
         aceite_termos:
           type: boolean
+        preco_centavos:
+          type: integer
+          minimum: 0
+          description: 'O preço do plano no ciclo que a tela mostrou (ADR 0047). Diferente
+            do de agora: 409 preco_mudou.'
       required:
       - aceite_termos
       - administrador
@@ -22181,6 +22412,8 @@ components:
       - resultados
     Plano:
       type: object
+      description: '`GET planos/` (T-525, planos: os textos, o selo e o `atualizado_em`,
+        ADR 0047).'
       properties:
         id:
           type: integer
@@ -22189,6 +22422,10 @@ components:
           type: string
           maxLength: 40
         ativo:
+          type: boolean
+        a_venda:
+          type: boolean
+        destaque:
           type: boolean
         ordem:
           type: integer
@@ -22225,17 +22462,30 @@ components:
           type: array
           items:
             type: string
+        descricao:
+          type: string
+          maxLength: 120
+        inclui:
+          type: array
+          items:
+            type: string
+        a_mais:
+          type: array
+          items:
+            type: string
         empresas_no_plano:
           type: integer
           readOnly: true
-        a_venda:
-          type: boolean
-          description: 'PLT-11: o que a compra vende (o mesmo filtro de `compra.catalogo_a_venda`).'
+        atualizado_em:
+          type: string
+          format: date-time
           readOnly: true
       required:
-      - a_venda
+      - a_mais
+      - atualizado_em
       - empresas_no_plano
       - id
+      - inclui
       - nome
       - preco_anual_centavos
       - preco_mensal_centavos
@@ -22531,6 +22781,93 @@ components:
       - bloqueado
       - limite
       - usado
+    PlanoDetalhe:
+      type: object
+      description: '`GET planos/` (T-525, planos: os textos, o selo e o `atualizado_em`,
+        ADR 0047).'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 40
+        ativo:
+          type: boolean
+        a_venda:
+          type: boolean
+        destaque:
+          type: boolean
+        ordem:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        preco_mensal_centavos:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        meses_cobrados_no_anual:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        preco_anual_centavos:
+          type: integer
+          readOnly: true
+        limite_veiculos:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        limite_filiais:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        limite_usuarios:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        recursos:
+          type: array
+          items:
+            type: string
+        descricao:
+          type: string
+          maxLength: 120
+        inclui:
+          type: array
+          items:
+            type: string
+        a_mais:
+          type: array
+          items:
+            type: string
+        empresas_no_plano:
+          type: integer
+          readOnly: true
+        atualizado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        travas:
+          $ref: '#/components/schemas/TravasDoPlano'
+        mensagem_do_preco:
+          type: string
+          nullable: true
+      required:
+      - a_mais
+      - atualizado_em
+      - empresas_no_plano
+      - id
+      - inclui
+      - mensagem_do_preco
+      - nome
+      - preco_anual_centavos
+      - preco_mensal_centavos
+      - recursos
+      - travas
     PlanoDoVeiculo:
       type: object
       description: |-
@@ -22659,6 +22996,16 @@ components:
           nullable: true
         ativo:
           type: boolean
+    PlanoGravado:
+      type: object
+      properties:
+        mensagem:
+          type: string
+        plano:
+          $ref: '#/components/schemas/PlanoDetalhe'
+      required:
+      - mensagem
+      - plano
     PlanoNome:
       type: object
       properties:
@@ -23578,6 +23925,32 @@ components:
         codigo_recuperacao:
           type: string
           maxLength: 20
+    RecursosEnum:
+      enum:
+      - locacoes_vistoria
+      - contas_receber
+      - contrato_digital
+      - vendas_comissoes
+      - manutencao_despesas
+      - conciliacao
+      - relatorios
+      - recebimento_parceiro
+      - cobranca_whatsapp
+      - suporte_prioritario
+      - vitrine
+      type: string
+      description: |-
+        * `locacoes_vistoria` - Locação e vistoria
+        * `contas_receber` - Contas a receber
+        * `contrato_digital` - Contrato digital
+        * `vendas_comissoes` - Vendas e comissões
+        * `manutencao_despesas` - Manutenção e despesas
+        * `conciliacao` - Conciliação
+        * `relatorios` - Relatórios
+        * `recebimento_parceiro` - Pix e boleto automáticos
+        * `cobranca_whatsapp` - Cobrança pelo WhatsApp
+        * `suporte_prioritario` - Suporte prioritário
+        * `vitrine` - Vitrine de vendas
     Recusadas:
       type: object
       properties:
@@ -25779,6 +26152,20 @@ components:
           format: date
       required:
       - feita_em
+    TravasDoPlano:
+      type: object
+      properties:
+        empresas:
+          type: integer
+        mensagem:
+          type: string
+          nullable: true
+        nome:
+          type: boolean
+      required:
+      - empresas
+      - mensagem
+      - nome
     TrechoLocacao:
       type: object
       properties:

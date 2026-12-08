@@ -6,6 +6,7 @@ Modelo em `docs/decisoes/modelo-de-dados.md` (itens 1 a 3 e apoio). Empresa nasc
 """
 
 import re
+import unicodedata
 import uuid
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -83,6 +84,14 @@ class Plano(ModeloBase, ModeloAtivavel):
     # PLT-11, catálogo da fase 1 (T-378): fora da venda, o plano não aparece na compra, em Mudar
     # de plano nem em Comparar planos, e a API recusa a mudança para ele. Quem já está nele fica.
     a_venda = models.BooleanField(default=True)
+    # Os textos da PLT-11, editados pelo Dono no painel (ADR 0047, item 4): a frase curta da
+    # `Compra-Planos`, o "O que inclui" e o que o plano tem a mais que o de baixo (o cartão
+    # "Precisa de mais veículos ou filiais?"). Texto público: `validar_texto_publico`.
+    descricao = models.CharField(max_length=120, blank=True, default="")
+    inclui = models.JSONField(default=list, blank=True)
+    a_mais = models.JSONField(default=list, blank=True)
+    # O selo "Mais escolhido": no máximo um plano (restrição abaixo).
+    destaque = models.BooleanField(default=False)
 
     # Nome de coisa, não de pessoa (R-02 da T-050): vai inteiro para a auditoria.
     CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"inteiro": ["nome"]}
@@ -90,6 +99,13 @@ class Plano(ModeloBase, ModeloAtivavel):
     class Meta:
         verbose_name = "plano"
         ordering = ["ordem", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["destaque"],
+                condition=models.Q(destaque=True),
+                name="plano_um_so_destaque",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.nome
@@ -105,14 +121,30 @@ class Plano(ModeloBase, ModeloAtivavel):
 
 
 NOME_SEM_QUEBRA = "Use um nome sem quebra de linha."
-_CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
+# Controles C0 e C1 (inclusive o NEL), os separadores de linha e de parágrafo do Unicode e os
+# controles bidi (as marcas LRM, RLM e ALM também), que conseguem inverter na tela um texto
+# como "R$ 99" (B-1 da Segurança, #836 e #847).
+_CONTROLE = re.compile(
+    "[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
+)
+
+
+def limpar_texto_publico(valor: str) -> str:
+    """Sem espaços nas pontas e em NFC: é o que se conta e o que se grava (B-1, #836)."""
+    return unicodedata.normalize("NFC", valor.strip())
+
+
+def validar_texto_publico(valor: str, mensagem: str = NOME_SEM_QUEBRA) -> None:
+    """Texto que vai à página de compra, à `Admin-Assinatura`, aos e-mails e ao PDF (nomes e os
+    textos do plano; `plataforma.md`, "Texto público"): recusa os controles de `_CONTROLE`."""
+    if _CONTROLE.search(valor):
+        raise ValidationError(mensagem, code="nome_com_quebra")
 
 
 def validar_nome_sem_quebra(valor: str) -> None:
     """M-02 da T-304: o nome vai no assunto dos e-mails, e o Django recusa assunto com quebra de
     linha. Nem quebra de linha nem caractere de controle, no cadastro, na compra e na edição."""
-    if _CONTROLE.search(valor):
-        raise ValidationError(NOME_SEM_QUEBRA, code="nome_com_quebra")
+    validar_texto_publico(valor, NOME_SEM_QUEBRA)
 
 
 class MotivoCancelamento(models.TextChoices):
@@ -226,6 +258,10 @@ class Empresa(TenantMixin, MaquinaDeEstados, ModeloBase):  # type: ignore[django
     )
     # Mudança de ciclo pela equipe, na próxima fatura (PLT-04).
     ciclo_proximo = models.CharField(max_length=10, choices=Ciclo.choices, blank=True, default="")
+    # O preço do plano agendado (downgrade ou ciclo), fotografado na confirmação (PLT-05, ADR
+    # 0047): a fatura da virada sai por ele, e a virada o copia para `preco_contratado_centavos`.
+    # Nulo junto com `plano_proximo` (CheckConstraint abaixo).
+    preco_proximo_centavos = CentavosField(null=True, blank=True)
     # PLT-01: dia de `teste_fim + 1`. Em mês sem esse dia, vence no último (`calendario`).
     dia_vencimento = models.PositiveSmallIntegerField(
         null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(31)]
@@ -323,6 +359,14 @@ class Empresa(TenantMixin, MaquinaDeEstados, ModeloBase):  # type: ignore[django
                 fields=["cnpj"],
                 condition=models.Q(apagada_em__isnull=True),
                 name="empresa_cnpj_unico_nao_apagada",
+            ),
+            # ADR 0047, M-2 da Segurança (#836): o agendamento e o preço dele andam juntos.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(plano_proximo__isnull=True, preco_proximo_centavos__isnull=True)
+                    | models.Q(plano_proximo__isnull=False, preco_proximo_centavos__isnull=False)
+                ),
+                name="empresa_preco_proximo_com_plano_proximo",
             ),
         ]
 
@@ -804,6 +848,9 @@ class PedidoCompra(MaquinaDeEstados, ModeloBase):
     )
     plano = models.ForeignKey(Plano, on_delete=models.PROTECT, related_name="+")
     ciclo = models.CharField(max_length=10, choices=Empresa.Ciclo.choices)
+    # O preço do plano no ciclo, lido uma vez na criação do pedido (PLT-05, ADR 0047): a empresa
+    # nasce com ele. Nulo nos pedidos de antes da T-525 (planos), que usam o preço de tabela.
+    preco_centavos = CentavosField(null=True, blank=True)
     forma_pagamento = models.CharField(
         max_length=20, choices=FormaAssinatura.choices, blank=True, default=""
     )

@@ -48,3 +48,11 @@ def formatar_reais(valor_centavos: int) -> str:
     sinal = "-" if valor_centavos < 0 else ""
     reais, centavos = divmod(abs(valor_centavos), 100)
     return f"{sinal}R$ {reais:,}".replace(",", ".") + f",{centavos:02d}"
+
+
+def centavos_estritos(valor: object) -> int | None:
+    """O inteiro de centavos de um corpo JSON, sem conversão: `true`, `"16000"` e `16000.0` não
+    valem (ADR 0047; M-1 da Segurança, #836). `None` se não for um inteiro de 0 para cima."""
+    if isinstance(valor, bool) or not isinstance(valor, int) or valor < 0:
+        return None
+    return valor

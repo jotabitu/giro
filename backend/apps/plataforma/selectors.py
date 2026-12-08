@@ -561,7 +561,7 @@ def oferta(empresa: Empresa) -> dict[str, Any] | None:
             "nome": acima.nome,
             "preco_mensal_centavos": acima.preco_mensal_centavos,
         },
-        "itens": list(catalogo.textos(acima.nome).a_mais),
+        "itens": list(catalogo.textos(acima).a_mais),
     }
 
 
@@ -771,7 +771,7 @@ def planos_da_assinatura(empresa: Empresa | None = None) -> dict[str, Any]:
             "limite_veiculos": plano.limite_veiculos,
             "limite_filiais": plano.limite_filiais,
             "limite_usuarios": plano.limite_usuarios,
-            "itens": list(catalogo.textos(plano.nome).inclui),
+            "itens": list(catalogo.textos(plano).inclui),
             "mudanca": mudanca,
             "cabe": not excede,
             "excede": excede,
@@ -1312,7 +1312,9 @@ def recusa_do_modulo(recurso: str) -> SemPermissao:
 
 def primeiro_plano_com(recurso: str) -> Plano | None:
     """O plano ativo mais baixo do catálogo que liga `recurso` (o aviso de "vende")."""
-    for plano in Plano.objects.filter(ativo=True).order_by("ordem", "preco_mensal_centavos"):
+    # Só os planos à venda: não indica um plano que ninguém pode contratar (T-525, planos).
+    planos = Plano.objects.filter(ativo=True, a_venda=True)
+    for plano in planos.order_by("ordem", "preco_mensal_centavos"):
         if recurso in (plano.recursos or []):
             return plano
     return None
