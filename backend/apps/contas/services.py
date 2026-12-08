@@ -31,11 +31,13 @@ from comum.estados import transicionar
 from .models import (
     VALIDADE_DO_LINK_DE_SENHA,
     Convite,
+    FormaDeTratamento,
     FuncaoPlataforma,
     MotivoRevogacao,
     Perfil,
     RedefinicaoSenha,
     StatusUsuario,
+    Tema,
     Usuario,
 )
 
@@ -359,7 +361,8 @@ def aceitar_convite(token: str, senha: str, nome: str | None = None) -> Usuario:
             usuario.nome = nome.strip()
         validar_senha(senha, usuario, campo="senha")
         usuario.set_password(senha)
-        usuario.save(update_fields=["nome", "password", "atualizado_em"])
+        usuario.senha_trocada_em = relogio.agora()  # USR-13: a criação da senha no convite
+        usuario.save(update_fields=["nome", "password", "senha_trocada_em", "atualizado_em"])
         convite.aceito_em = relogio.agora()
         convite.save(update_fields=["aceito_em", "atualizado_em"])
         _invalidar_convites(usuario, exceto=convite.pk)
@@ -583,6 +586,22 @@ def redefinir_2fa(usuario: Usuario, *, por: Usuario, motivo: str) -> Usuario:
     return usuario
 
 
+def trocar_autenticador(usuario: Usuario, novo: Any, *, sessao_atual: int | None) -> list[str]:
+    """USR-13 (A-1 da Segurança no #859): o código do aparelho novo já foi conferido. Numa
+    transação, com a pessoa travada: apaga o antigo, confirma o novo, gera 8 códigos de
+    recuperação (os antigos deixam de valer), encerra as outras sessões e grava o evento."""
+    from .dois_fatores import confirmar_autenticador
+
+    with transaction.atomic():
+        usuario = _travar(usuario)
+        codigos = confirmar_autenticador(novo)
+        registrar_evento(
+            "usuario.trocar_autenticador", Categoria.SEGURANCA, objeto=usuario, regra="USR-13"
+        )
+        _sessoes().revogar_todas(usuario, MotivoRevogacao.AUTENTICADOR_TROCADO, exceto=sessao_atual)
+    return codigos
+
+
 # --- Senha (tela Acesso-Senha, "Esqueci a senha") ---
 
 PEDIDOS_DE_SENHA_POR_HORA = 3
@@ -608,7 +627,8 @@ def trocar_senha(usuario: Usuario, senha_nova: str, *, sessao_atual: int | None)
     validar_senha(senha_nova, usuario, campo="senha_nova")
     with transaction.atomic():
         usuario.set_password(senha_nova)
-        usuario.save(update_fields=["password", "atualizado_em"])
+        usuario.senha_trocada_em = relogio.agora()  # USR-13
+        usuario.save(update_fields=["password", "senha_trocada_em", "atualizado_em"])
         registrar_evento(
             "usuario.trocar_senha",
             Categoria.SEGURANCA,
@@ -692,7 +712,8 @@ def redefinir_senha(token: str, senha_nova: str) -> Usuario:
             raise LinkExpirado
         validar_senha(senha_nova, usuario, campo="senha_nova")
         usuario.set_password(senha_nova)
-        usuario.save(update_fields=["password", "atualizado_em"])
+        usuario.senha_trocada_em = relogio.agora()  # USR-13
+        usuario.save(update_fields=["password", "senha_trocada_em", "atualizado_em"])
         pedido.usado_em = relogio.agora()
         pedido.save(update_fields=["usado_em", "atualizado_em"])
         registrar_evento(
@@ -709,22 +730,113 @@ def redefinir_senha(token: str, senha_nova: str) -> Usuario:
 # --- Meus dados ---
 
 
-def editar_meus_dados(usuario: Usuario, *, nome: str | None, celular: str | None) -> Usuario:
-    """`PATCH /api/auth/eu/`: só nome e celular; e-mail e perfil não mudam por aqui."""
-    from comum.auditoria import auditar
+TAMANHO_DO_NOME = 120  # USR-11 (o banco guarda até 150)
+TAMANHO_DO_APELIDO = 30
+
+
+def editar_meus_dados(
+    usuario: Usuario,
+    *,
+    nome: str | None = None,
+    celular: str | None = None,
+    apelido: str | None = None,
+    forma_de_tratamento: str | None = None,
+) -> Usuario:
+    """`PATCH /api/auth/eu/` ("Salvar alterações", USR-11): nome, apelido, celular e forma de
+    tratamento. E-mail, perfil e filiais não mudam por aqui. Só a própria pessoa chama.
+
+    O evento `usuario.editar_meus_dados` diz só quais campos mudaram (`{"alterado": true}` em
+    cada um), sem o valor. Nada mudado: sem evento.
+    """
+    from comum.classificacao import OMITIDO
 
     campos: dict[str, list[str]] = {}
-    if nome is not None and not nome.strip():
-        campos["nome"] = ["Informe o nome."]
-    digitos = "".join(c for c in (celular or "") if c.isdigit())
-    if celular and len(digitos) not in (10, 11):
-        campos["celular"] = ["Informe o celular com DDD."]
+    novos: dict[str, str] = {}
+    if nome is not None:
+        if not nome.strip():
+            campos["nome"] = ["Informe o nome."]
+        elif len(nome.strip()) > TAMANHO_DO_NOME:
+            campos["nome"] = [f"Use até {TAMANHO_DO_NOME} caracteres."]
+        novos["nome"] = nome.strip()
+    if apelido is not None:
+        if len(apelido.strip()) > TAMANHO_DO_APELIDO:
+            campos["apelido"] = [f"Use até {TAMANHO_DO_APELIDO} caracteres."]
+        novos["apelido"] = apelido.strip()
+    if celular is not None:
+        digitos = "".join(c for c in celular if c.isdigit())
+        if celular.strip() and len(digitos) not in (10, 11):
+            campos["celular"] = ["Informe o celular com DDD."]
+        novos["celular"] = digitos
+    if forma_de_tratamento is not None:
+        if forma_de_tratamento not in ("", *FormaDeTratamento.values):
+            campos["forma_de_tratamento"] = ["Escolha feminino, masculino ou nenhuma."]
+        novos["forma_de_tratamento"] = forma_de_tratamento
     if campos:
         raise ErroDeValidacao(campos)
-    with auditar(usuario, "usuario.editar_meus_dados", Categoria.SEGURANCA):
-        if nome is not None:
-            usuario.nome = nome.strip()
-        if celular is not None:
-            usuario.celular = digitos
-        usuario.save(update_fields=["nome", "celular", "atualizado_em"])
+    with transaction.atomic():
+        usuario = _travar(usuario)
+        mudados = [c for c, valor in novos.items() if getattr(usuario, c) != valor]
+        if not mudados:
+            return usuario
+        for campo in mudados:
+            setattr(usuario, campo, novos[campo])
+        usuario.save(update_fields=[*mudados, "atualizado_em"])
+        registrar_evento(
+            "usuario.editar_meus_dados",
+            Categoria.SEGURANCA,
+            objeto=usuario,
+            depois=dict.fromkeys(mudados, OMITIDO),
+            regra="USR-11",
+        )
+    return usuario
+
+
+def mudar_tema(usuario: Usuario, tema: str) -> Usuario:
+    """USR-16: na hora, sem evento de auditoria (preferência de exibição)."""
+    if tema not in Tema.values:
+        raise ErroDeValidacao({"tema": ["Escolha claro, escuro ou do sistema."]})
+    Usuario.objects.filter(pk=usuario.pk).update(tema=tema, atualizado_em=relogio.agora())
+    usuario.tema = tema
+    return usuario
+
+
+# --- Foto (USR-15) ---
+
+
+def _apagar_foto_depois_do_commit(caminho: str) -> None:
+    from comum.arquivos import apagar_foto_de_perfil
+
+    if caminho:
+        transaction.on_commit(lambda: apagar_foto_de_perfil(caminho))
+
+
+def trocar_foto(usuario: Usuario, arquivo: Any) -> Usuario:
+    """Recorta, reduz e regrava (`contas.foto`), troca a foto e apaga a anterior depois do
+    commit. Evento sem a imagem nem o caminho."""
+    from .foto import foto_de_perfil
+
+    nova = foto_de_perfil(arquivo)
+    with transaction.atomic():
+        usuario = _travar(usuario)
+        anterior = usuario.foto.name if usuario.foto else ""
+        usuario.foto.save(nova.name or "foto.jpg", nova, save=False)
+        usuario.save(update_fields=["foto", "atualizado_em"])
+        registrar_evento("usuario.trocar_foto", Categoria.SEGURANCA, objeto=usuario, regra="USR-15")
+        _apagar_foto_depois_do_commit(anterior)
+    return usuario
+
+
+def remover_foto(usuario: Usuario) -> Usuario:
+    """Volta às iniciais. Sem foto: nada muda e não há evento."""
+    with transaction.atomic():
+        usuario = _travar(usuario)
+        if not usuario.foto:
+            return usuario
+        anterior = usuario.foto.name
+        usuario.foto = None
+        usuario.save(update_fields=["foto", "atualizado_em"])
+        registrar_evento(
+            "usuario.remover_foto", Categoria.SEGURANCA, objeto=usuario, regra="USR-15"
+        )
+        _apagar_foto_depois_do_commit(anterior)
     return usuario

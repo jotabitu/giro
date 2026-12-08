@@ -244,6 +244,23 @@ def formatador(acao: str) -> Formatador | None:
     return _formatadores.get(acao)
 
 
+# Frase curta da Atividade recente de Meu perfil (USR-17; A-3 da Segurança no #859): verbo no
+# passado, minúsculo, sem o nome de quem fez, e nunca com valor em dinheiro, custo, margem, preço,
+# CPF, CNH nem nome de cliente. Lista fechada: ação sem frase sai pela frase da categoria.
+FraseCurta = Callable[[Any, dict[str, Any]], str]
+_frases_curtas: dict[str, FraseCurta] = {}
+
+
+def registrar_frase_curta(acoes: str | tuple[str, ...], funcao: FraseCurta) -> None:
+    """Chame no `ready()` do app dono das ações, como `registrar_formatador`."""
+    for acao in (acoes,) if isinstance(acoes, str) else acoes:
+        _frases_curtas[acao] = funcao
+
+
+def frases_curtas() -> dict[str, FraseCurta]:
+    return dict(_frases_curtas)
+
+
 # Consultas que o app `auditoria` faz aos apps de cima sem importá-los (ADR 0011): ids → dados.
 Consulta = Callable[[set[int]], dict[int, Any]]
 _consultas: dict[str, Consulta] = {}

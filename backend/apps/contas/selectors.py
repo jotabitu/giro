@@ -12,10 +12,18 @@ from django.utils import timezone
 
 from apps.plataforma.models import PermissaoSuporte
 from comum import permissoes
-from comum.empresa import STATUS_OPERANDO, nome_da_empresa
+from comum.empresa import STATUS_OPERANDO, exige_2fa_todos, nome_da_empresa
 
 from . import navegacao
-from .models import Perfil, PermissaoExtra, StatusUsuario, Usuario
+from .models import (
+    PERFIL_NO_FEMININO,
+    PERFIS_COM_2FA,
+    FormaDeTratamento,
+    Perfil,
+    PermissaoExtra,
+    StatusUsuario,
+    Usuario,
+)
 
 ADM, GER, VEN, VIS, FIN = (
     Perfil.ADMINISTRADOR,
@@ -191,6 +199,8 @@ def item_de_usuario(usuario: Usuario, eu: Usuario) -> dict[str, Any]:
         "convite_expira_em": getattr(usuario, "convite_expira", None) if pendente else None,
         "eu": usuario.pk == eu.pk,
         "acoes": acoes_do_convite(usuario, eu),
+        # USR-15: o mesmo link assinado do `eu`; o suporte Giro vê as iniciais (PLT-07).
+        "foto_url": None if getattr(eu, "acesso_suporte_id", None) else foto_url(usuario),
     }
 
 
@@ -287,11 +297,15 @@ def dados_do_eu_suporte(ator: Any, empresa: Any) -> dict[str, Any]:
 
 
 def dados_do_eu(usuario: Usuario, empresa: Any) -> dict[str, Any]:
-    """`GET /api/auth/eu/` com a navegação (USR-05, USR-08). O suporte usa outra função."""
+    """`GET /api/auth/eu/` com a navegação (USR-05, USR-08) e Meu perfil (USR-10 a USR-16).
+    O suporte usa outra função."""
     from . import dois_fatores
 
     status_empresa = str(getattr(empresa, "status", ""))
     pode = calcular_pode(usuario.perfil, list(usuario.permissoes_extras))
+    filiais = permissoes.resumo_das_filiais(usuario)
+    foto = foto_url(usuario)
+    rotulo = rotulo_do_perfil(usuario)
     return {
         "id": usuario.pk,
         "nome": usuario.nome,
@@ -299,10 +313,11 @@ def dados_do_eu(usuario: Usuario, empresa: Any) -> dict[str, Any]:
         "celular": usuario.celular or None,
         "perfil": usuario.perfil,
         "permissoes_extras": list(usuario.permissoes_extras),
-        "filiais": permissoes.resumo_das_filiais(usuario),
+        "filiais": filiais,
         "dois_fatores": {
             "ativo": dois_fatores.tem_2fa(usuario),
             "obrigatorio": usuario.exige_2fa_pela_regra,
+            "obrigatorio_por": obrigatorio_por(usuario),
             "codigos_recuperacao_restantes": dois_fatores.codigos_restantes(usuario),
         },
         "pode": pode,
@@ -315,7 +330,99 @@ def dados_do_eu(usuario: Usuario, empresa: Any) -> dict[str, Any]:
             "status": status_empresa,
             "somente_leitura": status_empresa not in STATUS_OPERANDO,
         },
+        # Meu perfil (T-538)
+        "apelido": usuario.apelido,
+        "como_chamar": como_chamar(usuario),
+        "iniciais": iniciais(usuario.nome),
+        "foto_url": foto,
+        "tema": usuario.tema,
+        "forma_de_tratamento": usuario.forma_de_tratamento,
+        "senha_trocada_em": usuario.senha_trocada_em,
+        # A troca de e-mail entra no Backend 2 da T-538 (USR-12).
+        "troca_email_pendente": None,
+        "rotulo_perfil": rotulo,
+        "rotulo_filiais": rotulo_das_filiais(usuario, filiais),
+        "cartao": {
+            "nome": usuario.nome,
+            "iniciais": iniciais(usuario.nome),
+            "foto_url": foto,
+            "linha": linha_do_cartao(usuario, rotulo, filiais),
+        },
     }
+
+
+# --- Meu perfil (USR-10, USR-11, USR-13, USR-15) ---
+
+
+def iniciais(nome: str) -> str:
+    """USR-10: a primeira letra da primeira e da última palavra, maiúsculas ("Lúcia Fernanda de
+    Freitas", LF). Uma palavra: uma letra."""
+    palavras = nome.split()
+    if not palavras:
+        return ""
+    if len(palavras) == 1:
+        return palavras[0][0].upper()
+    return (palavras[0][0] + palavras[-1][0]).upper()
+
+
+def como_chamar(usuario: Usuario) -> str:
+    """USR-11: o apelido ou, vazio, a primeira palavra do nome (o "Bom dia" do início)."""
+    if usuario.apelido.strip():
+        return usuario.apelido.strip()
+    palavras = usuario.nome.split()
+    return palavras[0] if palavras else ""
+
+
+def rotulo_do_perfil(usuario: Usuario) -> str:
+    """USR-11: o nome do perfil na forma de tratamento que a pessoa escolheu. Só em Meu perfil,
+    no pé do menu e no cartão de Mais; nas outras telas vale o nome do cadastro."""
+    if not usuario.perfil:
+        return ""
+    if usuario.forma_de_tratamento == FormaDeTratamento.FEMININO:
+        return PERFIL_NO_FEMININO[usuario.perfil]
+    return str(Perfil(usuario.perfil).label)
+
+
+def rotulo_das_filiais(usuario: Usuario, filiais: list[dict[str, Any]]) -> str:
+    """USR-11: "Todas ({n})" para administrador e financeiro, com n as filiais ativas; para os
+    outros, os nomes das filiais da pessoa, separados por vírgula."""
+    if usuario.perfil in (ADM, FIN):
+        return f"Todas ({len(filiais)})"
+    return ", ".join(f["nome_curto"] for f in filiais)
+
+
+def linha_do_cartao(usuario: Usuario, rotulo: str, filiais: list[dict[str, Any]]) -> str:
+    """USR-10: o administrador, só o perfil; o financeiro, "todas as filiais"; os outros, o nome
+    da filial ou "{n} filiais"."""
+    if usuario.perfil == ADM:
+        return rotulo
+    if usuario.perfil == FIN:
+        return f"{rotulo} · todas as filiais"
+    if not filiais:
+        return rotulo
+    if len(filiais) == 1:
+        return f"{rotulo} · {filiais[0]['nome_curto']}"
+    return f"{rotulo} · {len(filiais)} filiais"
+
+
+def obrigatorio_por(usuario: Usuario) -> str | None:
+    """USR-13: `perfil` (administrador e financeiro), `empresa` ("exigir para todos") ou
+    `None`. Quando o perfil já obriga, vale `perfil`."""
+    if usuario.perfil in PERFIS_COM_2FA:
+        return "perfil"
+    if exige_2fa_todos():
+        return "empresa"
+    return None
+
+
+def foto_url(usuario: Any) -> str | None:
+    """USR-15: link assinado de 15 minutos, novo a cada leitura (AUD-05), ou `None`."""
+    from comum.arquivos import url_assinada
+
+    foto = getattr(usuario, "foto", None)
+    if not foto:
+        return None
+    return url_assinada(foto.name).url
 
 
 # --- Painel (`relatorios`, docs/api/painel.md) ---

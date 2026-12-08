@@ -172,6 +172,12 @@ class MarcaSalvarPorUsuario(_PorUsuario):
     scope = "marca_salvar_usuario"
 
 
+class FotoDePerfilPorUsuario(_PorUsuario):
+    """Trocar a foto de Meu perfil: 10 envios por hora por pessoa (`perfil.md`, USR-15)."""
+
+    scope = "foto_perfil_usuario"
+
+
 class CepPorUsuario(_PorUsuario):
     """Busca de CEP: cada CEP novo é uma chamada ao ViaCEP (F-05 da T-064)."""
 

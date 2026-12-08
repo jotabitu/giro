@@ -41,6 +41,16 @@ Contrato da API: `docs/api/contas.md` (escrito pelo arquiteto antes da implement
 - `RedefinicaoSenha`: link de 1 hora, uso único, 3 pedidos por hora; o token vai no fragmento (`/entrar/redefinir#<token>`).
 - T-071: navegação do `eu`.
 
+## Implementado (T-538, Backend 1: Meu perfil, dados e segurança da conta)
+
+- `Usuario` ganha `apelido`, `forma_de_tratamento` (só a própria pessoa muda; a rota de editar usuário recusa), `foto` (privada), `tema` e `senha_trocada_em` (gravado por `trocar_senha`, `redefinir_senha` e `aceitar_convite`; a migração 0008 preenche pelo convite aceito). `MotivoRevogacao.autenticador_trocado`.
+- `eu`: `apelido`, `como_chamar`, `iniciais`, `foto_url` (15 min), `tema`, `forma_de_tratamento`, `senha_trocada_em`, `troca_email_pendente` (sempre `null` até o Backend 2), `dois_fatores.obrigatorio_por`, `rotulo_perfil` (feminino pela tabela `PERFIL_NO_FEMININO`), `rotulo_filiais` e `cartao` (`USR-10`, `USR-11`, `USR-13`).
+- `PATCH eu` (nome até 120, apelido até 30, celular, forma de tratamento; e-mail, perfil e filiais dão 400); o evento `usuario.editar_meus_dados` leva só `{"alterado": true}` por campo. `PATCH eu/tema/` sem evento.
+- `PUT`/`DELETE eu/foto/` (`foto.py`): JPG, PNG ou WebP pelo conteúdo, até 5 MB e 50 MP pelo cabeçalho, de pé pelo EXIF, quadrado do centro, 256 px, JPG 85 sem metadados; a anterior sai depois do commit (`comum.arquivos.apagar_foto_de_perfil`). 10 envios por hora. `foto_url` também em Usuários e na equipe do painel (o suporte vê as iniciais).
+- 2 etapas recentes (ADR 0032) em `2fa/desativar` e `2fa/codigos-recuperacao` (depois da senha) e na troca de aparelho: com autenticador confirmado, `configurar` e `ativar` só com access recente (o `token_pre_2fa` continua no 409 `2fa_ja_configurado`); o antigo vale até o `ativar`, que chama `services.trocar_autenticador` (códigos novos, outras sessões encerradas, `usuario.trocar_autenticador`).
+- Sessões: `sistema` (`sessoes.sistema_do_aparelho`) e a atual primeiro (`USR-14`).
+- `eu/atividade/`: 3 eventos da própria pessoa pela frase curta (`comum.auditoria.registrar_frase_curta`; `contas.textos.FRASES_CURTAS` e `auditoria.textos.FRASES_CURTAS`; fora da lista, a frase da categoria). `ver_tudo` só para o administrador.
+
 ## Implementado (T-070: modo suporte)
 
 - Token `suporte` (ADR 0013, item 2) em `comum.autenticacao`: sem usuário nem refresh, vence no `fim`, conferido no `public` a cada requisição. A autenticação monta um `AtorSuporte` (administrador em todas as filiais) e aplica a regra da view: `suporte_proibido` (sempre 403 `PLT-07`), `suporte_somente_leitura` (o que o "só ver" lê) e `so_suporte`.

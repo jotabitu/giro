@@ -13,6 +13,7 @@ from django.http import Http404
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema
 from rest_framework import serializers, status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -26,11 +27,13 @@ from comum.autenticacao import (
     JWTPre2FA,
     JWTPre2FAOuAcesso,
     apagar_cookie_refresh,
+    dois_fatores_recente,
     emitir_access_reconfirmado,
     emitir_pre_2fa,
     emitir_tokens,
     gravar_cookie_refresh,
     recusar_token_de_suporte,
+    token_da_requisicao,
     veio_do_frontend,
 )
 from comum.conexao import conexao
@@ -42,11 +45,27 @@ from comum.erros import (
     NaoAutenticado,
     SemPermissao,
 )
-from comum.limites import LIMITES_DE_ENTRAR, AcessoPorIP, EntrarPorIPHora, EntrarPorIPMinuto
+from comum.limites import (
+    LIMITES_DE_ENTRAR,
+    AcessoPorIP,
+    EntrarPorIPHora,
+    EntrarPorIPMinuto,
+    FotoDePerfilPorUsuario,
+)
 from comum.permissoes import EscopoDeFilial
 
 from .. import dois_fatores, selectors, services, sessoes
-from ..models import APARELHOS_DA_EMPRESA, MotivoRevogacao, StatusUsuario, TipoSessao, Usuario
+from ..foto import MENSAGEM as MENSAGEM_DA_FOTO
+from ..models import (
+    APARELHOS_DA_EMPRESA,
+    FormaDeTratamento,
+    MotivoRevogacao,
+    Perfil,
+    StatusUsuario,
+    Tema,
+    TipoSessao,
+    Usuario,
+)
 
 CREDENCIAIS_INVALIDAS = ("credenciais_invalidas", "E-mail ou senha incorretos")
 CODIGO_INVALIDO = (
@@ -110,6 +129,23 @@ def _etapa(etapa: str, usuario: Usuario, aparelho: str) -> Response:
     return Response({"etapa": etapa, "token_pre_2fa": str(emitir_pre_2fa(usuario, aparelho))})
 
 
+# ADR 0032: sem 2 etapas dos últimos 15 minutos, 403 `2fa_recente`; a tela reconfirma e repete.
+PEDE_2FA_PARA_TROCAR_APARELHO = "Confirme o código do autenticador para trocar o aparelho."
+PEDE_2FA_PARA_DESLIGAR = (
+    "Confirme o código do autenticador para desligar a verificação em 2 etapas."
+)
+PEDE_2FA_PARA_CODIGOS = "Confirme o código do autenticador para gerar códigos novos."
+
+
+def _exigir_2fa_recente(request: Request, mensagem: str) -> None:
+    if not dois_fatores_recente(token_da_requisicao(request)):
+        raise SemPermissao("2fa_recente", mensagem)
+
+
+def _com_token_pre_2fa(request: Request) -> bool:
+    return bool(token_da_requisicao(request).get("token_type") == "pre_2fa")
+
+
 def _conferir_senha_de_quem_esta_logado(usuario: Usuario, senha: str, campo: str) -> None:
     """Senha errada: 400 no campo, ou 429 se bateu o limite (USR-06)."""
     tentativa = dois_fatores.conferir_senha(usuario, senha)
@@ -171,8 +207,55 @@ class RedefinirSenhaSerializer(serializers.Serializer[dict[str, str]]):
 
 
 class EditarEuSerializer(serializers.Serializer[dict[str, str]]):
-    nome = serializers.CharField(required=False, max_length=150)
+    """USR-11: e-mail, perfil e filiais não mudam por aqui (400 no campo)."""
+
+    FORA = ("email", "perfil", "filiais", "permissoes_extras")
+
+    nome = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
+    apelido = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
     celular = serializers.CharField(required=False, allow_blank=True, max_length=20)
+    forma_de_tratamento = serializers.ChoiceField(
+        choices=[("", "Sem escolha"), *FormaDeTratamento.choices], required=False
+    )
+
+    def validate(self, attrs: dict[str, str]) -> dict[str, str]:
+        fora = {
+            c: ["Este campo não muda em Meu perfil."] for c in self.FORA if c in self.initial_data
+        }
+        if fora:
+            raise serializers.ValidationError(fora)
+        return attrs
+
+
+class TemaSerializer(serializers.Serializer[dict[str, str]]):
+    tema = serializers.ChoiceField(choices=Tema.choices)
+
+
+class FotoDePerfilSerializer(serializers.Serializer[Any]):
+    arquivo = serializers.FileField(help_text="JPG, PNG ou WebP de até 5 MB (USR-15).")
+
+
+class CartaoDoPerfilSerializer(serializers.Serializer[Any]):
+    nome = serializers.CharField()
+    iniciais = serializers.CharField()
+    foto_url = serializers.CharField(allow_null=True)
+    linha = serializers.CharField(help_text="Perfil e filiais, pronto (USR-10).")
+
+
+class TrocaEmailPendenteSerializer(serializers.Serializer[Any]):
+    email_novo = serializers.EmailField()
+    expira_em = serializers.DateTimeField()
+
+
+class AtividadeItemSerializer(serializers.Serializer[Any]):
+    id = serializers.IntegerField()
+    ocorrido_em = serializers.DateTimeField()
+    frase = serializers.CharField(help_text="Frase curta, sem valores (USR-17).")
+
+
+class AtividadeSerializer(serializers.Serializer[Any]):
+    resultados = AtividadeItemSerializer(many=True)
+    ver_tudo = serializers.BooleanField()
 
 
 class FilialResumoSerializer(serializers.Serializer[Any]):
@@ -184,6 +267,9 @@ class FilialResumoSerializer(serializers.Serializer[Any]):
 class DoisFatoresSerializer(serializers.Serializer[Any]):
     ativo = serializers.BooleanField()
     obrigatorio = serializers.BooleanField()
+    obrigatorio_por = serializers.ChoiceField(
+        choices=["perfil", "empresa"], allow_null=True, required=False, help_text="USR-13"
+    )
     codigos_recuperacao_restantes = serializers.IntegerField()
 
 
@@ -269,6 +355,20 @@ class EuDaEmpresaSerializer(serializers.Serializer[Any]):
     navegacao = NavegacaoSerializer()
     suporte = SuporteDoEuSerializer(allow_null=True)
     empresa = EmpresaDoEuSerializer()
+    # Meu perfil (T-538): não vêm no token de suporte.
+    apelido = serializers.CharField(required=False)
+    como_chamar = serializers.CharField(required=False)
+    iniciais = serializers.CharField(required=False)
+    foto_url = serializers.CharField(allow_null=True, required=False)
+    tema = serializers.ChoiceField(choices=Tema.choices, required=False)
+    forma_de_tratamento = serializers.ChoiceField(
+        choices=[("", "Sem escolha"), *FormaDeTratamento.choices], required=False
+    )
+    senha_trocada_em = serializers.DateTimeField(allow_null=True, required=False)
+    troca_email_pendente = TrocaEmailPendenteSerializer(allow_null=True, required=False)
+    rotulo_perfil = serializers.CharField(required=False)
+    rotulo_filiais = serializers.CharField(required=False)
+    cartao = CartaoDoPerfilSerializer(required=False)
 
 
 class ProntoSerializer(serializers.Serializer[Any]):
@@ -309,6 +409,10 @@ class SessaoSerializer(serializers.Serializer[Any]):
     criada_em = serializers.DateTimeField()
     ultimo_uso = serializers.DateTimeField()
     atual = serializers.BooleanField()
+    sistema = serializers.ChoiceField(
+        choices=["ios", "android", "windows", "macos", "linux", "outro"],
+        help_text="Para 'Este iPhone', 'Este Android' ou 'Este computador' (USR-14).",
+    )
 
 
 class SessoesSerializer(serializers.Serializer[Any]):
@@ -453,7 +557,11 @@ class Configurar2FAView(APIView):
     def post(self, request: Request) -> Response:
         usuario = _usuario(request)
         if dois_fatores.tem_2fa(usuario):
-            raise Conflito("2fa_ja_configurado", "O autenticador já está configurado.")
+            # Trocar de aparelho (USR-13, A-1): só o access com 2 etapas recentes. O antigo vale
+            # até o novo ser confirmado no `ativar`.
+            if _com_token_pre_2fa(request):
+                raise Conflito("2fa_ja_configurado", "O autenticador já está configurado.")
+            _exigir_2fa_recente(request, PEDE_2FA_PARA_TROCAR_APARELHO)
         if not services.pode_configurar_2fa(usuario):
             raise SemPermissao("convite_expirado", services.CONVITE_VENCIDO)
         dispositivo = dois_fatores.novo_autenticador(usuario)
@@ -467,6 +575,17 @@ class Configurar2FAView(APIView):
 
 
 class Ativar2FAView(Logada):
+    # Aceita o `token_pre_2fa` só para responder como o `configurar`: de quem já tem autenticador,
+    # 409 `2fa_ja_configurado` (nit da Segurança no #866); de quem não tem, 401 como antes.
+    authentication_classes = [JWTPre2FAOuAcesso]
+
+    def check_permissions(self, request: Request) -> None:
+        if _com_token_pre_2fa(request):
+            if dois_fatores.tem_2fa(_usuario(request)):
+                raise Conflito("2fa_ja_configurado", "O autenticador já está configurado.")
+            raise NaoAutenticado("nao_autenticado", "Entre de novo para ativar.")
+        super().check_permissions(request)
+
     @extend_schema(
         request=CodigoDoAutenticadorSerializer,
         responses=AtivadoSerializer,
@@ -476,17 +595,24 @@ class Ativar2FAView(Logada):
         usuario = _usuario(request)
         dados = CodigoDoAutenticadorSerializer(data=request.data)
         dados.is_valid(raise_exception=True)
-        if dois_fatores.tem_2fa(usuario):
-            raise Conflito("2fa_ja_configurado", "O autenticador já está configurado.")
+        trocando = dois_fatores.tem_2fa(usuario)
+        if trocando:
+            # A janela pode vencer entre o `configurar` e o `ativar` (USR-13, A-1).
+            _exigir_2fa_recente(request, PEDE_2FA_PARA_TROCAR_APARELHO)
         tentativa = dois_fatores.verificar_codigo(
             usuario, codigo=dados.validated_data["codigo"], confirmando=True
         )
         if tentativa.dispositivo is None:
             raise tentativa.bloqueio or NaoAutenticado(*CODIGO_INVALIDO)
-        codigos = dois_fatores.confirmar_autenticador(tentativa.dispositivo)
-        dois_fatores.auditar_2fa("usuario.ativar_2fa", tentativa.usuario)
-        # A sessão continua, agora com `otp`: sem isto o próximo uso daria `2fa_obrigatorio`.
         sid = sessoes.sid_da_requisicao(request)
+        if trocando:
+            codigos = services.trocar_autenticador(
+                tentativa.usuario, tentativa.dispositivo, sessao_atual=sid
+            )
+        else:
+            codigos = dois_fatores.confirmar_autenticador(tentativa.dispositivo)
+            dois_fatores.auditar_2fa("usuario.ativar_2fa", tentativa.usuario)
+        # A sessão continua, agora com `otp`: sem isto o próximo uso daria `2fa_obrigatorio`.
         refresh = emitir_tokens(tentativa.usuario, AMR_SENHA_E_CODIGO, sid=sid)
         resposta = Response({"codigos_recuperacao": codigos, "access": str(refresh.access_token)})
         gravar_cookie_refresh(resposta, refresh)
@@ -506,6 +632,9 @@ class Desativar2FAView(Logada):
         if usuario.exige_2fa_pela_regra:
             raise ErroDeRegra("USR-02", "Seu perfil exige a verificação em 2 etapas")
         _conferir_senha_de_quem_esta_logado(usuario, dados.validated_data["senha"], "senha")
+        # Depois da senha: o 403 não serve de oráculo da senha (USR-13).
+        if dois_fatores.tem_2fa(usuario):
+            _exigir_2fa_recente(request, PEDE_2FA_PARA_DESLIGAR)
         dois_fatores.remover_2fa(usuario)
         dois_fatores.auditar_2fa("usuario.desativar_2fa", usuario)
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -524,6 +653,7 @@ class CodigosRecuperacaoView(Logada):
         if not dois_fatores.tem_2fa(usuario):
             raise Conflito("2fa_inativo", "Ative a verificação em 2 etapas primeiro.")
         _conferir_senha_de_quem_esta_logado(usuario, dados.validated_data["senha"], "senha")
+        _exigir_2fa_recente(request, PEDE_2FA_PARA_CODIGOS)
         codigos = dois_fatores.gerar_codigos_recuperacao(usuario)
         dois_fatores.auditar_2fa("usuario.novos_codigos_recuperacao", usuario)
         return Response({"codigos_recuperacao": codigos})
@@ -610,8 +740,69 @@ class EuView(Logada):
             _usuario(request),
             nome=dados.validated_data.get("nome"),
             celular=dados.validated_data.get("celular"),
+            apelido=dados.validated_data.get("apelido"),
+            forma_de_tratamento=dados.validated_data.get("forma_de_tratamento"),
         )
         return Response(_eu(request, usuario))
+
+
+class TemaView(Logada):
+    """USR-16: muda na hora, sem "Salvar" e sem evento de auditoria."""
+
+    @extend_schema(request=TemaSerializer, responses=TemaSerializer, summary="Tema (USR-16)")
+    def patch(self, request: Request) -> Response:
+        dados = TemaSerializer(data=request.data)
+        dados.is_valid(raise_exception=True)
+        usuario = services.mudar_tema(_usuario(request), dados.validated_data["tema"])
+        return Response({"tema": usuario.tema})
+
+
+class FotoView(Logada):
+    """USR-15: JPG, PNG ou WebP até 5 MB, regravada em 256 px sem metadados. 10 envios por hora
+    por pessoa."""
+
+    parser_classes = [MultiPartParser]
+    throttle_classes = [AcessoPorIP, FotoDePerfilPorUsuario]
+
+    @extend_schema(
+        request={"multipart/form-data": FotoDePerfilSerializer},
+        responses=EuDaEmpresaSerializer,
+        summary="Trocar a foto (USR-15)",
+    )
+    def put(self, request: Request) -> Response:
+        arquivo = request.FILES.get("arquivo")
+        if arquivo is None:
+            raise ErroDeValidacao({"arquivo": [MENSAGEM_DA_FOTO]})
+        usuario = services.trocar_foto(_usuario(request), arquivo)
+        return Response(_eu(request, usuario))
+
+    @extend_schema(request=None, responses={204: None}, summary="Remover a foto (USR-15)")
+    def delete(self, request: Request) -> Response:
+        services.remover_foto(_usuario(request))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def get_throttles(self) -> list[Any]:
+        # Só o envio conta no limite de 10 por hora; remover segue o limite das rotas de `auth/`.
+        if self.request.method == "PUT":
+            return super().get_throttles()
+        return [AcessoPorIP()]
+
+
+class AtividadeView(Logada):
+    """USR-17: os 3 eventos mais recentes da própria pessoa, com a frase curta."""
+
+    @extend_schema(responses=AtividadeSerializer, summary="Atividade recente (USR-17)")
+    def get(self, request: Request) -> Response:
+        from apps.auditoria.selectors import atividade_de
+
+        usuario = _usuario(request)
+        return Response(
+            {
+                "resultados": atividade_de(usuario.pk),
+                # Só quem consulta a auditoria (o administrador) vê "Ver tudo na auditoria".
+                "ver_tudo": usuario.perfil == Perfil.ADMINISTRADOR,
+            }
+        )
 
 
 # --- Sessões (ADR 0014) ---
@@ -627,20 +818,21 @@ def _sessao_para_lista(sessao: Any, atual: int | None) -> dict[str, Any]:
         "criada_em": sessao.criado_em,
         "ultimo_uso": sessao.ultimo_uso,
         "atual": sessao.pk == atual,
+        "sistema": sessoes.sistema_do_aparelho(sessao.aparelho),
     }
+
+
+def lista_de_sessoes(lista: Any, atual: int | None) -> list[dict[str, Any]]:
+    """USR-14: a sessão atual primeiro, depois as outras pelo último uso mais recente."""
+    itens = [_sessao_para_lista(s, atual) for s in lista]
+    return sorted(itens, key=lambda item: not item["atual"])
 
 
 class SessoesView(Logada):
     @extend_schema(responses=SessoesSerializer, summary="Minhas sessões ativas")
     def get(self, request: Request) -> Response:
         atual = sessoes.sid_da_requisicao(request)
-        return Response(
-            {
-                "resultados": [
-                    _sessao_para_lista(s, atual) for s in sessoes.ativas(_usuario(request))
-                ]
-            }
-        )
+        return Response({"resultados": lista_de_sessoes(sessoes.ativas(_usuario(request)), atual)})
 
 
 class EncerrarSessaoView(Logada):
@@ -790,6 +982,9 @@ VIEWS_DE_ACESSO: tuple[type[APIView], ...] = (
     RenovarView,
     SairView,
     EuView,
+    TemaView,
+    FotoView,
+    AtividadeView,
     SessoesView,
     EncerrarSessaoView,
     EncerrarOutrasSessoesView,
