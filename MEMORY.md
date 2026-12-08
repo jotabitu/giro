@@ -273,3 +273,7 @@ Favicon: o ícone do Giro aparece em todas as abas do navegador, inclusive no si
 
 ### [2026-12-07] Fatura no painel da plataforma pelo `id` (T-525)
 - O `FAT-` é sequencial por empresa e se repete entre empresas (FAT-0001 em várias no seed). No painel (`public`), rotas, páginas e o lote do Cobrar usam o pk da `FaturaAssinatura`; o `codigo` vem só para mostrar. A API da empresa continua por `{codigo}`.
+
+### [2026-12-08] Meu perfil: troca de e-mail e de autenticador (T-538, `docs/api/perfil.md`)
+- O pedido de troca de e-mail morre com a reação da vítima: troca ou redefinição de senha, desativação, 2 etapas desligadas ou trocadas e qualquer revogação da sessão do pedido o cancelam; a confirmação dá 410 sem a sessão do pedido ativa (A-2 da Segurança, #859). E-mail é único por schema, não global.
+- Trocar o aparelho das 2 etapas só com access de 2 etapas recentes, nunca com `token_pre_2fa` (que sai só com a senha); o antigo vale até o novo ser confirmado. A frase curta da atividade é lista fechada, sem cair no `resumo` (que traz R$). Cidade das sessões por base local de IP (ADR 0048).
