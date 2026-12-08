@@ -13,7 +13,8 @@ from typing import Any
 
 import pytest
 from django.apps import apps as registro
-from django.db import transaction
+from django.db import connection, transaction
+from django.db.migrations.executor import MigrationExecutor
 
 from apps.auditoria.models import EventoAuditoria
 from apps.empresas import selectors as empresas_selectors
@@ -329,6 +330,28 @@ def test_ven_29_migracao_da_ativa_sem_venda(ativa: Locacao) -> None:
     )
     assert venda.vendida_em == ativa.retirada_em
     assert venda.codigo.startswith("VEN-")
+
+
+def test_ven_29_migracao_0006_aplica_no_schema_com_locacao(ativa: Locacao) -> None:
+    """T-534 (hotfix da v0.3.0): a 0006 de verdade, pelo executor, no schema de uma empresa com
+    uma locação com intenção de compra retirada e sem venda. Em produção, o `RunPython` gravava
+    a venda (FK adiada) e o `AddIndex` seguinte, na mesma transação, caía em "cannot CREATE INDEX
+    vendas_venda because it has pending trigger events". Sem o `SET CONSTRAINTS ALL IMMEDIATE`
+    depois do `RunPython`, este teste falha com esse erro."""
+    alvo_antes = ("vendas", "0005_contato_pelo_site")
+    alvo = ("vendas", "0006_venda_da_locacao")
+    Venda.objects.all().delete()  # o estado de antes da VEN-29
+    with connection.cursor() as cursor:
+        # O que o cenário gravou fica conferido; daqui em diante, as FKs voltam a ser adiadas,
+        # como numa transação de migração nova.
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+    MigrationExecutor(connection).migrate([alvo_antes])
+    with connection.cursor() as cursor:
+        cursor.execute("SET CONSTRAINTS ALL DEFERRED")
+    MigrationExecutor(connection).migrate([alvo])
+    assert alvo in MigrationExecutor(connection).loader.applied_migrations
+    [venda] = Venda.objects.all()
+    assert (venda.status, venda.origem, venda.locacao_id) == ("vendida", "locacao_compra", ativa.pk)
 
 
 def test_ven_29_migracao_da_venda_de_zero_da_quitacao(ativa: Locacao) -> None:
