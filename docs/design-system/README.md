@@ -29,6 +29,7 @@ Base visual do sistema de gestão de venda e locação de motos e automóveis, v
 - Uma família, Geist (Google Fonts), para tudo; Geist Mono só para o estilo `data`.
 - `display` uma vez por tela (saudação ou título da página), `title` nos painéis, `heading` em blocos internos, `metric` nos números de KPI, `body` no resto, `caption` em `ink-muted` para metadados, `overline` nos grupos do menu.
 - Pesos: 400 para texto, 500 para ênfase e botões, 600 para títulos e números.
+- **Formulários (T-538).** `section` (20/26, peso 600) é o título de seção de um painel de formulário; `small` (13/18, peso 400, `ink-muted`) é o apoio sob o rótulo de uma linha, a dica de campo e a linha de baixo do perfil no menu. Os 16 px e os 22 px que a referência de Meu perfil traz ficam sem token porque nenhum componente os usa; as iniciais do avatar grande (30 px) vivem dentro do componente `Avatar`.
 
 ## Forma, espaço e camadas
 
@@ -36,6 +37,8 @@ Base visual do sistema de gestão de venda e locação de motos e automóveis, v
 - Painéis têm padding `space-6` e ficam a `space-6` uns dos outros; blocos dentro de um painel ficam a `space-3`.
 - **Escala de espaços (T-445).** A grade é de 4px, com meios-passos de 2px. O número do passo é o tamanho em px dividido por 4: `0.5` = 2px, `1` = 4px, `1.5` = 6px, `2` = 8px, `2.5` = 10px, `3` = 12px, `3.5` = 14px, `4` = 16px, `5` = 20px, `6` = 24px, `7` = 28px, `8` = 32px, `9` = 36px, `10` = 40px, `11` = 44px, `12` = 48px, `16` = 64px. Os meios-passos (`0.5`, `1.5`, `2.5`, `3.5`) são para respiros pequenos que as telas de referência usam (6px entre rótulo e campo, 10px entre ícone e texto); prefira o passo inteiro quando a referência não pedir o meio. `7`, `9`, `11`, `12` e `16` são para lado de controle, alvo de toque e miniatura (`size-11` = 44px, `size-16` = 64px). `40`, `60` e `64` (160, 240 e 256px) valem só para largura e altura de bloco, nunca para espaço entre elementos. Em CSS, o ponto vira hífen: `--space-1-5`.
 - O Tailwind do app usa esta escala **no lugar** da dele (`tailwind.config.ts`): classe fora da escala (`gap-13`, `mt-15`) não gera CSS e o espaço fica zero, sem erro. O teste `src/design-system/escala.test.ts` recusa essas classes; medida pontual fora da escala se escreve com valor arbitrário (`mt-[18px]`) e precisa de motivo no PR. A fonte da escala é `tokens.json`; depois de mudar, rode `node scripts/gerar-tokens.mjs` em `frontend/` e copie os valores para `wl-theme.css`.
+- **Avatar grande (T-538).** `space-22` = 88px, só para o lado do `Avatar tamanho="lg"` de Meu perfil. O círculo é `border-radius: 50%` (forma, não token) e o `999px` das telas é o `radius-pill`. O 11px do `.kv` (`Valores`) segue como valor do componente.
+- **Tema por pessoa (T-538, USR-16).** Claro, Escuro e Do sistema, escolhidos em Meu perfil e válidos só para quem escolheu. O escuro é o bloco `[data-theme="dark"]` do `wl-theme.css`; nenhuma tela escolhe cor por tema. A marca da empresa é recalculada para o escuro (`brand-soft` escurecido, `on-brand` por contraste). Código: `SeletorDeTema` e `TemaDaPessoa`.
 - Sem sombras em painéis. `shadow-pop` só em menus, popovers e modais.
 - Layout de tela: sidebar de 280px à esquerda; à direita, cabeçalho com `display`, busca, notificações e ação principal; abaixo, grade de painéis com o mais importante à esquerda e o card de alertas à direita.
 

@@ -1,7 +1,7 @@
 "use client";
 
 // Exemplos do preview. Os dados são de demonstração (Moto Rápida); telas reais mostram o que a API devolve.
-import { ArrowDownToLine, ArrowLeftRight, Truck, ArrowUpRight, Menu as IconeMenu, BarChart3, Bell, CarFront, FileText, LayoutGrid, Plus, Receipt, Settings, SlidersHorizontal, Tag, Users, Wrench } from "lucide-react";
+import { ArrowDownToLine, ArrowLeftRight, Truck, ArrowUpRight, Menu as IconeMenu, BarChart3, Bell, CarFront, FileText, LayoutGrid, Laptop, Plus, Receipt, Settings, SlidersHorizontal, Tag, Users, Wrench } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   AlertCard,
@@ -30,6 +30,10 @@ import {
   KpiTile,
   KpiVariacao,
   LigaDesliga,
+  Avatar,
+  PerfilNoMenu,
+  SeletorDeTema,
+  type PreferenciaDeTema,
   LinhaDeLista,
   ListaComRolagem,
   ListaDeLinhas,
@@ -238,6 +242,10 @@ function ExemploLigaDesliga() {
         <LigaDesliga ligado rotulo="Oferecer plano mensal (só leitura)" aoMudar={() => {}} desabilitado />
         <span>Mensal, só leitura</span>
       </Linha>
+      <Linha>
+        <LigaDesliga ligado={semanal} aoMudar={setSemanal} rotulo="Aviso de parcela atrasada" compacto />
+        <span>Compacto (40 x 24 px)</span>
+      </Linha>
     </div>
   );
 }
@@ -318,6 +326,12 @@ function ExemploLinhaDeLista() {
         <LinhaDeLista titulo="Carlos Souza" apoio="LOC-2841 · parcela 2 de 5 · venceu em 30 set" acao={<Button variante="quieto" compacto>Cobrar</Button>} />
         <LinhaDeLista titulo="Rafael Lima" apoio="LOC-2839 · R$ 1.347,00 · 25 dias" acao={<Button variante="quieto" compacto>Cobrar</Button>} />
         <LinhaDeLista titulo="Sem ação" apoio="Linha só informativa" />
+      </ListaDeLinhas>
+      <ListaDeLinhas rotulo="Aparelhos conectados">
+        <LinhaDeLista icone={<Icone de={Laptop} />} titulo="Safari no iPhone" apoio="Fortaleza, CE · ontem, 21:14" acao={<Button variante="quieto" compacto>Desconectar</Button>} />
+      </ListaDeLinhas>
+      <ListaDeLinhas rotulo="Avisos" compacta>
+        <LinhaDeLista titulo="Parcela atrasada" apoio="quando um cliente passa do vencimento" acao={<LigaDesliga ligado aoMudar={() => {}} rotulo="Parcela atrasada" compacto />} />
       </ListaDeLinhas>
     </Panel>
   );
@@ -731,13 +745,55 @@ function ExemploSidebar() {
             ],
           },
         ]}
+        perfil={<PerfilNoMenu nome="Mariana Costa" iniciais="MC" linha="Administradora" href="#" hrefSair="#" />}
       />
+    </div>
+  );
+}
+
+function ExemploAvatar() {
+  return (
+    <div className="flex flex-wrap items-center gap-6">
+      <Avatar iniciais="MC" />
+      <Avatar iniciais="LF" tamanho="lg" nome="Lúcia Fernanda de Freitas" />
+      <Avatar iniciais="MC" fotoUrl="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%23888'/%3E%3C/svg%3E" />
+    </div>
+  );
+}
+
+function ExemploPerfilNoMenu() {
+  const lado = (rotulo: string, perfil: ReactNode) => (
+    <div className="flex flex-col gap-2">
+      <span className="text-caption text-ink-muted">{rotulo}</span>
+      <div className="wl-sidebar" style={{ width: 280, padding: "4px 16px 16px" }}>
+        {perfil}
+      </div>
+    </div>
+  );
+  return (
+    <div className="flex flex-wrap gap-8">
+      {lado("Padrão", <PerfilNoMenu nome="Mariana Costa" iniciais="MC" linha="Administradora" href="#" hrefSair="#" />)}
+      {lado("Em Meu perfil", <PerfilNoMenu nome="Mariana Costa" iniciais="MC" linha="Administradora" href="#" hrefSair="#" ativo />)}
+      {lado("Nome longo", <PerfilNoMenu nome="Lúcia Fernanda de Freitas" iniciais="LF" linha="Financeiro · todas as filiais" href="#" aoSair={() => {}} />)}
+    </div>
+  );
+}
+
+function ExemploSeletorDeTema() {
+  const [tema, setTema] = useState<PreferenciaDeTema>("claro");
+  return (
+    <div style={{ maxWidth: 360 }}>
+      <SeletorDeTema valor={tema} aoMudar={setTema} />
+      <p className="mt-[10px] text-caption text-ink-muted">Preview: troca só a escolha. Na tela real, o TemaDaPessoa aplica e a API guarda.</p>
     </div>
   );
 }
 
 const EXEMPLOS: Record<SlugExemplo, () => ReactNode> = {
   "alert-card": ExemploAlertCard,
+  "avatar": ExemploAvatar,
+  "perfil-no-menu": ExemploPerfilNoMenu,
+  "seletor-de-tema": ExemploSeletorDeTema,
   "aviso": ExemploAviso,
   "button": ExemploButton,
   "campo-com-sugestoes": ExemploCampoComSugestoes,
