@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- origem: canvas, 08/12/2026, T-538 -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Componente · perfil na barra lateral</title>
+<link rel="stylesheet" href="../../design-system/wl-theme.css">
+<link rel="stylesheet" href="../../design-system/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:var(--ink)}a:hover{color:var(--ink-muted)}
+.lbl{font-size:13px;color:var(--ink-muted)}
+.card{padding:16px;border-radius:24px;background:var(--surface)}
+.h2{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv:last-child{border-bottom:0}
+.kv span:first-child{color:var(--ink-muted)}
+.kv span:last-child{font-weight:500;text-align:right}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row small{display:block;font-size:13px;line-height:18px;color:var(--ink-muted)}
+.big{height:16px;border-radius:999px;background:var(--surface-sunken);overflow:hidden;position:relative}
+.big i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--solid)}
+.marks{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-muted);margin-top:6px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.steps li{display:flex;gap:14px;align-items:flex-start;padding:10px 0}
+.steps .d{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;background:var(--surface-sunken);font-size:13px;font-weight:600}
+.steps li.ok .d{background:var(--success-soft);color:var(--success-ink)}
+.steps li.now .d{background:var(--solid);color:var(--on-solid)}
+.steps small{display:block;color:var(--ink-muted);font-size:13px;line-height:18px}
+.split{display:flex;height:10px;border-radius:999px;overflow:hidden}
+.split i{display:block;height:100%}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px 20px}
+.wl-field{width:100%}
+.wl-field .wl-input{width:100%}
+.ro{background:var(--surface-sunken);color:var(--ink-muted)}
+.sec{display:flex;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec .ic{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:14px;background:var(--surface-sunken)}
+.sec .tx{flex:1;min-width:0}
+.sec .tx b{display:block;font-weight:500}
+.sec .tx small{display:block;font-size:14px;line-height:20px;color:var(--ink-muted)}
+.tg{position:relative;width:40px;height:24px;flex:none;border-radius:999px;background:var(--solid)}
+.tg::after{content:"";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:var(--on-solid)}
+.tg.off{background:var(--line)}
+.tg.off::after{right:auto;left:3px;background:var(--surface)}
+.nt{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.nt:last-child{border-bottom:0}
+.nt span{flex:1}
+.nt small{display:block;font-size:13px;color:var(--ink-muted)}
+.bigav{display:grid;place-items:center;width:88px;height:88px;flex:none;border-radius:50%;background:var(--brand);color:var(--on-brand);font-size:30px;font-weight:600;letter-spacing:-0.02em}
+</style>
+</helmet>
+<div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; width: 1440px; box-sizing: border-box; padding: 48px; display: flex; flex-direction: column; gap: 32px; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
+<header><div class="lbl" style="font-size: 14px;">Componente · barra lateral</div><h1 style="margin: 6px 0 0; font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.02em;">Perfil na barra lateral</h1><p style="margin: 8px 0 0; max-width: 720px; color: var(--ink-muted); line-height: 22px;">Fica no pé do menu, em todas as telas do sistema. Mostra quem está logado e o perfil de acesso. Clicar no nome abre <a href="Perfil-Desktop.dc.html">Meu perfil</a>; o ícone ao lado sai da conta. No celular, o mesmo cartão fica no topo de <a href="Menu-Mobile.dc.html">Mais</a>.</p></header>
+<section class="wl-panel" style="display: grid; grid-template-columns: repeat(4, 280px); gap: 32px; justify-content: start;"><div style="display: flex; flex-direction: column; gap: 10px;"><div><div style="font-weight: 600;">Padrão</div><div class="lbl" style="font-size: 14px; line-height: 20px;">nome + perfil e filial</div></div><div class="wl-sidebar" style="width: 280px; padding: 4px 16px 16px;"><div class="wl-profile"><a class="wl-profile__me" href="Perfil-Desktop.dc.html" aria-label="Meu perfil: Mariana Costa"><span class="wl-profile__av" aria-hidden="true">MC</span><span class="wl-profile__text"><span class="wl-profile__name">Mariana Costa</span><span class="wl-profile__role">Administradora</span></span></a><a class="wl-profile__out" href="Login-Desktop.dc.html" aria-label="Sair da conta"><svg class="wl-i" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"></path></svg></a></div></div></div><div style="display: flex; flex-direction: column; gap: 10px;"><div><div style="font-weight: 600;">Passando o mouse</div><div class="lbl" style="font-size: 14px; line-height: 20px;">fundo afundado no bloco clicável</div></div><div class="wl-sidebar" style="width: 280px; padding: 4px 16px 16px;"><div class="wl-profile"><a class="wl-profile__me" style="background: var(--surface-sunken);" href="Perfil-Desktop.dc.html" aria-label="Meu perfil: Mariana Costa"><span class="wl-profile__av" aria-hidden="true">MC</span><span class="wl-profile__text"><span class="wl-profile__name">Mariana Costa</span><span class="wl-profile__role">Administradora</span></span></a><a class="wl-profile__out" href="Login-Desktop.dc.html" aria-label="Sair da conta"><svg class="wl-i" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"></path></svg></a></div></div></div><div style="display: flex; flex-direction: column; gap: 10px;"><div><div style="font-weight: 600;">Em Meu perfil</div><div class="lbl" style="font-size: 14px; line-height: 20px;">aria-current="page", fundo fixo</div></div><div class="wl-sidebar" style="width: 280px; padding: 4px 16px 16px;"><div class="wl-profile"><a class="wl-profile__me" href="Perfil-Desktop.dc.html" aria-current="page" aria-label="Meu perfil: Mariana Costa"><span class="wl-profile__av" aria-hidden="true">MC</span><span class="wl-profile__text"><span class="wl-profile__name">Mariana Costa</span><span class="wl-profile__role">Administradora</span></span></a><a class="wl-profile__out" href="Login-Desktop.dc.html" aria-label="Sair da conta"><svg class="wl-i" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"></path></svg></a></div></div></div><div style="display: flex; flex-direction: column; gap: 10px;"><div><div style="font-weight: 600;">Nome longo</div><div class="lbl" style="font-size: 14px; line-height: 20px;">corta com reticências; nome inteiro no aria-label</div></div><div class="wl-sidebar" style="width: 280px; padding: 4px 16px 16px;"><div class="wl-profile"><a class="wl-profile__me" href="Perfil-Desktop.dc.html" aria-label="Meu perfil: Lúcia Fernanda de Freitas"><span class="wl-profile__av" aria-hidden="true">LF</span><span class="wl-profile__text"><span class="wl-profile__name">Lúcia Fernanda de Freitas</span><span class="wl-profile__role">Financeiro · todas as filiais</span></span></a><a class="wl-profile__out" href="Login-Desktop.dc.html" aria-label="Sair da conta"><svg class="wl-i" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"></path></svg></a></div></div></div></section>
+<section class="wl-panel" style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px;"><div><h2 class="h2" style="margin-bottom: 8px;">Anatomia</h2><div class="kv"><span>Avatar 40 px</span><span>iniciais na cor da marca; foto quando houver</span></div><div class="kv"><span>Ponto verde</span><span>sessão ativa neste aparelho</span></div><div class="kv"><span>Nome</span><span>como a pessoa preencheu em Meu perfil</span></div><div class="kv"><span>Linha de baixo</span><span>perfil de acesso · filial (ou “todas as filiais”)</span></div><div class="kv"><span>Sair</span><span>botão de 44 px, sem confirmação</span></div></div><div><h2 class="h2" style="margin-bottom: 8px;">Regras</h2><div class="kv"><span>Onde aparece</span><span>pé da barra lateral, todos os perfis</span></div><div class="kv"><span>Trocar de filial</span><span>continua no seletor do topo</span></div><div class="kv"><span>Sair</span><span>encerra só esta sessão e volta ao login</span></div><div class="kv"><span>Classes</span><span class="wl-mono" style="font-size: 13px;">.wl-profile · __me · __av · __name · __role · __out</span></div></div></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":1440,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var b = String(this.props.brand || '#c8f04a').replace('#', '');
+    if (b.length === 3) { b = b.charAt(0) + b.charAt(0) + b.charAt(1) + b.charAt(1) + b.charAt(2) + b.charAt(2); }
+    var r = parseInt(b.slice(0, 2), 16), g = parseInt(b.slice(2, 4), 16), bl = parseInt(b.slice(4, 6), 16);
+    function lin(c) { c = c / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+    var L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(bl);
+    var onBrand = (L + 0.05) / 0.0555 >= 1.05 / (L + 0.05) ? '#111114' : '#ffffff';
+    function mix(c) { return Math.round(c + (255 - c) * 0.82); }
+    return { brand: '#' + b, onBrand: onBrand, brandSoft: 'rgb(' + mix(r) + ',' + mix(g) + ',' + mix(bl) + ')' };
+  }
+}
+</script>
+</body>
+</html>
