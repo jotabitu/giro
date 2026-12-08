@@ -6,13 +6,14 @@ COMPOSE := docker compose
 BACKEND_RUN := $(COMPOSE) run --rm backend
 FRONTEND_RUN := $(COMPOSE) run --rm --no-deps frontend
 
-.PHONY: help up down logs ps check infra-check backend-check frontend-check seed migrate shell api-schema api-client relogio auditoria-deps
+.PHONY: help up down logs ps check infra-check backend-check frontend-check seed geoip migrate shell api-schema api-client relogio auditoria-deps
 
 help:
 	@echo "make up              sobe tudo (Postgres, Redis, backend, worker, beat, frontend)"
 	@echo "make down            para tudo (make down V=1 apaga também os volumes)"
 	@echo "make check           infra + backend + frontend"
 	@echo "make seed            carrega a empresa Moto Rápida"
+	@echo "make geoip          baixa ou atualiza a base de IP para cidade (DB-IP, sem conta; ADR 0048)"
 	@echo "make relogio         aplica GIRO_DATA_REFERENCIA do .env (recria backend, worker e beat)"
 	@echo "make migrate         migrate_schemas em todos os schemas"
 	@echo "make api-schema      gera docs/api/openapi.yaml"
@@ -46,6 +47,12 @@ migrate: .env
 
 seed: .env
 	$(COMPOSE) exec backend python manage.py seed_moto_rapida
+
+# ADR 0048: baixa a base DB-IP para o volume `geoip` e confere o arquivo antes de trocar o antigo.
+# Backend e worker leem o volume só para leitura e passam a usar o arquivo novo sozinhos; se eles
+# subiram antes de existir o volume, rode `make up` de novo para montá-lo. Uma vez por mês.
+geoip: .env
+	$(COMPOSE) --profile geoip run --rm --no-deps geoip
 
 # ADR 0021: backend, worker e beat leem o mesmo .env e ficam sempre na mesma data.
 relogio: .env

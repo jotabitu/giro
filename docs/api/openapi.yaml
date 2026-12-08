@@ -24943,6 +24943,8 @@ components:
         ip:
           type: string
           nullable: true
+        cidade:
+          type: string
         criada_em:
           type: string
           format: date-time
@@ -24954,6 +24956,7 @@ components:
       required:
       - aparelho
       - atual
+      - cidade
       - criada_em
       - id
       - ip

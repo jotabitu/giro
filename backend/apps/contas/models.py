@@ -255,6 +255,8 @@ class Sessao(ModeloBase):
     tipo = models.CharField(max_length=10, choices=TipoSessao.choices)
     aparelho = models.CharField(max_length=200, blank=True, default="")
     ip = models.GenericIPAddressField(null=True, blank=True)
+    # "Fortaleza, CE", calculada ao abrir a sessão pela base local (ADR 0048). Vazia sem base.
+    cidade = models.CharField(max_length=80, blank=True, default="")
     ultimo_uso = models.DateTimeField()
     expira_em = models.DateTimeField()
     # Só no painel: o fim absoluto, que o uso não estende (ADR 0046, item 2).
@@ -270,7 +272,7 @@ class Sessao(ModeloBase):
     )
 
     CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {
-        "omitir": ["refresh_jti"],
+        "omitir": ["refresh_jti", "cidade"],
         "mascarar": ["ip"],
     }
 
