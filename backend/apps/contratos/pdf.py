@@ -102,6 +102,53 @@ body.contrato main hr + table td strong { color: #111114; font-size: 10pt; }
 .registro .mono { word-break: break-all; }
 """
 
+# T-532: o layout da referência do dono (contrato de compra e venda), que vale também para o
+# contrato da locação (decisão do dono de 07 dez 2026). Cor da marca só no preenchimento das
+# iniciais (texto na cor calculada) e na borda da faixa da garantia; nunca em texto. A tabela de
+# preço é a de duas colunas no `thead`; a de vencimentos da locação (três) fica com a caixa.
+_TABELA_DO_PRECO = "body.referencia main table:has(thead th + th):not(:has(thead th + th + th))"
+_CSS_DA_REFERENCIA = """
+@page {
+  @bottom-left { border-top: .75pt solid #e4e4ea; vertical-align: top; padding-top: 5pt; }
+  @bottom-right { border-top: .75pt solid #e4e4ea; vertical-align: top; padding-top: 5pt; } }
+body.referencia header.topo { padding-bottom: 14pt; }
+body.referencia header.topo .marca { align-items: flex-start; }
+body.referencia header.topo .iniciais { display: block; width: 32pt; height: 32pt;
+  line-height: 32pt; margin-right: 10pt; border-radius: 9pt;
+  background: %(cor)s; color: %(cor_sobre)s; text-align: center; font-size: 11pt;
+  font-weight: 600; }
+body.referencia header.topo .dados span { display: block; }
+body.referencia header.topo .nome { text-transform: uppercase; font-size: 12pt; }
+body.referencia header.topo .linha { font-size: 8.5pt; color: #686873; line-height: 1.45; }
+body.referencia header.topo .data { margin: 1pt 0; font-size: 12pt; font-weight: 600;
+  color: #111114; }
+body.referencia main h1 { font-size: 22pt; margin-top: 20pt; }
+body.referencia main h3 { font-size: 10.5pt; margin: 16pt 0 4pt; }
+body.referencia main table { table-layout: auto; margin: 8pt 0; break-inside: auto;
+  box-decoration-break: clone; }
+body.referencia main tr { break-inside: avoid; }
+body.referencia main tbody th { width: 26%%; }
+body.referencia main thead th[colspan] { padding: 4pt 0 0; border-bottom: 0; font-size: 7.5pt;
+  font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+body.referencia main td[colspan] { padding: 2pt 0 4pt; }
+body.referencia main td[colspan] strong { font-size: 10.5pt; text-transform: uppercase; }
+%(preco)s { background: none; border-radius: 0; padding: 0; }
+%(preco)s th:last-child, %(preco)s td:last-child { text-align: right; white-space: nowrap; }
+%(preco)s tbody tr:last-child td { border-top: .75pt solid #111114; padding-top: 6pt;
+  font-size: 10.5pt; }
+body.referencia main ul { margin: 2pt 0 6pt; padding-left: 14pt; }
+body.referencia main li { margin: 2pt 0; }
+body.referencia main ul + p { margin: 8pt 0; padding: 7pt 10pt; background: #f3f3f6;
+  border-left: 3pt solid %(cor)s; border-radius: 0 8pt 8pt 0; }
+body.referencia main hr { margin: 6pt 0 0; break-after: avoid; }
+body.referencia main p:has(+ hr) { break-after: avoid; }
+body.referencia main hr + table { border-spacing: 16pt 30pt; table-layout: fixed;
+  break-inside: avoid; }
+body.referencia main hr + table td { font-family: "Geist Mono", "DejaVu Sans Mono", monospace;
+  font-size: 8pt; }
+body.referencia main hr + table td strong { font-family: "Geist", "DejaVu Sans", sans-serif; }
+"""
+
 
 class UrlRecusada(ValueError):
     """O PDF tentou buscar uma URL que não é o logo nem uma fonte da lista (S-09)."""
@@ -136,6 +183,13 @@ class Cabecalho:
     rotulo: str = "Contrato nº"
     detalhe: str = ""
     rodape: str = ""
+    # T-532, layout da referência do dono: `variante="referencia"` troca o cabeçalho (logo ou
+    # iniciais, nome, as linhas de CNPJ, telefone e endereço; à direita "Data do contrato", a
+    # data, a cidade e, na locação, o código) e o desenho do corpo (`body.referencia`).
+    variante: str = ""
+    linhas_da_marca: tuple[str, ...] = ()
+    iniciais: str = ""
+    codigo_documento: str = ""
 
 
 # Imagem já lida do armazenamento privado por quem monta o PDF (ex.: as fotos do recibo da
@@ -219,12 +273,45 @@ def documento(
         "rodape": _texto_css(cabecalho.rodape if cabecalho else ""),
     }
     classe = ' class="contrato"' if cabecalho is not None else ""
-    return (
-        '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
-        f"<style>{css}</style></head><body{classe}>"
+    topo = (
         f'<header class="topo"><div class="marca">{logo}'
         f'<span class="nome">{html.escape(marca.nome)}</span></div>{meta}</header>'
+    )
+    if cabecalho is not None and cabecalho.variante == "referencia":
+        classe = ' class="contrato referencia"'
+        topo = _topo_da_referencia(marca, cabecalho, logo)
+        css += _css_da_referencia(cor, cor_sobre)
+    return (
+        '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
+        f"<style>{css}</style></head><body{classe}>{topo}"
         f"<main>{corpo}</main>{registro_html}</body></html>"
+    )
+
+
+def _css_da_referencia(cor: str, cor_sobre: str) -> str:
+    return _CSS_DA_REFERENCIA % {"cor": cor, "cor_sobre": cor_sobre, "preco": _TABELA_DO_PRECO}
+
+
+def _topo_da_referencia(marca: Marca, cabecalho: Cabecalho, logo: str) -> str:
+    """Cabeçalho da referência do dono (T-532): à esquerda o logo (ou as iniciais num quadrado
+    preenchido com a cor da marca), o nome e as linhas da marca; à direita a data, a cidade e,
+    se houver, o código do documento."""
+    simbolo = logo or (
+        f'<span class="iniciais">{html.escape(cabecalho.iniciais)}</span>'
+        if cabecalho.iniciais
+        else ""
+    )
+    linhas = "".join(
+        f'<span class="linha">{html.escape(linha)}</span>' for linha in cabecalho.linhas_da_marca
+    )
+    detalhe = f"<span>{html.escape(cabecalho.detalhe)}</span>" if cabecalho.detalhe else ""
+    if cabecalho.codigo_documento:
+        detalhe += f'<span class="mono">{html.escape(cabecalho.codigo_documento)}</span>'
+    return (
+        f'<header class="topo"><div class="marca">{simbolo}<div class="dados">'
+        f'<span class="nome">{html.escape(marca.nome)}</span>{linhas}</div></div>'
+        f'<div class="meta"><span>{html.escape(cabecalho.rotulo)}</span>'
+        f'<span class="data mono">{html.escape(cabecalho.codigo)}</span>{detalhe}</div></header>'
     )
 
 
@@ -255,8 +342,9 @@ def texto_sobre(cor: str) -> str:
 
 
 def _texto_css(texto: str) -> str:
-    """Texto do rodapé dentro de `content: "..."`: só letras, números, espaço e `·.,/-º`."""
-    return re.sub(r"[^\w ·.,/º-]", "", texto)[:120]
+    """Texto do rodapé dentro de `content: "..."`: só letras, números, espaço e `·.,/-º|@()`.
+    Aspas, barra invertida, chaves e ponto e vírgula saem: o texto não fecha a string do CSS."""
+    return re.sub(r"[^\w ·.,/º|@()-]", "", texto)[:140]
 
 
 def gerar(
