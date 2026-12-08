@@ -22,7 +22,7 @@ function html(el: ReactElement, semear?: (c: QueryClient) => void) {
   return renderToStaticMarkup(<QueryClientProvider client={c}>{el}</QueryClientProvider>);
 }
 
-const NENHUMA = { editar: false, enviar: false, registrar_resposta: false, pedir_aprovacao: false, perder: false, cancelar: false, registrar_transferencia: false, preparar_assinatura: false, cancelar_assinatura: false, copiar_link_contrato: false, reenviar_contrato: false };
+const NENHUMA = { editar: false, enviar: false, registrar_resposta: false, pedir_aprovacao: false, perder: false, cancelar: false, registrar_transferencia: false, preparar_assinatura: false, cancelar_assinatura: false, copiar_link_contrato: false, reenviar_contrato: false, assumir: { permitido: false, motivo: null }, apagar_dados_interessado: { permitido: false, motivo: null, janela: null }, trocar_vendedor: { permitido: false, motivo: null, janela: null } };
 
 const PROPOSTA: VendaDetalhe = {
   id: 177,
@@ -30,6 +30,9 @@ const PROPOSTA: VendaDetalhe = {
   status: "proposta",
   origem: "balcao",
   origem_rotulo: "Balcão",
+  tipo_contrato: "venda",
+  tipo_contrato_rotulo: "Venda",
+  motivo_cancelamento: null,
   descricao: "",
   cliente: { id: 1312, nome: "Diego Martins" },
   interessado: null,
@@ -53,6 +56,8 @@ const PROPOSTA: VendaDetalhe = {
   comissao_centavos: 63204,
   transferencia: { feita_em: null, registrada_por: null, pendente: false },
   contrato_pdf_disponivel: false,
+  origem_site: null,
+  nome_no_site: null,
   acoes: { ...NENHUMA, editar: true, enviar: true, registrar_resposta: true, pedir_aprovacao: true, perder: true, preparar_assinatura: true },
   calculo: {
     preco_tabela_centavos: 2290000,
@@ -78,6 +83,7 @@ const PROPOSTA: VendaDetalhe = {
   documentos: { pendencias: [], gravidade: null, texto: null, pode_preparar: true },
   perder_texto: "A venda sai das abertas e o veículo fica livre para outra proposta.",
   conclusao_texto: null,
+  envio_texto: null,
 };
 
 const CONTRATO_ENVIADO = { id: 88, status: "enviado" as const, modelo: "Compra e venda", versao: 1, enviado_em: "2026-10-07T13:20:00Z", assinado_em: null, pdf_disponivel: true, situacao_texto: "Aguardando assinatura. O cliente assina pelo celular.", enviado_para: "diego.martins@exemplo.com.br", enviado_texto: "Contrato enviado · 07 out, 10:20 · diego.martins@exemplo.com.br" };
@@ -224,9 +230,9 @@ describe("Vendas (lista) na 1b", () => {
 
   it("test_ven_17_vendida_de_balcao_com_contrato_e_transferencia_pendente", () => {
     const h = html(<TelaVendas />, (c) => {
-      c.setQueryData(["vendas", "pendentes"], lista([vendida]));
-      c.setQueryData(["vendas", "abertas", "todas", null], lista([PROPOSTA]));
-      c.setQueryData(["vendas", "vendidas", hoje.slice(0, 7), null], lista([vendida]));
+      c.setQueryData(["vendas", "pendentes", ""], lista([vendida]));
+      c.setQueryData(["vendas", "abertas", "todas", "", null], lista([PROPOSTA]));
+      c.setQueryData(["vendas", "vendidas", hoje.slice(0, 7), "", null], lista([vendida]));
     });
     const t = texto(h);
     expect(t).toContain("Transferências pendentes");

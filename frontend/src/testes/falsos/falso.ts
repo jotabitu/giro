@@ -215,6 +215,14 @@ export const contasFalso = {
     return comSuporte ? comoSuporte(montarEu(c)) : montarEu(c);
   },
 
+  /** Código do link de suporte (PLT-07, uso único): "codigo-valido" troca por "suporte-valido"; "codigo-usado" responde 410; o resto, 401. */
+  async trocarCodigoDoSuporte(codigo: string): Promise<string> {
+    await pausa(80);
+    if (codigo === "codigo-valido") return "suporte-valido";
+    if (codigo === "codigo-usado") throw new ErroApi(410, "link_usado", "Este link já foi usado. Abra um novo acesso de suporte.");
+    throw new ErroApi(401, "PLT-07", "O acesso de suporte terminou");
+  },
+
   /** Link de suporte (T-358): "suporte-valido" entra como a administradora; qualquer outro token responde 401 `PLT-07`. */
   async entrarComoSuporte(token: string): Promise<Eu> {
     await pausa(80);

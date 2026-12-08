@@ -5,7 +5,7 @@ valores saem prontos para ler: dinheiro em reais, datas no fuso da filial.
 """
 
 import html
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -17,6 +17,7 @@ from apps.contratos import services as contratos
 from apps.contratos.models import Contrato, Finalidade, StatusContrato
 from apps.empresas.selectors import configuracao
 from apps.financeiro import selectors as financeiro_selectors
+from apps.veiculos.models import Combustivel
 from comum import relogio
 from comum.dinheiro import aplicar_percentual, formatar_reais
 from comum.documentos import placa_com_hifen
@@ -115,16 +116,16 @@ def valores(locacao: Locacao) -> dict[str, str]:
         "filial.endereco": _endereco(filial),
         "filial.telefone": _telefone(filial.telefone),
         "cliente.nome": cliente.nome,
-        "cliente.cpf": _cpf_ou_cnpj(cliente.documento or ""),
+        "cliente.cpf": _cpf_ou_cnpj(cliente.documento_claro()),
         "cliente.nascimento": _data(cliente.nascimento),
         "cliente.endereco": _endereco(cliente),
         "cliente.celular": _telefone(cliente.celular),
         "cliente.email": cliente.email,
-        "cliente.cnh_numero": cliente.cnh_numero or "",
+        "cliente.cnh_numero": cliente.cnh_numero_claro(),
         "cliente.cnh_categoria": cliente.cnh_categoria or "",
         "cliente.cnh_validade": _data(cliente.cnh_validade),
         "cliente.responsavel_nome": cliente.responsavel_nome,
-        "cliente.responsavel_cpf": _cpf_ou_cnpj(cliente.responsavel_cpf or ""),
+        "cliente.responsavel_cpf": _cpf_ou_cnpj(cliente.responsavel_cpf_claro()),
         "veiculo.marca": veiculo.marca,
         "veiculo.modelo": veiculo.modelo,
         "veiculo.placa": placa_com_hifen(veiculo.placa),
@@ -150,6 +151,58 @@ def valores(locacao: Locacao) -> dict[str, str]:
         "contrato.data": relogio.agora().astimezone(ZoneInfo(fuso)).strftime("%d/%m/%Y"),
         "contrato.cidade_assinatura": f"{filial.cidade}/{filial.uf}",
         **_valores_da_compra(locacao),
+        **valores_comuns(filial, cliente, veiculo),
+    }
+
+
+_MESES = (
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+)
+
+
+def data_por_extenso(dia: date) -> str:
+    """ "07 de outubro de 2026"."""
+    return f"{dia.day:02d} de {_MESES[dia.month - 1]} de {dia.year}"
+
+
+def _cep(digitos: str) -> str:
+    return f"{digitos[:5]}-{digitos[5:]}" if len(digitos) == 8 else digitos
+
+
+def valores_comuns(filial: Any, cliente: Any, veiculo: Any) -> dict[str, str]:
+    """Os marcadores comuns que entraram com o modelo de compra e venda do dono (T-532): e-mail
+    da filial, CEP do cliente, combustível e a data do contrato por extenso. A locação e a
+    venda preenchem os mesmos.
+
+    Também cobrem a empresa sem os dados fiscais, para a assinatura e o bloco da locadora não
+    ficarem sem nome: sem razão social, o nome de exibição; sem CNPJ da empresa, o da filial
+    (o mesmo do cabeçalho do PDF). Vêm no fim do dicionário de valores e valem sobre os de cima."""
+    hoje = relogio.agora().astimezone(ZoneInfo(filial.fuso)).date()
+    combustivel = getattr(veiculo, "combustivel", None)
+    empresa: Any = getattr(connection, "tenant", None)
+    razao_social = str(getattr(empresa, "razao_social", "") or "") or nome_da_empresa()
+    cnpj = str(getattr(empresa, "cnpj", "") or "") or filial.cnpj
+    return {
+        "empresa.razao_social": razao_social,
+        "empresa.cnpj": _cpf_ou_cnpj(cnpj),
+        "filial.email": filial.email,
+        "cliente.cep": _cep(cliente.cep) if cliente is not None else "",
+        # Veículo cadastrado antes da VEI-08 não tem combustível: o texto não fica com a lacuna.
+        "veiculo.combustivel": (
+            str(Combustivel(combustivel).label) if combustivel else "não informado"
+        ),
+        "contrato.data_extenso": data_por_extenso(hoje),
     }
 
 

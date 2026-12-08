@@ -49,14 +49,15 @@ export function ListaDoPainel({ children, rotulo }: { children: ReactNode; rotul
   );
 }
 
-export function LinhaDoPainel({ titulo, apoio, fim }: { titulo: ReactNode; apoio?: ReactNode; fim?: ReactNode }) {
+/** `empilhar`: abaixo de 640 px o texto ocupa a largura toda e o `fim` desce para uma linha própria. */
+export function LinhaDoPainel({ titulo, apoio, fim, empilhar }: { titulo: ReactNode; apoio?: ReactNode; fim?: ReactNode; empilhar?: boolean }) {
   return (
-    <li className="flex min-h-[56px] items-center justify-between gap-3 border-b border-line py-3 last:border-b-0">
+    <li className={`flex min-h-[56px] justify-between gap-3 border-b border-line py-3 last:border-b-0 ${empilhar ? "flex-col sm:flex-row sm:items-center" : "items-center"}`}>
       <div className="min-w-0">
         <div className="text-body-strong">{titulo}</div>
         {apoio && <div className="text-caption text-ink-muted">{apoio}</div>}
       </div>
-      {fim && <div className="shrink-0">{fim}</div>}
+      {fim && <div className={empilhar ? "sm:shrink-0" : "shrink-0"}>{fim}</div>}
     </li>
   );
 }

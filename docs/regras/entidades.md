@@ -13,11 +13,11 @@ São 25 entidades principais. As 5 primeiras ficam no schema público (plataform
 | Acesso de suporte | quem, empresa, motivo, chamado, permissão (ver/editar), início, fim | plataforma | sempre com prazo |
 | Filial | nome, CNPJ, endereço, horário, matriz sim/não | Empresa | ao menos 1 |
 | Usuário | nome, e-mail, celular, perfil, filiais, permissões extras, 2FA, status | Empresa | perfis na seção Usuários |
-| Categoria de veículo | nome, diária, semanal, mensal, caução | Empresa (ou filial) | ex.: Urbana 110–125 |
-| Veículo | placa, chassi, renavam, modelo, ano, cor, km, categoria, filial, status, valor de compra, valor de venda | Filial | estados na seção Veículos |
+| Categoria de veículo (guardada, sem uso desde a T-522) | nome, moto ou carro; os preços passaram ao veículo (`VEI-12`) e a categoria saiu das telas (`VEI-11`) | Empresa (ou filial) | ex.: Urbana 110–125 |
+| Veículo | placa, chassi, renavam, modelo, ano, cor, km, veículo (moto ou carro, `VEI-11`), filial, status, planos e preços (`VEI-12`), valor de compra, valor de venda | Filial | estados na seção Veículos |
 | Documento do veículo | tipo (CRLV, IPVA, seguro, rastreador), validade, arquivo | Veículo | alerta 30 dias antes |
 | Cliente | tipo (PF/PJ), nome, CPF/CNPJ, CNH, contato, endereço, referência, status | Empresa | compartilhado entre filiais |
-| Plano de locação especial | nome, regra (preço fixo ou desconto), condições | Empresa | ex.: Entregador, Mensal fidelidade |
+| Plano de locação especial (guardado, sem uso desde a T-522) | nome, regra (preço fixo ou desconto), condições; só as locações antigas que o gravaram o leem (`VEI-11`); o plano `entregador` do veículo faz esse papel (`VEI-12`) | Empresa | ex.: Entregador, Mensal fidelidade |
 | Locação | LOC-, cliente, veículo, plano, início, fim previsto, valor do período, caução, extras, status | Filial | ciclo na seção Locação |
 | Vistoria | tipo (saída/devolução), locação, km, combustível, itens, fotos, avarias, responsável | Locação |  |
 | Contrato | modelo, versão do modelo, PDF, status de assinatura, IP, data | Locação ou Venda |  |

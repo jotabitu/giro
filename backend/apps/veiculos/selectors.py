@@ -58,12 +58,12 @@ from .models import (
     Veiculo,
 )
 from .services import (
-    AVISO_PRECO,
     CAMPOS_DAS_REGRAS,
     CAMPOS_DOS_CUSTOS,
     DocumentoDePrecos,
     SituacaoDocumento,
     aviso_aluguel_desativado,
+    aviso_sem_preco,
     chave_do_plano,
     despesas_do_veiculo,
     montar_documento,
@@ -128,139 +128,9 @@ def preco_vigente(categoria: Categoria | int, data: date) -> PrecoCategoria | No
     )
 
 
-def tem_preco_vigente() -> bool:
-    """IMP-07: alguma categoria ativa, da empresa ou de filial, com preço que já vale hoje e
-    diária, semanal ou mensal maior que zero (o passo `precos` da implantação)."""
-    return PrecoCategoria.objects.filter(
-        Q(diaria_centavos__gt=0) | Q(semanal_centavos__gt=0) | Q(mensal_centavos__gt=0),
-        categoria__ativo=True,
-        vigente_desde__lte=relogio.hoje(),
-    ).exists()
-
-
-def proximo_preco(categoria: Categoria, data: date) -> PrecoCategoria | None:
-    return categoria.precos.filter(vigente_desde__gt=data).order_by("vigente_desde").first()
-
-
-def valores_do_preco(preco: PrecoCategoria | None, com_data: bool = False) -> dict[str, Any] | None:
-    if preco is None:
-        return None
-    valores: dict[str, Any] = {"vigente_desde": preco.vigente_desde} if com_data else {}
-    return {
-        **valores,
-        "diaria_centavos": preco.diaria_centavos,
-        "semanal_centavos": preco.semanal_centavos,
-        "mensal_centavos": preco.mensal_centavos,
-        "caucao_centavos": preco.caucao_centavos,
-    }
-
-
-def precos_vigentes(categorias_ids: set[int], data: date) -> dict[int, PrecoCategoria]:
-    """Um preço por categoria, numa query, para a lista."""
-    vigentes: dict[int, PrecoCategoria] = {}
-    for preco in PrecoCategoria.objects.filter(
-        categoria_id__in=categorias_ids, vigente_desde__lte=data
-    ).order_by("categoria_id", "-vigente_desde"):
-        vigentes.setdefault(preco.categoria_id, preco)
-    return vigentes
-
-
-def historico_de_precos(categoria: Categoria) -> list[dict[str, Any]]:
-    return [
-        {
-            **(valores_do_preco(preco, com_data=True) or {}),
-            "alterado_por": preco.alterado_por.nome if preco.alterado_por else None,
-            "alterado_em": preco.criado_em,
-        }
-        for preco in categoria.precos.select_related("alterado_por").order_by("-vigente_desde")
-    ]
-
-
-def mudancas_de_preco() -> list[dict[str, Any]]:
-    """`GET /api/precos/historico/`: cada campo que mudou, de uma vigência para a seguinte."""
-    linhas: list[dict[str, Any]] = []
-    anterior: dict[int, PrecoCategoria] = {}
-    precos = PrecoCategoria.objects.select_related("categoria", "alterado_por").order_by(
-        "categoria_id", "vigente_desde"
-    )
-    for preco in precos:
-        antes = anterior.get(preco.categoria_id)
-        for campo in ("diaria_centavos", "semanal_centavos", "mensal_centavos", "caucao_centavos"):
-            valor_antes = getattr(antes, campo) if antes else None
-            if valor_antes == getattr(preco, campo):
-                continue
-            linhas.append(
-                {
-                    "categoria": {"id": preco.categoria_id, "nome": preco.categoria.nome},
-                    "vigente_desde": preco.vigente_desde,
-                    "campo": campo,
-                    "antes_centavos": valor_antes,
-                    "depois_centavos": getattr(preco, campo),
-                    "alterado_por": preco.alterado_por.nome if preco.alterado_por else None,
-                    "alterado_em": preco.criado_em,
-                }
-            )
-        anterior[preco.categoria_id] = preco
-    linhas.sort(key=lambda linha: (linha["vigente_desde"], linha["alterado_em"]), reverse=True)
-    return linhas
-
-
-# --- Categorias ---
-
-
-def categorias(
-    filial_id: int | None = None, tipo_veiculo: str | None = None, ativo: str | None = None
-) -> QuerySet[Categoria]:
-    """As da empresa e, com `filial_id`, as dessa filial."""
-    # O join não passa pelo manager: o excluído (VEI-22) sai à mão (T-517, Segurança no #679, B1).
-    qs = Categoria.objects.annotate(
-        _veiculos=Count(
-            "veiculos",
-            filter=~Q(veiculos__status__in=FORA_DA_FROTA) & Q(veiculos__excluido_em__isnull=True),
-        )
-    )
-    if filial_id is not None:
-        qs = qs.filter(Q(filial__isnull=True) | Q(filial_id=filial_id))
-    if tipo_veiculo in TipoVeiculo.values:
-        qs = qs.filter(tipo_veiculo=tipo_veiculo)
-    if ativo in ("true", "false"):
-        qs = qs.filter(ativo=ativo == "true")
-    return qs.order_by("nome", "id")
-
-
-def categorias_ativas() -> int:
-    """Categorias ativas da empresa e das filiais (cartão Tabelas de preço de Configurações)."""
-    return int(Categoria.ativos.count())
-
-
-def modelos_resumo(categoria: Categoria) -> str:
-    modelos = (
-        categoria.veiculos.exclude(status__in=FORA_DA_FROTA)
-        .order_by("modelo")
-        .values_list("modelo", flat=True)
-        .distinct()
-    )
-    return ", ".join(modelos)
-
-
-def representacao_categoria(categoria: Categoria) -> dict[str, Any]:
-    hoje = relogio.hoje()
-    veiculos = getattr(categoria, "_veiculos", None)
-    if veiculos is None:
-        veiculos = categoria.veiculos.exclude(status__in=FORA_DA_FROTA).count()
-    return {
-        "id": categoria.pk,
-        "nome": categoria.nome,
-        "tipo_veiculo": categoria.tipo_veiculo,
-        "filial": (
-            {"id": categoria.filial.pk, "nome": categoria.filial.nome} if categoria.filial else None
-        ),
-        "ativo": categoria.ativo,
-        "modelos_resumo": modelos_resumo(categoria),
-        "veiculos": veiculos,
-        "preco_vigente": valores_do_preco(preco_vigente(categoria, hoje), com_data=True),
-        "proximo_preco": valores_do_preco(proximo_preco(categoria, hoje), com_data=True),
-    }
+def extras_ativos() -> int:
+    """Cartão "Extras" de Configurações (LOC-02, T-522 · 2)."""
+    return int(Extra.objects.filter(ativo=True).count())
 
 
 def extras(ativo: str | None = None) -> QuerySet[Extra]:
@@ -290,13 +160,10 @@ def filtrar(
     qs: QuerySet[Veiculo],
     *,
     status: str | None = None,
-    categoria: str | None = None,
     busca: str | None = None,
 ) -> QuerySet[Veiculo]:
     """`vendido` e `baixado` só aparecem com o filtro explícito (histórico)."""
     qs = qs.filter(status=status) if status in S.values else qs.exclude(status__in=FORA_DA_FROTA)
-    if categoria and categoria.isdigit():
-        qs = qs.filter(categoria_id=int(categoria))
     texto = (busca or "").strip()
     if texto:
         placa = normalizar_placa(texto)
@@ -324,9 +191,39 @@ def com_movimentacao(
     return qs
 
 
+# Os tipos da locação (`Locacao.tipo`, LOC-16) que o `?para_locacao=` aceita, sem importar o app
+# `locacoes` (ele é quem lê o veículo).
+PARA_LOCACAO_COMUM = "comum"
+PARA_LOCACAO_COMPRA = "intencao_compra"
+PARA_LOCACAO = (PARA_LOCACAO_COMUM, PARA_LOCACAO_COMPRA)
+
+
+def para_locacao(qs: QuerySet[Veiculo], tipo: str | None) -> QuerySet[Veiculo]:
+    """`?para_locacao=` da Nova locação (T-523): os veículos que ela oferece para o tipo
+    escolhido. `intencao_compra`: só os com o plano de compra ligado (LOC-16, VEI-16), e nenhum
+    com a locação com intenção de compra desligada na empresa (LOC-18). `comum`: só os com um
+    plano de aluguel ligado e o aluguel do veículo ligado (VEI-21); o que só tem o plano de
+    compra, ou tem o aluguel desligado, aparece só para a compra (VEI-15, VEI-21), e por isso
+    some da Nova locação quando a chave desliga (LOC-18), sem mudar de status. O `aviso_aluguel`
+    e o 409 `VEI-21` ficam para quem chega por uma lista desatualizada. Outro valor (ou nenhum)
+    não filtra, como a Frota."""
+    if tipo == PARA_LOCACAO_COMPRA:
+        if not empresas_selectors.locacao_compra_ligada():
+            return qs.none()
+        return qs.filter(
+            Exists(PlanoCompraVeiculo.objects.filter(veiculo_id=OuterRef("pk"), ligado=True))
+        )
+    if tipo == PARA_LOCACAO_COMUM:
+        return qs.filter(
+            Exists(PlanoVeiculo.objects.filter(veiculo_id=OuterRef("pk"), ativo=True, ligado=True)),
+            aluguel_ligado=True,
+        )
+    return qs
+
+
 def do_tipo(qs: QuerySet[Veiculo], tipo_veiculo: str | None) -> QuerySet[Veiculo]:
     if tipo_veiculo in TipoVeiculo.values:
-        return qs.filter(categoria__tipo_veiculo=tipo_veiculo)
+        return qs.filter(tipo_veiculo=tipo_veiculo)  # VEI-11: o tipo é do veículo (ADR 0043)
     return qs
 
 
@@ -341,9 +238,9 @@ def contagens(qs: QuerySet[Veiculo]) -> dict[str, int]:
     )
     por_tipo = dict(
         na_frota.order_by()
-        .values_list("categoria__tipo_veiculo")
+        .values_list("tipo_veiculo")
         .annotate(total=Count("id"))
-        .values_list("categoria__tipo_veiculo", "total")
+        .values_list("tipo_veiculo", "total")
     )
     return {
         "todos": sum(por_status.values()),
@@ -489,7 +386,6 @@ def representacao(
     veiculo: Veiculo,
     usuario: Any,
     *,
-    precos: dict[int, PrecoCategoria] | None = None,
     documentos: dict[int, dict[str, Any] | None] | None = None,
     detalhe: bool = False,
     com_dados_do_documento: bool = False,
@@ -498,8 +394,6 @@ def representacao(
     """`com_dados_do_documento`: os blocos da VEI-09 nas respostas do `POST` e do `PATCH`; a
     ficha (`detalhe`) sempre os traz, e a Frota nunca. `limite_parado`: o da VEI-19, lido uma
     vez para a página da Frota."""
-    if precos is None:
-        precos = precos_vigentes({veiculo.categoria_id}, relogio.hoje())
     if documentos is None:
         documentos = resumos_de_documentos({veiculo.pk}, relogio.hoje())
     gestao = getattr(usuario, "perfil", "") in GESTAO
@@ -515,15 +409,13 @@ def representacao(
         "ano_modelo": veiculo.ano_modelo,
         "cor": veiculo.cor,
         "combustivel": veiculo.combustivel,
-        "tipo_veiculo": veiculo.categoria.tipo_veiculo,
-        "categoria": {"id": veiculo.categoria_id, "nome": veiculo.categoria.nome},
+        "tipo_veiculo": veiculo.tipo_veiculo,
         "filial": {"id": veiculo.filial_id, "nome": veiculo.filial.nome},
         "status": veiculo.status,
         "motivo_status": veiculo.motivo_status or None,
         "km_atual": veiculo.km_atual,
         "km_atualizado_em": veiculo.km_atualizado_em,
         "capacidade_tanque_litros": veiculo.capacidade_tanque_litros,
-        "preco_vigente": valores_do_preco(precos.get(veiculo.categoria_id)),
         "valor_venda_centavos": veiculo.valor_venda_centavos,
         "referencia_fipe_centavos": veiculo.referencia_fipe_centavos,
         # Dados de compra só para administrador e gerente.
@@ -685,7 +577,7 @@ def plano_para_locacao(veiculo: Veiculo, plano_id: Any, dia: date) -> PrecoDoPla
     if plano is None or plano.veiculo_id != veiculo.pk:
         raise ErroDeValidacao({"plano_veiculo_id": ["Escolha um plano deste veículo."]})
     if not (plano.ativo and plano.ligado):
-        raise sem_preco()
+        raise sem_preco(veiculo)
     return _preco_do_plano(plano, dia, regras_para_locacao(veiculo))
 
 
@@ -698,7 +590,7 @@ def plano_do_mesmo_tipo(veiculo: Veiculo, tipo: str, nome: str, dia: date) -> Pr
         planos = planos.filter(nome__iexact=nome)
     plano = planos.order_by("id").first()
     if plano is None:
-        raise sem_preco()
+        raise sem_preco(veiculo)
     return _preco_do_plano(plano, dia, regras_para_locacao(veiculo))
 
 
@@ -706,7 +598,7 @@ def plano_compra_para_locacao(veiculo: Veiculo) -> PrecoDaCompra:
     """VEI-16, LOC-16: o plano de compra ligado do veículo; desligado ou ausente, 409 `VEI-15`."""
     compra = PlanoCompraVeiculo.objects.filter(veiculo_id=veiculo.pk, ligado=True).first()
     if compra is None:
-        raise sem_preco()
+        raise sem_preco(veiculo)
     regras = regras_para_locacao(veiculo)
     regras.pop("desconto_sem_aprovacao_pct")  # a compra não tem desconto (LOC-16)
     return PrecoDaCompra(
@@ -729,7 +621,7 @@ def aviso_preco(veiculo: Veiculo) -> str | None:
     tem = getattr(veiculo, "tem_plano_ligado", None)
     if tem is None:
         tem = tem_plano_ligado(veiculo)
-    return None if tem else AVISO_PRECO
+    return None if tem else aviso_sem_preco(veiculo)
 
 
 def _dividir(valor: int, partes: int) -> dict[str, int]:
@@ -891,6 +783,7 @@ def precos_do_veiculo(
             "marca": veiculo.marca,
             "modelo": veiculo.modelo,
             "status": veiculo.status,
+            "tipo_veiculo": veiculo.tipo_veiculo,  # VEI-11: o "desta moto" ou "deste carro"
         },
         "valor_venda_centavos": documento.valor_venda_centavos,
         "aluguel_ligado": documento.aluguel_ligado,  # VEI-21
@@ -902,7 +795,7 @@ def precos_do_veiculo(
         "regras": {campo: getattr(regras, campo) for campo in CAMPOS_DAS_REGRAS},
         "plano_compra": _compra(documento.compra, resultado.compra, custo),
         "alertas": resultado.alertas,
-        "aviso_preco": None if tem else AVISO_PRECO,
+        "aviso_preco": None if tem else aviso_sem_preco(veiculo),
         "pede_confirmacao_juros": pede_confirmacao,
         # VEI-12: o suporte Giro só vê, nos dois modos (o `PUT` é `suporte_proibido`).
         "pode_editar": perfil == "administrador" and not getattr(usuario, "e_suporte", False),
@@ -941,6 +834,26 @@ def galeria(veiculo: Veiculo) -> list[FotoVeiculo]:
 def capa(veiculo: Veiculo) -> FotoVeiculo | None:
     foto: FotoVeiculo | None = FotoVeiculo.ativos.filter(veiculo_id=veiculo.pk, capa=True).first()
     return foto
+
+
+def capas(veiculo_ids: Iterable[int]) -> dict[int, FotoVeiculo]:
+    """`{veiculo_id: capa}` de vários veículos numa consulta só (mostruário da T-418)."""
+    return {
+        foto.veiculo_id: foto
+        for foto in FotoVeiculo.ativos.filter(veiculo_id__in=list(veiculo_ids), capa=True)
+    }
+
+
+def fotos_da_galeria(veiculo_ids: Iterable[int]) -> dict[int, list[FotoVeiculo]]:
+    """`{veiculo_id: fotos ativas}` na ordem de exibição (capa primeiro, depois a ordem de envio),
+    numa consulta só. Só a galeria (`VEI-10`): nunca vistoria, avaria nem documento. Para a vitrine
+    pública da T-483 (ADR 0045, item 8), que usa só as variantes."""
+    por_veiculo: dict[int, list[FotoVeiculo]] = {}
+    for foto in FotoVeiculo.ativos.filter(veiculo_id__in=list(veiculo_ids)).order_by(
+        "veiculo_id", "-capa", "ordem", "id"
+    ):
+        por_veiculo.setdefault(foto.veiculo_id, []).append(foto)
+    return por_veiculo
 
 
 def nome_da_placa(placa: str) -> str:

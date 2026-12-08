@@ -434,8 +434,65 @@ def gerar_link(contrato: Contrato, por: Any, ip: str | None = None) -> tuple[str
     return token, travado
 
 
+def cabecalho_do_pdf(contrato: Contrato) -> pdf.Cabecalho:
+    """O cabeçalho e o rodapé do PDF no layout da referência do dono (T-532), na venda e na
+    locação. A data é a de criação do contrato, no fuso da filial: o PDF assinado repete o
+    cabeçalho do enviado."""
+    emitido = contrato.criado_em.astimezone(ZoneInfo(contrato.filial.fuso)).strftime("%d/%m/%Y")
+    return _cabecalho_da_referencia(contrato, emitido)
+
+
+def _digitos_formatados(digitos: str) -> str:
+    """CNPJ (14) ou telefone (10 ou 11), como nos marcadores; fora disso, como está."""
+    if len(digitos) == 14:
+        return f"{digitos[:2]}.{digitos[2:5]}.{digitos[5:8]}/{digitos[8:12]}-{digitos[12:]}"
+    if len(digitos) == 11:
+        return f"({digitos[:2]}) {digitos[2:7]}-{digitos[7:]}"
+    if len(digitos) == 10:
+        return f"({digitos[:2]}) {digitos[2:6]}-{digitos[6:]}"
+    return digitos
+
+
+def _cabecalho_da_referencia(contrato: Contrato, emitido: str) -> pdf.Cabecalho:
+    """O cabeçalho da referência do dono (T-532): o nome da marca, "CNPJ · Tel" e o endereço da
+    filial à esquerda; "Data do contrato", a data e a cidade-UF à direita (na locação, também o
+    código: "LOC-2856" ou "Aditivo · LOC-2856"); no rodapé, a empresa, o telefone e o e-mail da
+    filial. Iniciais da marca quando não há logo. A venda fica igual à referência, sem código."""
+    from django.db import connection
+
+    from comum.empresa import marca as marca_da_empresa
+
+    filial = contrato.filial
+    empresa: Any = getattr(connection, "tenant", None)
+    dados = marca_da_empresa()
+    cnpj = _digitos_formatados(str(getattr(empresa, "cnpj", "") or filial.cnpj or ""))
+    telefone = _digitos_formatados(filial.telefone)
+    cep = f"CEP {filial.cep[:5]}-{filial.cep[5:]}" if len(filial.cep) == 8 else ""
+    rua = f"{filial.logradouro}, {filial.numero}".strip(", ")
+    partes = (rua, filial.complemento, filial.bairro, f"{filial.cidade}/{filial.uf}", cep)
+    contato = " · ".join(
+        p for p in (f"CNPJ: {cnpj}" if cnpj else "", f"Tel: {telefone}" if telefone else "") if p
+    )
+    nome = str(dados.get("nome_exibicao") or "")
+    codigo = ""
+    if contrato.origem_tipo != OrigemContrato.VENDA:
+        aditivo = contrato.tipo == TipoContrato.ADITIVO
+        codigo = f"Aditivo · {contrato.origem_codigo}" if aditivo else contrato.origem_codigo
+    return pdf.Cabecalho(
+        codigo_documento=codigo,
+        codigo=emitido,
+        rotulo="Data do contrato",
+        detalhe=f"{filial.cidade}-{filial.uf}",
+        rodape=" | ".join(p for p in (nome.upper(), telefone, filial.email) if p),
+        variante="referencia",
+        linhas_da_marca=tuple(p for p in (contato, ", ".join(p for p in partes if p)) if p),
+        iniciais=str(dados.get("iniciais") or ""),
+    )
+
+
 def gravar_pdf(contrato: Contrato, marca: pdf.Marca) -> None:
-    conteudo = pdf.gerar(contrato.versao_texto_html, marca)
+    """Só para o contrato sem PDF (a tarefa confere): um PDF gravado não é gerado de novo."""
+    conteudo = pdf.gerar(contrato.versao_texto_html, marca, cabecalho=cabecalho_do_pdf(contrato))
     contrato.hash_pdf = pdf.sha256(conteudo)
     contrato.pdf.save(f"{contrato.origem_codigo}.pdf", ContentFile(conteudo), save=False)
     contrato.save(update_fields=["pdf", "hash_pdf", "atualizado_em"])
@@ -538,7 +595,7 @@ def _registrar_canal_da_assinatura(contrato: Contrato, ip: str | None) -> None:
 
 
 def texto_do_canal(contrato: Contrato, fuso: str) -> str:
-    """A linha "Como o link chegou" da página de registro do PDF assinado (`LOC-15`, T-411)."""
+    """A linha "Como o link chegou" do registro da assinatura no PDF assinado (`LOC-15`, T-411)."""
     if contrato.token_assinatura_canal == CanalDoToken.COPIADO:
         por = contrato.token_assinatura_gerado_por
         nome = getattr(por, "nome", "") or "alguém da locadora"
@@ -584,8 +641,8 @@ def assinar(token: str, nome_completo: str, ip: str | None, aparelho: str) -> Co
 
 
 def gravar_pdf_assinado(contrato: Contrato, marca: pdf.Marca, quando: str) -> None:
-    """O PDF final ganha a página de registro: data e hora, IP /24, aparelho e o hash do PDF
-    que foi assinado."""
+    """O PDF final ganha o registro da assinatura no fim: data e hora, IP /24, aparelho e o hash
+    do PDF que foi assinado. Gravado uma vez só: a tarefa não age se o PDF assinado já existe."""
     from comum.classificacao import mascarar_ip
 
     registro = [
@@ -597,7 +654,9 @@ def gravar_pdf_assinado(contrato: Contrato, marca: pdf.Marca, quando: str) -> No
         ("Como o link chegou", texto_do_canal(contrato, contrato.filial.fuso)),
         ("Hash do PDF assinado (SHA-256)", contrato.hash_pdf),
     ]
-    conteudo = pdf.gerar(contrato.versao_texto_html, marca, registro)
+    conteudo = pdf.gerar(
+        contrato.versao_texto_html, marca, registro, cabecalho=cabecalho_do_pdf(contrato)
+    )
     contrato.hash_pdf_assinado = pdf.sha256(conteudo)
     contrato.pdf_assinado.save(
         f"{contrato.origem_codigo}-assinado.pdf", ContentFile(conteudo), save=False

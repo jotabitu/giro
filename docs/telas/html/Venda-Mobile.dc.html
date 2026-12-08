@@ -1,5 +1,8 @@
 <!doctype html>
 <!-- ajustada no repositório: 18/11/2026, T-503 -->
+<!-- ajustada no repositório: 01/12/2026, T-483 -->
+<!-- ajustada no repositório: 03/12/2026, T-483 -->
+<!-- ajustada no repositório: 03/12/2026, T-523 -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -40,6 +43,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 .h2{margin:0;font-size:20px;line-height:26px;font-weight:600}
 .sub{margin:0;font-size:13px;line-height:18px;color:var(--ink-muted)}
 .est{display:flex;flex-direction:column;gap:12px}
+.cx .wl-badge{max-width:100%;white-space:normal;height:auto;min-height:26px}
 .est h3{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted)}
 .cx{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:var(--radius-lg);background:var(--surface-sunken)}
 .vrow{display:flex;align-items:center;gap:14px}
@@ -59,8 +63,9 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 
 </style>
 </helmet>
-<div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; position: relative; width: 390px; height: 1900px; box-sizing: border-box; padding: 16px 16px 112px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
+<div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; position: relative; width: 390px; height: 2090px; box-sizing: border-box; padding: 16px 16px 112px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
 <header style="display: flex; align-items: center; gap: 12px; padding-top: 8px;"><a href="Vendas-Mobile.dc.html" class="wl-icon-btn wl-icon-btn--sm" aria-label="Voltar" style="width: 44px; height: 44px; flex: none;"><svg class="wl-i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></svg></a><div style="display: flex; flex-direction: column; flex: 1; min-width: 0;"><span style="font-weight: 600; font-size: 20px; letter-spacing: -0.01em;">Nova venda</span><span style="font-size: 13px; line-height: 18px; color: var(--ink-muted);">Etapa 1 de 3 · negócio</span></div></header>
+<section class="card"><div style="font-weight: 600; font-size: 18px; margin-bottom: 12px;">Modalidade</div><div class="wl-choice" role="radiogroup" aria-label="Modalidade"><button type="button" class="wl-choice__item" role="radio" aria-checked="true"><span style="font-weight: 500;">Venda normal</span><small>Proposta, assinatura e pagamento da venda.</small></button><a href="Locacao-Compra-Mobile.dc.html" class="wl-choice__item" role="radio" aria-checked="false" style="text-decoration: none;"><span style="font-weight: 500;">Locação com intenção de compra</span><small>O cliente paga as parcelas e fica com o veículo ao quitar. Abre a Nova locação.</small></a></div></section>
 <section class="card" style="display: flex; flex-direction: column; gap: 10px;"><div style="font-weight: 600; font-size: 18px;">Veículo e cliente</div><div style="display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 20px; background: var(--surface-sunken);"><div class="thumb" style="background: var(--surface);"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda CB 300F Twister</div><div class="lbl">2024 · 8.210 km · FIPE R$ 23.400</div></div><button class="wl-btn wl-btn--quiet wl-btn--sm">Trocar</button></div><div style="display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 20px; background: var(--surface-sunken);"><div class="thumb" style="background: var(--surface);"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Diego Martins</div><div class="lbl">CPF 456.789.123-00 · cliente desde 2025</div></div><button class="wl-btn wl-btn--quiet wl-btn--sm">Trocar</button></div><button class="wl-btn wl-btn--quiet wl-btn--sm" type="button" style="align-self: flex-start;">Cliente sem cadastro: só nome e celular</button></section>
 <section class="card"><div style="font-weight: 600; font-size: 18px; margin-bottom: 12px;">Pagamento</div><div class="wl-choice" role="radiogroup" aria-label="Forma de pagamento"><button type="button" class="wl-choice__item" role="radio" aria-checked="false"><span style="font-weight: 500;">À vista</span><small>Pix ou TED</small></button><button type="button" class="wl-choice__item" role="radio" aria-checked="true"><span style="font-weight: 500;">Entrada + parcelas</span><small>boleto ou Pix mensal</small></button></div><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px;">
 <label class="wl-field"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="R$ 22.900,00" disabled></label>
@@ -75,7 +80,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px 28px; background: var(--canvas); border-top: 1px solid var(--line); display: flex; gap: 8px;"><button class="wl-btn wl-btn--solid" style="flex: 1; justify-content: center;">Pedir aprovação do gerente</button></div>
 </div>
 <section style="display: flex; flex-direction: column; gap: 28px; padding: 24px 16px 40px; border-top: 1px solid var(--line); background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
-<div><h2 class="h2">Estados desta tela</h2><p class="sub" style="margin-top: 4px;">Referência dos casos da VEN-02, VEN-06, VEN-10, VEN-13 a VEN-16 e VEN-18. Na tela real, aparece um de cada vez. Preço final, saldo, parcelas, comissão e "precisa do gerente" vêm do simular; a tela só mostra.</p></div>
+<div><h2 class="h2">Estados desta tela</h2><p class="sub" style="margin-top: 4px;">Referência dos casos da VEN-02, VEN-06, VEN-10, VEN-13 a VEN-16, VEN-18, VEN-28, VEN-29, LOC-18 e AUD-06. Na tela real, aparece um de cada vez. Preço final, saldo, parcelas, comissão e "precisa do gerente" vêm do simular; a tela só mostra.</p></div>
 
 <div class="est"><h3>Interessado rápido: só nome e celular</h3>
 <div class="cx">
@@ -223,11 +228,268 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <div class="acts"><button class="wl-btn wl-btn--quiet">Manter assinatura</button><button class="wl-btn wl-btn--solid">Cancelar assinatura</button></div>
 </div></div>
 
+<div class="est"><h3>Venda do site, sem vendedor: "Assumir"</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125 2023</div><div class="sub">Sem preço e sem proposta</div></div></div>
+<div class="wl-kv"><span>Cliente</span><span>Carla Souza</span></div>
+<div class="wl-kv"><span>Celular</span><span>(85) 98888-1234</span></div>
+<div class="wl-kv"><span>Origem</span><span>Site · Contato pelo site em 07 out, 10:15</span></div>
+<div class="wl-kv"><span>Vendedor</span><span>Sem vendedor</span></div>
+<div class="acts"><button class="wl-btn wl-btn--solid">Assumir</button></div>
+</div>
+<span class="sub">A venda do site nasce em Interessado, sem vendedor e sem preço, e aparece para os vendedores, gerentes e administradores da filial do veículo, com "Assumir" (<span class="wl-mono">acoes.assumir.permitido</span>, vindo da API). Quem assume vira o vendedor, e o botão some. Até alguém assumir, ninguém recebe comissão por ela. O "Nome no site" só aparece quando é diferente do cadastro do cliente.</span></div>
+
+<div class="est"><h3>Venda do site com "Nome no site" diferente do cadastro</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125 2023</div><div class="sub">Sem preço e sem proposta</div></div></div>
+<div class="wl-kv"><span>Cliente</span><span>Lucas Ferreira</span></div>
+<div class="wl-kv"><span>Celular</span><span>(85) 98888-0000</span></div>
+<div class="wl-kv"><span>Nome no site</span><span>Lucas F.</span></div>
+<div class="wl-kv"><span>Origem</span><span>Site · Contato pelo site em 07 out, 11:30</span></div>
+<div class="wl-kv"><span>Vendedor</span><span>Sem vendedor</span></div>
+<div class="acts"><button class="wl-btn wl-btn--solid">Assumir</button></div>
+</div>
+<span class="sub">A venda usa o cadastro do cliente que já tem esse celular, sem mudar nada nele; o nome digitado no site fica só na venda.</span></div>
+
+<div class="est"><h3>Venda do site, já assumida</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125 2023</div><div class="sub">Sem preço e sem proposta</div></div></div>
+<div class="wl-kv"><span>Cliente</span><span>Carla Souza</span></div>
+<div class="wl-kv"><span>Celular</span><span>(85) 98888-1234</span></div>
+<div class="wl-kv"><span>Origem</span><span>Site · Contato pelo site em 07 out, 10:15</span></div>
+<div class="wl-kv"><span>Vendedor</span><span>Bruna Alves</span></div>
+</div>
+<span class="sub">Quem assumiu vira o vendedor, e o gerente ou o administrador pode trocá-lo depois. O botão "Assumir" some.</span></div>
+
+<div class="est"><h3>Assumir: a venda já foi assumida por outra pessoa</h3>
+<div class="cx"><div class="wl-note wl-note--critical" role="alert">Esta venda já foi assumida por Bruna Alves.</div></div>
+<span class="sub">A API recusa (409 <span class="wl-mono">VEN-28</span>), a tela recarrega e passa a mostrar o vendedor, sem o botão.</span></div>
+<div class="est"><h3>Trocar vendedor: gerente e administrador, venda do site já assumida</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125 2023</div><div class="sub">Sem preço e sem proposta</div></div></div>
+<div class="wl-kv"><span>Cliente</span><span>Carla Souza</span></div>
+<div class="wl-kv"><span>Celular</span><span>(85) 98888-1234</span></div>
+<div class="wl-kv"><span>Origem</span><span>Site · Contato pelo site em 07 out, 10:15</span></div>
+<div class="wl-kv"><span>Vendedor</span><span>Bruna Alves</span></div>
+<button class="wl-btn wl-btn--quiet wl-btn--sm" type="button" style="width: 100%; justify-content: center; height: 48px;">Trocar vendedor</button>
+</div>
+<span class="sub">Fica no painel "Veículo e cliente", logo abaixo da linha "Vendedor". Só para o gerente e o administrador das filiais da venda, na venda de balcão com vendedor, em Interessado, Proposta, Negociação ou Aguardando aprovação. Quem decide é a API (<span class="wl-mono">acoes.trocar_vendedor</span>, ainda fora do contrato); a tela só mostra. Não aparece na venda concluída, na perdida nem na venda da locação com compra (VEN-29).</span></div>
+
+<div class="est"><h3>Trocar vendedor: venda que não veio do site</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda CB 300F Twister 2024</div><div class="sub">Proposta enviada · R$ 22.900,00</div></div></div>
+<div class="wl-kv"><span>Cliente</span><span>Diego Martins</span></div>
+<div class="wl-kv"><span>Vendedor</span><span>Bruna Alves</span></div>
+<button class="wl-btn wl-btn--quiet wl-btn--sm" type="button" style="width: 100%; justify-content: center; height: 48px;">Trocar vendedor</button>
+</div>
+<span class="sub">Na venda do balcão, a linha "Vendedor" aparece junto com o botão, para o gerente e o administrador.</span></div>
+
+<div class="est"><h3>Trocar vendedor: o vendedor não vê a troca</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125 2023</div><div class="sub">Sem preço e sem proposta</div></div></div>
+<div class="wl-kv"><span>Cliente</span><span>Carla Souza</span></div>
+<div class="wl-kv"><span>Celular</span><span>(85) 98888-1234</span></div>
+<div class="wl-kv"><span>Origem</span><span>Site · Contato pelo site em 07 out, 10:15</span></div>
+<div class="wl-kv"><span>Vendedor</span><span>Bruna Alves</span></div>
+</div>
+<span class="sub">Para o perfil vendedor não há botão, janela nem texto sobre a troca, mesmo na venda dele. A venda dele que não veio do site continua como hoje, sem a linha.</span></div>
+
+<div class="est"><h3>Trocar vendedor: janela de confirmação</h3>
+<div class="dlg" role="dialog" aria-label="Trocar vendedor">
+<h4>Trocar vendedor</h4>
+<p>Carlos Lima passa a ser o vendedor desta venda e recebe a comissão dela.</p>
+<label class="wl-field"><span class="wl-field__label">Vendedor</span><select class="wl-input"><option>Bruna Alves</option><option selected>Carlos Lima</option><option>Mariana Costa</option><option>Rodrigo Pinheiro</option></select></label>
+<div class="acts"><button class="wl-btn wl-btn--quiet">Cancelar</button><button class="wl-btn wl-btn--solid">Trocar vendedor</button></div>
+</div>
+<span class="sub">A janela é a confirmação. A lista vem da API, por nome: as pessoas ativas da filial da venda com o perfil vendedor, gerente ou administrador (o administrador vale em todas as filiais). Inativo e convite pendente não entram. A frase, com o nome escolhido, também vem da API. Cancelar não muda nada.</span></div>
+
+<div class="est"><h3>Trocar vendedor: janela ao abrir</h3>
+<div class="dlg" role="dialog" aria-label="Trocar vendedor">
+<h4>Trocar vendedor</h4>
+<p>Quem você escolher passa a ser o vendedor desta venda e recebe a comissão dela.</p>
+<label class="wl-field"><span class="wl-field__label">Vendedor</span><select class="wl-input"><option selected>Bruna Alves</option><option>Carlos Lima</option><option>Mariana Costa</option><option>Rodrigo Pinheiro</option></select></label>
+<div class="acts"><button class="wl-btn wl-btn--quiet">Cancelar</button><button class="wl-btn wl-btn--solid" disabled>Trocar vendedor</button></div>
+</div>
+<span class="sub">A janela abre no vendedor atual, com a frase sem nome. Enquanto ele estiver escolhido, o "Trocar vendedor" da janela fica desligado.</span></div>
+
+<div class="est"><h3>Trocar vendedor: feito</h3>
+<div class="cx">
+<div class="wl-note wl-note--info" role="status">Vendedor trocado para Carlos Lima.</div>
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125 2023</div><div class="sub">Sem preço e sem proposta</div></div></div>
+<div class="wl-kv"><span>Cliente</span><span>Carla Souza</span></div>
+<div class="wl-kv"><span>Celular</span><span>(85) 98888-1234</span></div>
+<div class="wl-kv"><span>Origem</span><span>Site · Contato pelo site em 07 out, 10:15</span></div>
+<div class="wl-kv"><span>Vendedor</span><span>Carlos Lima</span></div>
+<button class="wl-btn wl-btn--quiet wl-btn--sm" type="button" style="width: 100%; justify-content: center; height: 48px;">Trocar vendedor</button>
+</div>
+<span class="sub">A janela fecha, a tela mostra o aviso, que vem da API, e recarrega a venda com o vendedor novo.</span></div>
+
+<div class="est"><h3>Trocar vendedor: a pessoa escolhida não vende mais na filial</h3>
+<div class="dlg" role="dialog" aria-label="Trocar vendedor">
+<h4>Trocar vendedor</h4>
+<p>Carlos Lima passa a ser o vendedor desta venda e recebe a comissão dela.</p>
+<label class="wl-field wl-field--error"><span class="wl-field__label">Vendedor</span><select class="wl-input"><option>Bruna Alves</option><option selected>Carlos Lima</option><option>Mariana Costa</option><option>Rodrigo Pinheiro</option></select><span class="wl-field__hint">Escolha uma pessoa ativa que vende nesta filial.</span></label>
+<div class="acts"><button class="wl-btn wl-btn--quiet">Cancelar</button><button class="wl-btn wl-btn--solid">Trocar vendedor</button></div>
+</div>
+<span class="sub">A API recusa (400 no campo <span class="wl-mono">vendedor_id</span>); a janela continua aberta, a lista recarrega e nada muda.</span></div>
+
+<div class="est"><h3>Trocar vendedor: a venda saiu de andamento</h3>
+<div class="cx">
+<div class="wl-note wl-note--critical" role="alert">Esta venda não troca mais de vendedor.</div>
+</div>
+<span class="sub">A venda foi concluída ou perdida com a tela aberta. A API recusa (409), a janela fecha e a tela recarrega, já sem o botão.</span></div>
+
+<div class="est"><h3>Trocar vendedor: venda do site ainda sem vendedor</h3>
+<div class="cx">
+<div class="wl-note wl-note--critical" role="alert">Esta venda ainda não tem vendedor. Toque em Assumir.</div>
+</div>
+<span class="sub">Sem vendedor, a venda mostra só "Assumir", sem "Trocar vendedor". Se o pedido chega à API, ela recusa (409 <span class="wl-mono">VEN-28</span>). O gerente que quer passar a venda a outra pessoa assume e troca em seguida.</span></div>
+
+<div class="est"><h3>Trocar vendedor: modo suporte</h3>
+<div class="cx">
+<div class="wl-note wl-note--critical" role="alert">No modo suporte você não troca o vendedor.</div>
+</div>
+<span class="sub">O suporte não troca, nem com "ver e editar": o botão não aparece, e a API recusa (403 <span class="wl-mono">PLT-07</span>).</span></div>
+
+<div class="est"><h3>Trocar vendedor: filial sem acesso</h3>
+<div class="cx">
+<div class="wl-note wl-note--critical" role="alert">Você não tem acesso a esta filial</div>
+</div>
+<span class="sub">A API recusa (403). A tela recarrega.</span></div>
+
+<div class="est"><h3>Trocar vendedor: sem acesso</h3>
+<div class="cx">
+<div class="wl-note wl-note--critical" role="alert">Seu perfil não tem acesso a esta ação.</div>
+</div>
+<span class="sub">Se o perfil da pessoa mudou com a tela aberta, a API recusa (403). A tela recarrega.</span></div>
+
+<div class="est"><h3>Venda do site sem cadastro: "Apagar dados do interessado" (administrador)</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125 2023</div><div class="sub">Sem preço e sem proposta</div></div></div>
+<div class="wl-kv"><span>Cliente</span><span>Carla Souza</span></div>
+<div class="wl-kv"><span>Celular</span><span>(85) 98888-1234</span></div>
+<div class="wl-kv"><span>Origem</span><span>Site · Contato pelo site em 07 out, 10:15</span></div>
+<div class="wl-kv"><span>Vendedor</span><span>Sem vendedor</span></div>
+<div class="acts"><button class="wl-btn wl-btn--quiet">Marcar como perdida</button><button class="wl-btn wl-btn--quiet">Apagar dados do interessado</button><button class="wl-btn wl-btn--solid">Assumir</button></div>
+</div>
+<span class="sub">O botão aparece só para o administrador, só na venda sem cadastro (sem cliente) que ainda tem o celular guardado, em qualquer estado, do site ou do interessado rápido do balcão. Não aparece para o vendedor, o gerente e os outros perfis, nem na venda com cliente, que segue a anonimização do cadastro. Vem da API (<span class="wl-mono">acoes.apagar_dados_interessado</span>, com <span class="wl-mono">permitido</span> e a <span class="wl-mono">janela</span>); a tela só mostra. O exemplo mostra o administrador numa venda sem vendedor; "Marcar como perdida" aparece para ele sem assumir.</span></div>
+
+<div class="est"><h3>Apagar dados do interessado: janela de confirmação</h3>
+<div class="dlg" role="dialog" aria-label="Apagar dados do interessado">
+<h4>Apagar dados do interessado</h4>
+<p>O nome e o celular de Carla Souza saem destas vendas, sem volta:</p>
+<ul class="pend"><li>VEN-0005 (Honda Biz 125)</li><li>VEN-0006 (Honda CG 160 Fan)</li></ul>
+<p>A venda em andamento vai para perdida. Use só quando a pessoa pedir.</p>
+<label class="wl-field"><span class="wl-field__label">Motivo</span><textarea class="wl-input ta" rows="3">Pedido por telefone em 08 out</textarea></label>
+<div class="acts"><button class="wl-btn wl-btn--quiet">Cancelar</button><button class="wl-btn wl-btn--solid">Apagar dados</button></div>
+</div>
+<span class="sub">O nome, a lista com o código e o veículo de cada venda e a frase da venda em andamento vêm da API. A lista traz todas as vendas sem cadastro da empresa com o mesmo celular, de todas as filiais.</span></div>
+
+<div class="est"><h3>Apagar dados do interessado: motivo em branco</h3>
+<div class="dlg" role="dialog" aria-label="Apagar dados do interessado">
+<h4>Apagar dados do interessado</h4>
+<p>O nome e o celular de Carla Souza saem destas vendas, sem volta:</p>
+<ul class="pend"><li>VEN-0005 (Honda Biz 125)</li><li>VEN-0006 (Honda CG 160 Fan)</li></ul>
+<p>A venda em andamento vai para perdida. Use só quando a pessoa pedir.</p>
+<label class="wl-field wl-field--error"><span class="wl-field__label">Motivo</span><textarea class="wl-input ta" rows="3"></textarea><span class="wl-field__hint">Informe o motivo.</span></label>
+<div class="acts"><button class="wl-btn wl-btn--quiet">Cancelar</button><button class="wl-btn wl-btn--solid">Apagar dados</button></div>
+</div>
+<span class="sub">Sem o motivo, nada muda e a janela continua aberta.</span></div>
+
+<div class="est"><h3>Apagar dados do interessado: sem venda em andamento</h3>
+<div class="dlg" role="dialog" aria-label="Apagar dados do interessado">
+<h4>Apagar dados do interessado</h4>
+<p>O nome e o celular de Carla Souza saem destas vendas, sem volta:</p>
+<ul class="pend"><li>VEN-0006 (Honda CG 160 Fan)</li></ul>
+<p>Use só quando a pessoa pedir.</p>
+<label class="wl-field"><span class="wl-field__label">Motivo</span><textarea class="wl-input ta" rows="3"></textarea></label>
+<div class="acts"><button class="wl-btn wl-btn--quiet">Cancelar</button><button class="wl-btn wl-btn--solid">Apagar dados</button></div>
+</div>
+<span class="sub">Quando todas as vendas já estão perdidas, a frase "A venda em andamento vai para perdida." não aparece.</span></div>
+
+<div class="est"><h3>Dados apagados: feito</h3>
+<div class="cx"><div class="wl-note wl-note--info" role="status">Dados do interessado apagados em 2 vendas.</div></div>
+<span class="sub">A tela mostra o aviso e recarrega a venda. Com uma venda só, "Dados do interessado apagados em 1 venda."</span></div>
+
+<div class="est"><h3>Venda depois de apagar os dados</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125 2023</div><div class="sub">Sem preço e sem proposta</div></div><span class="wl-badge wl-badge--sm">Perdida</span></div>
+<div class="wl-kv"><span>Cliente</span><span>Interessado anonimizado</span></div>
+<div class="wl-kv"><span>Origem</span><span>Site · Contato pelo site em 07 out, 10:15</span></div>
+<div class="wl-kv"><span>Vendedor</span><span>Sem vendedor</span></div>
+<div class="wl-kv"><span>Motivo</span><span>Dados apagados a pedido do titular</span></div>
+</div>
+<span class="sub">O nome vira "Interessado anonimizado" e o celular some, então a linha "Celular" não aparece. O veículo, as datas, a origem, a filial e o vendedor ficam. A venda que estava em andamento vai para perdida, com esse motivo; a que já era perdida continua com o motivo de antes. O botão "Apagar dados do interessado" some.</span></div>
+
+<div class="est"><h3>Apagar dados: os dados já foram apagados</h3>
+<div class="cx"><div class="wl-note wl-note--critical" role="alert">Os dados deste interessado já foram apagados.</div></div>
+<span class="sub">Outro administrador apagou antes. A API recusa (409 <span class="wl-mono">VEN-28</span>) e a tela recarrega, já sem o botão.</span></div>
+
+<div class="est"><h3>Apagar dados: modo suporte</h3>
+<div class="cx"><div class="wl-note wl-note--critical" role="alert">No modo suporte você não apaga dados do interessado.</div></div>
+<span class="sub">O pedido é da locadora, que é a responsável pelo dado. A API recusa (403).</span></div>
+
+<div class="est"><h3>Venda do site sem vendedor: o vendedor não marca como perdida</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125 2023</div><div class="sub">Sem preço e sem proposta</div></div></div>
+<div class="wl-kv"><span>Cliente</span><span>Carla Souza</span></div>
+<div class="wl-kv"><span>Vendedor</span><span>Sem vendedor</span></div>
+<div class="acts"><button class="wl-btn wl-btn--solid">Assumir</button></div>
+</div>
+<span class="sub">Para o vendedor, o "Marcar como perdida" não aparece enquanto ninguém assumiu a venda. Depois de assumir, ele marca com motivo, como nas vendas dele. O gerente e o administrador marcam as da filial sem assumir.</span></div>
+
+<div class="est"><h3>Marcar como perdida sem assumir: recusa para o vendedor</h3>
+<div class="cx"><div class="wl-note wl-note--critical" role="alert">Assuma a venda antes de marcar como perdida.</div></div>
+<span class="sub">Se o pedido chega à API mesmo assim, ela recusa (403 <span class="wl-mono">VEN-28</span>); a venda continua em Interessado e sem vendedor.</span></div>
+
+<div class="est"><h3>Modalidade: "Locação com intenção de compra" abre a Nova locação</h3>
+<div class="cx">
+<div class="wl-seg" role="group" aria-label="Tipo de locação" style="display: flex;"><button aria-pressed="false" style="flex: none; padding: 0 12px;">Comum</button><button aria-pressed="true" style="flex: 1; padding: 0 4px; white-space: nowrap;">Com intenção de compra</button></div>
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Lucas Ferreira</div><div class="lbl">Cliente que veio da Nova venda</div></div></div>
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Pop 110i</div><div class="lbl">TBC-5H21 · na lista de veículos, nenhum escolhido</div></div><span class="wl-badge wl-badge--sm wl-badge--success">Disponível</span></div>
+</div>
+<span class="lbl">Resumo do que a <a href="Locacao-Compra-Mobile.dc.html">Nova locação</a> recebe (LOC-16, VEN-29): o tipo já escolhido e só o cliente. Veículo, pagamento, desconto e troca ficam para trás, nenhum veículo vem escolhido e nenhuma venda é gravada. A lista mostra os veículos disponíveis com plano de compra.</span></div>
+
+<div class="est"><h3>Sem a seção "Modalidade"</h3>
+<div class="cx">
+<div style="font-weight: 600; font-size: 18px;">Veículo e cliente</div>
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda CB 300F Twister</div><div class="lbl">2024 · 8.210 km · FIPE R$ 23.400</div></div></div>
+</div>
+<span class="lbl">Com a locação com intenção de compra desligada (LOC-18), o passo 1 começa em "Veículo e cliente". A venda já salva (por exemplo a VEN-0177) também não tem a seção: ela é venda normal.</span></div>
+
+<div class="est"><h3>Venda da locação com compra: detalhe</h3>
+<div class="cx">
+<div class="lbl">VEN-0179</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px;"><span class="wl-badge wl-badge--sm wl-badge--success">Vendida 07 out</span></div>
+<div class="wl-kv"><span>Cliente</span><span>Lucas Ferreira</span></div><div class="wl-kv"><span>Veículo</span><span>Honda Pop 110i · TBC-5H21</span></div><div class="wl-kv"><span>Vendedor</span><span>Bruna Alves</span></div><div class="wl-kv"><span>Valor</span><span>R$ 15.900,00</span></div><div class="wl-kv"><span>Tipo de contrato</span><span><span class="wl-badge wl-badge--sm wl-badge--info">Locação com compra</span></span></div><div class="wl-kv"><span>Locação</span><span>LOC-2910<a class="wl-btn wl-btn--sm" href="Locacao-Detalhe-Compra-Mobile.dc.html" style="text-decoration: none; margin-left: 10px;">Ver locação</a></span></div>
+</div>
+<span class="lbl">A venda segue a locação (VEN-29): sem etapas e sem ações. Sem contrato de compra e venda, contas a receber e comissão de venda. "Ver locação" abre a ficha, onde está o contrato.</span></div>
+
+<div class="est"><h3>Venda da locação com compra: quitada</h3>
+<div class="cx">
+<div class="lbl">VEN-0179</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px;"><span class="wl-badge wl-badge--sm wl-badge--success">Vendida 07 out</span><span class="wl-badge wl-badge--sm wl-badge--warning">Falta a transferência no Detran</span></div>
+<div class="wl-kv"><span>Cliente</span><span>Lucas Ferreira</span></div><div class="wl-kv"><span>Veículo</span><span>Honda Pop 110i · TBC-5H21</span></div><div class="wl-kv"><span>Vendedor</span><span>Bruna Alves</span></div><div class="wl-kv"><span>Valor</span><span>R$ 15.900,00</span></div><div class="wl-kv"><span>Tipo de contrato</span><span><span class="wl-badge wl-badge--sm wl-badge--info">Locação com compra</span></span></div><div class="wl-kv"><span>Locação</span><span>LOC-2910<a class="wl-btn wl-btn--sm" href="Locacao-Detalhe-Compra-Mobile.dc.html" style="text-decoration: none; margin-left: 10px;">Ver locação</a></span></div>
+</div>
+<span class="lbl">Na quitação não nasce outra venda. Esta continua com a data da retirada, o veículo vai para vendido e ela entra em "Transferências pendentes". A transferência é registrada na ficha da locação, não aqui.</span></div>
+
+<div class="est"><h3>Venda da locação com compra: locação encerrada antes da quitação</h3>
+<div class="cx">
+<div class="lbl">VEN-0179</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px;"><span class="wl-badge wl-badge--sm wl-badge--surface">Cancelada · locação encerrada antes da quitação</span></div>
+<div class="wl-kv"><span>Cliente</span><span>Lucas Ferreira</span></div><div class="wl-kv"><span>Veículo</span><span>Honda Pop 110i · TBC-5H21</span></div><div class="wl-kv"><span>Vendedor</span><span>Bruna Alves</span></div><div class="wl-kv"><span>Valor</span><span>R$ 15.900,00</span></div><div class="wl-kv"><span>Tipo de contrato</span><span><span class="wl-badge wl-badge--sm wl-badge--info">Locação com compra</span></span></div><div class="wl-kv"><span>Locação</span><span>LOC-2910<a class="wl-btn wl-btn--sm" href="Locacao-Detalhe-Compra-Mobile.dc.html" style="text-decoration: none; margin-left: 10px;">Ver locação</a></span></div><div class="wl-kv"><span>Motivo</span><span>Locação LOC-2910 encerrada antes da quitação</span></div>
+</div>
+<span class="lbl">A venda sai do mês dela, sem estorno nem reembolso de venda. A linha "Motivo" só aparece na cancelada.</span></div>
+
+<div class="est"><h3>Venda da locação com compra: ação recusada</h3>
+<div class="cx"><div class="wl-note wl-note--critical" role="alert">Esta venda segue a locação LOC-2910. Mude pela locação.</div></div>
+<span class="lbl">A tela não mostra as ações. Se o pedido chega à API, ela recusa (409 <span class="wl-mono">VEN-29</span>).</span></div>
+
 <div class="est"><h3>Fase 2, sem desenho agora</h3>
 <span class="lbl">A troca (VEN-05) e o cancelamento da venda concluída (VEN-07) entram na fase 2. A caixa da troca fica marcada como fase 2 no passo 1 e não aparece até lá.</span></div>
 </section>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":390,"height":6800}}'>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":390,"height":21600}}'>
 class Component extends DCLogic {
   renderVals() {
     var b = String(this.props.brand || '#c8f04a').replace('#', '');

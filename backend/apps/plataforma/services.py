@@ -2,14 +2,16 @@
 uso e abre ou encerra o acesso de suporte.
 
 Os apps da empresa usam só `exigir_limite`, `vagas_no_plano` (importação), `atualizar_uso`,
-`registrar_passo_implantacao`, `concluir_implantacao`, `registrar_acesso` e
+`registrar_passo_implantacao`, `concluir_implantacao`, `contar_locacao`, `registrar_acesso` e
 `registrar_contador` (contrato da plataforma, "Interface interna").
 """
 
+import hashlib
 import hmac
 import logging
 import re
 import secrets
+import uuid
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
@@ -21,7 +23,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, models, transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from django_tenants.utils import (
     get_public_schema_name,
@@ -53,6 +55,7 @@ from comum.erros import (
     ErroDeNegocio,
     ErroDeRegra,
     ErroDeValidacao,
+    Expirado,
     LimiteDoPlano,
     NaoAutenticado,
     NaoEncontrado,
@@ -116,6 +119,7 @@ from .models import (
     Item,
     MotivoCancelamento,
     MotivoCancelamentoFatura,
+    MotivoSuspensao,
     Origem,
     PedidoCompra,
     PermissaoSuporte,
@@ -142,13 +146,13 @@ _PREFIXO_DO_POSTGRES = "pg-"
 RESERVADO = "Este endereço é reservado. Escolha outro."
 _SUBDOMINIO = re.compile(r"^[a-z0-9-]{3,30}$")
 
-# Passos do assistente de implantação, na ordem do contrato (Plat-Empresa-Detalhe).
+# Passos do assistente de implantação, na ordem do contrato (Plat-Empresa-Detalhe). O passo
+# `precos` saiu na T-522 (ADR 0043): o "precos" já guardado nos passos feitos é ignorado.
 PASSOS_IMPLANTACAO: list[tuple[str, str]] = [
     ("conta", "Conta e acesso"),
     ("marca", "Empresa e marca"),
     ("filial", "Primeira filial"),
     ("ramo", "O que a empresa faz"),
-    ("precos", "Tabela de preços"),
     ("contrato", "Contrato"),
     ("recebimentos", "Recebimentos"),
     ("importar", "Importar dados"),
@@ -160,7 +164,6 @@ FUNIL: list[tuple[str, str]] = [
     ("conta", "conta"),
     ("marca", "marca"),
     ("filial", "filial"),
-    ("precos", "precos"),
     ("dados", "importar"),
     ("primeira_locacao", "primeira_locacao"),
 ]
@@ -329,12 +332,25 @@ def concluir_empresa(
         UsoEmpresa.objects.create(empresa=empresa)
         FormaPagamentoAssinatura.objects.create(empresa=empresa)
         empresa.schema_pronto_em = relogio.agora()
-        empresa.save(update_fields=["schema_pronto_em", "atualizado_em"])
+        pedido = PedidoCompra.objects.filter(empresa_id=empresa.pk).first()
+        # PLT-02: o WhatsApp da régua e do Cobrar só com o aceite do pedido (T-525 leva 2).
+        empresa.aceita_whatsapp = pedido is not None and pedido.aceita_whatsapp
+        empresa.save(update_fields=["schema_pronto_em", "aceita_whatsapp", "atualizado_em"])
+        depois = retrato(empresa)
+        if pedido is not None:
+            # LGPD, art. 8º, § 2º (S4 da Segurança, T-525 leva 2): o aceite do WhatsApp e quem o
+            # marcou, a pessoa da equipe ou o próprio responsável na compra.
+            depois["aceita_whatsapp"] = pedido.aceita_whatsapp
+            depois["aceite_whatsapp_por"] = (
+                "compra"
+                if pedido.origem == Origem.COMPRA
+                else {"usuario_id": pedido.solicitado_por_id}
+            )
         registrar_evento(
             "empresa.criar",
             Categoria.CONFIGURACOES,
             objeto=empresa,
-            depois=retrato(empresa),
+            depois=depois,
             regra="PLT-16" if sem_teste else "PLT-01",
         )
         criar_primeira_fatura(empresa)
@@ -548,16 +564,34 @@ def _agendar_aviso_90(schema_name: str, item: str) -> None:
 # Contagem real por item, registrada pelos apps donos no `ready()` (contas, filiais, veiculos).
 # A tarefa noturna corrige o resumo com ela, sem `plataforma` importar os apps de baixo.
 _contadores: dict[str, Callable[[], int]] = {}
+# Contado no resumo, mas sem limite no plano: o total de locações do detalhe da empresa.
+LOCACOES_TOTAL = "locacoes_total"
 
 
 def registrar_contador(item: str, contar: Callable[[], int]) -> None:
-    if item not in Item.values:
+    if item not in Item.values and item != LOCACOES_TOTAL:
         raise ValueError(f"Item sem limite no plano: {item}")
     _contadores[item] = contar
 
 
-# IMP-07: passo que pode passar a valer sem ação nenhuma (o preço agendado chega na data). Cada app
-# registra a conferência no `ready()`; a leitura do andamento confere os passos ainda abertos.
+def contar_locacao(empresa: Empresa | None = None) -> None:
+    """Soma 1 a `locacoes_total` quando a locação confirmada (a mesma que pode concluir a
+    implantação, IMP-01) entra no banco. Depois do commit e sem trava longa na linha de
+    `UsoEmpresa`; a tarefa noturna corrige o que se perder."""
+    empresa = _empresa(empresa)
+
+    def somar() -> None:
+        with schema_context(get_public_schema_name()):
+            UsoEmpresa.objects.filter(empresa_id=empresa.pk).update(
+                locacoes_total=models.F("locacoes_total") + 1
+            )
+
+    transaction.on_commit(somar)
+
+
+# IMP-07: passo que pode passar a valer sem ação nenhuma (era o preço agendado do passo Preços,
+# que saiu na T-522; hoje nenhum app registra). Cada app registra a conferência no `ready()`; a
+# leitura do andamento confere os passos ainda abertos.
 _conferencias_de_passo: dict[str, Callable[[], bool]] = {}
 
 
@@ -569,7 +603,7 @@ def registrar_conferencia_de_passo(passo: str, conferir: Callable[[], bool]) -> 
 
 def conferir_passos_na_leitura(empresa: Empresa | None = None) -> list[str]:
     """`GET /api/implantacao/` e `GET /api/configuracoes/`: marca o passo aberto cuja conferência
-    já vale no schema da empresa (IMP-07, `precos` agendado). Sem tarefa agendada para isso."""
+    já vale no schema da empresa (IMP-07). Sem tarefa agendada para isso."""
     if not _conferencias_de_passo:
         return []
     empresa = _empresa(empresa)
@@ -682,6 +716,7 @@ def registrar_acesso(empresa: Empresa | None = None) -> None:
 # roda em `schema_context(public)`. Cada fato vai para as duas auditorias (PLT-07).
 
 SUPORTE_BLOQUEADO = ("PLT-07", "O administrador da empresa bloqueou o acesso do suporte")
+LINK_DO_SUPORTE_USADO = ("link_usado", "Este link já foi usado. Abra um novo acesso de suporte.")
 # T-199, M-02: o pedido de dados da cancelada é atendido pela equipe (AUD-08), sem o suporte.
 SUPORTE_NA_CANCELADA = (
     "empresa_cancelada",
@@ -734,7 +769,9 @@ def _auditar_na_empresa(
 def abrir_acesso_suporte(
     empresa: Empresa, usuario: Any, *, motivo: str, duracao_minutos: int, permissao: str
 ) -> tuple[AcessoSuporte, str]:
-    """Entrar como suporte (PLT-07). Devolve o acesso e o token, que vence no `fim`.
+    """Entrar como suporte (PLT-07). Devolve o acesso e o código de entrada de uso único, que
+    vai no link (`url_de_entrada_do_suporte`); o banco guarda só o hash dele. O token sai da troca
+    do código (`trocar_codigo_do_suporte`; ADR 0013, adendo de 06 dez 2026).
 
     Empresa com o suporte bloqueado: 422 `PLT-07`. O administrador recebe e-mail na hora.
     """
@@ -754,6 +791,7 @@ def abrir_acesso_suporte(
         if empresa.suporte_bloqueado:
             raise ErroDeRegra(*SUPORTE_BLOQUEADO)
         agora = relogio.agora()
+        codigo = secrets.token_urlsafe(32)
         acesso = AcessoSuporte.objects.create(
             usuario=usuario,
             empresa=empresa,
@@ -761,6 +799,7 @@ def abrir_acesso_suporte(
             permissao=permissao,
             inicio=agora,
             fim=agora + timedelta(minutes=duracao_minutos),
+            codigo_entrada_hash=_hash_do_codigo(codigo),
         )
         acesso.refresh_from_db(fields=["inicio", "fim"])  # em UTC, como o resto da API
         registrar_evento(
@@ -772,29 +811,99 @@ def abrir_acesso_suporte(
             regra="PLT-07",
         )
         _auditar_na_empresa(acesso, "suporte.entrar", motivo=acesso.motivo, pelo_suporte=True)
-        token = emitir_token_suporte(
-            acesso_suporte_id=acesso.pk,
-            permissao=permissao,
-            fim=acesso.fim,
-            schema=empresa.schema_name,
-            empresa_id=empresa.pk,
-        )
         from .tasks import plataforma_avisar_entrada_do_suporte
 
         schema, acesso_id = empresa.schema_name, acesso.pk
         transaction.on_commit(lambda: plataforma_avisar_entrada_do_suporte.delay(schema, acesso_id))
-    return acesso, str(token)
+    return acesso, codigo
 
 
-def url_de_entrada_do_suporte(acesso: AcessoSuporte, token: str) -> str:
-    """O token no fragmento: não vai ao servidor nem ao proxy (contrato da plataforma)."""
+def _hash_do_codigo(codigo: str) -> str:
+    """SHA-256, como o do convite: o código tem 256 bits aleatórios, não precisa de sal."""
+    return hashlib.sha256(codigo.encode()).hexdigest()
+
+
+def url_de_entrada_do_suporte(acesso: AcessoSuporte, codigo: str) -> str:
+    """O código no fragmento: não vai ao servidor nem ao proxy (contrato da plataforma)."""
     with no_publico():
         dominio = Dominio.objects.get(tenant_id=acesso.empresa_id, is_primary=True).domain
-    return enderecos.link(dominio, f"/suporte/entrar#{token}")
+    return enderecos.link(dominio, f"/suporte/entrar#{codigo}")
 
 
-def conferir_acesso_suporte(acesso_suporte_id: int, empresa_id: int) -> AtorSuporte:
-    """A cada requisição com token de suporte (registrada em `comum.autenticacao`)."""
+def _auditar_o_link(acesso: AcessoSuporte, acao: str, depois: dict[str, Any]) -> None:
+    """`suporte.link_usado` e `suporte.link_reusado` nas duas auditorias, com o suporte do acesso
+    como ator e o IP e o aparelho da requisição. Nunca com o código, o hash nem o token."""
+    ator = _ator_do_suporte(acesso)
+    with no_publico(), usar_ator(ator):
+        registrar_evento(acao, Categoria.SUPORTE, objeto=acesso, depois=depois, regra="PLT-07")
+    with no_schema_da_empresa(acesso.empresa), usar_ator(ator):
+        registrar_evento(acao, Categoria.SUPORTE, objeto=acesso, depois=depois, regra="PLT-07")
+
+
+def trocar_codigo_do_suporte(codigo: str, empresa_id: int) -> str:
+    """`POST /api/auth/suporte/entrar/`: troca o código do link pelo token de suporte, uma vez só
+    (PLT-07, "Link de entrada de uso único"; ADR 0013, adendo de 06 dez 2026).
+
+    Um `UPDATE` condicional decide: só a primeira troca pega a linha, e o código de outra empresa
+    não pega nem queima (a empresa do host está no `WHERE`). As condições ficam na própria tabela
+    (o bloqueio da empresa por `EXISTS`, sem junção), para o Postgres conferi-las de novo na linha
+    já gravada pela troca concorrente. Não muda `status`, então não passa por `transicionar`.
+    Devolve o token; 410 `link_usado` se o código desta empresa já foi trocado; 401 `PLT-07` em
+    qualquer outro caso.
+    """
+    if not codigo:
+        raise NaoAutenticado(*SUPORTE_TERMINOU)
+    codigo_hash = _hash_do_codigo(codigo)
+    jti = uuid.uuid4().hex
+    with no_publico(), transaction.atomic():
+        agora = relogio.agora()
+        pegou = AcessoSuporte.objects.filter(
+            Exists(
+                Empresa.objects.prontas().filter(pk=OuterRef("empresa_id"), suporte_bloqueado=False)
+            ),
+            codigo_entrada_hash=codigo_hash,
+            empresa_id=empresa_id,
+            entrada_usada_em__isnull=True,
+            status=StatusAcessoSuporte.ATIVO,
+            fim__gt=agora,
+        ).update(entrada_usada_em=agora, token_jti=jti, atualizado_em=timezone.now())
+        if pegou == 1:
+            acesso = AcessoSuporte.objects.select_related("usuario", "empresa").get(
+                codigo_entrada_hash=codigo_hash
+            )
+            _auditar_o_link(
+                acesso,
+                "suporte.link_usado",
+                {"status": acesso.status, "entrada_usada_em": acesso.entrada_usada_em},
+            )
+            token = emitir_token_suporte(
+                acesso_suporte_id=acesso.pk,
+                permissao=acesso.permissao,
+                fim=acesso.fim,
+                schema=acesso.empresa.schema_name,
+                empresa_id=acesso.empresa_id,
+                jti=jti,
+            )
+            return str(token)
+        usado = (
+            AcessoSuporte.objects.select_related("usuario", "empresa")
+            .filter(
+                codigo_entrada_hash=codigo_hash,
+                empresa_id=empresa_id,
+                entrada_usada_em__isnull=False,
+            )
+            .first()
+        )
+        if usado is not None:
+            _auditar_o_link(usado, "suporte.link_reusado", {"status": usado.status})
+    if usado is not None:
+        raise Expirado(*LINK_DO_SUPORTE_USADO)
+    raise NaoAutenticado(*SUPORTE_TERMINOU)
+
+
+def conferir_acesso_suporte(acesso_suporte_id: int, empresa_id: int, jti: str) -> AtorSuporte:
+    """A cada requisição com token de suporte (registrada em `comum.autenticacao`). O token só
+    vale com o `jti` gravado na troca do código: o de antes do adendo (nulo) não entra mais."""
     with no_publico():
         acesso = (
             AcessoSuporte.objects.select_related("usuario", "empresa")
@@ -806,6 +915,8 @@ def conferir_acesso_suporte(acesso_suporte_id: int, empresa_id: int) -> AtorSupo
             or acesso.status != StatusAcessoSuporte.ATIVO
             or acesso.fim <= relogio.agora()
             or acesso.empresa.suporte_bloqueado
+            or not acesso.token_jti
+            or not hmac.compare_digest(acesso.token_jti, jti)
         ):
             raise NaoAutenticado(*SUPORTE_TERMINOU)
         return AtorSuporte(
@@ -1295,7 +1406,9 @@ def _processar_fatura(webhook: WebhookRecebido) -> str:
     fatura: FaturaAssinatura | None = (
         FaturaAssinatura.objects.select_for_update(of=("self",))
         .select_related("empresa")
-        .filter(cobranca_externa_id=cobranca_id)
+        # PLT-18: a cobrança cancelada pela extensão do teste ainda dá baixa até o parceiro
+        # confirmar o cancelamento (`reemitir_fatura`).
+        .filter(Q(cobranca_externa_id=cobranca_id) | Q(cobranca_anterior_id=cobranca_id))
         .first()
     )
     if fatura is None or not cobranca_id:
@@ -1562,6 +1675,44 @@ def proxima_mensalidade(empresa: Empresa) -> ProximaMensalidade | None:
     )
 
 
+def _vencimento_da_proxima_gerada(empresa: Empresa) -> date | None:
+    """O vencimento da próxima mensalidade que a `gerar_fatura_do_periodo` ainda vai gerar: o dia
+    seguinte ao fim do último período faturado. É nela que o ciclo agendado passa a valer (no
+    teste, a da 2ª fatura: a 1ª já nasceu no ciclo de hoje)."""
+    ultima = _mensalidades(empresa).order_by("-periodo_fim").first()
+    return ultima.periodo_fim + timedelta(days=1) if ultima else None
+
+
+@dataclass(frozen=True)
+class CicloAgendado:
+    """A mudança de ciclo agendada pela equipe (PLT-04): o plano e o ciclo que valem a partir de
+    `vale_em`, pelo preço de tabela. `fatura_saiu`: a fatura de `vale_em` já foi gerada no ciclo
+    agendado, e a mudança não se desfaz mais."""
+
+    plano: Plano
+    ciclo: str
+    vale_em: date
+    valor_centavos: int
+    fatura_saiu: bool
+
+
+def ciclo_agendado(empresa: Empresa) -> CicloAgendado | None:
+    """PLT-04, "Desfazer o ciclo agendado": `None` sem mudança de ciclo agendada."""
+    if not empresa.ciclo_proximo or empresa.plano is None:
+        return None
+    plano = empresa.plano_proximo or empresa.plano
+    ciclo = empresa.ciclo_proximo
+    ultima = _mensalidades(empresa).order_by("-periodo_fim").first()
+    # O ciclo agendado é sempre outro que o de hoje: a última fatura nele é a da virada.
+    saiu = ultima is not None and ultima.ciclo == ciclo
+    if ultima is not None:
+        vale_em = ultima.vencimento if saiu else ultima.periodo_fim + timedelta(days=1)
+    else:
+        proxima = proxima_mensalidade(empresa)
+        vale_em = proxima.vencimento if proxima else relogio.hoje()
+    return CicloAgendado(plano, ciclo, vale_em, preco_no_ciclo(plano, ciclo), saiu)
+
+
 def _juntar(textos: list[str], conector: str) -> str:
     """ "a, b e c" (ou "a ou b")."""
     if len(textos) <= 1:
@@ -1723,6 +1874,12 @@ def _simular(
     muda_ciclo = ciclo != empresa.ciclo
     if muda_ciclo and por != POR_EQUIPE:
         raise ErroDeRegra(*MUDANCA_CICLO)
+    agendado = ciclo_agendado(empresa)
+    if agendado is not None and (plano.pk, ciclo) == (agendado.plano.pk, agendado.ciclo):
+        raise Conflito(
+            "transicao_empresa",
+            f"O ciclo {ciclo} já está agendado a partir de {dia_e_mes(agendado.vale_em)}.",
+        )
     if plano.pk == atual.pk and not muda_ciclo:
         raise ErroDeRegra(*MESMO_PLANO)
     preco_novo = preco_no_ciclo(plano, ciclo)
@@ -1754,12 +1911,16 @@ def _simular(
         )
 
     vale_em = proxima.vencimento if proxima else hoje
-    if (empresa.plano_proximo_id is not None and tipo != "upgrade") or empresa.ciclo_proximo:
+    if (empresa.plano_proximo_id is not None and tipo != "upgrade") or agendado is not None:
+        quando = agendado.vale_em if agendado is not None else vale_em
         raise Conflito(
             "transicao_empresa",
-            f"Já existe uma mudança agendada para {dia_e_mes(vale_em)}. "
+            f"Já existe uma mudança agendada para {dia_e_mes(quando)}. "
             "Desfaça antes de escolher outra.",
         )
+    if muda_ciclo:
+        # O ciclo novo vale na próxima fatura ainda não gerada: a que já saiu fica como está.
+        vale_em = _vencimento_da_proxima_gerada(empresa) or vale_em
     if tipo == "upgrade":
         fatura = _diferenca_do_upgrade(empresa, plano, ciclo, preco_novo, hoje)
         mensagem = f"O plano {plano.nome} vale agora."
@@ -1774,7 +1935,8 @@ def _simular(
         )
     if nova is not None and muda_ciclo:
         dia = empresa.dia_vencimento or vale_em.day
-        nova = replace(nova, periodo=proximo_periodo(dia, ciclo, vale_em))
+        periodo = proximo_periodo(dia, ciclo, vale_em)
+        nova = replace(nova, vencimento=vale_em, periodo=periodo, fatura=None)
     if tipo == "ciclo":
         mensagem = f"O plano {plano.nome} {ciclo} vale a partir de {dia_e_mes(vale_em)}."
     else:
@@ -2037,6 +2199,161 @@ def desfazer_mudanca_plano(empresa: Empresa) -> None:
             categoria_publica=Categoria.FINANCEIRO,
             regra="PLT-04",
         )
+
+
+MOTIVO_DA_EQUIPE = "Informe o motivo para mudar o plano ou o ciclo."
+
+
+def desfazer_ciclo(empresa: Empresa, motivo: str) -> str:
+    """PLT-04, "Desfazer o ciclo agendado": a equipe desfaz a mudança de ciclo agendada até a
+    fatura do período seguinte sair no ciclo agendado (`gerar_fatura_do_periodo`, 5 dias antes
+    do vencimento). Nenhuma fatura muda: antes de ela sair, não há o que refazer. Devolve o texto
+    do formulário. Sem ciclo agendado: "Este já é o seu plano."."""
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ErroDeValidacao({"motivo": [MOTIVO_DA_EQUIPE]})
+    with no_publico(), transaction.atomic():
+        # A `Empresa` travada: a geração da fatura também a trava, e uma espera a outra.
+        empresa = _empresa_travada(empresa)
+        _conferir_estado(empresa)
+        agendado, atual = ciclo_agendado(empresa), empresa.plano
+        if agendado is None or atual is None:
+            raise ErroDeRegra(*MESMO_PLANO)
+        if agendado.fatura_saiu:
+            raise Conflito(
+                "transicao_empresa",
+                f"A fatura de {dia_e_mes(agendado.vale_em)} já saiu no ciclo {agendado.ciclo}. "
+                "A mudança não se desfaz mais.",
+            )
+        empresa.plano_proximo = None
+        empresa.ciclo_proximo = ""
+        empresa.save(update_fields=["plano_proximo", "ciclo_proximo", "atualizado_em"])
+        _registrar_nos_dois(
+            empresa,
+            "empresa.desfazer_ciclo",
+            antes={
+                "plano": agendado.plano.nome,
+                "ciclo": agendado.ciclo,
+                "vale_em": agendado.vale_em.isoformat(),
+                "preco_centavos": agendado.valor_centavos,
+            },
+            depois={
+                "plano": atual.nome,
+                "ciclo": empresa.ciclo,
+                "preco_contratado_centavos": int(empresa.preco_contratado_centavos),
+            },
+            categoria_publica=Categoria.FINANCEIRO,
+            motivo=motivo,
+            regra="PLT-04",
+        )
+    return f"A mudança para o {agendado.ciclo} foi desfeita. A empresa continua no {empresa.ciclo}."
+
+
+def mudar_plano_pela_equipe(
+    empresa: Empresa,
+    plano: Plano,
+    ciclo: str,
+    motivo: str,
+    *,
+    confirmar_valor_centavos: int | None = None,
+) -> str:
+    """O "Mudar plano ou ciclo" do Admin (PLT-04): com um ciclo agendado, pedir o plano e o ciclo
+    de hoje desfaz o agendado (`desfazer_ciclo`); o resto vai ao `mudar_plano` com
+    `POR_EQUIPE`. Devolve o texto do formulário."""
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ErroDeValidacao({"motivo": [MOTIVO_DA_EQUIPE]})
+    with no_publico():
+        atual = Empresa.objects.prontas().select_related("plano").get(pk=empresa.pk)
+    if atual.ciclo_proximo and (plano.pk, ciclo) == (atual.plano_id, atual.ciclo):
+        agendado = ciclo_agendado(atual)
+        mensagem = desfazer_ciclo(atual, motivo)
+        if agendado is not None:
+            _avisar_mudanca_pela_equipe(
+                atual,
+                f"A mudança da empresa {atual.nome_exibicao} para o ciclo {agendado.ciclo} foi "
+                f"desfeita. A assinatura continua no {atual.ciclo}, de "
+                f"{formatar_reais(int(atual.preco_contratado_centavos))}.",
+            )
+        return mensagem
+    plano_de_hoje = atual.plano.nome if atual.plano else ""
+    simulacao = mudar_plano(
+        atual, plano, ciclo, POR_EQUIPE, motivo, confirmar_valor_centavos=confirmar_valor_centavos
+    )
+    _avisar_mudanca_pela_equipe(
+        atual, texto_da_mudanca_pela_equipe(atual, simulacao, plano_de_hoje)
+    )
+    return simulacao.mensagem
+
+
+ASSUNTO_DA_MUDANCA_PELA_EQUIPE = "A assinatura da empresa {} no Giro mudou"
+
+
+def texto_da_mudanca_pela_equipe(empresa: Empresa, simulacao: Simulacao, plano_de_hoje: str) -> str:
+    """PLT-04, "Aviso da mudança feita pela equipe" (ponto L2-1): o texto de cada caso, sem o
+    motivo da equipe. Datas como "22 nov", valores em reais."""
+    nome, plano = empresa.nome_exibicao, simulacao.plano.nome
+    valor = formatar_reais(simulacao.preco_novo_centavos)
+    proxima = simulacao.proxima
+    if simulacao.livre_no_teste:
+        texto = f"A equipe Giro mudou o plano da empresa {nome} para o {plano}."
+        if empresa.teste_fim is not None:
+            texto += f" O teste grátis continua até {dia_e_mes(empresa.teste_fim)}"
+            if proxima is not None:
+                texto += f", e a 1ª fatura, de {valor}, vence em {dia_e_mes(proxima.vencimento)}"
+            texto += "."
+        return texto
+    if simulacao.tipo == "upgrade":
+        texto = f"A equipe Giro mudou o plano da empresa {nome} para o {plano}, a partir de hoje."
+        diferenca = simulacao.fatura_diferenca
+        if diferenca is not None:
+            periodo = diferenca.periodo
+            texto += (
+                f" A diferença de {formatar_reais(diferenca.valor_centavos)}, de "
+                f"{dia_e_mes(periodo.inicio)} a {dia_e_mes(periodo.fim)}, vence em "
+                f"{dia_e_mes(diferenca.vencimento)}."
+            )
+        proximo = proxima.vencimento if proxima else None
+        if proximo is None and diferenca is not None:
+            proximo = diferenca.periodo.fim + timedelta(days=1)
+        if proximo is not None:
+            texto += f" A partir de {dia_e_mes(proximo)}, a fatura é de {valor}."
+        return texto
+    if simulacao.tipo == "ciclo":
+        quando = dia_e_mes(simulacao.vale_em)
+        return (
+            f"A equipe Giro mudou a assinatura da empresa {nome} para o ciclo {simulacao.ciclo}, "
+            f"a partir de {quando}. A fatura de {quando} será de {valor}."
+        )
+    return (
+        f"A equipe Giro agendou a mudança da empresa {nome} para o plano {plano}, a partir de "
+        f"{dia_e_mes(simulacao.vale_em)}. Até lá, a empresa continua no {plano_de_hoje}."
+    )
+
+
+def _avisar_mudanca_pela_equipe(empresa: Empresa, texto: str) -> None:
+    """Aos administradores ativos e ao e-mail de cobrança, depois do commit (PLT-04, L2-1). Vale
+    para o painel e para o Django Admin; a mudança do próprio administrador não manda."""
+    avisar_administradores(
+        empresa,
+        ASSUNTO_DA_MUDANCA_PELA_EQUIPE.format(empresa.nome_exibicao),
+        texto,
+        com_cobranca=True,
+    )
+
+
+def avisar_administradores(
+    empresa: Empresa, assunto: str, texto: str, *, com_cobranca: bool = False
+) -> None:
+    """E-mail aos administradores ativos da empresa (e, com `com_cobranca`, ao e-mail de
+    cobrança, PLT-15), depois do commit, por tarefa (T-525 leva 2). O texto nunca leva o
+    detalhe nem o motivo escrito pela equipe."""
+    from .tasks import plataforma_avisar_administradores
+
+    empresa_id = empresa.pk
+    transaction.on_commit(
+        lambda: plataforma_avisar_administradores.delay(empresa_id, assunto, texto, com_cobranca)
+    )
 
 
 def _validar_endereco(endereco: Any, erros: dict[str, list[str]]) -> dict[str, str]:
@@ -2402,12 +2719,37 @@ DIAS_ATE_SUSPENDER = 15  # PLT-02: D+15 da fatura atrasada mais antiga
 STATUS_QUE_VOLTAM_AO_PAGAR = frozenset({Empresa.Status.INADIMPLENTE, Empresa.Status.SUSPENSA})
 
 
-def transicionar_empresa(empresa: Empresa, novo: str, *, regra: str, motivo: str = "") -> None:
+def transicionar_empresa(
+    empresa: Empresa, novo: str, *, regra: str, motivo: str = "", suspensao_motivo: str = ""
+) -> None:
     """Muda o estado da empresa no public e registra o mesmo fato na empresa (ADR 0010).
-    Quem chama trava a `Empresa` e escolhe o ator (a virada e o webhook usam o sistema)."""
+    Quem chama trava a `Empresa` e escolhe o ator (a virada e o webhook usam o sistema).
+
+    Toda entrada na `suspensa` grava `suspensa_em` e `suspensao_motivo` (PLT-17): o da equipe,
+    ou, na automática, `teste_vencido` (vinda do teste) e `atraso` (D+15). Toda saída os limpa."""
     antigo = empresa.status
+    mais_campos: tuple[str, ...] = ()
+    if novo == Empresa.Status.SUSPENSA:
+        empresa.suspensao_motivo = suspensao_motivo or (
+            MotivoSuspensao.TESTE_VENCIDO
+            if antigo == Empresa.Status.EM_TESTE
+            else MotivoSuspensao.ATRASO
+        )
+        empresa.suspensa_em = relogio.agora()
+        mais_campos = ("suspensao_motivo", "suspensa_em")
+    elif antigo == Empresa.Status.SUSPENSA:
+        empresa.suspensao_motivo = ""
+        empresa.suspensa_em = None
+        mais_campos = ("suspensao_motivo", "suspensa_em")
     with schema_context(get_public_schema_name()):
-        transicionar(empresa, novo, acao=f"empresa.{novo}", regra=regra, motivo=motivo)
+        transicionar(
+            empresa,
+            novo,
+            acao=f"empresa.{novo}",
+            regra=regra,
+            motivo=motivo,
+            mais_campos=mais_campos,
+        )
     with no_schema_da_empresa(empresa):
         registrar_evento(
             f"empresa.{novo}",
@@ -2487,15 +2829,30 @@ def estado_do_dia(empresa: Empresa, hoje: date) -> str | None:
 
 
 def virar_estado_da_empresa(empresa_id: int, hoje: date) -> str | None:
-    """Aplica `estado_do_dia` com a `Empresa` travada. Devolve o estado novo, se mudou."""
+    """Aplica `estado_do_dia` com a `Empresa` travada até não haver o que mudar e devolve o
+    estado final, se mudou. Uma rodada leva a empresa até onde as datas já mandam: a virada que
+    não rodou (beat parado, relógio que salta) não deixa a `ativa` com a atrasada de mais de 15
+    dias só `inadimplente` até o dia seguinte (PLT-02: D+15 → `suspensa`). Cada passo grava o
+    seu evento; rodar de novo no mesmo dia não muda nada."""
+    final: str | None = None
     with schema_context(get_public_schema_name()), transaction.atomic():
         empresa = Empresa.objects.prontas().select_for_update(of=("self",)).get(pk=empresa_id)
-        novo = estado_do_dia(empresa, hoje)
-        if novo is None:
-            return None
-        with usar_ator(ATOR_SISTEMA):
-            transicionar_empresa(empresa, novo, regra="PLT-02")
-    return novo
+        # em_teste → ativa → inadimplente → suspensa: no máximo 3 passos.
+        for _ in range(3):
+            novo = estado_do_dia(empresa, hoje)
+            if novo is None:
+                break
+            with usar_ator(ATOR_SISTEMA):
+                transicionar_empresa(empresa, novo, regra="PLT-02")
+            final = novo
+    return final
+
+
+def suspensa_por_uso_indevido(empresa: Empresa) -> bool:
+    return (
+        empresa.status == Empresa.Status.SUSPENSA
+        and empresa.suspensao_motivo == MotivoSuspensao.USO_INDEVIDO
+    )
 
 
 def voltar_a_ativa_ao_pagar(empresa: Empresa, hoje: date) -> bool:
@@ -2508,6 +2865,8 @@ def voltar_a_ativa_ao_pagar(empresa: Empresa, hoje: date) -> bool:
             return False
     elif empresa.status not in STATUS_QUE_VOLTAM_AO_PAGAR:
         return False
+    if suspensa_por_uso_indevido(empresa):
+        return False  # PLT-17: a fatura fica paga, e só o "Reativar" da equipe a tira daqui
     if _atrasada_mais_antiga(empresa) is not None:
         return False
     transicionar_empresa(empresa, Empresa.Status.ATIVA, regra="PLT-02")
@@ -3192,7 +3551,12 @@ def avisar_pela_regua(fatura_id: int, hoje: date) -> str | None:
             aviso = Email(
                 destinatarios_da_cobranca(fatura.empresa), mensagem.assunto, mensagem.texto
             )
-            celular = fatura.empresa.responsavel_telefone if marco in MARCOS_COM_WHATSAPP else ""
+            # PLT-02: o WhatsApp só com o aceite do responsável (T-525 leva 2).
+            celular = (
+                fatura.empresa.responsavel_telefone
+                if marco in MARCOS_COM_WHATSAPP and fatura.empresa.aceita_whatsapp
+                else ""
+            )
             with usar_ator(ATOR_SISTEMA):
                 registrar_evento(
                     "fatura_assinatura.regua",
@@ -3701,7 +4065,7 @@ def voltar_da_pausa(empresa: Empresa, por: str = POR_ADMINISTRADOR) -> Empresa:
 
 # --- Reativar a cancelada (PLT-06, AUD-08; assinatura.md, "Mudança de ciclo e reativação") ---
 
-SO_A_CANCELADA = ("transicao_empresa", "Só a empresa cancelada pode ser reativada.")
+SO_A_CANCELADA = ("transicao_empresa", "Só a empresa suspensa ou cancelada pode ser reativada.")
 APAGAMENTO_COMECOU = (
     "transicao_empresa",
     "O apagamento dos dados desta empresa já começou. Não dá para reativar.",
@@ -3729,6 +4093,8 @@ def reativar_empresa(empresa: Empresa, por: str = POR_EQUIPE, motivo: str = "") 
     with no_publico(), transaction.atomic():
         empresa = _empresa_travada(empresa)
         hoje = relogio.hoje()
+        if empresa.status == Empresa.Status.SUSPENSA:
+            return _reativar_a_suspensa(empresa, hoje, por, motivo)
         if empresa.status != Empresa.Status.CANCELADA:
             raise Conflito(*SO_A_CANCELADA)
         if empresa.apagada_em is not None:
@@ -3782,13 +4148,35 @@ def reativar_empresa(empresa: Empresa, por: str = POR_EQUIPE, motivo: str = "") 
             empresa,
             "empresa.reativar",
             antes=antes,
-            depois={"dia_vencimento": dia, "fatura": fatura.codigo, "por": por},
+            depois={"de": "cancelada", "dia_vencimento": dia, "fatura": fatura.codigo, "por": por},
             categoria_publica=Categoria.FINANCEIRO,
             motivo=motivo,
             regra="PLT-06",
         )
         if vencimento <= hoje + timedelta(days=DIAS_DE_ANTECEDENCIA):
             emitir_cobranca_da_fatura(fatura.pk, hoje)  # sem forma, fica para o "Pagar"
+    return empresa
+
+
+def _reativar_a_suspensa(empresa: Empresa, hoje: date, por: str, motivo: str) -> Empresa:
+    """PLT-17, "Reativar a suspensa": qualquer motivo, sem fatura atrasada. Volta a `em_teste`
+    com o teste ainda correndo, senão a `ativa`. Nenhuma fatura nasce nem muda: as faturas e a
+    régua continuaram durante a suspensão. Quem chama já travou a `Empresa`."""
+    if _atrasada_mais_antiga(empresa) is not None:
+        raise Conflito(*RECEBA_A_ATRASADA)
+    no_teste = empresa.teste_fim is not None and hoje <= empresa.teste_fim
+    novo = Empresa.Status.EM_TESTE if no_teste else Empresa.Status.ATIVA
+    antes = {"status": empresa.status, "suspensao_motivo": empresa.suspensao_motivo}
+    transicionar_empresa(empresa, novo, regra="PLT-17", motivo=motivo)
+    _registrar_nos_dois(
+        empresa,
+        "empresa.reativar",
+        antes=antes,
+        depois={"de": "suspensa", "status": novo, "por": por},
+        categoria_publica=Categoria.FINANCEIRO,
+        motivo=motivo,
+        regra="PLT-17",
+    )
     return empresa
 
 
@@ -4046,7 +4434,8 @@ def _limpar_publico(empresa: Empresa) -> bool | None:
     # 4. A linha da `Empresa` fica só com o CNPJ, o plano, as datas, a cidade e a UF.
     for campo in DADOS_APAGADOS_DA_EMPRESA:
         setattr(empresa, campo, "")
-    empresa.save(update_fields=[*DADOS_APAGADOS_DA_EMPRESA, "atualizado_em"])
+    empresa.aceita_whatsapp = False  # sem o celular, não há aceite a guardar (T-525 leva 2)
+    empresa.save(update_fields=[*DADOS_APAGADOS_DA_EMPRESA, "aceita_whatsapp", "atualizado_em"])
     return anonimizado
 
 
@@ -4118,3 +4507,396 @@ def apagar_empresas(hoje: date | None = None) -> int:
             continue
         apagadas += 1
     return apagadas
+
+
+# --- Foto do início do mês da PLT-10 (ADR 0046, item 4) ---
+
+
+def fotografar_mes() -> tuple[Any, bool]:
+    """A foto do mês corrente, se ainda não existe; nunca reescreve. Pagantes e receita pela
+    mesma função da Visão geral (`selectors.indicadores`). Devolve a foto e se foi tirada agora."""
+    from .models import FotoMensalPlataforma
+    from .selectors import indicadores
+
+    mes = relogio.hoje().replace(day=1)
+    with schema_context(get_public_schema_name()), transaction.atomic():
+        existente = FotoMensalPlataforma.objects.filter(mes=mes).first()
+        if existente is not None:
+            return existente, False
+        numeros = indicadores()
+        foto, criada = FotoMensalPlataforma.objects.get_or_create(
+            mes=mes,
+            defaults={
+                "empresas_pagantes": numeros.empresas_pagantes,
+                "receita_recorrente_centavos": numeros.receita_recorrente_centavos,
+                "tirada_em": relogio.agora(),
+            },
+        )
+    return foto, criada
+
+
+# --- Ações da equipe pelo painel (T-525 leva 2; PLT-04, PLT-17, PLT-18) ---
+#
+# As recusas pelo estado ficam numa função só, `selectors.recusa_da_acao`, a mesma que monta as
+# `acoes` do detalhe: a tela e a API não discordam. Cada serviço trava a `Empresa`.
+
+DIAS_DA_EXTENSAO = (3, 7, 14)  # PLT-18
+MOTIVOS_DA_EXTENSAO = {
+    "implantacao_parada": "Implantação parada",
+    "esperando_dados": "Esperando dados do sistema antigo",
+    "pedido_comercial": "Pedido comercial",
+    "problema_no_giro": "Problema no Giro",
+}
+ASSUNTO_DA_EXTENSAO = "O teste do Giro foi estendido"
+MOTIVOS_DA_EQUIPE_PARA_SUSPENDER = (MotivoSuspensao.INADIMPLENCIA, MotivoSuspensao.USO_INDEVIDO)
+SO_INADIMPLENTE_POR_INADIMPLENCIA = (
+    "transicao_empresa",
+    "Só a empresa inadimplente é suspensa por inadimplência.",
+)
+ASSUNTO_DA_SUSPENSAO = "O acesso da empresa {} ao Giro foi suspenso"
+
+
+def _recusar(empresa: Empresa, acao: str) -> None:
+    from .selectors import recusa_da_acao
+
+    recusa = recusa_da_acao(empresa, acao, relogio.hoje())
+    if recusa is not None:
+        raise Conflito(*recusa)
+
+
+def _primeira_mensalidade(empresa: Empresa) -> FaturaAssinatura | None:
+    return _mensalidades(empresa).order_by("periodo_inicio", "numero").first()
+
+
+def opcoes_de_estender(empresa: Empresa) -> dict[str, Any]:
+    """`GET empresas/{id}/estender-teste/`: as datas calculadas pela API (PLT-18)."""
+    with no_publico():
+        empresa = Empresa.objects.prontas().get(pk=empresa.pk)
+        _recusar(empresa, "estender_teste")
+        primeira = _primeira_mensalidade(empresa)
+        fim = empresa.teste_fim
+        if fim is None:  # a recusa já tirou a empresa sem teste
+            raise ValueError("Empresa sem teste.")
+        valor = int(primeira.valor_centavos if primeira else empresa.preco_contratado_centavos)
+        return {
+            "teste_fim": fim,
+            "opcoes": [
+                {
+                    "dias": dias,
+                    "novo_fim": fim + timedelta(days=dias),
+                    "primeira_fatura": {
+                        "vencimento": fim + timedelta(days=dias + 1),
+                        "valor_centavos": valor,
+                    },
+                }
+                for dias in DIAS_DA_EXTENSAO
+            ],
+            "motivos": [
+                {"codigo": codigo, "rotulo": rotulo}
+                for codigo, rotulo in MOTIVOS_DA_EXTENSAO.items()
+            ],
+        }
+
+
+def estender_teste(empresa: Empresa, dias: int, motivo: str, detalhe: str) -> Empresa:
+    """PLT-18: `teste_fim` += `dias`; a 1ª fatura passa a vencer no dia seguinte ao novo fim,
+    que vira o dia de vencimento das seguintes (PLT-01), com o mesmo valor. A cobrança já
+    emitida no parceiro é cancelada e emitida de novo depois do commit (`reemitir_fatura`).
+    Evento nas duas auditorias e e-mail aos administradores, sem o detalhe da equipe."""
+    reemitir: int | None = None
+    with no_publico(), transaction.atomic():
+        empresa = _empresa_travada(empresa)
+        _recusar(empresa, "estender_teste")
+        fim_antes = empresa.teste_fim
+        if fim_antes is None:
+            raise ValueError("Empresa sem teste.")
+        novo_fim = fim_antes + timedelta(days=dias)
+        vencimento = novo_fim + timedelta(days=1)
+        empresa.teste_fim = novo_fim
+        empresa.dia_vencimento = vencimento.day
+        empresa.save(update_fields=["teste_fim", "dia_vencimento", "atualizado_em"])
+        primeira = (
+            FaturaAssinatura.objects.select_for_update()
+            .filter(pk=getattr(_primeira_mensalidade(empresa), "pk", None))
+            .first()
+        )
+        vencimento_antes = primeira.vencimento if primeira else None
+        valor = int(primeira.valor_centavos if primeira else empresa.preco_contratado_centavos)
+        if primeira is not None and primeira.status == StatusFatura.ABERTA:
+            periodo = proximo_periodo(vencimento.day, primeira.ciclo, vencimento)
+            primeira.vencimento = vencimento
+            primeira.periodo_inicio = periodo.inicio
+            primeira.periodo_fim = periodo.fim
+            primeira.competencia = periodo.inicio.replace(day=1)
+            campos = ["vencimento", "periodo_inicio", "periodo_fim", "competencia"]
+            if primeira.cobranca_externa_id:
+                # A cobrança antiga fica guardada até o parceiro confirmar o cancelamento.
+                primeira.cobranca_anterior_id = primeira.cobranca_externa_id
+                campos += ["cobranca_anterior_id", *_limpar_cobranca(primeira)]
+                reemitir = primeira.pk
+            with auditar(
+                primeira, "fatura_assinatura.mudar_vencimento", Categoria.FINANCEIRO, regra="PLT-18"
+            ):
+                primeira.save(update_fields=[*campos, "atualizado_em"])
+        _registrar_nos_dois(
+            empresa,
+            "empresa.estender_teste",
+            antes={"teste_fim": _iso(fim_antes), "vencimento": _iso(vencimento_antes)},
+            depois={
+                "teste_fim": _iso(novo_fim),
+                "vencimento": _iso(vencimento),
+                "dias": dias,
+                "motivo": motivo,
+            },
+            categoria_publica=Categoria.FINANCEIRO,
+            motivo=detalhe,
+            regra="PLT-18",
+        )
+        if reemitir is not None:
+            from .tasks import plataforma_reemitir_fatura
+
+            fatura_id = reemitir
+            transaction.on_commit(lambda: plataforma_reemitir_fatura.delay(fatura_id))
+        avisar_administradores(
+            empresa,
+            ASSUNTO_DA_EXTENSAO,
+            f"O teste grátis da empresa {empresa.nome_exibicao} vai até {dia_e_mes(novo_fim)}. "
+            f"A 1ª fatura, de {formatar_reais(valor)}, vence em {dia_e_mes(vencimento)}.",
+        )
+    return empresa
+
+
+def reemitir_fatura(fatura_id: int) -> str:
+    """PLT-18: cancela no parceiro a cobrança que a extensão do teste trocou e, se a data de
+    emissão nova (vencimento − 5 dias, PLT-02) já chegou, emite a nova pelo caminho de sempre.
+    Antes dela, a emissão diária a pega. Paga no parceiro antes do cancelamento: a baixa segue
+    pelo webhook, que ainda a acha pelo `cobranca_anterior_id`. Parceiro fora do ar: a tarefa
+    tenta de novo. Idempotente."""
+    with no_publico(), transaction.atomic():
+        fatura = FaturaAssinatura.objects.select_for_update().get(pk=fatura_id)
+        antiga = fatura.cobranca_anterior_id
+        if antiga:
+            try:
+                situacao: Any = _no_parceiro(
+                    lambda: provedor().consultar_cobranca(conta_principal(), antiga)
+                )
+            except StatusDesconhecido:
+                situacao = None
+            if situacao is not None and situacao.status == "paga":
+                return "antiga_paga"
+            if situacao is None or situacao.status not in ("cancelada", "estornada"):
+                _no_parceiro(lambda: provedor().cancelar_cobranca(conta_principal(), antiga))
+            fatura.cobranca_anterior_id = None
+            with auditar(
+                fatura, "fatura_assinatura.cancelar_cobranca", Categoria.FINANCEIRO, regra="PLT-18"
+            ):
+                fatura.save(update_fields=["cobranca_anterior_id", "atualizado_em"])
+    hoje = relogio.hoje()
+    if fatura.status != StatusFatura.ABERTA or fatura.cobranca_externa_id:
+        return "sem_emissao"
+    if fatura.vencimento - timedelta(days=DIAS_DE_ANTECEDENCIA) > hoje:
+        return "emissao_diaria"
+    return emitir_cobranca_da_fatura(fatura.pk, hoje)
+
+
+def motivos_de_suspender(empresa: Empresa) -> list[str]:
+    """PLT-17: `inadimplencia` só na `inadimplente`; `uso_indevido` na `em_teste`, na `ativa` e
+    na `inadimplente`. "Pedido do cliente" não existe."""
+    motivos = []
+    if empresa.status == Empresa.Status.INADIMPLENTE:
+        motivos.append(MotivoSuspensao.INADIMPLENCIA)
+    motivos.append(MotivoSuspensao.USO_INDEVIDO)
+    return [str(m) for m in motivos]
+
+
+def opcoes_de_suspender(empresa: Empresa) -> dict[str, Any]:
+    """`GET empresas/{id}/suspender/` (tela `Plat-Suspender`)."""
+    with no_publico():
+        empresa = Empresa.objects.prontas().get(pk=empresa.pk)
+        _recusar(empresa, "suspender")
+    return {
+        "motivos": [
+            {"codigo": motivo, "rotulo": MotivoSuspensao(motivo).label}
+            for motivo in motivos_de_suspender(empresa)
+        ],
+        "confirmacao": {"nome": empresa.nome_exibicao},
+    }
+
+
+def _texto_da_suspensao(empresa: Empresa, motivo: str) -> str:
+    """PLT-17 (pontos P8 e L2-3), sem o detalhe da equipe."""
+    nome = empresa.nome_exibicao
+    if motivo == MotivoSuspensao.INADIMPLENCIA:
+        atrasada = _atrasada_mais_antiga(empresa)
+        fatura = atrasada.codigo if atrasada else "fatura em atraso"
+        return (
+            f"O acesso da empresa {nome} ao Giro foi suspenso por falta de pagamento da "
+            f"{fatura}. Você continua vendo e exportando os dados. Ao pagar, o acesso volta na "
+            f"hora: {endereco_da_assinatura(empresa)}."
+        )
+    return (
+        f"O acesso da empresa {nome} ao Giro foi suspenso por uso indevido. Você continua vendo "
+        "e exportando os dados. Fale com a equipe Giro."
+    )
+
+
+def suspender_empresa(
+    empresa: Empresa, motivo: str, detalhe: str, nome_confirmacao: str
+) -> Empresa:
+    """PLT-17: a equipe suspende por inadimplência (antecipa o D+15) ou por uso indevido (só
+    volta por "Reativar"). O nome digitado confere pela regra do cancelamento. As faturas e a
+    régua continuam. Evento nas duas auditorias e e-mail aos administradores, sem o detalhe."""
+    with no_publico(), transaction.atomic():
+        empresa = _empresa_travada(empresa)
+        _recusar(empresa, "suspender")
+        if motivo not in motivos_de_suspender(empresa):
+            raise Conflito(*SO_INADIMPLENTE_POR_INADIMPLENCIA)
+        if not nome_confere(nome_confirmacao, empresa.nome_exibicao):
+            raise ErroDeRegra(*NOME_NAO_CONFERE)
+        antigo = empresa.status
+        transicionar_empresa(
+            empresa,
+            Empresa.Status.SUSPENSA,
+            regra="PLT-17",
+            motivo=detalhe,
+            suspensao_motivo=motivo,
+        )
+        _registrar_nos_dois(
+            empresa,
+            "empresa.suspender",
+            antes={"status": antigo},
+            depois={"status": Empresa.Status.SUSPENSA, "suspensao_motivo": motivo},
+            categoria_publica=Categoria.FINANCEIRO,
+            motivo=detalhe,
+            regra="PLT-17",
+        )
+        avisar_administradores(
+            empresa,
+            ASSUNTO_DA_SUSPENSAO.format(empresa.nome_exibicao),
+            _texto_da_suspensao(empresa, motivo),
+        )
+    return empresa
+
+
+def _nao_cabe(empresa: Empresa, plano: Plano, excede: Mapping[str, Any]) -> str | None:
+    """ "Não cabe: 86 veículos para um limite de 30, 5 usuários para um limite de 3, 1 despesa
+    aguardando aprovação e 2 despesas a pagar." (CA-525-14)."""
+    if not excede:
+        return None
+    if "atividade" in excede:
+        return f"Não cabe: o plano {plano.nome} não inclui vendas."
+    partes = [
+        f"{excede[item]['usado']} {Item(item).label} para um limite de {excede[item]['limite']}"
+        for item in Item.values
+        if item in excede
+    ]
+    partes += [grupo["texto"] for grupo in excede.get("abertos", [])]
+    return f"Não cabe: {_juntar(partes, 'e')}."
+
+
+AVISO_NO_TESTE = (
+    "A empresa está em teste: o plano muda agora, sem cobrança. A 1ª fatura já vem com o "
+    "valor novo."
+)
+AVISO_FORA_DO_TESTE = (
+    "O aumento vale na hora e cobra a diferença proporcional. A redução vale na próxima fatura."
+)
+
+
+def opcoes_de_mudar_plano(empresa: Empresa) -> dict[str, Any]:
+    """`GET empresas/{id}/mudar-plano/` (tela `Plat-Mudar-Plano`, PLT-04, PLT-11)."""
+    with no_publico():
+        empresa = (
+            Empresa.objects.prontas().select_related("plano", "plano_proximo").get(pk=empresa.pk)
+        )
+        _recusar(empresa, "mudar_plano")
+        atual = empresa.plano
+        if atual is None:
+            raise ValueError("Empresa sem plano.")
+        uso = _uso_sem_trava(empresa)
+        planos = Plano.objects.filter(Q(a_venda=True, ativo=True) | Q(pk=atual.pk)).order_by(
+            "ordem", "id"
+        )
+        lista = []
+        for plano in planos:
+            excede = {} if plano.pk == atual.pk else excede_no_plano(empresa, plano, uso)
+            lista.append(
+                {
+                    "id": plano.pk,
+                    "nome": plano.nome,
+                    "atual": plano.pk == atual.pk,
+                    "preco_centavos": {
+                        "mensal": preco_no_ciclo(plano, Empresa.Ciclo.MENSAL),
+                        "anual": preco_no_ciclo(plano, Empresa.Ciclo.ANUAL),
+                    },
+                    "meses_cobrados_no_anual": plano.meses_cobrados_no_anual,
+                    "limites": {item: plano.limite(item) for item in Item.values},
+                    "cabe": not excede,
+                    "nao_cabe": _nao_cabe(empresa, plano, excede),
+                }
+            )
+        agendado = ciclo_agendado(empresa)
+        livre = (
+            empresa.status == Empresa.Status.EM_TESTE
+            and not _mensalidades(empresa).filter(status=StatusFatura.PAGA).exists()
+        )
+        estado = "em teste" if empresa.status == Empresa.Status.EM_TESTE else "ativa"
+        return {
+            "empresa": {
+                "id": empresa.pk,
+                "nome_exibicao": empresa.nome_exibicao,
+                "status": empresa.status,
+            },
+            "atual": {
+                "plano": {"id": atual.pk, "nome": atual.nome},
+                "ciclo": empresa.ciclo,
+                "preco_contratado_centavos": int(empresa.preco_contratado_centavos),
+            },
+            "resumo": f"{empresa.nome_exibicao} · hoje no {atual.nome}, {estado}",
+            "ciclo_agendado": None
+            if agendado is None
+            else {
+                "plano": {"id": agendado.plano.pk, "nome": agendado.plano.nome},
+                "ciclo": agendado.ciclo,
+                "vale_em": agendado.vale_em,
+                "texto": f"Ciclo {agendado.ciclo} agendado a partir de "
+                f"{dia_e_mes(agendado.vale_em)}.",
+            },
+            "planos": lista,
+            "aviso": AVISO_NO_TESTE if livre else AVISO_FORA_DO_TESTE,
+        }
+
+
+DESFAZER_O_CICLO = "desfazer_ciclo"
+
+
+def simular_pela_equipe(empresa: Empresa, plano: Plano, ciclo: str) -> Simulacao:
+    """`POST empresas/{id}/mudar-plano/simular/`: o simular da empresa com `POR_EQUIPE`, e o
+    plano e o ciclo de hoje com um ciclo agendado viram `desfazer_ciclo` (PLT-04)."""
+    with no_publico():
+        atual = (
+            Empresa.objects.prontas().select_related("plano", "plano_proximo").get(pk=empresa.pk)
+        )
+        agendado = ciclo_agendado(atual)
+        if agendado is not None and (plano.pk, ciclo) == (atual.plano_id, atual.ciclo):
+            _conferir_estado(atual)
+            if agendado.fatura_saiu:
+                raise Conflito(
+                    "transicao_empresa",
+                    f"A fatura de {dia_e_mes(agendado.vale_em)} já saiu no ciclo "
+                    f"{agendado.ciclo}. A mudança não se desfaz mais.",
+                )
+            return Simulacao(
+                DESFAZER_O_CICLO,
+                plano,
+                ciclo,
+                relogio.hoje(),
+                True,
+                int(atual.preco_contratado_centavos),
+                0,
+                None,
+                proxima_mensalidade(atual),
+                f"A mudança para o {agendado.ciclo} será desfeita. "
+                f"A empresa continua no {atual.ciclo}.",
+            )
+    return simular_mudanca_plano(atual, plano, ciclo, POR_EQUIPE)

@@ -143,7 +143,8 @@ class ProximaFaturaDaMudancaSerializer(serializers.Serializer[Any]):
 
 
 class SimulacaoSerializer(serializers.Serializer[Any]):
-    tipo = serializers.ChoiceField(choices=["upgrade", "downgrade"])
+    # `ciclo`: só o ciclo muda; `desfazer_ciclo`: a equipe volta ao plano e ciclo de hoje (PLT-04).
+    tipo = serializers.ChoiceField(choices=["upgrade", "downgrade", "ciclo", "desfazer_ciclo"])
     vale_em = serializers.DateField()
     preco_novo_centavos = serializers.IntegerField()
     diferenca_centavos = serializers.IntegerField()

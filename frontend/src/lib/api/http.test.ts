@@ -1,7 +1,7 @@
 // Cliente HTTP (T-126): JWT, renovação, erros 401/403/409/422 no formato da API e cursores das listas.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErroApi } from "./tipos";
-import { accessAtual, aoPerderSessao, aoTerminarSuporte, chamar, chamarComStatus, cursoresDaLista, definirAccess, definirFilial, emModoSuporte, http, renovarAccess } from "./http";
+import { accessAtual, aoPerderSessao, aoTerminarSuporte, chamar, chamarArquivo, chamarComStatus, cursoresDaLista, definirAccess, definirFilial, emModoSuporte, http, renovarAccess } from "./http";
 import { contasApi } from "./contas";
 import { locacoesApi } from "./locacoes";
 import { financeiroApi } from "./financeiro";
@@ -338,6 +338,28 @@ describe("401 atrasado da sessão que acabou (T-161)", () => {
 describe("modo suporte (PLT-07, ADR 0013)", () => {
   const euComSuporte = { id: 1, suporte: { acesso_suporte_id: 31, nome: "Diego Santos", permissao: "ver", fim: "2026-10-07T15:30:00Z", motivo: "Chamado #1042" } };
 
+  it("troca o código do link pelo token sem mandar sessão nem cookie (PLT-07, uso único)", async () => {
+    definirAccess("access-de-outra-aba");
+    responder({ corpo: { access: "tok-suporte" } });
+    const token = await contasApi.trocarCodigoDoSuporte("codigo-do-link");
+    const [url, init] = chamada(0);
+    expect(url).toBe("/api/auth/suporte/entrar/");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({ codigo: "codigo-do-link" });
+    expect(init.headers.Authorization).toBeUndefined();
+    expect(token).toBe("tok-suporte");
+    expect(accessAtual()).toBe("access-de-outra-aba");
+  });
+
+  it("410 link_usado na troca devolve a mensagem da API, sem renovar", async () => {
+    responder({ status: 410, corpo: { codigo: "link_usado", mensagem: "Este link já foi usado. Abra um novo acesso de suporte." } });
+    const erro = await falha(contasApi.trocarCodigoDoSuporte("codigo-do-link"));
+    expect(erro.codigo).toBe("link_usado");
+    expect(erro.status).toBe(410);
+    expect(erro.message).toBe("Este link já foi usado. Abra um novo acesso de suporte.");
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("entra com o token do link, manda como Bearer e não usa o cookie de refresh", async () => {
     responder({ corpo: euComSuporte });
     const eu = await contasApi.entrarComoSuporte("tok-suporte");
@@ -420,5 +442,22 @@ describe("modo suporte (PLT-07, ADR 0013)", () => {
     await contasApi.entrarComoSuporte("tok-suporte");
     definirAccess("access-comum");
     expect(emModoSuporte()).toBe(false);
+  });
+});
+
+describe("arquivo com mensagem (T-418, VEN-21)", () => {
+  it("devolve o PDF e a mensagem decodificada de Giro-Mensagem", async () => {
+    definirAccess("tk");
+    fetchMock.mockImplementationOnce(async () => new Response("%PDF-1.4", { status: 200, headers: { "content-type": "application/pdf", "Giro-Mensagem": encodeURIComponent("PDF com 3 veículos baixado.") } }));
+    const r = await chamarArquivo("POST", "/api/vendas/mostruario/pdf/", { veiculos: [41, 42, 43] });
+    expect(r.mensagem).toBe("PDF com 3 veículos baixado.");
+    expect(r.arquivo.size).toBe(8);
+    expect(JSON.parse(chamada(0)[1].body as string)).toEqual({ veiculos: [41, 42, 43] });
+  });
+
+  it("sem o cabeçalho a mensagem é nula", async () => {
+    definirAccess("tk");
+    fetchMock.mockImplementationOnce(async () => new Response("x", { status: 200 }));
+    expect((await chamarArquivo("POST", "/api/vendas/mostruario/pdf/", { veiculos: [41] })).mensagem).toBeNull();
   });
 });

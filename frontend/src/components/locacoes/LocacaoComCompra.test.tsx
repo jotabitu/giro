@@ -113,7 +113,7 @@ describe("T-420 ficha da locação com intenção de compra, gerente", () => {
       expect(t).toContain("Fazer a transferência no Detran: RTA-2C55 para Lucas Ferreira. LOC-2901 quitada em 10/10/2028.");
       expect(t).toContain("Transferência feita");
       expect(t).toContain("VEN-0178");
-      expect(t).toContain("Quitação de locação");
+      expect(t).toContain("Locação com compra");
       expect(t).not.toContain("Encerrar por atraso");
     }
   });
@@ -197,6 +197,7 @@ describe("T-420 nova locação com intenção de compra", () => {
     vi.setSystemTime(AGORA);
     const corpo = corpoDaLocacao({ ...valoresIniciais(1206, 504, AGORA), tipo: "intencao_compra" })!;
     const cache = new QueryClient();
+    cache.setQueryData(["locacao-tipos"], await locacoes.tipos());
     cache.setQueryData(["cliente", 1206], await clientes.obter(1206));
     cache.setQueryData(["veiculo", 504], await veiculos.obter(504));
     cache.setQueryData(["extras"], await locacoes.extras());
@@ -237,18 +238,18 @@ describe("T-420 nova locação com intenção de compra", () => {
 describe("T-420 vendas: a venda da quitação", () => {
   beforeAll(() => entrarComo("rodrigo@motorapida.com.br"));
 
-  it("test_ven_11_lista_com_transferencia_pendente_e_o_rotulo_quitacao_de_locacao", async () => {
+  it("test_ven_29_lista_com_transferencia_pendente_e_o_rotulo_locacao_com_compra", async () => {
     const cache = new QueryClient();
-    cache.setQueryData(["vendas", "pendentes"], await vendas.listar({ transferencia_pendente: true }));
+    cache.setQueryData(["vendas", "pendentes", ""], await vendas.listar({ transferencia_pendente: true }));
     // T-503: a lista virou propostas abertas e vendidas do mês; a quitação aparece nas vendidas.
-    cache.setQueryData(["vendas", "vendidas", new Date().toISOString().slice(0, 7), null], await vendas.listar());
+    cache.setQueryData(["vendas", "vendidas", new Date().toISOString().slice(0, 7), "", null], await vendas.listar());
     const html = renderToStaticMarkup(
       <QueryClientProvider client={cache}>
         <ListaDeVendas />
       </QueryClientProvider>,
     );
     const t = texto(html);
-    for (const trecho of ["Vendas", "Transferências pendentes", "1 no Detran", "Lucas Ferreira", "VEN-0178 · LOC-2901", "Honda CG 160 Fan", "RTA-2C55", "Quitação de locação", "Falta a transferência no Detran", "Abrir locação", "R$ 0,00"]) {
+    for (const trecho of ["Vendas", "Transferências pendentes", "1 no Detran", "Lucas Ferreira", "VEN-0178 · LOC-2901", "Honda CG 160 Fan", "RTA-2C55", "Locação com compra", "Falta a transferência no Detran", "Abrir locação", "R$ 15.900,00"]) {
       expect(t, trecho).toContain(trecho);
     }
     expect(html).toContain('href="/locacoes/2901"');
@@ -260,5 +261,30 @@ describe("T-420 vendas: a venda da quitação", () => {
   it("test_ven_11_vistoriador_nao_ve_vendas", async () => {
     await entrarComo("joao@motorapida.com.br");
     expect((await falha(vendas.listar())).status).toBe(403);
+  });
+});
+
+describe("T-523 ficha: a venda existe desde a retirada", () => {
+  beforeAll(() => entrarComo("rodrigo@motorapida.com.br"));
+
+  it("test_ven_29_antes_da_quitacao_mostra_a_venda_sem_a_transferencia", async () => {
+    const l = await locacoes.obter(2870);
+    const venda = { id: 164, codigo: "VEN-0164", transferencia: { feita_em: null, registrada_por: null, pendente: false }, acoes: { registrar_transferencia: false } };
+    const cache = new QueryClient();
+    cache.setQueryData(["locacao", 2870], { ...l, compra: { ...l.compra!, venda } });
+    cache.setQueryData(["locacao", 2870, "historico"], await locacoes.historico(2870));
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={cache}>
+        <DetalheDaLocacao id={2870} />
+      </QueryClientProvider>,
+    );
+    expect(texto(html)).toContain("VEN-0164");
+    expect(texto(html)).toContain("Locação com compra");
+    expect(texto(html)).not.toContain("Transferência no Detran");
+    expect(html).toContain('href="/vendas/164"');
+    // O cartão "Venda" fica entre Pagamentos e Contrato (desktop é a primeira cópia na página).
+    const t = texto(html);
+    expect(t.indexOf("VEN-0164")).toBeGreaterThan(t.indexOf("Pagamentos"));
+    expect(t.indexOf("VEN-0164")).toBeLessThan(t.indexOf("Contrato", t.indexOf("VEN-0164")));
   });
 });

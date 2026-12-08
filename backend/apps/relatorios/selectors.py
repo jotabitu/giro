@@ -53,11 +53,10 @@ SEGMENTOS_DA_FROTA = (
 )
 # Passos obrigatórios da implantação (tabela "Implantação" das regras): a "Configuração
 # inicial" do `Pos-Dashboard`. Marca, recebimentos e importação são opcionais.
-PASSOS_DA_CONFIGURACAO = ("conta", "filial", "ramo", "precos", "contrato")
+PASSOS_DA_CONFIGURACAO = ("conta", "filial", "ramo", "contrato")  # sem "precos" (T-522)
 ROTULOS_DA_CONFIGURACAO = (
     ("marca", "Marca"),
     ("filial", "filial"),
-    ("precos", "preços"),
     ("contrato", "contrato"),
 )
 FORMA_DO_REEMBOLSO = {"pix": "por Pix", "dinheiro": "em dinheiro", "estorno_cartao": "no cartão"}
@@ -858,7 +857,6 @@ def _vendedor(usuario: Any, escopo: Escopo, periodo: str) -> dict[str, Any]:
             )
         ],
         **_vendas_do_vendedor(usuario, escopo),
-        "comissao_prevista": None,
     }
 
 
@@ -866,7 +864,7 @@ def _vendas_do_vendedor(usuario: Any, escopo: Escopo) -> dict[str, Any]:
     """VEN-08, VEN-09, VEN-16 (T-502, fase 1c): a meta, o funil do mês e as propostas para
     retornar do vendedor, do resumo das vendas. Sem o módulo de vendas (PLT-12), nulos."""
     if not tem_recurso(Recurso.VENDAS_COMISSOES):
-        return {"meta": None, "funil": None, "propostas": None}
+        return {"meta": None, "funil": None, "propostas": None, "comissao_prevista": None}
     dados = vendas_resumo.resumo(usuario, escopo.filiais, relogio.hoje(), _onde(escopo))
     return {
         "meta": dados["meta"],
@@ -876,6 +874,7 @@ def _vendas_do_vendedor(usuario: Any, escopo: Escopo) -> dict[str, Any]:
             "para_retornar": dados["propostas_para_retornar"],
             "vazio": dados["propostas_vazio"],
         },
+        "comissao_prevista": dados["comissao_prevista"],  # FIN-09, FIN-10 (T-503)
     }
 
 
@@ -993,7 +992,12 @@ def _modulo_do_cartao() -> dict[str, str]:
         for chave in ("marca", "filiais", "usuarios", "assinatura", "auditoria")
     }
     # O ramo é do app `empresas`, como a marca (T-259).
-    return {**do_menu, "ramo": do_menu["marca"], **textos_de_configuracoes.MODULO_PROPRIO}
+    return {
+        **do_menu,
+        "ramo": do_menu["marca"],
+        "regras_negocio": do_menu["marca"],  # LOC-18: a chave mora em `empresas`, como o ramo
+        **textos_de_configuracoes.MODULO_PROPRIO,
+    }
 
 
 def configuracoes(usuario: Any, suporte: bool) -> dict[str, Any]:
@@ -1007,6 +1011,11 @@ def configuracoes(usuario: Any, suporte: bool) -> dict[str, Any]:
     assinatura = plataforma_selectors.assinatura(empresa, carregada=True)
     fontes = textos_de_configuracoes.Fontes(
         ramo=empresas_selectors.resumo_do_ramo() if "ramo" in visiveis else None,
+        regras_negocio=(
+            empresas_selectors.texto_da_chave(empresas_selectors.locacao_compra_ligada())
+            if "regras_negocio" in visiveis
+            else None
+        ),
         filiais=filiais_selectors.resumo_das_filiais_ativas() if "filiais" in visiveis else None,
         usuarios=(
             (
@@ -1017,14 +1026,7 @@ def configuracoes(usuario: Any, suporte: bool) -> dict[str, Any]:
             if "usuarios" in visiveis
             else None
         ),
-        precos=(
-            (
-                veiculos_selectors.categorias_ativas(),
-                locacoes_selectors.planos_especiais_ativos() if "locacoes" in modulos else None,
-            )
-            if "precos" in visiveis
-            else None
-        ),
+        extras=veiculos_selectors.extras_ativos() if "extras" in visiveis else None,
         modelos=(
             contratos_selectors.resumo_dos_modelos() if "modelos_contrato" in visiveis else None
         ),

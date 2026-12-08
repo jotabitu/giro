@@ -38,6 +38,7 @@ urls_empresa: list[URLPattern] = [
     path("auth/senha/trocar/", acesso.TrocarSenhaView.as_view(), name="senha-trocar"),
     path("auth/senha/esqueci/", acesso.EsqueciSenhaView.as_view(), name="senha-esqueci"),
     path("auth/senha/redefinir/", acesso.RedefinirSenhaView.as_view(), name="senha-redefinir"),
+    path("auth/suporte/entrar/", acesso.SuporteEntrarView.as_view(), name="suporte-entrar"),
     path("auth/suporte/sair/", acesso.SuporteSairView.as_view(), name="suporte-sair"),
     # Convite (público, token no corpo)
     path("convites/consultar/", usuarios.ConsultarConviteView.as_view(), name="convite-consultar"),
@@ -99,6 +100,11 @@ urls_plataforma: list[URLPattern] = [
         "auth/2fa/verificar/",
         plataforma.Verificar2FAView.as_view(),
         name="plataforma-2fa-verificar",
+    ),
+    path(
+        "auth/2fa/reconfirmar/",
+        plataforma.Reconfirmar2FAView.as_view(),
+        name="plataforma-2fa-reconfirmar",
     ),
     path("auth/renovar/", plataforma.RenovarView.as_view(), name="plataforma-renovar"),
     path("auth/sair/", plataforma.SairView.as_view(), name="plataforma-sair"),

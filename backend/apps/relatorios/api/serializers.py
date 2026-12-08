@@ -333,7 +333,11 @@ class InicioVendedorSerializer(CabecalhoDoInicioSerializer):
         help_text="VEN-08: o `funil` do resumo, com `conversao`; `null` sem o módulo de vendas.",
     )
     comissao_prevista = serializers.JSONField(
-        allow_null=True, help_text="Sempre `null` (Comissões)."
+        allow_null=True,
+        help_text=(
+            "FIN-09, FIN-10 (T-503): a `comissao_prevista` de `GET /api/vendas/resumo/`, "
+            "`{valor_centavos, paga_em, texto}`; `null` sem o módulo de vendas."
+        ),
     )
     propostas = serializers.JSONField(
         allow_null=True,
@@ -400,9 +404,10 @@ class CartaoDeConfiguracoesSerializer(serializers.Serializer[Any]):
         choices=[
             "marca",
             "ramo",
+            "regras_negocio",
             "filiais",
             "usuarios",
-            "precos",
+            "extras",
             "modelos_contrato",
             "integracoes",
             "notificacoes",

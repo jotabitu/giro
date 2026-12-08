@@ -13,9 +13,11 @@ def test_admin_nao_existe_no_host_da_empresa(client, db, caminho):
 def test_admin_do_public_pede_login_com_2_etapas(client, publico):
     resposta = client.get("/admin/", HTTP_HOST="admin.localhost")
     assert resposta.status_code == 302
+    # O código na mesma tela da senha, em qualquer versão do django-otp (o template do Giro,
+    # `templates/admin/login_com_2_etapas.html`; a 1.7.6 do pacote só o mostra depois da senha).
     resposta = client.get("/admin/login/", HTTP_HOST="admin.localhost")
     assert resposta.status_code == 200
-    assert "otp_token" in resposta.content.decode()
+    assert 'name="otp_token"' in resposta.content.decode()
 
 
 def test_host_sem_empresa_responde_404(client, db):

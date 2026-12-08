@@ -1,4 +1,5 @@
-"""Rotas de veículos, categorias, preços e extras, no host da empresa."""
+"""Rotas de veículos, preços do veículo e extras, no host da empresa (sem categorias desde a
+ADR 0043)."""
 
 from django.urls import URLPattern, path
 
@@ -66,25 +67,6 @@ urlpatterns: list[URLPattern] = [
         views.HistoricoDeDocumentosView.as_view(),
         name="veiculo-documentos-historico",
     ),
-    path("categorias/", views.CategoriasView.as_view(), name="categorias"),
-    path("categorias/<int:pk>/", views.CategoriaView.as_view(), name="categoria"),
-    path(
-        "categorias/<int:pk>/desativar/",
-        views.DesativarCategoriaView.as_view(),
-        name="categoria-desativar",
-    ),
-    path(
-        "categorias/<int:pk>/reativar/",
-        views.ReativarCategoriaView.as_view(),
-        name="categoria-reativar",
-    ),
-    path("categorias/<int:pk>/precos/", views.PrecosView.as_view(), name="categoria-precos"),
-    path(
-        "categorias/<int:pk>/precos/<str:vigente_desde>/",
-        views.PrecoAgendadoView.as_view(),
-        name="categoria-preco-agendado",
-    ),
-    path("precos/historico/", views.HistoricoDePrecosView.as_view(), name="precos-historico"),
     path("extras/", views.ExtrasView.as_view(), name="extras"),
     path("extras/<int:pk>/", views.ExtraView.as_view(), name="extra"),
     path("extras/<int:pk>/desativar/", views.DesativarExtraView.as_view(), name="extra-desativar"),

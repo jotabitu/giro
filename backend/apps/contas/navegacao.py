@@ -24,10 +24,11 @@ ATIVIDADE_PADRAO = "ambos"
 
 Pode = dict[str, Any]
 
-# O app `vendas` entrou com a T-420 só com a lista e o detalhe (`/vendas`, VEN-11). Propostas,
-# veículos à venda e comissões são da venda de balcão (T-418) e ainda não têm tela: ficam neste
-# módulo à parte, fora de `GIRO_MODULOS_ATIVOS`, para o menu não levar a tela que não existe
-# (USR-05, T-047). A T-418 acrescenta `vendas_balcao` à lista.
+# O app `vendas` entrou com a T-420 com a lista e o detalhe (`/vendas`, VEN-11); a Vitrine
+# (`veiculos_a_venda`, `/vendas/vitrine`, VEN-20) entrou nele com a tela da T-418. Propostas e
+# comissões ainda não têm tela: ficam neste módulo à parte, fora de `GIRO_MODULOS_ATIVOS`, para o
+# menu não levar a tela que não existe (USR-05, T-047). Quem entregar essas telas acrescenta
+# `vendas_balcao` à lista.
 VENDAS_BALCAO = "vendas_balcao"
 
 
@@ -258,12 +259,13 @@ ITENS: dict[str, Item] = {
         ),
         Item(
             "veiculos_a_venda",
-            "Veículos à venda",
+            # Rótulo "Vitrine" por decisão do dono (01 dez 2026); a chave e a rota ficam.
+            "Vitrine",
             None,
             lambda p: bool(p["vendas_criar"]),
             Recurso.VENDAS_COMISSOES,
             "vende",
-            VENDAS_BALCAO,
+            "vendas",
         ),
         Item(
             "minhas_comissoes",
@@ -300,7 +302,18 @@ MENU_COMPLETO: Grupos = [
     (None, ["inicio", "aprovacoes", "veiculos"]),
     (
         "Operação",
-        ["locacoes", "agenda", "avarias", "vendas", "clientes", "manutencoes", "movimentacoes"],
+        [
+            "locacoes",
+            "agenda",
+            "avarias",
+            "vendas",
+            # VEN-20: os perfis de venda têm "Vitrine" logo depois de Vendas (tela
+            # Vitrine, menu do administrador).
+            "veiculos_a_venda",
+            "clientes",
+            "manutencoes",
+            "movimentacoes",
+        ],
     ),
     (
         "Financeiro",
@@ -323,7 +336,10 @@ MENU_COMPLETO: Grupos = [
 MENU_INICIO: dict[str, Grupos] = {
     "gerente": [
         (None, [("inicio", "Visão da filial"), "aprovacoes", "veiculos"]),
-        ("Operação", ["locacoes", "vendas", "clientes", "manutencoes", "movimentacoes"]),
+        (
+            "Operação",
+            ["locacoes", "vendas", "veiculos_a_venda", "clientes", "manutencoes", "movimentacoes"],
+        ),
         ("Filial", [("caixa", "Caixa da filial"), "relatorios"]),
     ],
     "vendedor": [

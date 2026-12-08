@@ -36,7 +36,6 @@ from comum.erros import Conflito
 from .test_t015_locacoes import LISTA, SIMULAR, Cenario, _assinar, _vistoriar
 from .test_t015_locacoes import cenario as cenario
 
-PLANOS = "/api/planos-compra/"
 FUSO = ZoneInfo("America/Sao_Paulo")
 INICIO = "2026-11-10T13:00:00Z"  # 10 nov 2026, 10:00 em Fortaleza
 STREET = "Street 150–160"
@@ -572,6 +571,9 @@ def test_loc_16_ca_420_11_15_18_quitar(
             "veiculo_id": ativa.veiculo_id,
             "vendedor_id": compra.pessoas["Bruna"].pk,
             "quitada_em": ativa.quitada_em,
+            # VEN-29 (T-523): para a venda que faltar nascer com o valor e a data da retirada.
+            "valor_venda_centavos": services.valor_de_venda(ativa),
+            "retirada_em": ativa.retirada_em,
         }
     ]
     [caucao] = _contas(ativa, "caucao")
@@ -613,11 +615,13 @@ def test_loc_16_ca_420_12_venda_da_quitacao_no_detalhe(
     )
 
 
-def test_loc_16_sem_venda_o_bloco_vazio_vira_nulo(compra: Cenario, ativa: Locacao) -> None:
-    """`leituras.bloco` devolve `{}` quando o fornecedor não acha venda: `compra.venda` é nulo."""
+def test_loc_16_sem_venda_o_bloco_vazio_vira_nulo(compra: Cenario, plano: dict[str, Any]) -> None:
+    """`leituras.bloco` devolve `{}` quando o fornecedor não acha venda: `compra.venda` é nulo.
+    Desde a VEN-29, a venda nasce na retirada: antes dela, não há venda."""
     vendas_leituras.registrar()
-    assert leituras.bloco("locacoes.Locacao", "compra_venda", ativa) == {}
-    assert selectors._venda(ativa, compra.pessoas["Rodrigo"]) is None
+    confirmada = _confirmada(compra, plano["id"])
+    assert leituras.bloco("locacoes.Locacao", "compra_venda", confirmada) == {}
+    assert selectors._venda(confirmada, compra.pessoas["Rodrigo"]) is None
 
 
 # --- Revisão de segurança (docs/seguranca/2026-11-12-t420-locacao-com-compra.md) ---

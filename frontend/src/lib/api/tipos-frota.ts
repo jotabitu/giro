@@ -95,8 +95,8 @@ export type Veiculo = {
   ano_fabricacao: number;
   ano_modelo: number;
   cor: string;
+  /** VEI-11 (ADR 0043): moto ou carro, do próprio veículo. */
   tipo_veiculo: TipoVeiculo;
-  categoria: { id: number; nome: string };
   filial: { id: number; nome: string };
   status: StatusVeiculo;
   motivo_status: string | null;
@@ -107,8 +107,7 @@ export type Veiculo = {
   km_atual: number;
   km_atualizado_em: string;
   capacidade_tanque_litros: string | null;
-  /** Estes cinco campos vêm ausentes para o vistoriador (D-25, USR-09): a tela esconde o que não vier. */
-  preco_vigente?: PrecoVigente;
+  /** Estes quatro campos vêm ausentes para o vistoriador (D-25, USR-09): a tela esconde o que não vier. */
   valor_venda_centavos?: number | null;
   referencia_fipe_centavos?: number | null;
   valor_compra_centavos?: number | null;
@@ -203,7 +202,7 @@ export type ListaVeiculos = {
 
 /** `ordem`: `em_estoque` (VEI-18) ou `placa`; sem ela, a API usa `em_estoque` com o filtro "À venda" e `placa` nos outros. */
 export type OrdemDaFrota = "placa" | "em_estoque";
-export type FiltroVeiculos = { status?: string; tipo_veiculo?: TipoVeiculo; busca?: string; cursor?: string; ordem?: OrdemDaFrota };
+export type FiltroVeiculos = { status?: string; tipo_veiculo?: TipoVeiculo; busca?: string; cursor?: string; ordem?: OrdemDaFrota; para_locacao?: "comum" | "intencao_compra" };
 
 /** `url` é assinada e vale 15 minutos (AUD-05): cada leitura da API traz outra. */
 export type ArquivoDoDocumento = { nome: string; url: string; url_expira_em?: string };
@@ -230,16 +229,6 @@ export type LocacoesDoVeiculo = { total: number; resultados: LocacaoDoVeiculo[] 
 export type ManutencaoDoVeiculo = { id: number; servico: string; data: string; km: number; custo_centavos: number };
 export type ManutencoesDoVeiculo = { resultados: ManutencaoDoVeiculo[] };
 
-/** Categoria de preço para escolher no cadastro (`GET /api/categorias/`). */
-export type CategoriaVeiculo = {
-  id: number;
-  nome: string;
-  tipo_veiculo: TipoVeiculo;
-  filial: { id: number; nome: string } | null;
-  ativo: boolean;
-  preco_vigente: PrecoVigente & { vigente_desde: string };
-};
-
 /** Corpo de `POST /api/veiculos/`. Dinheiro em centavos, datas em ISO, placa sem hífen. */
 /** POST /api/veiculos/{id}/corrigir-identificacao/ (VEI-01): só o administrador; o motivo é obrigatório. */
 export type CorrecaoDeIdentificacao = { placa?: string; chassi?: string; motivo: string };
@@ -252,7 +241,8 @@ export type EdicaoVeiculo = {
   ano_fabricacao?: number;
   ano_modelo?: number;
   cor?: string;
-  categoria_id?: number;
+  /** VEI-11 (ADR 0043): com locação aberta, a troca dá 409 `tipo_com_locacao_aberta`. */
+  tipo_veiculo?: TipoVeiculo;
   capacidade_tanque_litros?: string | null;
   valor_compra_centavos?: number | null;
   data_compra?: string | null;
@@ -275,7 +265,8 @@ export type NovoVeiculo = {
   ano_modelo: number;
   cor: string;
   km_atual: number;
-  categoria_id: number;
+  /** VEI-11 (ADR 0043): obrigatório; sem ele, 400 "Escolha moto ou carro.". */
+  tipo_veiculo: TipoVeiculo;
   filial_id: number;
   capacidade_tanque_litros?: string;
   valor_compra_centavos?: number;

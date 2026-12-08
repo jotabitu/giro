@@ -4,15 +4,17 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { Aviso, BarraDeAcoes, InputDeDinheiro, Button, Dialogo, Panel, useBlocoVisivel } from "@/design-system";
-import { ErroApi, veiculos, type PrecosDoVeiculo as Precos, type PrecosEntrada } from "@/lib/api";
+import { ErroApi, veiculos, type PrecosDoVeiculo as Precos, type PrecosEntrada, type TipoVeiculo } from "@/lib/api";
 import { useAmbiente } from "@/lib/ambiente";
 import { useAtrasado } from "@/lib/atrasado";
 import { mensagemDoErro } from "@/lib/erros";
 import { dinheiro, placa as placaComHifen } from "@/lib/formatos";
+import { useCompraDesligada } from "@/lib/tipos-de-locacao";
 import {
   DICA_REVENDA_ACIMA_DO_PAGO,
-  DICA_SEM_CUSTO_COMPRA,
   MARCA_SEM_CUSTO_COMPRA,
+  dicaSemCustoCompra,
+  palavrasDoTipo,
   textosDaConfirmacao,
   centavosDoCampo,
   chaveDoPlano,
@@ -55,24 +57,27 @@ function Quadro({ rotulo, children, apoio }: { rotulo: string; children: ReactNo
 const NUMERO_GRANDE = "text-[22px] font-semibold leading-7 tracking-[-0.01em]";
 
 type Confirmacao = { tipo: "plano" | "compra"; chave: string; nome: string; ligar: boolean; ultimo: boolean };
-const textos = (c: Confirmacao) => textosDaConfirmacao({ alvo: c.tipo, nome: c.nome, ligar: c.ligar, ultimo: c.ultimo });
+const textosPara = (c: Confirmacao, tipo: TipoVeiculo) => textosDaConfirmacao({ alvo: c.tipo, nome: c.nome, ligar: c.ligar, ultimo: c.ultimo, tipo });
 type Juros = { mensagem: string; aoConfirmar: () => void };
 
-/** VEI-21: os diálogos de desligar e ligar o aluguel inteiro do veículo (textos do produto, T-507). */
-export const TEXTOS_DO_ALUGUEL = {
-  desligar: {
-    titulo: "Desativar o aluguel desta moto?",
-    texto: "Os planos de aluguel ficam guardados como estão e voltam quando você ativar o aluguel de novo. A moto deixa de aparecer para aluguel na Nova locação. As locações já confirmadas continuam com o preço delas.",
-    confirmar: "Desativar aluguel",
-    cancelar: "Continuar com aluguel",
-  },
-  ligar: {
-    titulo: "Ativar o aluguel desta moto?",
-    texto: "Os planos de aluguel voltam como estavam, e os ligados passam a aparecer na Nova locação.",
-    confirmar: "Ativar aluguel",
-    cancelar: "Continuar desativado",
-  },
-} as const;
+/** VEI-21: os diálogos de desligar e ligar o aluguel inteiro do veículo (textos do produto, T-507), com moto ou carro (VEI-11). */
+export function textosDoAluguel(tipo: TipoVeiculo) {
+  const w = palavrasDoTipo(tipo);
+  return {
+    desligar: {
+      titulo: `Desativar o aluguel ${w.desta}?`,
+      texto: `Os planos de aluguel ficam guardados como estão e voltam quando você ativar o aluguel de novo. ${w.A} deixa de aparecer para aluguel na Nova locação. As locações já confirmadas continuam com o preço delas.`,
+      confirmar: "Desativar aluguel",
+      cancelar: "Continuar com aluguel",
+    },
+    ligar: {
+      titulo: `Ativar o aluguel ${w.desta}?`,
+      texto: "Os planos de aluguel voltam como estavam, e os ligados passam a aparecer na Nova locação.",
+      confirmar: "Ativar aluguel",
+      cancelar: "Continuar desativado",
+    },
+  };
+}
 
 function Tela({ id, dados }: { id: number; dados: Precos }) {
   const cliente = useQueryClient();
@@ -90,7 +95,14 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
   const [confirmando, setConfirmando] = useState<Confirmacao | null>(null);
   const [juros, setJuros] = useState<Juros | null>(null);
   const [aluguelPara, setAluguelPara] = useState<boolean | null>(null);
+  // LOC-18: desligada, o bloco "Locação com compra" não aparece; o plano fica guardado.
+  const compraDesligada = useCompraDesligada();
   const somenteLeitura = !dados.pode_editar;
+  // VEI-11: "desta moto" ou "deste carro" pelo tipo que a API manda.
+  const tipo = dados.veiculo.tipo_veiculo;
+  const w = palavrasDoTipo(tipo);
+  const textos = (c: Confirmacao) => textosPara(c, tipo);
+  const dialogoDoAluguel = textosDoAluguel(tipo);
 
   // Simulação: o documento com as mudanças, debounced. Sem mudança (ou com texto inválido) vale o que a API mostrou por último.
   const montado = useMemo(() => corpoDaDiferenca(rascunho, base), [rascunho, base]);
@@ -338,11 +350,11 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
           {erroGeral}
         </p>
       )}
-      {somenteLeitura && <p className="text-[13px] text-ink-muted">Você vê os preços desta moto, mas só o administrador altera.</p>}
+      {somenteLeitura && <p className="text-[13px] text-ink-muted">Você vê os preços {w.desta}, mas só o administrador altera.</p>}
 
       <Panel
         titulo="Custo e venda"
-        subtitulo="Base de todas as margens desta moto."
+        subtitulo={`Base de todas as margens ${w.desta}.`}
         acao={
           exibido.custos && !somenteLeitura ? (
             <Button variante="quieto" compacto onClick={() => setCustos(true)}>
@@ -354,7 +366,7 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
         <div className="mt-4 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
           {exibido.pago_na_moto && (
             <Quadro
-              rotulo="Pago na moto"
+              rotulo={w.pagoNo}
               apoio={
                 exibido.pago_na_moto.compra_centavos != null ? (
                   <>
@@ -405,7 +417,7 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
                 }}
               />
               <span className={`text-[13px] ${erros["custos.revenda_estimada_centavos"] ? "text-critical-ink" : "text-ink-muted"}`}>
-                {erros["custos.revenda_estimada_centavos"] ?? "Quanto você espera vender a moto daqui a 24 meses. Vazio: sem desvalorização no custo."}
+                {erros["custos.revenda_estimada_centavos"] ?? `Quanto você espera vender ${w.a} daqui a 24 meses. Vazio: sem desvalorização no custo.`}
               </span>
             </label>
           )}
@@ -423,7 +435,7 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
         {exibido.custos?.sem_custo_compra && (
           <div className="mt-3">
             <Aviso tom="info">
-              <b>Margem {MARCA_SEM_CUSTO_COMPRA}.</b> {DICA_SEM_CUSTO_COMPRA}
+              <b>Margem {MARCA_SEM_CUSTO_COMPRA}.</b> {dicaSemCustoCompra(tipo)}
             </Aviso>
           </div>
         )}
@@ -445,22 +457,26 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
         hoje={hoje}
         mensagemDaLiga={null}
         aluguelLigado={exibido.aluguel_ligado}
+        tipo={tipo}
         aoLigarAluguel={setAluguelPara}
       />
 
-      <LocacaoComCompra
-        c={rascunho.compra}
-        atual={exibido.plano_compra}
-        alertas={exibido.alertas}
-        pagoNaMoto={exibido.pago_na_moto?.total_centavos}
-        erros={erros}
-        somenteLeitura={somenteLeitura}
-        ocupado={ocupado === "compra"}
-        aoEditar={editarCompra}
-        aoLigar={(ligar) => setConfirmando({ tipo: "compra", chave: "compra", nome: "", ligar, ultimo: !ligar && ehOUltimoLigado(dados, "compra") })}
-      />
+      {!compraDesligada && (
+        <LocacaoComCompra
+          c={rascunho.compra}
+          atual={exibido.plano_compra}
+          alertas={exibido.alertas}
+          pagoNaMoto={exibido.pago_na_moto?.total_centavos}
+          tipo={tipo}
+          erros={erros}
+          somenteLeitura={somenteLeitura}
+          ocupado={ocupado === "compra"}
+          aoEditar={editarCompra}
+          aoLigar={(ligar) => setConfirmando({ tipo: "compra", chave: "compra", nome: "", ligar, ultimo: !ligar && ehOUltimoLigado(dados, "compra") })}
+        />
+      )}
 
-      <Panel titulo="Regras desta moto">
+      <Panel titulo={`Regras ${w.desta}`}>
         <div className="mt-4 grid gap-3 md:grid-cols-4">
           {campoDaRegra("Km excedente", "kmExcedente")}
           {campoDaRegra("Atraso na devolução", "diaAtraso")}
@@ -485,6 +501,7 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
           veiculoId={id}
           atual={exibido.custos}
           ocupacaoReal={exibido.ocupacao_real_90d_pct}
+          tipo={tipo}
           aoSalvar={(resposta) => {
             guardar(resposta);
             setAviso("Custos salvos.");
@@ -523,12 +540,12 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
         aberto={aluguelPara !== null}
         aoFechar={() => setAluguelPara(null)}
         tamanho="pequeno"
-        titulo={TEXTOS_DO_ALUGUEL[aluguelPara ? "ligar" : "desligar"].titulo}
-        descricao={TEXTOS_DO_ALUGUEL[aluguelPara ? "ligar" : "desligar"].texto}
+        titulo={dialogoDoAluguel[aluguelPara ? "ligar" : "desligar"].titulo}
+        descricao={dialogoDoAluguel[aluguelPara ? "ligar" : "desligar"].texto}
         acoes={
           <>
             <Button variante="quieto" onClick={() => setAluguelPara(null)}>
-              {TEXTOS_DO_ALUGUEL[aluguelPara ? "ligar" : "desligar"].cancelar}
+              {dialogoDoAluguel[aluguelPara ? "ligar" : "desligar"].cancelar}
             </Button>
             <Button
               variante="solido"
@@ -538,7 +555,7 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
                 if (ligar !== null) void mudarAluguel(ligar);
               }}
             >
-              {TEXTOS_DO_ALUGUEL[aluguelPara ? "ligar" : "desligar"].confirmar}
+              {dialogoDoAluguel[aluguelPara ? "ligar" : "desligar"].confirmar}
             </Button>
           </>
         }

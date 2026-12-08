@@ -223,6 +223,7 @@ REST_FRAMEWORK = {
         "entrar_email_hora": "50/hour",
         "acesso_ip": "30/min",
         "cep_usuario": "30/min",
+        "checar_empresa_usuario": "30/min",
         # Marca e logo, públicas; prévia e escrita, por usuário (docs/api/empresas.md).
         "marca_ip": "120/min",
         "marca_simular_usuario": "120/min",
@@ -249,6 +250,17 @@ REST_FRAMEWORK = {
         "link_proposta_usuario": "20/hour",
         "proposta_publica_ip": "10/min",
         "proposta_publica_token": "20/min",
+        # PDF e link de vários do mostruário (VEN-21, revisão da Segurança da T-418).
+        "pdf_mostruario_usuario": "10/min",
+        "selecao_vitrine_usuario": "60/hour",
+        # Site público da vitrine (T-483, ADR 0045, item 9).
+        "vitrine_pagina_ip": "120/min",
+        "vitrine_cabecalho_ip": "120/min",
+        "vitrine_foto_ip": "600/min",
+        "vitrine_contato_ip_hora": "5/hour",
+        "vitrine_contato_ip_dia": "20/day",
+        "vitrine_contato_whatsapp_dia": "3/day",
+        "vitrine_contato_empresa_hora": "100/hour",
         # Leitura do CRLV-e e da CNH-e em PDF, somadas (ADR 0026, item 6).
         "leitura_documento_usuario": "30/hour",
         "leitura_documento_empresa": "200/hour",
@@ -287,9 +299,20 @@ SPECTACULAR_SETTINGS = {
         "TipoSessaoEnum": "apps.contas.models.TipoSessao",
         "PermissaoExtraEnum": "apps.contas.models.PermissaoExtra",
         "PermissaoSuporteEnum": "apps.plataforma.models.PermissaoSuporte",
+        # A fatura no detalhe da empresa e na Cobrança (T-525 leva 2): o nome que já publicava.
+        "FaturaRecenteStatusEnum": ["aberta", "paga", "atrasada", "cancelada"],
+        "CanalDaCobrancaEnum": ["email", "whatsapp"],  # o Cobrar da PLT-19 (T-525 leva 2)
         # Assinatura (T-185): o ciclo da empresa e o tipo da mudança de plano, um nome só.
         "CicloEnum": [("mensal", "Mensal"), ("anual", "Anual")],
         "MudancaDePlanoEnum": ["upgrade", "downgrade"],
+        # O andamento da compra e o do painel (T-525 leva 2): o nome que a compra já publicava.
+        "AndamentoDoPedidoStatusEnum": [
+            "aguardando_confirmacao",
+            "confirmado",
+            "criando",
+            "pronto",
+            "falhou",
+        ],
         "StatusFaturaAssinaturaEnum": "apps.plataforma.models.StatusFatura",
         "FormaPagaFaturaEnum": "apps.plataforma.models.FormaPagaFatura",
         "FormaAssinaturaEnum": "apps.plataforma.models.FormaAssinatura",
@@ -424,6 +447,11 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
         "task": "plataforma_virar_estados",
         "schedule": crontab(hour=0, minute=5),
     },
+    # Foto do início do mês da PLT-10 (ADR 0046, item 4): todo dia, cria a do mês se faltar.
+    "plataforma_fotografar_mes": {
+        "task": "plataforma_fotografar_mes",
+        "schedule": crontab(hour=0, minute=10),
+    },
     # Faturas da assinatura (PLT-02): geração 5 dias antes, emissão e cartão no vencimento.
     "plataforma_gerar_faturas": {
         "task": "plataforma_gerar_faturas",
@@ -537,6 +565,10 @@ CACHES = {
 GIRO_REDES_PROXY = env.list("GIRO_REDES_PROXY", default=[])
 GIRO_PROXIES_CONFIAVEIS = env.int("GIRO_PROXIES_CONFIAVEIS", default=1)
 
+# Piso de tempo de todo 201 do contato da vitrine (T-483; segurança, S4 de 01 dez 2026): o envio
+# verdadeiro, o repetido e o do robô respondem no mesmo tempo. Em milissegundos; 0 desliga.
+GIRO_VITRINE_PISO_DO_CONTATO_MS = env.int("GIRO_VITRINE_PISO_DO_CONTATO_MS", default=300)
+
 # --- Cifra de dados pessoais e segredos (ADR 0014). Nenhuma delas é a SECRET_KEY. ---
 # Chaves: "<id>:<base64 de 32 bytes>[,<id>:<chave>...]"; a de maior id cifra.
 # Vazias (ou ausentes) caem nos valores de exemplo; em prod.py são obrigatórias e próprias.
@@ -549,11 +581,12 @@ GIRO_PEPPER_HMAC = env_preenchida("GIRO_PEPPER_HMAC", PEPPER_DE_EXEMPLO)
 # --- Integrações (backend/integracoes/) ---
 # CEP: "falso" (CEPs do seed) em dev e testes; "viacep" em homologação e produção.
 # Módulos (apps) já entregues: o menu do `eu` esconde os outros, para nunca levar a uma tela
-# que não existe (USR-05, T-047). Cada entrega acrescenta o seu. Fora por enquanto: `empresas`
-# (Configurações e Empresa e marca, sem tela até a T-154 e a T-173), `relatorios` (fase 2; o
-# painel do início responde sem ele), `manutencao` e `conciliacao` (fase 2). `vendas` entrou com a
-# lista da T-420 (VEN-11); propostas, veículos à venda e comissões ficam em `vendas_balcao`, fora
-# até a T-418 (`contas/navegacao.py`).
+# que não existe (USR-05, T-047). Cada entrega acrescenta o seu. `empresas` entrou em 05 dez 2026
+# (decisão do dono, T-523): os cartões Empresa e marca (T-154), O que a empresa faz (T-259) e
+# Regras de negócio (LOC-18) e o item "Empresa e marca" do menu. Fora por enquanto: `relatorios`
+# (fase 2; o painel do início responde sem ele), `manutencao` e `conciliacao` (fase 2). `vendas`
+# entrou com a lista da T-420 (VEN-11) e traz a Vitrine (T-418, VEN-20); propostas e comissões
+# ficam em `vendas_balcao`, fora até terem tela (`contas/navegacao.py`).
 GIRO_MODULOS_ATIVOS = env.list(
     "GIRO_MODULOS_ATIVOS",
     default=[
@@ -563,6 +596,7 @@ GIRO_MODULOS_ATIVOS = env.list(
         "configuracoes",
         "contas",
         "contratos",
+        "empresas",
         "filiais",
         "financeiro",
         "locacoes",
@@ -572,6 +606,14 @@ GIRO_MODULOS_ATIVOS = env.list(
         "vendas",
         "vistorias",
     ],
+)
+# Telas do painel da plataforma já entregues (T-525, `plataforma.md`, "Menu"): o `navegacao` do
+# `eu` da plataforma só traz o item da tela que existe, como `GIRO_MODULOS_ATIVOS`. Cada leva
+# acrescenta as suas; ao fim da leva 2: `visao_geral`, `empresas`, `cobranca`, `cancelamentos`,
+# `auditoria`.
+GIRO_TELAS_PLATAFORMA = env.list(
+    "GIRO_TELAS_PLATAFORMA",
+    default=["visao_geral", "empresas", "cobranca", "cancelamentos", "auditoria"],
 )
 GIRO_PROVEDOR_CEP = env("GIRO_PROVEDOR_CEP", default="falso")
 # Consulta de CNPJ da compra pública (ADR 0039): "falso" em dev e testes, "brasilapi" fora.

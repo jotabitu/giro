@@ -39,7 +39,6 @@ from apps.plataforma.models import (
     FormaAssinatura,
     FormaPagamentoAssinatura,
 )
-from apps.plataforma.services import abrir_acesso_suporte
 from apps.vistorias.models import Devolucao
 from comum import relogio as relogio_do_giro
 from comum.erros import Conflito
@@ -48,6 +47,7 @@ from comum.limites import LinkContratoPorUsuario, LinkReciboPorDevolucao
 from integracoes.pagamentos import falso as pagamentos
 from integracoes.pagamentos.base import CartaoGuardado
 from integracoes.whatsapp.falso import caixa_de_saida
+from tests.suporte import abrir_e_entrar_como_suporte
 
 from .conftest import cliente as cliente_http
 from .test_t012_filiais import HOST
@@ -97,7 +97,7 @@ def _suporte(empresa: Any, permissao: str = "ver_editar") -> Any:
                 nome="Diego Santos",
                 funcao_plataforma="suporte",
             )
-    _, token = abrir_acesso_suporte(
+    _, token = abrir_e_entrar_como_suporte(
         Empresa.objects.get(pk=empresa.pk),
         diego,
         motivo="Chamado #1042",

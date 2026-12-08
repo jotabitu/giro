@@ -23,7 +23,7 @@ export type LocacaoResumo = Omit<S["Locacao"], "status" | "periodicidade" | "sit
 /** LOC-17: "Caução R$ 300,00 · paga" ou "· em aberto", na locação em andamento. */
 export type CaucaoNaLinha = { rotulo: string; tom: TomApi; valor_centavos: number; paga: boolean };
 
-export type ParcelaDaLocacao = Omit<S["ParcelaLocacao"], "tipo" | "status"> & { tipo: "parcela" | "caucao" | "acerto"; status: StatusParcela };
+export type ParcelaDaLocacao = Omit<S["ParcelaLocacao"], "tipo" | "status"> & { tipo: "parcela" | "caucao" | "entrada" | "multa" | "avaria" | "acerto" | "outro"; status: StatusParcela };
 
 /** LOC-17: o "Para retirar", as "Pendências da retirada" e o botão "Registrar retirada", com os textos prontos da API. */
 export type ParaRetirar = S["ParaRetirar"];
@@ -66,13 +66,10 @@ export type TrocaDaLocacao = S["TrocaPendente"];
 export type FormaPagamento = "pix" | "pix_automatico" | "cartao" | "boleto" | "dinheiro";
 export type ParcelamentoMensal = "a_vista" | "quatro_semanais" | "duas_quinzenais";
 export type ExtraDeLocacao = S["Extra"];
-export type PlanoEspecial = Omit<S["PlanoEspecial"], "periodicidade" | "regra"> & { periodicidade: Periodicidade; regra: "preco_fixo" | "desconto_a_partir" };
 export type SimulacaoDaLocacao = S["SimulacaoLocacao"];
 export type TipoDaLocacao = S["TipoLocacaoEnum"];
 
-/** LOC-16 (T-420): o plano de compra (Precos e Nova locação) e o andamento da compra na ficha. */
-export type PlanoDeCompra = Omit<S["PlanoCompra"], "periodicidade"> & { periodicidade: "semanal" | "mensal" };
-export type CorpoDoPlanoDeCompra = S["PlanoCompraEntrada"];
+/** LOC-16 (T-420): o andamento da compra na ficha da locação. */
 export type CompraDaLocacao = S["CompraLocacao"];
 export type VendaDaCompra = S["VendaDaCompra"];
 /** Corpo de simular, criar e atualizar (`PATCH` do rascunho): o mesmo formulário. */
@@ -84,3 +81,6 @@ export type EntradaDaLocacao = Omit<S["LocacaoEntrada"], "periodicidade" | "form
 
 /** Copiar link do contrato (T-411): o link só vem nesta resposta. */
 export type LinkDoContrato = S["LinkDoContrato"];
+
+/** LOC-18: os tipos que a Nova locação oferece. */
+export type TiposDaNovaLocacao = S["TiposDaNovaLocacao"];

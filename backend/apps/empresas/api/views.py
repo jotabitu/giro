@@ -18,7 +18,7 @@ from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -35,7 +35,9 @@ from .serializers import (
     MarcaSimuladaSerializer,
     MudarEstoqueDaEmpresaSerializer,
     MudarRamoSerializer,
+    MudarRegrasDeNegocioSerializer,
     RamoSerializer,
+    RegrasDeNegocioSerializer,
     SalvarMarcaSerializer,
     SimularMarcaSerializer,
 )
@@ -261,3 +263,48 @@ class EstoqueDaEmpresaView(APIView):
     def patch(self, request: Request) -> Response:
         services.definir_limite_dias_parado(request.data.get("limite_dias_parado"))
         return Response(EstoqueDaEmpresaSerializer(_estoque_da_empresa(request.user)).data)
+
+
+# --- Regras de negócio (LOC-18, T-523) ---
+
+
+class Administrador(BasePermission):
+    """Como a tela Configurações (`configuracoes.md`): o administrador, e o suporte, que entra
+    como ele; os outros perfis, 403 "Seu perfil não tem acesso a esta página"."""
+
+    message = "Seu perfil não tem acesso a esta página"
+
+    def has_permission(self, request: Request, view: Any) -> bool:
+        return getattr(request.user, "perfil", None) == "administrador"
+
+
+class RegrasDeNegocioView(APIView):
+    """A tela "Regras de negócio" (`/admin/regras-de-negocio`, LOC-18). Só o administrador; o
+    suporte lê e nunca muda (403 `PLT-07`, mesmo com "ver e editar")."""
+
+    permission_classes = com_padrao(Administrador)
+    suporte_somente_leitura = True
+    suporte_proibido = frozenset({"PATCH"})
+    mensagem_suporte_proibido = ("PLT-07", selectors.SUPORTE_NAO_MUDA_REGRAS)
+
+    @extend_schema(
+        responses=RegrasDeNegocioSerializer, summary="Regras de negócio da empresa (LOC-18)"
+    )
+    def get(self, request: Request) -> Response:
+        return Response(RegrasDeNegocioSerializer(selectors.regras_de_negocio(request.user)).data)
+
+    @extend_schema(
+        request=MudarRegrasDeNegocioSerializer,
+        responses=RegrasDeNegocioSerializer,
+        summary="Ligar ou desligar a locação com intenção de compra (LOC-18)",
+    )
+    def patch(self, request: Request) -> Response:
+        dados = MudarRegrasDeNegocioSerializer(data=request.data)
+        dados.is_valid(raise_exception=True)
+        ligada = bool(dados.validated_data["locacao_compra"])
+        services.mudar_locacao_compra(ligada)
+        corpo = {
+            **selectors.regras_de_negocio(request.user),
+            "mensagem": f"{selectors.texto_da_chave(ligada)}.",
+        }
+        return Response(RegrasDeNegocioSerializer(corpo).data)

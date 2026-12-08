@@ -28,7 +28,7 @@ from ..models import Importacao, TipoImportacao
 from .serializers import (
     CorrecaoSerializer,
     EnvioSerializer,
-    EscolhaDeCategoriasSerializer,
+    EscolhaDeTiposSerializer,
     ImportacaoSerializer,
     LinhaSerializer,
     ListaDeImportacoesSerializer,
@@ -149,21 +149,21 @@ class LinhaView(Administrador):
             importacao,
             numero,
             dados.get("dados") or {},
-            dados.get("categoria_id"),
-            mudar_categoria="categoria_id" in dados,
+            dados.get("tipo_veiculo"),
+            mudar_tipo="tipo_veiculo" in dados,
         )
         return _linha(request, importacao, linha)
 
 
-class CategoriasView(Administrador):
+class TiposView(Administrador):
     @extend_schema(
-        request=EscolhaDeCategoriasSerializer,
+        request=EscolhaDeTiposSerializer,
         responses=ImportacaoSerializer,
-        summary="Categoria de cada modelo (IMP-08)",
+        summary="Veículo de cada modelo (IMP-08)",
     )
     def post(self, request: Request, pk: int) -> Response:
-        dados = _entrada(EscolhaDeCategoriasSerializer, request)
-        importacao = services.escolher_categorias(_importacao(pk), dados["modelos"])
+        dados = _entrada(EscolhaDeTiposSerializer, request)
+        importacao = services.escolher_tipos(_importacao(pk), dados["modelos"])
         return _representacao(importacao)
 
 

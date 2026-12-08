@@ -62,6 +62,9 @@ class ConfiguracaoEmpresa(ModeloBase):
     trabalha_com = models.CharField(
         max_length=6, choices=TrabalhaCom.choices, default=TrabalhaCom.MOTOS
     )
+    # LOC-18 (T-523): a locação com intenção de compra ligada na empresa; nasce ligada em toda
+    # empresa, nova ou que já existe. Muda só por `services.mudar_regras_de_negocio`.
+    locacao_compra_ligada = models.BooleanField(default=True)
     # Trava de linha única: sempre 1.
     unica = models.PositiveSmallIntegerField(default=1, unique=True, editable=False)
 

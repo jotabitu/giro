@@ -2,8 +2,8 @@
 
 A tabela nasceu inteira na T-420; a T-502 acrescenta os campos do fluxo da venda de balcão:
 interessado sem cadastro, desconto e aprovação, as datas do funil e o último contato. A venda da
-quitação (`VEN-11`) fica igual. Muda só por `vendas.services`; o status, só por
-`comum.estados.transicionar`.
+locação com intenção de compra (`VEN-29`, T-523) toma o lugar da venda da quitação (`VEN-11`).
+Muda só por `vendas.services`; o status, só por `comum.estados.transicionar`.
 """
 
 from decimal import Decimal
@@ -51,10 +51,21 @@ class SituacaoAprovacao(models.TextChoices):
 
 
 class OrigemVenda(models.TextChoices):
-    """`VEN-11`: só a `balcao` entra em funil, conversão, meta e comissão."""
+    """De onde a venda vem. `locacao_compra` é a venda da locação com intenção de compra
+    (`VEN-29`, T-523), que nasce na retirada e segue a locação; antes era a `quitacao_locacao`
+    de R$ 0,00 da `VEN-11`, migrada para ela. As duas contam em vendido, meta e ticket; só a
+    `balcao` tem comissão de venda e passa pelo fluxo."""
 
     BALCAO = "balcao", "Balcão"
-    QUITACAO_LOCACAO = "quitacao_locacao", "Quitação de locação"
+    LOCACAO_COMPRA = "locacao_compra", "Locação com compra"
+
+
+class TipoContrato(models.TextChoices):
+    """A etiqueta do tipo de contrato da lista (`VEN-29`): outra coisa que a origem (balcão ou
+    site, `VEN-28`). Não é guardada: sai da `origem`."""
+
+    VENDA = "venda", "Venda"
+    LOCACAO_COMPRA = "locacao_compra", "Locação com compra"
 
 
 S = StatusVenda
@@ -146,6 +157,9 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
         related_name="+",
     )
     descricao = models.CharField(max_length=120, blank=True, default="")
+    # VEN-29: a quitação da locação, gravada pelo assinante de `locacoes.locacao_quitada`. A
+    # transferência no Detran da venda da locação só fica pendente depois dela.
+    locacao_quitada_em = models.DateTimeField(null=True, blank=True)
     transferencia_feita_em = models.DateField(null=True, blank=True)
     transferencia_registrada_por = models.ForeignKey(
         "contas.Usuario", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
@@ -162,6 +176,11 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
     )
     token_proposta_hash = models.CharField(max_length=64, unique=True, null=True, blank=True)
     token_proposta_expira_em = models.DateTimeField(null=True, blank=True)
+    # T-483 (VEN-28, ADR 0045, item 9): a venda que nasceu do formulário da vitrine. O "Site" da
+    # lista e do detalhe vem daqui; `origem` continua `balcao`, para contar no funil, na meta e
+    # no ticket. `nome_no_site` é o nome digitado pelo visitante.
+    contato_site_em = models.DateTimeField(null=True, blank=True)
+    nome_no_site = models.CharField(max_length=80, blank=True, default="")
 
     # ADR 0042, item 2 (VEN-13). `aguardando_aprovacao` volta ao estado de antes do pedido; a
     # que vinha de `interessado` volta a ele só na recusa (aprovada, vira `proposta`). Reenviar a
@@ -180,7 +199,11 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
     # O interessado sem cadastro é dado pessoal: mascarado na auditoria, como o do cliente. O
     # `token_proposta_hash` sai sozinho (termina em `_hash`); o vencimento do link vai inteiro.
     CAMPOS_AUDITORIA: ClassVar[dict[str, Any]] = {
-        "mascarar": {"interessado_nome": "nome", "interessado_celular": "telefone"},
+        "mascarar": {
+            "interessado_nome": "nome",
+            "interessado_celular": "telefone",
+            "nome_no_site": "nome",
+        },
         "inteiro": ["token_proposta_expira_em"],
     }
 
@@ -190,22 +213,24 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
         indexes = [
             models.Index(fields=["filial", "status"], name="venda_filial_status"),
             models.Index(fields=["vendedor", "status"], name="venda_vendedor_status"),
-            # As duas origens (VEN-17); a quitação é sempre `vendida`.
+            # As duas origens (VEN-17, VEN-29).
             models.Index(
                 fields=["filial"],
                 condition=models.Q(status="vendida", transferencia_feita_em__isnull=True),
                 name="venda_transferencia_pendente",
             ),
-            # Ticket, meta e funil (VEN-08, VEN-09, VEN-12) só leem a venda de balcão.
-            models.Index(
-                fields=["filial", "vendida_em"],
-                condition=models.Q(origem="balcao"),
-                name="venda_balcao_vendida_em",
-            ),
+            # Ticket, meta e o vendido do funil (VEN-08, VEN-09, VEN-12, VEN-29).
+            models.Index(fields=["filial", "vendida_em"], name="venda_filial_vendida_em"),
             models.Index(
                 fields=["filial", "criado_em"],
                 condition=models.Q(origem="balcao"),
                 name="venda_balcao_criado_em",
+            ),
+            # A faixa da vitrine, "contatos nos últimos 7 dias" (VEN-22, T-483).
+            models.Index(
+                fields=["contato_site_em"],
+                condition=models.Q(contato_site_em__isnull=False),
+                name="venda_contato_site",
             ),
             # A rotina do vencimento (AUT-19).
             models.Index(
@@ -220,10 +245,11 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
                 condition=models.Q(status__in=["proposta", "negociacao", "aguardando_aprovacao"]),
                 name="uma_venda_aberta_por_veiculo",
             ),
+            # VEN-29: a venda da locação nasce `vendida` e só vai para `cancelada`.
             models.CheckConstraint(
-                condition=~models.Q(origem="quitacao_locacao")
-                | models.Q(locacao__isnull=False, preco_final_centavos=0, status="vendida"),
-                name="venda_quitacao_campos",
+                condition=~models.Q(origem="locacao_compra")
+                | models.Q(locacao__isnull=False, status__in=["vendida", "cancelada"]),
+                name="venda_locacao_compra_campos",
             ),
             models.CheckConstraint(
                 condition=~models.Q(origem="balcao") | models.Q(locacao__isnull=True),
@@ -278,3 +304,130 @@ class MetaVenda(ModeloBase):
 
     def __str__(self) -> str:
         return f"Meta de {self.mes:%m/%Y}"
+
+
+# --- Vitrine (T-418, ADR 0044, item 3; modelo de dados, itens 17a a 17c) ---
+
+# 8 (veículo) e 12 (seleção) caracteres deste alfabeto, sem 0, o, 1, i, l (ADR 0044, item 3).
+ALFABETO_DO_CODIGO = "abcdefghjkmnpqrstuvwxyz23456789"
+TAMANHO_CODIGO_VEICULO = 8
+TAMANHO_CODIGO_SELECAO = 12
+WHATSAPP_VALIDO = r"^[1-9][0-9]9[0-9]{8}$"  # DDD + 9 dígitos, só dígitos
+
+
+class ConfiguracaoVitrine(models.Model):
+    """A configuração da vitrine, uma por empresa (`VEN-22`). Linha única (`pk = 1`), criada vazia
+    na primeira leitura de quem tem o recurso (`selectors.configuracao_vitrine`). Muda só por
+    `vendas.vitrine`."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    publicada = models.BooleanField(default=False)
+    etiqueta = models.CharField(max_length=40, blank=True, default="")
+    titulo = models.CharField(max_length=80, blank=True, default="")
+    texto_apoio = models.CharField(max_length=200, blank=True, default="")
+    mostrar_km_revisoes = models.BooleanField(default=False)
+    whatsapp = models.CharField(max_length=11, blank=True, default="")
+    # Nula = a matriz atual; inativa vale a matriz, sem gravar nada (ADR 0044, item 10, caso 2).
+    filial_exibida = models.ForeignKey(
+        "filiais.Filial", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    alterada_em = models.DateTimeField(null=True, blank=True)
+    alterada_por = models.ForeignKey(
+        "contas.Usuario", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    # O WhatsApp da vitrine é da empresa, como o da filial: vai inteiro.
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"inteiro": ["whatsapp"]}
+
+    class Meta:
+        verbose_name = "configuração da vitrine"
+        constraints = [
+            models.CheckConstraint(condition=models.Q(id=1), name="vitrine_uma_configuracao"),
+            models.CheckConstraint(
+                condition=models.Q(whatsapp="") | models.Q(whatsapp__regex=WHATSAPP_VALIDO),
+                name="vitrine_whatsapp_valido",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(publicada=False)
+                | (~models.Q(titulo="") & ~models.Q(whatsapp="")),
+                name="vitrine_publicada_completa",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return "Configuração da vitrine"
+
+
+class VeiculoNaVitrine(ModeloBase):
+    """As marcas da vitrine de um veículo (`VEN-22`). Sem linha = fora do site e sem destaque; a
+    linha nasce no primeiro "No site" ou "Destacar" e o `codigo` público nunca muda (ADR 0044,
+    item 3). Muda só por `vendas.vitrine`."""
+
+    veiculo = models.OneToOneField(
+        "veiculos.Veiculo", on_delete=models.PROTECT, related_name="na_vitrine"
+    )
+    codigo = models.CharField(max_length=TAMANHO_CODIGO_VEICULO, unique=True)
+    no_site = models.BooleanField(default=False)
+    destaque = models.BooleanField(default=False)
+    alterado_em = models.DateTimeField(null=True, blank=True)
+    alterado_por = models.ForeignKey(
+        "contas.Usuario", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        verbose_name = "veículo na vitrine"
+        verbose_name_plural = "veículos na vitrine"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["destaque"], condition=models.Q(destaque=True), name="vitrine_um_destaque"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(destaque=False) | models.Q(no_site=True),
+                name="vitrine_destaque_no_site",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.codigo
+
+
+class SelecaoVitrine(ModeloBase):
+    """A página de vários veículos (`/vitrine/selecao/<código>`, `VEN-21`): sem prazo, nunca
+    editada. Não guarda preço nem dado do veículo; a T-483 filtra na hora os que continuam à venda
+    e no site."""
+
+    codigo = models.CharField(max_length=TAMANHO_CODIGO_SELECAO, unique=True)
+    veiculos: "models.ManyToManyField[VeiculoNaVitrine, ItemSelecaoVitrine]" = (
+        models.ManyToManyField(
+            VeiculoNaVitrine, through="ItemSelecaoVitrine", related_name="selecoes"
+        )
+    )
+    criada_por = models.ForeignKey("contas.Usuario", on_delete=models.PROTECT, related_name="+")
+    criada_em = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "seleção da vitrine"
+        verbose_name_plural = "seleções da vitrine"
+
+    def __str__(self) -> str:
+        return self.codigo
+
+
+class ItemSelecaoVitrine(models.Model):
+    """Um veículo da seleção, na ordem do mostruário."""
+
+    id = models.BigAutoField(primary_key=True)
+    selecao = models.ForeignKey(SelecaoVitrine, on_delete=models.PROTECT, related_name="itens")
+    veiculo = models.ForeignKey(VeiculoNaVitrine, on_delete=models.PROTECT, related_name="+")
+    ordem = models.PositiveSmallIntegerField()
+
+    class Meta:
+        verbose_name = "veículo da seleção"
+        ordering = ["selecao", "ordem"]
+        constraints = [
+            models.UniqueConstraint(fields=["selecao", "veiculo"], name="selecao_veiculo_unico"),
+            models.UniqueConstraint(fields=["selecao", "ordem"], name="selecao_ordem_unica"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.selecao_id}:{self.ordem}"

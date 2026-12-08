@@ -14,6 +14,7 @@
 .wl-btn--solid { background: var(--solid); color: var(--on-solid); }
 .wl-btn--brand { background: var(--brand); color: var(--on-brand); }
 .wl-btn--quiet { background: var(--surface-sunken); color: var(--ink); }
+.wl-btn--critical { background: var(--critical); color: var(--on-critical); }
 .wl-btn--sm { height: 36px; padding: 0 16px; font-size: 14px; }
 /* Celular: alvo de toque de 44px */
 @media (max-width: 720px) { .wl-btn--sm { height: 44px; } }
@@ -218,6 +219,12 @@ button.wl-pipe__col[aria-pressed="true"] .wl-pipe__bar { outline: 2px solid var(
 .wl-menu__item--foco { background: var(--surface-sunken); }
 .wl-menu__texto { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 
+/* CampoComSugestoes: a mesma lista do seletor, aberta abaixo do campo */
+.wl-sugestoes { position: relative; display: flex; flex-direction: column; }
+.wl-sugestoes .wl-menu[hidden] { display: none; }
+.wl-sugestoes__apoio { font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.wl-sugestoes .wl-menu__item[aria-selected="true"] { font-weight: 500; }
+
 /* Dialogo e Gaveta (elemento nativo dialog) */
 .wl-modal { box-sizing: border-box; max-width: none; max-height: none; margin: auto; padding: 0; border: 0; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pop); overflow: hidden; }
 .wl-modal::backdrop { background: color-mix(in srgb, var(--solid) 45%, transparent); }
@@ -238,9 +245,9 @@ button.wl-pipe__col[aria-pressed="true"] .wl-pipe__bar { outline: 2px solid var(
 }
 
 .wl-gaveta { background: var(--surface); }
-.wl-gaveta--esquerda, .wl-gaveta--direita { width: min(340px, 88vw); height: 100dvh; max-height: 100dvh; }
+.wl-gaveta--esquerda { width: min(340px, 88vw); height: 100dvh; max-height: 100dvh; }
 .wl-gaveta--esquerda { margin: 0 auto 0 0; border-radius: 0 var(--radius-xl) var(--radius-xl) 0; animation: wl-entra-esquerda 220ms ease-out; }
-.wl-gaveta--direita { margin: 0 0 0 auto; border-radius: var(--radius-xl) 0 0 var(--radius-xl); animation: wl-entra-direita 220ms ease-out; }
+.wl-modal.wl-gaveta--direita { width: min(520px, 92vw); height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-radius: var(--radius-xl) 0 0 var(--radius-xl); animation: wl-entra-direita 220ms ease-out; }
 .wl-gaveta--baixo { width: 100%; max-height: 90dvh; margin: auto 0 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; animation: wl-entra-baixo 220ms ease-out; }
 .wl-gaveta .wl-sidebar { width: 100%; padding: 0; background: transparent; }
 .wl-dialogo[open] { animation: wl-entra-centro 160ms ease-out; }
@@ -304,3 +311,22 @@ button.wl-pipe__col[aria-pressed="true"] .wl-pipe__bar { outline: 2px solid var(
 .wl-rolagem { max-height: 320px; overflow: auto; overscroll-behavior: auto; }
 .wl-rolagem:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .wl-rolagem thead th { position: sticky; top: 0; z-index: 1; }
+/* PainelDeAcoes (T-520): no topo da ficha só Editar e a ação principal; o resto, num painel "Ações" no topo da coluna lateral. */
+.wl-acoes-topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
+.wl-acoes-topo > .wl-btn { text-decoration: none; }
+.wl-acoes-topo > .wl-btn--solid { transition: opacity .15s ease; }
+.wl-acoes-topo > .wl-btn--solid:hover { opacity: .88; }
+.wl-acoes-lista { display: flex; flex-direction: column; gap: var(--space-0-5); margin: var(--space-2) calc(-1 * var(--space-2)) 0; }
+.wl-acao { display: flex; align-items: center; gap: var(--space-3); width: 100%; box-sizing: border-box; padding: var(--space-2); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; text-align: left; cursor: pointer; text-decoration: none; transition: background-color .15s ease; }
+.wl-acao:hover { background: var(--surface-sunken); }
+.wl-acao:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.wl-acao__ic { display: grid; place-items: center; width: var(--space-10); height: var(--space-10); flex: none; border-radius: var(--radius-sm); background: var(--surface-sunken); }
+.wl-acao small { display: block; font-size: 14px; font-weight: 400; line-height: 20px; color: var(--ink-muted); }
+/* Desligada: só o ícone e o nome esmaecem; a explicação (o motivo) continua legível, em ink-muted cheio. */
+.wl-acao[disabled] { cursor: not-allowed; }
+.wl-acao[disabled] .wl-acao__ic, .wl-acao[disabled] .wl-acao__nome { opacity: .55; }
+.wl-acao[disabled]:hover { background: transparent; }
+.wl-acao--perigo { color: var(--critical-ink); }
+.wl-acao--perigo .wl-acao__ic { background: var(--critical-soft); }
+.wl-acao--perigo:hover { background: var(--critical-soft); }
+.wl-acoes-sep { height: 1px; margin: var(--space-1-5) var(--space-2); background: var(--line); }

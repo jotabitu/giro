@@ -112,6 +112,20 @@ jobs:
       - name: Dependências do sistema (WeasyPrint)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libharfbuzz-subset0 shared-mime-info
       - run: pip install -r requirements-dev.txt
+      # T-418: vários workers do xdist migram schemas de empresa ao mesmo tempo e estouram o padrão
+      # (64 locks por transação): "out of shared memory / max_locks_per_transaction". O serviço do
+      # job não aceita command, então ajusta por ALTER SYSTEM e reinicia o contêiner.
+      - name: Postgres com folga de locks
+        working-directory: .
+        run: |
+          cid=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
+          docker exec "$cid" psql -U giro -d giro -c "ALTER SYSTEM SET max_locks_per_transaction = 512" -c "ALTER SYSTEM SET max_connections = 200"
+          docker restart "$cid"
+          for i in $(seq 1 30); do
+            docker exec "$cid" pg_isready -U giro -d giro && break
+            sleep 1
+          done
+          docker exec "$cid" psql -U giro -d giro -tAc "SHOW max_locks_per_transaction"
       # xdist com um banco por worker (test_giro_gw0...). loadfile mantém cada módulo num worker só,
       # para a fixture de módulo do seed rodar uma vez. --create-db anula o --reuse-db do addopts.
       # T-427: em PR para a develop, só os testes selecionados (lista) ou nenhum; o resto roda inteiro.
@@ -119,7 +133,7 @@ jobs:
         if: needs.areas.outputs.backend_testes != 'nenhum'
         env:
           ALVOS: ${{ needs.areas.outputs.backend_alvos }}
-        run: pytest -q -n auto --dist loadfile --create-db --durations=15 $ALVOS
+        run: pytest -q -n auto --dist loadfile --create-db --durations=50 $ALVOS
       - name: OpenAPI gerado igual a docs/api/openapi.yaml
         run: |
           python manage.py spectacular --urlconf config.urls_openapi --file "$RUNNER_TEMP/openapi.yaml" --validate

@@ -6,7 +6,7 @@ class VeiculosConfig(AppConfig):
     label = "veiculos"
 
     def ready(self) -> None:
-        from apps.plataforma.services import registrar_conferencia_de_passo, registrar_contador
+        from apps.plataforma.services import registrar_contador
         from comum import leituras
         from comum.auditoria import registrar_formatador
 
@@ -22,8 +22,6 @@ class VeiculosConfig(AppConfig):
 
         registrar_contador("veiculos", selectors.contar_veiculos_do_plano)  # PLT-03
         exclusao.registrar()  # VEI-22: a transferência conta como histórico
-        # IMP-07: o preço agendado marca o passo `precos` na leitura do andamento, na data.
-        registrar_conferencia_de_passo("precos", selectors.tem_preco_vigente)
         # Operação que impede desativar a filial (FIL-06) e indicadores da lista de filiais.
         leituras.registrar_contador(
             selectors.ALVO_FILIAL, "veiculos", selectors.veiculos_em_operacao

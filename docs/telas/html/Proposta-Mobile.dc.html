@@ -1,0 +1,121 @@
+<!doctype html>
+<!-- criada no repositório: 06/12/2026, T-503 -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Proposta · celular</title>
+<link rel="stylesheet" href="../../design-system/wl-theme.css">
+<link rel="stylesheet" href="../../design-system/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+.lbl{font-size:13px;color:var(--ink-muted)}
+.m-preview-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface-sunken);border-radius:14px;font-size:13px;flex-direction: column; align-items: flex-start;}
+.m-preview-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.m-preview-btn{border:none;background:var(--surface);color:var(--ink);padding:6px 12px;border-radius:999px;font-size:12px;font-weight:500;cursor:pointer;font-family:inherit}
+.m-preview-btn.active{background:var(--solid);color:var(--on-solid)}
+</style>
+</helmet>
+<div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; width: 390px; min-height: 844px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 18px; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
+
+  <!-- Painel "Estados desta tela" (só na referência; a página real não tem) -->
+  <div class="m-preview-bar" style="">
+    <div><strong>Estados desta tela</strong> · <span class="wl-mono lbl">/proposta#&lt;token&gt;</span></div>
+    <div class="m-preview-tabs" role="tablist" aria-label="Estados da página pública da proposta">
+      <button type="button" class="m-preview-btn active" id="m-btn-valida" onclick="mostrar('valida')">Válida</button>
+      <button type="button" class="m-preview-btn" id="m-btn-semvalidade" onclick="mostrar('semvalidade')">Sem validade (negociação)</button>
+      <button type="button" class="m-preview-btn" id="m-btn-vencida" onclick="mostrar('vencida')">Vencida (410)</button>
+      <button type="button" class="m-preview-btn" id="m-btn-naoencontrada" onclick="mostrar('naoencontrada')">Não encontrada (404)</button>
+    </div>
+  </div>
+
+  <!-- Cabeçalho público: marca da empresa (white label), sem menu do sistema -->
+  <header style=" display: flex; align-items: center; gap: 12px;">
+    <div class="wl-logo-slot" style="background: var(--brand); color: var(--on-brand); font-weight: 700;">MR</div>
+    <div style="font-size: 19px; font-weight: 600; line-height: 22px;">Moto Rápida</div>
+  </header>
+
+  <!-- Estados válida e válida sem validade -->
+  <main id="m-estado-proposta" style=" display: flex; flex-direction: column; gap: 16px;">
+    <div>
+      <h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -0.02em;">Proposta VEN-0177</h1>
+      <p style="margin: 6px 0 0; font-size: 15px; line-height: 22px; color: var(--ink-muted);">Olá, Diego. Aqui está a proposta para o veículo Honda CB 300F.</p>
+    </div>
+
+    <section class="wl-panel" style="padding: 20px; border-radius: 22px; background: var(--surface); display: flex; flex-direction: column; gap: 14px;">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--surface-sunken); color: var(--ink-muted); display: grid; place-items: center; flex: none;">
+          <svg class="wl-i" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5M9 13h6M9 17h6"></path></svg>
+        </div>
+        <div style="font-size: 17px; font-weight: 600; line-height: 22px;">Diego · Honda CB 300F</div>
+      </div>
+      <p id="m-linha-validade" style="margin: 0; font-size: 15px;">Esta proposta vale até 14 out.</p>
+      <div>
+        <a href="#" class="wl-btn wl-btn--solid" style="width: 100%; justify-content: center; height: 46px; padding: 0 22px; font-weight: 600; text-decoration: none; gap: 8px; box-sizing: border-box;">
+          <svg class="wl-i" viewBox="0 0 24 24" style="width: 17px; height: 17px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"></path></svg>
+          Baixar proposta
+        </a>
+      </div>
+      <p class="lbl" style="margin: 0;">O PDF abre numa nova aba. Se este link vencer, peça um novo à Moto Rápida.</p>
+    </section>
+  </main>
+
+  <main id="m-estado-vencido" style="display: none;  flex-direction: column; gap: 16px;">
+    <h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -0.02em;">Link vencido</h1>
+    <div role="status" style="display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px; border-radius: 18px; background: var(--warning-soft); color: var(--warning-ink); font-size: 15px; line-height: 22px;">
+      <svg class="wl-i" viewBox="0 0 24 24" style="width: 20px; height: 20px; flex: none;"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 3"></path></svg>
+      <span>Este link não vale mais. Peça um novo à Moto Rápida.</span>
+    </div>
+  </main>
+
+  <main id="m-estado-invalido" style="display: none;  flex-direction: column; gap: 16px;">
+    <h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -0.02em;">Link não encontrado</h1>
+    <div role="status" style="display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px; border-radius: 18px; background: var(--surface-sunken); color: var(--ink); font-size: 15px; line-height: 22px;">
+      <svg class="wl-i" viewBox="0 0 24 24" style="width: 20px; height: 20px; flex: none;"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16v.5"></path></svg>
+      <span>Confira o endereço ou peça um novo link à Moto Rápida.</span>
+    </div>
+  </main>
+
+  <!-- Rodapé das páginas públicas -->
+  <footer style=" margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--ink-muted);">
+    <span>Tecnologia Giro</span>
+    <span>Termos de uso · Privacidade</span>
+  </footer>
+
+</div>
+</x-dc>
+
+<script>
+function mostrar(estado) {
+  var pre = "m-";
+  var proposta = estado === "valida" || estado === "semvalidade";
+  document.getElementById(pre + "estado-proposta").style.display = proposta ? "flex" : "none";
+  document.getElementById(pre + "estado-vencido").style.display = estado === "vencida" ? "flex" : "none";
+  document.getElementById(pre + "estado-invalido").style.display = estado === "naoencontrada" ? "flex" : "none";
+  document.getElementById(pre + "linha-validade").style.display = estado === "semvalidade" ? "none" : "block";
+  ["valida", "semvalidade", "vencida", "naoencontrada"].forEach(function (k) {
+    document.getElementById(pre + "btn-" + k).className = pre + "preview-btn" + (k === estado ? " active" : "");
+  });
+}
+</script>
+
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#0E7C66","options":["#0E7C66","#c8f04a","#ff7a45","#2f6fed"],"section":"White label"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var b = String(this.props.brand || '#0E7C66').replace('#', '');
+    if (b.length === 3) { b = b.charAt(0) + b.charAt(0) + b.charAt(1) + b.charAt(1) + b.charAt(2) + b.charAt(2); }
+    var r = parseInt(b.slice(0, 2), 16), g = parseInt(b.slice(2, 4), 16), bl = parseInt(b.slice(4, 6), 16);
+    function lin(c) { c = c / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+    var L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(bl);
+    var onBrand = (L + 0.05) / 0.0555 >= 1.05 / (L + 0.05) ? '#111114' : '#ffffff';
+    function mix(c) { return Math.round(c + (255 - c) * 0.82); }
+    return { brand: '#' + b, onBrand: onBrand, brandSoft: 'rgb(' + mix(r) + ',' + mix(g) + ',' + mix(bl) + ')' };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-// DADOS FALSOS de docs/api/plataforma.md ("GET /api/implantacao/"): Profissional com 5 dos 8 passos, próximo "contrato".
+// DADOS FALSOS de docs/api/plataforma.md ("GET /api/implantacao/"): Profissional com 4 dos 7 passos (T-522: sem o passo Preços), próximo "contrato".
 import type { AndamentoDoAssistente } from "@/lib/api/tipos-implantacao";
 import { pausa } from "./falso";
 
@@ -6,7 +6,6 @@ const ROTULOS: [string, string][] = [
   ["marca", "Empresa e marca"],
   ["filial", "Primeira filial"],
   ["ramo", "O que a empresa faz"],
-  ["precos", "Tabela de preços"],
   ["contrato", "Modelo de contrato"],
   ["recebimentos", "Recebimentos"],
   ["importar", "Importar dados"],
@@ -20,7 +19,7 @@ export function andamentoFalso(feitos: string[], sem: string[] = []): AndamentoD
   return { concluida: false, total: passos.length, feitos: passos.filter((p) => p.feito).length, proximo: passos.find((p) => !p.feito)?.passo ?? null, passos };
 }
 
-export const ANDAMENTO_PROFISSIONAL = andamentoFalso(["marca", "filial", "ramo", "precos", "equipe"]);
+export const ANDAMENTO_PROFISSIONAL = andamentoFalso(["marca", "filial", "ramo", "equipe"]);
 
 export const implantacaoFalso = {
   async obter(): Promise<AndamentoDoAssistente> {

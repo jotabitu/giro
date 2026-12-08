@@ -4,7 +4,6 @@ import { pausa, perfilAtualFalso } from "./falso";
 import {
   type GaleriaDoEditar,
   type GaleriaDoVeiculo,
-  type CategoriaVeiculo,
   type CombustivelDoVeiculo,
   type DocumentoDoVeiculo,
   type LeituraCrlvNoEditar,
@@ -38,14 +37,13 @@ export const definirLimiteDoPlanoFalso = (n: number) => {
   limiteDoPlano = n;
 };
 
-const preco = (diaria: number, semanal: number, caucao = 30000) => ({ vigente_desde: "2026-10-01", diaria_centavos: diaria, semanal_centavos: semanal, mensal_centavos: semanal * 4, caucao_centavos: caucao });
-const CATEGORIAS: CategoriaVeiculo[] = [
-  { id: 1, nome: "Urbana 110", tipo_veiculo: "moto", filial: null, ativo: true, preco_vigente: preco(3990, 23900) },
-  { id: 2, nome: "Street 150–160", tipo_veiculo: "moto", filial: null, ativo: true, preco_vigente: preco(5490, 32900) },
-  { id: 3, nome: "Street 300", tipo_veiculo: "moto", filial: null, ativo: true, preco_vigente: preco(8990, 52900, 50000) },
-  { id: 4, nome: "Scooter", tipo_veiculo: "moto", filial: { id: 2, nome: "Filial Aldeota" }, ativo: true, preco_vigente: preco(6990, 41900) },
-  { id: 5, nome: "Compacto", tipo_veiculo: "carro", filial: null, ativo: true, preco_vigente: preco(11900, 69900, 80000) },
-  { id: 6, nome: "Hatch médio", tipo_veiculo: "carro", filial: null, ativo: true, preco_vigente: preco(12900, 77900, 80000) },
+const CATEGORIAS = [
+  { id: 1, nome: "Urbana 110" },
+  { id: 2, nome: "Street 150–160" },
+  { id: 3, nome: "Street 300" },
+  { id: 4, nome: "Scooter" },
+  { id: 5, nome: "Compacto" },
+  { id: 6, nome: "Hatch médio" },
 ];
 
 type Semente = {
@@ -170,6 +168,12 @@ export function definirHistoricoDoVeiculoFalso(id: number, historico: HistoricoD
 
 const DOCUMENTO_VAZIO: DocumentoDoVeiculo = { potencia_cv: null, cilindrada_cc: null, especie: null, tipo: null, carroceria: null, lotacao: null, peso_bruto_kg: null, numero_motor: null, observacoes: null };
 
+/** Só para o falso de locações simular o valor do plano do veículo (a API de veículos já não manda o preço da categoria, ADR 0043). */
+export function tabelaDoVeiculoFalso(id: number): { diaria_centavos: number; semanal_centavos: number; mensal_centavos: number; caucao_centavos: number; categoriaId: number } {
+  const s = SEMENTES.find((x) => x.id === id)!;
+  return { diaria_centavos: s.diaria, semanal_centavos: s.semanal, mensal_centavos: s.semanal * 4, caucao_centavos: 30000, categoriaId: s.categoriaId ?? CATEGORIAS.find((c) => c.nome === s.categoria)?.id ?? 2 };
+}
+
 const SEMENTES: Semente[] = [
   { id: 501, placa: "QXA4B21", marca: "Honda", modelo: "CG 160 Fan", ano: 2023, cor: "vermelha", tipo: "moto", categoria: "Street 150–160", status: "alugado", km: 18950, diaria: 5490, semanal: 32900, proximaKm: 19900, servico: "Troca de óleo", locacao: { codigo: "LOC-2841", cliente: "Carlos Menezes", fim: "2026-10-28", atrasada: false }, chassi: "9C2KC2210PR004401",
     // Caso "Dados do CRLV-e do QXA-4B21" das regras (VEI-09).
@@ -257,8 +261,8 @@ function podeEditar(): boolean {
 /** D-25, USR-09: o vistoriador recebe a frota sem preço, valor de venda, FIPE, compra nem indicadores. As chaves vêm ausentes, não `null`. */
 function semValores<T extends Veiculo>(v: T): T {
   if (perfilAtualFalso() !== "vistoriador") return v;
-  const { preco_vigente: _a, valor_venda_centavos: _b, referencia_fipe_centavos: _c, valor_compra_centavos: _d, data_compra: _e, ...resto } = v;
-  void [_a, _b, _c, _d, _e];
+  const { valor_venda_centavos: _b, referencia_fipe_centavos: _c, valor_compra_centavos: _d, data_compra: _e, ...resto } = v;
+  void [_b, _c, _d, _e];
   if ("indicadores_financeiros" in resto) delete (resto as Partial<VeiculoDetalhe>).indicadores_financeiros;
   return resto as T;
 }
@@ -295,7 +299,6 @@ function montarCompleto(s: Semente): Veiculo {
     ano_modelo: s.ano,
     cor: s.cor,
     tipo_veiculo: s.tipo,
-    categoria: { id: s.categoriaId ?? CATEGORIAS.find((c) => c.nome === s.categoria)?.id ?? 2, nome: s.categoria },
     filial: FILIAIS.find((f) => f.id === s.filialId) ?? FILIAL,
     status: s.status,
     motivo_status: s.motivoStatus ?? null,
@@ -303,7 +306,6 @@ function montarCompleto(s: Semente): Veiculo {
     km_atual: s.km,
     km_atualizado_em: s.locacao ? "2026-09-23T12:00:00Z" : "2026-10-07T11:00:00Z",
     capacidade_tanque_litros: s.tanque !== undefined ? s.tanque : s.tipo === "moto" ? "16.0" : "47.0",
-    preco_vigente: { diaria_centavos: s.diaria, semanal_centavos: s.semanal, mensal_centavos: s.semanal * 4, caucao_centavos: 30000 },
     valor_venda_centavos: s.vendaCentavos ?? null,
     referencia_fipe_centavos: s.id === 501 ? 1240000 : s.vendaCentavos ? 2190000 : null,
     valor_compra_centavos: editar ? (s.compraCentavos !== undefined ? s.compraCentavos : 1390000) : null,
@@ -434,20 +436,15 @@ function documentosAtivos(id: number): DocumentoVeiculo[] {
 }
 
 export const veiculosFalso = {
-  async categorias(filtro: { filial?: number; tipo_veiculo?: TipoVeiculo } = {}): Promise<CategoriaVeiculo[]> {
-    await pausa(150);
-    const lista = CATEGORIAS.filter((c) => c.ativo && (!filtro.tipo_veiculo || c.tipo_veiculo === filtro.tipo_veiculo) && (!filtro.filial || !c.filial || c.filial.id === filtro.filial));
-    // O vistoriador lê as categorias sem preço (D-25): a chave vem ausente.
-    return perfilAtualFalso() === "vistoriador" ? lista.map((c) => ({ ...c, preco_vigente: undefined }) as unknown as CategoriaVeiculo) : lista;
-  },
 
-  /** POST /api/veiculos/ (VEI-01, PLT-03). O veículo entra `disponivel`. */
+  /** POST /api/veiculos/ (VEI-01, VEI-15, PLT-03). O veículo entra `indisponivel` "sem preço" (ADR 0043). */
   async criar(v: NovoVeiculo): Promise<VeiculoDetalhe> {
     await pausa(300);
     if (!podeEditar()) throw new ErroApi(403, "sem_permissao", "Você não tem permissão para cadastrar veículos");
     const placa = v.placa.toUpperCase().replace(/[^A-Z0-9]/g, "");
     const chassi = v.chassi.toUpperCase().replace(/\s/g, "");
-    const categoria = CATEGORIAS.find((c) => c.id === v.categoria_id);
+    // VEI-11 (ADR 0043): o tipo é do veículo, obrigatório; a categoria saiu do cadastro.
+    const tipo = v.tipo_veiculo === "moto" || v.tipo_veiculo === "carro" ? v.tipo_veiculo : null;
     const filial = FILIAIS.find((f) => f.id === v.filial_id);
     const campos: Record<string, string> = {};
     if (!PLACA.test(placa)) campos.placa = "Placa inválida. Use ABC1234 ou ABC1D23";
@@ -460,11 +457,10 @@ export const veiculosFalso = {
     else if (!Number.isInteger(v.ano_modelo) || v.ano_modelo < v.ano_fabricacao || v.ano_modelo > ano + 1) campos.ano_modelo = "O ano do modelo não pode ser menor que o de fabricação";
     if (!Number.isInteger(v.km_atual) || v.km_atual < 0) campos.km_atual = "Informe o km do veículo";
     if (!filial) campos.filial_id = "Escolha a filial";
-    if (!categoria) campos.categoria_id = "Escolha a categoria";
-    else if (categoria.filial && categoria.filial.id !== v.filial_id) campos.categoria_id = "Esta categoria é de outra filial";
+    if (!tipo) campos.tipo_veiculo = "Escolha moto ou carro.";
     if (v.renavam && !/^\d{9,11}$/.test(v.renavam)) campos.renavam = "Renavam deve ter de 9 a 11 números";
     Object.assign(campos, validarVei09(v));
-    if (Object.keys(campos).length > 0 || !categoria) throw new ErroApi(400, "validacao", "Confira os campos destacados", undefined, campos);
+    if (Object.keys(campos).length > 0 || !tipo) throw new ErroApi(400, "validacao", "Confira os campos destacados", undefined, campos);
     // Qualquer estado conta, inclusive vendido e baixado (VEI-01); o seed não tem esses dois.
     const mesma = SEMENTES.find((s) => s.placa === placa);
     if (mesma) throw new ErroApi(409, "VEI-01", "Já existe um veículo com esta placa", { campo: "placa", veiculo_id: mesma.id });
@@ -479,14 +475,16 @@ export const veiculosFalso = {
       ano: v.ano_modelo,
       anoFabricacao: v.ano_fabricacao,
       cor: v.cor.trim().toLowerCase(),
-      tipo: categoria.tipo_veiculo,
-      categoria: categoria.nome,
-      categoriaId: categoria.id,
+      tipo,
+      categoria: "",
       filialId: v.filial_id,
-      status: "disponivel",
+      // ADR 0043, item 5: nasce "sem preço" (VEI-15), com os planos desligados.
+      status: "indisponivel",
+      motivoStatus: "Sem preço · ligue um plano",
+      semPlano: true,
       km: v.km_atual,
-      diaria: categoria.preco_vigente.diaria_centavos,
-      semanal: categoria.preco_vigente.semanal_centavos,
+      diaria: 0,
+      semanal: 0,
       proximaKm: v.km_atual + 1000,
       chassi,
       renavam: v.renavam,
@@ -506,29 +504,34 @@ export const veiculosFalso = {
     if (!podeEditar()) throw new ErroApi(403, "permissao", "Você não tem permissão para cadastrar veículos");
     if (!/.pdf$/i.test(arquivo.name)) throw new ErroApi(400, "validacao", "Confira o arquivo", undefined, { arquivo: "Envie o PDF do CRLV-e." });
     if (!/crlv/i.test(arquivo.name)) throw new ErroApi(422, "VEI-08", "Não conseguimos ler este documento. Preencha os campos à mão.");
-    // T-415 (VEI-08): "CHEVROLET/CRUZE LT NB" não traz o modelo, só a marca e as 3 versões que batem no catálogo.
-    if (/cruze/i.test(arquivo.name))
+    // T-415, T-521 (VEI-08): "CHEVROLET/CRUZE LT NB" bate com 3 versões; a API preenche a mais parecida e manda as outras para trocar.
+    if (/cruze/i.test(arquivo.name)) {
+      const cruze = [
+        { marca: "GM - Chevrolet", modelo: "CRUZE LT 1.4 16V Turbo Flex 4p Aut.", tipo: "carro" as const },
+        { marca: "GM - Chevrolet", modelo: "CRUZE LT 1.8 16V FlexPower 4p Aut.", tipo: "carro" as const },
+        { marca: "GM - Chevrolet", modelo: "CRUZE LT 1.8 16V FlexPower 4p Mec.", tipo: "carro" as const },
+      ];
       return {
         documento: "crlv",
-        campos: { placa: "RAB1C23", chassi: "9BGKS48B0PG123456", renavam: "01234567891", marca: "GM - Chevrolet", modelo: null, ano_fabricacao: 2023, ano_modelo: 2023, cor: "prata", combustivel: "flex", ...CAMPOS_DA_VEI_09_VAZIOS },
-        lidos: ["placa", "chassi", "renavam", "marca", "ano_fabricacao", "ano_modelo", "cor", "combustivel"],
-        quantidade: 8,
-        rotulo: "CRLV-e lido · 8 campos preenchidos",
+        campos: { placa: "RAB1C23", chassi: "9BGKS48B0PG123456", renavam: "01234567891", marca: "GM - Chevrolet", modelo: cruze[0]!.modelo, ano_fabricacao: 2023, ano_modelo: 2023, cor: "prata", combustivel: "flex", ...CAMPOS_DA_VEI_09_VAZIOS },
+        lidos: ["placa", "chassi", "renavam", "marca", "modelo", "ano_fabricacao", "ano_modelo", "cor", "combustivel"],
+        quantidade: 9,
+        rotulo: "CRLV-e lido · 9 campos preenchidos",
         exercicio: 2026,
-        dicas: {
-          marca_modelo: "CHEVROLET/CRUZE LT NB",
-          candidatos: [
-            { marca: "GM - Chevrolet", modelo: "CRUZE LT 1.4 16V Turbo Flex 4p Aut.", tipo: "carro" },
-            { marca: "GM - Chevrolet", modelo: "CRUZE LT 1.8 16V FlexPower 4p Aut.", tipo: "carro" },
-            { marca: "GM - Chevrolet", modelo: "CRUZE LT 1.8 16V FlexPower 4p Mec.", tipo: "carro" },
-          ],
-        },
+        dicas: { marca_modelo: "CHEVROLET/CRUZE LT NB", candidatos: cruze, escolhido: cruze[0]! },
         leitura: "comprovante-do-cruze",
       };
+    }
+    // T-521 (CA-521-02): "SUZUKI/YES 125" não está no catálogo; marca (com o nome do catálogo) e modelo saem do texto.
+    if (/yes125/i.test(arquivo.name)) {
+      const campos = { placa: "SUZ1A25", chassi: "9CDNF41LJKM123456", renavam: "01234567892", marca: "Suzuki", modelo: "YES 125", ano_fabricacao: 2019, ano_modelo: 2019, cor: "preta", combustivel: "gasolina", ...CAMPOS_DA_VEI_09_VAZIOS } as LeituraCrlv["campos"];
+      const lidos = lidosDe(campos);
+      return { documento: "crlv", campos, lidos, quantidade: lidos.length, rotulo: `CRLV-e lido · ${lidos.length} campos preenchidos`, exercicio: 2026, dicas: { marca_modelo: "SUZUKI/YES 125", candidatos: [], escolhido: null }, leitura: "comprovante-do-yes125" };
+    }
     // CA-421-01: os 9 de antes e os 7 da VEI-09 que o documento traz; carroceria e observações vazias ficam fora da conta.
     const campos = { placa: "TBC5H21", chassi: "9C2JC7500TR012345", renavam: "01234567890", marca: "Honda", modelo: "Pop 110i ES", ano_fabricacao: 2026, ano_modelo: 2026, cor: "vermelha", combustivel: "gasolina", ...CAMPOS_DO_TBC5H21 } as LeituraCrlv["campos"];
     const lidos = lidosDe(campos);
-    return { documento: "crlv", campos, lidos, quantidade: lidos.length, rotulo: `CRLV-e lido · ${lidos.length} campos preenchidos`, exercicio: 2026, dicas: { marca_modelo: null, candidatos: [] }, leitura: "comprovante-de-exemplo" };
+    return { documento: "crlv", campos, lidos, quantidade: lidos.length, rotulo: `CRLV-e lido · ${lidos.length} campos preenchidos`, exercicio: 2026, dicas: { marca_modelo: null, candidatos: [], escolhido: null }, leitura: "comprovante-de-exemplo" };
   },
 
   /**
@@ -546,7 +549,7 @@ export const veiculosFalso = {
     if (dono !== s.placa) throw new ErroApi(422, "crlv_outro_veiculo", "Este CRLV-e é de outro veículo.");
     const campos = { renavam: "01289934410", marca: s.marca, modelo: s.modelo, ano_fabricacao: s.anoFabricacao ?? s.ano, ano_modelo: s.ano, cor: s.cor, combustivel: "flex", ...CAMPOS_DA_VEI_09_VAZIOS, "documento.potencia_cv": 12, "documento.cilindrada_cc": 149, "documento.especie": "passageiro", "documento.tipo": "Motocicleta", "documento.lotacao": 2, "documento.peso_bruto_kg": 270 } as LeituraCrlvNoEditar["campos"];
     const lidos = lidosDe(campos);
-    return { documento: "crlv", campos, lidos, quantidade: lidos.length, rotulo: `CRLV-e lido · ${lidos.length} campos preenchidos`, exercicio: 2026, dicas: { marca_modelo: null, candidatos: [] }, leitura: `comprovante-do-veiculo-${id}` };
+    return { documento: "crlv", campos, lidos, quantidade: lidos.length, rotulo: `CRLV-e lido · ${lidos.length} campos preenchidos`, exercicio: 2026, dicas: { marca_modelo: null, candidatos: [], escolhido: null }, leitura: `comprovante-do-veiculo-${id}` };
   },
 
   /** GET /api/veiculos/modelos/: o catálogo local. */
@@ -595,27 +598,19 @@ export const veiculosFalso = {
     if (v.ano_fabricacao !== undefined && (!Number.isInteger(fabricacao) || fabricacao < 1990 || fabricacao > ano + 1)) campos.ano_fabricacao = "Ano de fabricação inválido";
     else if (v.ano_modelo !== undefined && (!Number.isInteger(modelo) || modelo < fabricacao || modelo > ano + 1)) campos.ano_modelo = "O ano do modelo não pode ser menor que o de fabricação";
     if (v.renavam && !/^\d{9,11}$/.test(v.renavam)) campos.renavam = "Renavam deve ter de 9 a 11 números";
-    const categoria = v.categoria_id !== undefined ? CATEGORIAS.find((c) => c.id === v.categoria_id) : undefined;
-    if (v.categoria_id !== undefined) {
-      if (!categoria) campos.categoria_id = "Escolha a categoria";
-      else if (categoria.filial && categoria.filial.id !== (s.filialId ?? 1)) campos.categoria_id = "Esta categoria é de outra filial";
-    }
+    if (v.tipo_veiculo !== undefined && v.tipo_veiculo !== "moto" && v.tipo_veiculo !== "carro") campos.tipo_veiculo = "Escolha moto ou carro.";
     Object.assign(campos, validarVei09(v));
     if (Object.keys(campos).length > 0) throw new ErroApi(400, "validacao", "Confira os campos destacados", undefined, campos);
-    // VEI-11: o tipo vem da categoria; com locação aberta, a troca de tipo é recusada.
+    // VEI-11 (ADR 0043): o tipo é do veículo; com locação aberta, a troca de tipo é recusada.
     const travado = motivoDeNaoTrocarTipo(s);
-    if (categoria && categoria.tipo_veiculo !== s.tipo && travado) throw new ErroApi(409, "tipo_com_locacao_aberta", travado);
+    if (v.tipo_veiculo !== undefined && v.tipo_veiculo !== s.tipo && travado) throw new ErroApi(409, "tipo_com_locacao_aberta", travado);
     gravarVei09(s, v);
     if (v.marca !== undefined) s.marca = v.marca.trim();
     if (v.modelo !== undefined) s.modelo = v.modelo.trim();
     if (v.ano_fabricacao !== undefined) s.anoFabricacao = v.ano_fabricacao;
     if (v.ano_modelo !== undefined) s.ano = v.ano_modelo;
     if (v.cor !== undefined) s.cor = v.cor.trim().toLowerCase();
-    if (categoria) {
-      s.categoriaId = categoria.id;
-      s.categoria = categoria.nome;
-      s.tipo = categoria.tipo_veiculo;
-    }
+    if (v.tipo_veiculo !== undefined) s.tipo = v.tipo_veiculo;
     if (v.renavam !== undefined) s.renavam = v.renavam ?? undefined;
     if (v.capacidade_tanque_litros !== undefined) s.tanque = v.capacidade_tanque_litros;
     if (v.valor_compra_centavos !== undefined) s.compraCentavos = v.valor_compra_centavos;

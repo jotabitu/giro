@@ -64,8 +64,12 @@ Apoio em `comum` (os dois schemas): `Sequencia` (contadores dos códigos, ADR 00
 | `limite_usuarios` | int, nulo | |
 | `recursos` | json (lista de enum `Recurso`) | módulos que o plano liga (`PLT-12`, ADR 0024): `locacoes_vistoria`, `contas_receber`, `contrato_digital`, `vendas_comissoes`, `manutencao_despesas`, `conciliacao`, `relatorios`, `recebimento_parceiro`, `cobranca_whatsapp`, `suporte_prioritario`. Os da empresa = estes menos o que o ramo (`ConfiguracaoEmpresa.atividade`) não pede; calculados, não guardados |
 | `ordem` | int | ordem na tela `Compra-Planos` |
+| `a_venda` | bool, padrão `true` | `PLT-11`: fora da venda, ninguém novo entra no plano, nem pela equipe (T-378; decisão do Produto em 08 dez 2026) |
+| `descricao` | texto(120) | frase curta da `Compra-Planos` (`PLT-11`; T-525 planos, ADR 0047; antes, `catalogo.py`) |
+| `inclui`, `a_mais` | json (lista de até 8 textos de até 120) | "O que inclui" e o cartão do plano acima (`PLT-11`; ADR 0047) |
+| `destaque` | bool, padrão `false` | selo "Mais escolhido"; no máximo um `true` (restrição única parcial; ADR 0047) |
 
-- `PLT-05`: preço novo vale só para assinaturas novas. Por isso a `Empresa` guarda o preço contratado; o `Plano` guarda o preço de tabela.
+- `PLT-05`: preço novo vale só para assinaturas novas. Por isso a `Empresa` guarda o preço contratado; o `Plano` guarda o preço de tabela. Sem versões do plano: quem promete um preço guarda o valor (ADR 0047), e o histórico do preço é a auditoria `plano.editar`.
 - Apoio: `PrecoAdicional` (`codigo` enum `filial`, `pacote_10_veiculos`, `assinatura_digital`; `preco_centavos`). Fase 2.
 
 ### 2. Empresa · `plataforma.Empresa(TenantMixin)` · máquina
@@ -86,6 +90,7 @@ Apoio em `comum` (os dois schemas): `Sequencia` (contadores dos códigos, ADR 00
 | `ciclo` | enum `mensal`, `anual` | |
 | `preco_contratado_centavos` | centavos | `PLT-05` |
 | `plano_proximo` | FK → `Plano`, nulo | downgrade ou mudança de ciclo agendados (`PLT-04`); o downgrade é conferido na geração da fatura e aplicado no vencimento (`aplicar_mudanca_agendada`, T-213) |
+| `preco_proximo_centavos` | centavos, nulo | o preço do downgrade ou do ciclo agendados, da simulação confirmada; vale na fatura da virada e vira `preco_contratado_centavos` (`PLT-05`, ADR 0047). Nulo junto com `plano_proximo` e `ciclo_proximo` |
 | `ciclo_proximo` | enum `mensal`, `anual`, nulo | mudança de ciclo pela equipe, na próxima fatura (`PLT-04`, T-193) |
 | `dia_vencimento` | int 1 a 31 | `PLT-01`: dia de `teste_fim + 1` (sem teste, `PLT-16`: dia da compra); muda na volta da pausa e na reativação depois do fim do período pago; na reativação com o período pago correndo, não muda (`PLT-06`, T-217) |
 | `status` | enum `em_teste`, `ativa`, `inadimplente`, `suspensa`, `pausada`, `cancelada` | transições da seção "Plataforma e assinatura" |
@@ -100,6 +105,9 @@ Apoio em `comum` (os dois schemas): `Sequencia` (contadores dos códigos, ADR 00
 | `aviso_apagamento_enviado_em` | momento, nulo | aviso de 7 dias antes, uma vez só (`AUD-08`, T-194) |
 | `apagada_em` | momento, nulo | fim do apagamento (ADR 0025); a linha fica só com o CNPJ, plano, datas, cidade e UF (`AUD-08`, opção B, T-236; `docs/api/cancelamento.md`) |
 | `suporte_bloqueado` | bool | administrador bloqueou o suporte (`PLT-07`) |
+| `suspensao_motivo` | enum `atraso`, `teste_vencido`, `inadimplencia`, `uso_indevido`; vazio fora da `suspensa` | por que está `suspensa` (`PLT-17`, T-525 leva 2); com `uso_indevido`, pagar não reativa (`docs/api/plataforma.md`) |
+| `suspensa_em` | momento, nulo | quando virou `suspensa` (T-525 leva 2) |
+| `aceita_whatsapp` | bool, padrão `false` | aceite do responsável para o WhatsApp da régua e do Cobrar (`PLT-02`, `PLT-19`, T-387; T-525 leva 2). Vem do `PedidoCompra`; a migração copia o do pedido que criou a empresa; o apagamento (`AUD-08`) volta a `false` |
 | `etapa_implantacao` | enum `conta`, `marca`, `filial`, `precos`, `dados`, `primeira_locacao`, `concluida` | funil `IMP-05` |
 | `etapa_implantacao_desde` | momento | "precisam de ajuda" com 3 dias |
 
@@ -108,6 +116,7 @@ Apoio em `comum` (os dois schemas): `Sequencia` (contadores dos códigos, ADR 00
 - `CAMPOS_AUDITORIA` com `omitir_no_public`: razão social, nome de exibição, endereço, e-mail de cobrança e contato do responsável vão como `{"alterado": true}` na auditoria do `public` e com o valor no schema da empresa (`AUD-08`, T-236, `docs/api/auditoria.md`). A chave `omitir_no_public` existe em `comum.classificacao` desde a T-185, que também tirou o endereço do `omitir` (antes ele não ia a nenhum dos dois schemas).
 - O tenant `public` também é uma linha de `Empresa` (exigência do django-tenants); o `id` entra na claim `empresa_id` dos tokens (ADR 0013).
 - Apoio: `UsoEmpresa` (1:1 com `Empresa`): `veiculos`, `filiais`, `usuarios` (int), `locacoes_total` (int), `ultimo_acesso_em` (momento, nulo), `passos_implantacao` (json `{passo: data}`), `aviso_90_enviado` (json `{item: mes}`). Resumo no `public` para a lista da plataforma e para `PLT-03`, mantido por `plataforma.services.atualizar_uso` e corrigido por tarefa noturna (contrato da plataforma).
+- Apoio: `FotoMensalPlataforma` (ADR 0046, item 4; T-525 leva 1): `mes` (data, dia 1, única), `empresas_pagantes` (int), `receita_recorrente_centavos` (int), `tirada_em` (momento). Uma linha por mês, criada pela tarefa diária `plataforma.fotografar_mes` e nunca reescrita; base da taxa de cancelamento da `PLT-10`.
 - Apoio: `Dominio(DomainMixin)`: `domain` único (`motorapida.girolocadoras.com.br`), `tenant` FK, `is_primary`. O tenant `public` tem `admin.girolocadoras.com.br` e `girolocadoras.com.br`.
 
 ### 3. Fatura da assinatura · `plataforma.FaturaAssinatura` · código `FAT` · máquina
@@ -169,8 +178,11 @@ O mesmo model do item 7 (ADR 0008). No `public`: `funcao_plataforma` enum `dono`
 | `inicio`, `fim` | momento | `fim - inicio` ∈ {15 min, 30 min, 1 h} |
 | `encerrado_em` | momento, nulo | |
 | `status` | enum `ativo`, `encerrado`, `revogado` | `encerrado` = prazo acabou ou o suporte saiu; `revogado` = administrador bloqueou |
+| `codigo_entrada_hash` | texto (SHA-256), nulo | hash do código de uso único do link de entrada; nulo nos acessos de antes de 06 dez 2026 (ADR 0013, adendo) |
+| `entrada_usada_em` | momento, nulo | quando o link virou sessão; preenchido uma vez só |
+| `token_jti` | texto, nulo | `jti` do único token de suporte válido do acesso |
 
-- Restrição: `CHECK (fim > inicio)`. Índices: `(status, fim)` para `AUT-15` (a cada minuto); `(empresa, inicio DESC)`.
+- Restrição: `CHECK (fim > inicio)`; `codigo_entrada_hash` único onde não é nulo. Índices: `(status, fim)` para `AUT-15` (a cada minuto); `(empresa, inicio DESC)`.
 
 ### Apoio do public
 
@@ -233,6 +245,8 @@ O mesmo model do item 7 (ADR 0008). No `public`: `funcao_plataforma` enum `dono`
 
 ### 8. Categoria de veículo · `veiculos.Categoria` · ativável
 
+> **Desde a ADR 0043 (26 nov 2026):** guardada sem uso. Nenhuma tela, API ou regra nova lê ou grava a categoria, o `PrecoCategoria`, o `PlanoCompra` nem o `PlanoEspecial`; só as locações de antes da ADR 0041 os leem. O moto ou carro é do veículo (`Veiculo.tipo_veiculo`). Nada se apaga.
+>
 > **Desde a ADR 0041 (18 nov 2026):** a categoria é o "Tipo de veículo" (nome e moto ou carro). Nenhuma locação, ficha ou Frota lê preço dela. `PrecoCategoria` fica, sem ser apagado, só como modelo de preço do cadastro, da importação e do assistente; a `filial` deixa de ter efeito no preço. O preço é do veículo (9b).
 
 | Campo | Tipo | Observação |
@@ -258,7 +272,8 @@ O mesmo model do item 7 (ADR 0008). No `public`: `funcao_plataforma` enum `dono`
 | `combustivel` | enum `gasolina`, `etanol`, `flex`, `diesel`, `eletrico`, `hibrido`, nulo | `VEI-08` (T-247); nulo nos veículos de antes |
 | `km_atual` | int ≥ 0 | só sobe (`VEI-01`); muda por serviço |
 | `capacidade_tanque_litros` | `Decimal(5,1)`, nulo | base do combustível no acerto (`DEV-01`); seed PNB7C04 = 16.0 |
-| `categoria` | FK → `Categoria` | |
+| `tipo_veiculo` | enum `moto`, `carro`, sem default | rótulo "Veículo"; decide a CNH (`CLI-02`), a vistoria (`VIS-01`) e os filtros (ADR 0043) |
+| `categoria` | FK → `Categoria`, nulo, `PROTECT` | dado antigo (ADR 0043): nulo nos veículos novos, fora da API; lido só pela troca das locações antigas com plano especial |
 | `filial` | FK → `Filial` | |
 | `status` | enum `disponivel`, `reservado`, `alugado`, `em_manutencao`, `indisponivel`, `a_venda`, `vendido`, `baixado`, `em_movimentacao` | transições da seção "Veículos" (`REGRA_TRANSICAO` = `VEI`); `em_movimentacao` pela T-286 (`MOV-03`) |
 | `motivo_status` | texto, nulo | bloqueio, baixa |
@@ -271,7 +286,7 @@ O mesmo model do item 7 (ADR 0008). No `public`: `funcao_plataforma` enum `dono`
 | `potencia_cv` | smallint, nulo, `CHECK 1..999` | `VEI-09` (T-421); 0 do documento fica nulo |
 | `cilindrada_cc` | smallint, nulo, `CHECK 1..9999` | `VEI-09` |
 | `especie` | enum `passageiro`, `carga`, `misto`, `competicao`, `tracao`, `especial`, `colecao`, nulo | `VEI-09` (CTB, art. 96) |
-| `tipo_documento` | texto(30), vazio | `VEI-09`, o "tipo" do CRLV-e ("Motocicleta"); o nome evita colidir com `tipo_veiculo` (moto ou carro, da categoria) |
+| `tipo_documento` | texto(30), vazio | `VEI-09`, o "tipo" do CRLV-e ("Motocicleta"); o nome evita colidir com `tipo_veiculo` (moto ou carro) |
 | `carroceria` | texto(30), vazio | `VEI-09`; "NÃO APLICAVEL" fica vazio |
 | `lotacao` | smallint, nulo, `CHECK 1..99` | `VEI-09`, pessoas com o motorista |
 | `peso_bruto_kg` | int, nulo, `CHECK > 0` | `VEI-09`; o documento traz toneladas |
@@ -289,7 +304,8 @@ O mesmo model do item 7 (ADR 0008). No `public`: `funcao_plataforma` enum `dono`
 | `referencia_fipe_mes` | data, nula | dia 1 do mês do preço |
 | `referencia_fipe_origem` | enum `fipe`, `manual`, nulo | dono do `referencia_fipe_centavos` |
 
-- Índices: `(filial, status)`, `categoria`.
+- Índices: `(filial, status)`, `(filial, tipo_veiculo)` (ADR 0043), `categoria`.
+- `CHECK veiculo_tipo_valido`: `tipo_veiculo IN ('moto', 'carro')`.
 - Campos FIPE (T-422, ADR 0038): uma migração, todos opcionais; os veículos antigos nascem `sem_versao`. Só `veiculos.services` escreve (cadastro, editar, `POST .../fipe/` e `aplicar_referencias_fipe`). Índice parcial `(fipe_situacao)` com `fipe_situacao <> 'ok'` (filtro da Frota e pendências da rotina). `CHECK (fipe_codigo = '' OR fipe_codigo ~ '^[0-9]{6}-[0-9]$')`. `CAMPOS_AUDITORIA`: os campos FIPE entram como `inteiro`, menos os que a rotina grava (valor, mês, origem e situação vindos dela não geram evento).
 - Campos da `VEI-09` (T-421): todos opcionais, uma migração só, sem dado novo nos veículos antigos (texto vazio ou nulo); só o QXA-4B21 do seed os preenche. Nenhum entra em índice nem muda status. `CAMPOS_AUDITORIA`: `inteiro` para todos, inclusive `numero_motor` e `observacoes_crlv` (a auditoria da empresa é lida só por administrador, `AUD-01`).
 - Transições extras de T-031: `vendido` → `a_venda` (venda cancelada, `VEN-07`) e `vendido` → `indisponivel` (recompra numa troca: o serviço acha o veículo pelo chassi e reaproveita o cadastro, `VEI-07`).
@@ -323,6 +339,8 @@ T-414, `VEI-10`, ADR 0036. A galeria do veículo (fotos de cadastro, para a fich
 | `enviada_em` | momento | `relogio.agora()` no envio |
 | `substituida_por` | FK → `FotoVeiculo`, nulo, `related_name="+"` | na foto antiga de uma troca |
 | `apagada_por` | FK → `Usuario`, nulo | quem apagou (o quando é o `atualizado_em`; o evento de auditoria guarda os dois) |
+| `variante_cartao`, `variante_grande` | arquivo, nulo | T-483, ADR 0045, item 8: JPEG recodificado do zero (640 e 1600 px no lado maior), sem metadados, gerado por tarefa Celery; o original não muda |
+| `variantes_em` | momento, nulo | quando as variantes foram geradas |
 
 - Restrições: único parcial `(veiculo)` com `ativo AND capa` (`foto_veiculo_uma_capa`); único parcial `(veiculo, ordem)` com `ativo` (`foto_veiculo_ordem_ativa`). O limite de 20 ativas é do serviço, com `select_for_update` no veículo.
 - Índice `(veiculo, ativo, ordem)`. Exibição: `ORDER BY capa DESC, ordem`.
@@ -556,7 +574,50 @@ T-420, `LOC-16`, ADR 0037 (padrão A do ponto em aberto 1). Cadastro do administ
 - **Uma venda aberta por veículo (`VEN-10`):** `UniqueConstraint(fields=["veiculo"], condition=Q(status__in=["proposta", "negociacao", "aguardando_aprovacao"]), name="uma_venda_aberta_por_veiculo")`. Vários `interessado` podem existir para o mesmo veículo; quando ele vira `vendido`, o serviço passa os outros `interessado` dele para `perdida` com `motivo_perda` "veículo vendido".
 - `VEN-07`: o cancelamento cancela as parcelas em aberto, estorna as pagas, estorna a comissão e devolve o veículo para `a_venda`, tudo na mesma transação.
 - **T-501 (ADR 0042):** o fluxo de balcão ganha `cliente` nulo com `interessado_nome` e `interessado_celular` (`VEN-14`), `desconto_centavos`, `parcela_centavos`, `status_antes_aprovacao`, `aprovacao`, `pedido_aprovacao_id`, `desconto_aprovado_pct`, `motivo_recusa`, `entrou_proposta_em`, `entrou_negociacao_em`, `perdida_em`, `ultimo_contato_em` (`VEN-16`), `contrato` (FK → `contratos.Contrato`), `contrato_assinado_em`, `conta_entrada` (FK → `financeiro.ContaReceber`), `entrada_paga_em` e, na fase 2, `troca_dados`. O índice da transferência passa a `status = 'vendida' AND transferencia_feita_em IS NULL` (as duas origens, `VEN-17`). Transições, restrições e serviços na ADR 0042; o cancelamento devolve por reembolso (`VEN-07`, fase 2).
+- **T-483 (ADR 0045, item 9):** `contato_site_em` (momento, nulo; só o formulário da vitrine preenche; é a origem "Site" na tela e a conta de `contatos_da_vitrine`) e `nome_no_site` (texto(80), vazio; mascarado na auditoria). Índice parcial `(contato_site_em)` com `contato_site_em IS NOT NULL`. A venda do site é `origem = 'balcao'`, para contar no funil, na meta e no ticket (`VEN-28`), e nasce sem `vendedor` até alguém assumir.
 - Apoio `MetaVenda` (ADR 0042, item 3): `vendedor`, `filial`, `mes` (data dia 1), `valor_centavos`, `definida_por`; único `(vendedor, filial, mes)` (`VEN-09`). Meta da filial = soma.
+
+### 17a. Configuração da vitrine · `vendas.ConfiguracaoVitrine` · uma por empresa
+
+T-418, ADR 0044, item 3 (`VEN-22`). `pk` fixo 1 (`CHECK (id = 1)`), criada vazia na primeira leitura.
+
+| Campo | Tipo | Observação |
+| --- | --- | --- |
+| `publicada` | bool, padrão `False` | chave "Site publicado"; efetiva só com o recurso `vitrine` |
+| `etiqueta` | texto(40), vazio | |
+| `titulo` | texto(80), vazio | pedido para publicar |
+| `texto_apoio` | texto(200), vazio | |
+| `mostrar_km_revisoes` | bool, padrão `False` | |
+| `whatsapp` | texto(11), vazio | dígitos, DDD + 9; pedido para publicar |
+| `filial_exibida` | FK → `Filial`, nulo, `PROTECT` | nula ou inativa = a matriz |
+| `alterada_em`, `alterada_por` | momento, FK → `contas.Usuario`; nulos | |
+
+- `CHECK (NOT publicada OR (titulo <> '' AND whatsapp <> ''))` (`vitrine_publicada_completa`) e o formato do WhatsApp (`whatsapp = '' OR whatsapp ~ '^[1-9][0-9]9[0-9]{8}$'`).
+
+### 17b. Veículo na vitrine · `vendas.VeiculoNaVitrine`
+
+T-418, ADR 0044, item 3 (`VEN-21`, `VEN-22`). Sem linha = fora do site e sem destaque; nasce no primeiro "No site" ou "Destacar" e nunca é apagada.
+
+| Campo | Tipo | Observação |
+| --- | --- | --- |
+| `veiculo` | OneToOne → `Veiculo`, `PROTECT` | |
+| `codigo` | texto(8), único | código público do endereço `/vitrine/<prefixo>-<codigo>`; nunca muda |
+| `no_site` | bool, padrão `False` | |
+| `destaque` | bool, padrão `False` | |
+| `alterado_em`, `alterado_por` | momento, FK nula | `null` quando foi o Sistema |
+
+- Único parcial `(destaque) WHERE destaque` (`vitrine_um_destaque`) e `CHECK (NOT destaque OR no_site)` (`vitrine_destaque_no_site`).
+- Saída de `a_venda`: desliga os dois pelo evento `veiculos.saiu_da_venda`.
+
+### 17c. Seleção da vitrine · `vendas.SelecaoVitrine`
+
+T-418, ADR 0044, item 3 (`VEN-21`). A página `/vitrine/selecao/<codigo>` da T-483; sem prazo.
+
+| Campo | Tipo | Observação |
+| --- | --- | --- |
+| `codigo` | texto(12), único | aleatório |
+| `veiculos` | M2M → `VeiculoNaVitrine` pela `SelecaoVitrineItem` (`selecao`, `veiculo`, `ordem`) | único `(selecao, veiculo)` |
+| `criada_por`, `criada_em` | FK → `contas.Usuario`, momento | |
 
 ### 18. Conta a receber · `financeiro.ContaReceber` · máquina
 

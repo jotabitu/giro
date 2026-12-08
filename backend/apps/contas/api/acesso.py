@@ -33,6 +33,7 @@ from comum.autenticacao import (
     recusar_token_de_suporte,
     veio_do_frontend,
 )
+from comum.conexao import conexao
 from comum.empresa import nome_da_empresa
 from comum.erros import (
     Conflito,
@@ -41,11 +42,11 @@ from comum.erros import (
     NaoAutenticado,
     SemPermissao,
 )
-from comum.limites import LIMITES_DE_ENTRAR, AcessoPorIP
+from comum.limites import LIMITES_DE_ENTRAR, AcessoPorIP, EntrarPorIPHora, EntrarPorIPMinuto
 from comum.permissoes import EscopoDeFilial
 
 from .. import dois_fatores, selectors, services, sessoes
-from ..models import MotivoRevogacao, StatusUsuario, TipoSessao, Usuario
+from ..models import APARELHOS_DA_EMPRESA, MotivoRevogacao, StatusUsuario, TipoSessao, Usuario
 
 CREDENCIAIS_INVALIDAS = ("credenciais_invalidas", "E-mail ou senha incorretos")
 CODIGO_INVALIDO = (
@@ -134,7 +135,7 @@ class EsquemaPre2FAOuAcesso(OpenApiAuthenticationExtension):  # type: ignore[no-
 class EntrarEmpresaSerializer(serializers.Serializer[dict[str, str]]):
     email = serializers.EmailField()
     senha = serializers.CharField(trim_whitespace=False)
-    aparelho = serializers.ChoiceField(choices=TipoSessao.choices, default=TipoSessao.DESKTOP)
+    aparelho = serializers.ChoiceField(choices=APARELHOS_DA_EMPRESA, default=TipoSessao.DESKTOP)
 
 
 class Verificar2FASerializer(serializers.Serializer[dict[str, str]]):
@@ -301,7 +302,7 @@ class AccessDaEmpresaSerializer(serializers.Serializer[Any]):
 
 class SessaoSerializer(serializers.Serializer[Any]):
     id = serializers.IntegerField()
-    tipo = serializers.ChoiceField(choices=TipoSessao.choices)
+    tipo = serializers.ChoiceField(choices=APARELHOS_DA_EMPRESA)
     aparelho = serializers.CharField()
     ip = serializers.CharField(allow_null=True)
     criada_em = serializers.DateTimeField()
@@ -720,6 +721,42 @@ class RedefinirSenhaView(Publica):
 # --- Modo suporte (PLT-07) ---
 
 
+class SuporteEntrarSerializer(serializers.Serializer[Any]):
+    codigo = serializers.CharField(help_text="O código de uso único do fragmento do link")
+
+
+class SuporteEntrarRespostaSerializer(serializers.Serializer[Any]):
+    access = serializers.CharField(help_text="Token de suporte: sem refresh, vence no fim")
+
+
+class SuporteEntrarView(Publica):
+    """Troca o código de uso único do link pelo token de suporte (PLT-07, "Link de entrada de uso
+    único"; ADR 0013, adendo de 06 dez 2026). Com o limite por IP do login. O corpo não vai para
+    log nem Sentry, e toda resposta sai com `Cache-Control: no-store`."""
+
+    throttle_classes = [EntrarPorIPMinuto, EntrarPorIPHora]
+
+    @extend_schema(
+        request=SuporteEntrarSerializer,
+        responses={200: SuporteEntrarRespostaSerializer},
+        summary="Entrar pelo link do suporte (PLT-07)",
+    )
+    def post(self, request: Request) -> Response:
+        from apps.plataforma.services import trocar_codigo_do_suporte
+
+        codigo = request.data.get("codigo") if hasattr(request.data, "get") else None
+        empresa_id = int(conexao().tenant.pk)
+        access = trocar_codigo_do_suporte(codigo if isinstance(codigo, str) else "", empresa_id)
+        return Response({"access": access})
+
+    def finalize_response(
+        self, request: Request, response: Response, *args: Any, **kwargs: Any
+    ) -> Response:
+        resposta = super().finalize_response(request, response, *args, **kwargs)
+        resposta["Cache-Control"] = "no-store"
+        return resposta
+
+
 class SuporteSairView(APIView):
     """O suporte encerra o próprio acesso (`encerrado`), com evento nas duas auditorias."""
 
@@ -739,6 +776,7 @@ class SuporteSairView(APIView):
 
 # Sem `EmpresaOperando` de propósito (ver o docstring do módulo).
 VIEWS_DE_ACESSO: tuple[type[APIView], ...] = (
+    SuporteEntrarView,
     SuporteSairView,
     EntrarView,
     Verificar2FAView,

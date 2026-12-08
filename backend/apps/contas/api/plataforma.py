@@ -13,11 +13,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.plataforma.navegacao import navegacao
 from apps.plataforma.permissoes import exige_permissao, pode
 from comum.autenticacao import (
     AMR_SENHA_E_CODIGO,
     JWTPre2FA,
     apagar_cookie_refresh,
+    emitir_access_reconfirmado,
     emitir_pre_2fa,
     emitir_tokens,
     gravar_cookie_refresh,
@@ -28,7 +30,7 @@ from comum.erros import Conflito, NaoAutenticado, SemPermissao
 from comum.limites import LIMITES_DE_ENTRAR, AcessoPorIP
 
 from .. import dois_fatores, sessoes
-from ..models import StatusUsuario, Usuario
+from ..models import StatusUsuario, TipoSessao, Usuario
 from ..services import (
     CONVITE_VENCIDO,
     aceitar_convite,
@@ -62,7 +64,8 @@ def _credenciais_invalidas(
 
 def _entrou(request: Request, usuario: Usuario, extras: dict[str, Any] | None = None) -> Response:
     dois_fatores.auditar_entrada(request, "usuario.entrar", usuario)
-    refresh = emitir_tokens(usuario, amr=AMR_SENHA_E_CODIGO)
+    # Sessão do painel: 1 h sem uso e teto de 12 h; o `aparelho`, se vier, não conta (ADR 0046).
+    refresh = emitir_tokens(usuario, amr=AMR_SENHA_E_CODIGO, tipo=TipoSessao.PAINEL)
     resposta = Response(
         {
             "access": str(refresh.access_token),
@@ -104,6 +107,7 @@ class PodeSerializer(serializers.Serializer[Any]):
     suspender_empresa = serializers.BooleanField()
     planos_e_precos = serializers.BooleanField()
     equipe_interna = serializers.BooleanField()
+    criar_empresa = serializers.BooleanField()  # leva 2 (T-525)
 
 
 class UsuarioDaPlataformaSerializer(serializers.Serializer[Any]):
@@ -114,9 +118,35 @@ class UsuarioDaPlataformaSerializer(serializers.Serializer[Any]):
     pode = PodeSerializer()
 
 
+class ItemDoMenuSerializer(serializers.Serializer[Any]):
+    chave = serializers.CharField()
+    rotulo = serializers.CharField()
+    contador = serializers.CharField(allow_null=True)
+
+
+class GrupoDoMenuSerializer(serializers.Serializer[Any]):
+    grupo = serializers.CharField(allow_null=True)
+    itens = ItemDoMenuSerializer(many=True)
+
+
+class InicioDoMenuSerializer(serializers.Serializer[Any]):
+    rota = serializers.CharField()
+
+
+class NavegacaoDaPlataformaSerializer(serializers.Serializer[Any]):
+    inicio = InicioDoMenuSerializer()
+    menu = GrupoDoMenuSerializer(many=True)
+
+
 class EuSerializer(UsuarioDaPlataformaSerializer):
     dois_fatores_ativo = serializers.BooleanField()
     codigos_recuperacao_restantes = serializers.IntegerField()
+    navegacao = NavegacaoDaPlataformaSerializer()
+
+
+class ReconfirmarSerializer(serializers.Serializer[dict[str, str]]):
+    codigo = serializers.CharField(required=False, allow_blank=True, max_length=6)
+    codigo_recuperacao = serializers.CharField(required=False, allow_blank=True, max_length=20)
 
 
 class EntrouSerializer(serializers.Serializer[Any]):
@@ -279,8 +309,42 @@ class EuView(APIView):
                 **dados_do_usuario(usuario),
                 "dois_fatores_ativo": dois_fatores.tem_2fa(usuario),
                 "codigos_recuperacao_restantes": dois_fatores.codigos_restantes(usuario),
+                "navegacao": navegacao(usuario.funcao_plataforma),
             }
         )
+
+
+class Reconfirmar2FAView(APIView):
+    """Reconfirmar as 2 etapas no painel (ADR 0032, ADR 0046, item 5): um access novo na mesma
+    sessão, com `auth_time` = agora, sem refresh nem cookie. O erro conta na mesma contagem do
+    login (`PLT-08`)."""
+
+    permission_classes = [IsAuthenticated, exige_permissao("ver_empresas")]
+    throttle_classes = [AcessoPorIP]
+
+    @extend_schema(
+        request=ReconfirmarSerializer,
+        responses=AccessSerializer,
+        summary="Reconfirmar as 2 etapas no painel (PLT-08)",
+    )
+    def post(self, request: Request) -> Response:
+        usuario: Usuario = request.user  # type: ignore[assignment]
+        dados = ReconfirmarSerializer(data=request.data)
+        dados.is_valid(raise_exception=True)
+        codigo = dados.validated_data.get("codigo", "")
+        recuperacao = dados.validated_data.get("codigo_recuperacao", "")
+        tentativa = dois_fatores.verificar_codigo(
+            usuario, codigo=codigo, codigo_recuperacao=recuperacao
+        )
+        if tentativa.dispositivo is None:
+            motivo = "código de recuperação" if recuperacao else "código"
+            dois_fatores.auditar_2fa("usuario.reconfirmar_2fa_falhou", tentativa.usuario, motivo)
+            raise tentativa.bloqueio or NaoAutenticado(*CREDENCIAIS_INVALIDAS)
+        if recuperacao:
+            dois_fatores.auditar_2fa("usuario.usar_codigo_recuperacao", tentativa.usuario)
+        dois_fatores.auditar_2fa("usuario.reconfirmar_2fa", tentativa.usuario)
+        access = emitir_access_reconfirmado(request.auth)  # type: ignore[arg-type]
+        return Response({"access": str(access)}, headers={"Cache-Control": "no-store"})
 
 
 class TokenDoConviteDaEquipeSerializer(serializers.Serializer[dict[str, str]]):

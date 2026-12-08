@@ -172,7 +172,7 @@ def test_imp_05_parada_mostra_o_primeiro_passo_aberto(empresa_a, relogio):
     )
     Empresa._base_manager.filter(pk=empresa_a.pk).update(
         status="em_teste",
-        etapa_implantacao="precos",
+        etapa_implantacao="dados",
         etapa_implantacao_desde=relogio.agora - timedelta(days=5),
     )
     empresa = selectors.com_situacao().get(pk=empresa_a.pk)

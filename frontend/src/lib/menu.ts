@@ -61,7 +61,7 @@ const DESTINOS: Record<string, { href: string; icone: LucideIcon }> = {
   caixa_e_bancos: { href: "/financeiro/caixa", icone: Landmark },
   propostas: { href: "/vendas?aba=propostas", icone: Tag },
   minhas_vendas: { href: "/vendas", icone: Tag },
-  veiculos_a_venda: { href: "/veiculos?status=a_venda", icone: Car },
+  veiculos_a_venda: { href: "/vendas/vitrine", icone: Car },
   minhas_comissoes: { href: "/financeiro/comissoes", icone: Percent },
 };
 
@@ -111,6 +111,8 @@ export function rotaPermitida(eu: Pick<Eu, "pode" | "navegacao">, rota: string):
   if (/^\/locacoes\/\d+$/.test(rota)) return noMenu("locacoes", "receber", "clientes", "avarias");
   // Exportar dados abre pelo botão da Auditoria e é do mesmo perfil (administrador).
   if (rota === "/admin/exportar") return noMenu("auditoria");
+  // Regras de negócio abre pelo cartão de Configurações e é só do administrador; o suporte vê (LOC-18).
+  if (rota === "/admin/regras-de-negocio") return pode.administracao;
   // O ramo abre pelo cartão de Configurações e é só do administrador (PLT-12).
   if (rota === "/admin/ramo") return pode.administracao;
   // O controle do suporte abre pelo cartão de Configurações e é só do administrador.

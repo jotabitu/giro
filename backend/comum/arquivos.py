@@ -169,7 +169,9 @@ class UrlAssinada:
 
 
 class Provedor(Protocol):
-    def salvar(self, caminho: str, conteudo: bytes, tipo_conteudo: str) -> None: ...
+    def salvar(
+        self, caminho: str, conteudo: bytes, tipo_conteudo: str, cache_control: str = ""
+    ) -> None: ...
     def ler(self, caminho: str) -> bytes: ...
     def existe(self, caminho: str) -> bool: ...
     def tamanho(self, caminho: str) -> int: ...
@@ -228,7 +230,9 @@ class ProvedorFalso:
     `GIRO_ARQUIVOS_FALSOS_DIRETORIO` está definida) e assina a URL com HMAC da SECRET_KEY, com um
     `nonce`, para cada leitura gerar uma URL diferente, como o S3 faz."""
 
-    def salvar(self, caminho: str, conteudo: bytes, tipo_conteudo: str) -> None:
+    def salvar(
+        self, caminho: str, conteudo: bytes, tipo_conteudo: str, cache_control: str = ""
+    ) -> None:
         pasta = _diretorio_falso()
         if pasta is None:
             guardados[caminho] = (conteudo, tipo_conteudo)
@@ -319,13 +323,17 @@ class ProvedorS3:
             aws_secret_access_key=settings.S3_CHAVE_SECRETA or None,
         )
 
-    def salvar(self, caminho: str, conteudo: bytes, tipo_conteudo: str) -> None:
+    def salvar(
+        self, caminho: str, conteudo: bytes, tipo_conteudo: str, cache_control: str = ""
+    ) -> None:
+        extras = {"CacheControl": cache_control} if cache_control else {}
         self.cliente.put_object(
             Bucket=self.bucket,
             Key=caminho,
             Body=conteudo,
             ContentType=tipo_conteudo,
             ServerSideEncryption="AES256",
+            **extras,
         )
 
     def ler(self, caminho: str) -> bytes:
@@ -431,12 +439,15 @@ def disposicao_de_download(nome: str) -> str:
     return f'attachment; filename="{nome}"'
 
 
-def url_assinada(caminho: str, baixar_como: str | None = None) -> UrlAssinada:
-    """Nova a cada chamada; vale 15 minutos (AUD-05). Com `baixar_como`, o link baixa o arquivo
-    com esse nome (`Content-Disposition: attachment`, ADR 0036, item 4)."""
+def url_assinada(
+    caminho: str, baixar_como: str | None = None, validade: timedelta = VALIDADE_DA_URL
+) -> UrlAssinada:
+    """Nova a cada chamada; vale 15 minutos (AUD-05), ou a `validade` pedida (a foto da vitrine
+    pública, 120 s, ADR 0045, item 8). Com `baixar_como`, o link baixa o arquivo com esse nome
+    (`Content-Disposition: attachment`, ADR 0036, item 4)."""
     if baixar_como is not None:
         disposicao_de_download(baixar_como)  # recusa o nome fora do formato antes de assinar
-    expira_em = relogio.agora() + VALIDADE_DA_URL
+    expira_em = relogio.agora() + validade
     return UrlAssinada(provedor().url(caminho, expira_em, baixar_como), expira_em)
 
 

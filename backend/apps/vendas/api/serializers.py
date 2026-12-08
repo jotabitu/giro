@@ -9,7 +9,7 @@ from rest_framework import serializers
 from apps.contratos.api.serializers import ContratoResumoSerializer
 from apps.financeiro.models import StatusConta
 
-from ..models import FormaVenda, OrigemVenda, SituacaoAprovacao, StatusVenda
+from ..models import FormaVenda, OrigemVenda, SituacaoAprovacao, StatusVenda, TipoContrato
 from ..services import Acao
 
 PCT = {"max_digits": 5, "decimal_places": 2, "min_value": Decimal("0")}
@@ -54,6 +54,55 @@ class TransferenciaSerializer(serializers.Serializer[Any]):
     pendente = serializers.BooleanField()
 
 
+class AcaoDaVendaSerializer(serializers.Serializer[Any]):
+    permitido = serializers.BooleanField()
+    motivo = serializers.CharField(allow_null=True)
+
+
+class VendaDoInteressadoSerializer(serializers.Serializer[Any]):
+    id = serializers.IntegerField()
+    codigo = serializers.CharField()
+    veiculo = serializers.CharField(help_text='"Honda Biz 125"')
+
+
+class JanelaApagarDadosSerializer(serializers.Serializer[Any]):
+    titulo = serializers.CharField()
+    texto = serializers.CharField(help_text="com o nome do interessado")
+    vendas = VendaDoInteressadoSerializer(many=True)
+    em_andamento = serializers.CharField(
+        allow_null=True, help_text="a frase da venda em andamento; null sem nenhuma"
+    )
+    aviso = serializers.CharField()
+
+
+class AcaoApagarDadosSerializer(AcaoDaVendaSerializer):
+    janela = JanelaApagarDadosSerializer(
+        allow_null=True, help_text="só no detalhe e com `permitido`; null na lista"
+    )
+
+
+class PessoaDaTrocaSerializer(serializers.Serializer[Any]):
+    id = serializers.IntegerField()
+    nome = serializers.CharField()
+    texto = serializers.CharField(
+        help_text='"Carlos Lima passa a ser o vendedor desta venda e recebe a comissão dela."'
+    )
+    atual = serializers.BooleanField(help_text="o vendedor de agora: o botão fica desligado")
+
+
+class JanelaTrocarVendedorSerializer(serializers.Serializer[Any]):
+    titulo = serializers.CharField()
+    texto = serializers.CharField(help_text="a frase antes de escolher (sem nome)")
+    pessoas = PessoaDaTrocaSerializer(many=True)
+    botao = serializers.CharField()
+
+
+class AcaoTrocarVendedorSerializer(AcaoDaVendaSerializer):
+    janela = JanelaTrocarVendedorSerializer(
+        allow_null=True, help_text="só no detalhe e com `permitido`; null na lista"
+    )
+
+
 class AcoesDaVendaSerializer(serializers.Serializer[Any]):
     editar = serializers.BooleanField()
     enviar = serializers.BooleanField()
@@ -67,6 +116,16 @@ class AcoesDaVendaSerializer(serializers.Serializer[Any]):
     cancelar_assinatura = serializers.BooleanField()
     copiar_link_contrato = serializers.BooleanField()
     reenviar_contrato = serializers.BooleanField()
+    # T-483 (VEN-28): a venda do site sem vendedor.
+    assumir = AcaoDaVendaSerializer()
+    # T-483 (VEN-28, AUD-06): "Apagar dados do interessado", do administrador.
+    apagar_dados_interessado = AcaoApagarDadosSerializer()
+    # T-483 (VEN-28): "Trocar vendedor", do gerente e do administrador.
+    trocar_vendedor = AcaoTrocarVendedorSerializer()
+
+
+class OrigemSiteSerializer(serializers.Serializer[Any]):
+    texto = serializers.CharField(help_text='"Contato pelo site em 07 out, 10:15" (VEN-28)')
 
 
 class VendaSerializer(serializers.Serializer[Any]):
@@ -77,6 +136,14 @@ class VendaSerializer(serializers.Serializer[Any]):
     status = serializers.ChoiceField(choices=StatusVenda.choices)
     origem = serializers.ChoiceField(choices=OrigemVenda.choices)
     origem_rotulo = serializers.CharField()
+    tipo_contrato = serializers.ChoiceField(
+        choices=TipoContrato.choices,
+        help_text="VEN-29: a etiqueta do tipo de contrato, outra coisa que a origem.",
+    )
+    tipo_contrato_rotulo = serializers.CharField(help_text='"Venda" ou "Locação com compra".')
+    motivo_cancelamento = serializers.CharField(
+        allow_null=True, help_text="Na cancelada (VEN-29: a locação encerrada antes do fim)."
+    )
     descricao = serializers.CharField()
     cliente = RefDaVendaSerializer(allow_null=True)
     interessado = InteressadoSerializer(allow_null=True)
@@ -103,6 +170,12 @@ class VendaSerializer(serializers.Serializer[Any]):
     transferencia = TransferenciaSerializer()
     contrato_pdf_disponivel = serializers.BooleanField(
         help_text="O contrato da venda tem PDF (o mesmo `contrato.pdf_disponivel` do detalhe)."
+    )
+    origem_site = OrigemSiteSerializer(
+        allow_null=True, help_text="VEN-28: a venda nasceu do formulário da vitrine"
+    )
+    nome_no_site = serializers.CharField(
+        allow_null=True, help_text="VEN-28: o nome digitado, só quando difere do cadastro"
     )
     acoes = AcoesDaVendaSerializer()
 
@@ -203,6 +276,22 @@ class VendaDetalheSerializer(VendaSerializer):
     documentos = DocumentosDaVendaSerializer(allow_null=True)
     perder_texto = serializers.CharField(allow_null=True)
     conclusao_texto = serializers.CharField(allow_null=True)
+    envio_texto = serializers.CharField(
+        allow_null=True,
+        help_text=(
+            'VEN-19 (T-503): o texto do envio em `proposta` ("Proposta enviada para ... Sem '
+            'resposta do cliente, ela vence em 14 out.") e em `negociacao` (só a primeira '
+            "frase), ou a variante sem e-mail; nulo nos outros estados"
+        ),
+    )
+
+
+class VendaCriadaSerializer(VendaDetalheSerializer):
+    """`POST /api/vendas/` (T-503, VEN-15, VEN-19): o detalhe e, com `acao=enviar`, o mesmo
+    `email_enviado` e `texto` do `POST /enviar/`; nas outras ações, nulos."""
+
+    email_enviado = serializers.BooleanField(allow_null=True)
+    texto = serializers.CharField(allow_null=True)
 
 
 class ListaDeVendasSerializer(serializers.Serializer[Any]):
@@ -284,3 +373,49 @@ class VendaEnviadaSerializer(serializers.Serializer[Any]):
         )
     )
     venda = VendaDetalheSerializer()
+
+
+class TrocarVendedorSerializer(serializers.Serializer[Any]):
+    """VEN-28: o vendedor novo, ativo e da filial da venda (validado no serviço)."""
+
+    vendedor_id = serializers.IntegerField(
+        error_messages={"invalid": "Escolha uma pessoa ativa que vende nesta filial."}
+    )
+
+
+class ApagarDadosInteressadoSerializer(serializers.Serializer[Any]):
+    motivo = serializers.CharField(required=False, allow_blank=True)
+
+
+class DadosApagadosSerializer(serializers.Serializer[Any]):
+    mensagem = serializers.CharField(help_text='"Dados do interessado apagados em 2 vendas."')
+    venda = VendaDetalheSerializer()
+
+
+class VendedorTrocadoSerializer(serializers.Serializer[Any]):
+    mensagem = serializers.CharField(help_text='"Vendedor trocado para Mariana Costa."')
+    venda = VendaDetalheSerializer()
+
+
+# --- Seção "Modalidade" da Nova venda (VEN-29, T-523) ---
+
+
+class OpcaoDeModalidadeSerializer(serializers.Serializer[Any]):
+    valor = serializers.ChoiceField(
+        choices=[("venda", "Venda normal"), ("locacao_compra", "Locação com intenção de compra")]
+    )
+    rotulo = serializers.CharField()
+    ajuda = serializers.CharField()
+    destino = serializers.CharField(
+        allow_null=True,
+        help_text="Para onde a escolha leva; a tela acrescenta `&cliente=<id>`. Nulo na venda.",
+    )
+
+
+class ModalidadesSerializer(serializers.Serializer[Any]):
+    mostrar = serializers.BooleanField(
+        help_text="Falso com a LOC-18 desligada: a seção não aparece."
+    )
+    titulo = serializers.CharField()
+    padrao = serializers.CharField()
+    opcoes = OpcaoDeModalidadeSerializer(many=True)

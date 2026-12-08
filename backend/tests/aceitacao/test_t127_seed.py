@@ -1,3 +1,4 @@
+# ruff: noqa: F811 - as fixtures importadas do conftest voltam como parâmetro dos testes
 """T-127 · Seed parcial da Moto Rápida (`manage.py seed_moto_rapida`).
 
 Roda o comando de verdade (pelos serviços, relógio do seed) e confere os números das regras:
@@ -6,13 +7,10 @@ do Rafael (CLI-05) e que uma segunda rodada não duplica nada.
 """
 
 from decimal import Decimal
-from io import StringIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
-from django.core.management import call_command
-from django.db import connection, transaction
 from django_tenants.utils import tenant_context
 
 from apps.auditoria.models import EventoAuditoria
@@ -27,14 +25,8 @@ from seed import moto_rapida
 from seed.carteira import PASTA
 
 from .apoio import CONTAGENS_FROTA_SEED
-from .conftest import cliente
-
-
-def _semear() -> str:
-    saida = StringIO()
-    call_command("seed_moto_rapida", stdout=saida)
-    connection.set_schema_to_public()
-    return saida.getvalue()
+from .conftest import _seed_do_modulo, cliente, semeado  # noqa: F401 - fixtures
+from .conftest import semear as _semear
 
 
 def _contagens() -> dict[str, int]:
@@ -52,34 +44,6 @@ def _contagens() -> dict[str, int]:
         }
 
 
-@pytest.fixture(scope="module")
-def _seed_do_modulo(django_db_setup, django_db_blocker):
-    """Roda o seed uma vez por módulo, numa transação que fica aberta e volta no fim (T-149).
-
-    Cada teste abre o savepoint dele por cima e volta ao estado do seed; quem semeia de novo
-    (127_02, 138_08) só escreve dentro do próprio savepoint. Sem commit: nada sobra no banco.
-    """
-    with django_db_blocker.unblock():
-        bloco = transaction.atomic()
-        bloco.__enter__()
-        try:
-            saida = _semear()
-        except BaseException:
-            transaction.set_rollback(True)
-            bloco.__exit__(None, None, None)
-            raise
-    yield saida
-    with django_db_blocker.unblock():
-        connection.set_schema_to_public()
-        transaction.set_rollback(True)
-        bloco.__exit__(None, None, None)
-
-
-@pytest.fixture
-def semeado(db, relogio, planos, _seed_do_modulo):
-    return _seed_do_modulo
-
-
 def test_seed_127_01_cria_a_empresa_de_exemplo(semeado):
     assert "Criado: empresa" in semeado
     assert Empresa.objects.filter(subdominio="motorapida").count() == 1
@@ -90,8 +54,9 @@ def test_seed_127_01_cria_a_empresa_de_exemplo(semeado):
     contagens = _contagens()
     assert contagens["filiais"] == 1
     assert contagens["usuarios"] == 5
-    assert contagens["categorias"] == 4
-    assert contagens["precos"] == 5  # a Street tem o preço de antes de 01 out
+    # ADR 0043: o seed não cria categorias nem os preços delas; o preço é de cada veículo.
+    assert contagens["categorias"] == 0
+    assert contagens["precos"] == 0
     assert contagens["veiculos"] == CONTAGENS_FROTA_SEED["todos"] == 86
     assert contagens["locacoes"] == 42 + 9  # as 42 abertas e uma reserva por veículo reservado
     assert contagens["clientes"] == 42 + 9
@@ -290,6 +255,27 @@ def test_plt_08_seed_138_08_dono_da_plataforma_e_outras_empresas(semeado):
     assert set(estados) == {"pedalada", "rodavida", "ventosul", "estradafacil"}
     depois = _semear()
     assert "Criado: nada novo" in depois
+
+
+def test_plt_10_seed_taxa_de_cancelamento_em_07_out(semeado, relogio):
+    """Caso "Indicadores da plataforma em 07 out": a foto de 01 out tem 2 pagantes, e a Visão
+    geral mostra 0 cancelamentos e a taxa "0.00" (0 de 2), não `null` ("—")."""
+    from datetime import date
+
+    from apps.plataforma import selectors as plataforma_selectors
+    from apps.plataforma.models import FotoMensalPlataforma
+
+    # As empresas de teste da sessão (`EMPRESAS_DE_TESTE` do conftest) são `ativa` com preço 0:
+    # contam como pagantes no banco de teste, não no seed de verdade.
+    da_sessao = Empresa.objects.filter(
+        schema_name__in=["empresa_a", "empresa_b"], status="ativa"
+    ).count()
+    foto = FotoMensalPlataforma.objects.get(mes=date(2026, 10, 1))
+    assert (foto.empresas_pagantes - da_sessao, foto.receita_recorrente_centavos) == (2, 29000)
+    relogio.em("2026-10-07 09:00")
+    dono = Usuario.objects.get(email="dono@giro.example")
+    visao = plataforma_selectors.visao_geral(dono)
+    assert visao["cancelamentos"] == {"no_mes": 0, "taxa_percentual": "0.00"}
 
 
 def test_fin_03_seed_163_01_parcela_atrasada_cobra_multa_e_juros(semeado):

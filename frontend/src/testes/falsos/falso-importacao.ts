@@ -1,8 +1,9 @@
 // DADOS FALSOS da importação por planilha nos testes (docs/api/importacao.md). Só api-falsa.ts importa este arquivo.
 // Caso do seed (CA-027-01): frota-moto-rapida.xlsx com 86 linhas, 83 prontas e 3 com erro (linhas 14, 37 e 52); corrigidas, 86 veículos.
-// T-440 (IMP-08): sem filial e categoria na planilha; 7 modelos, categoria escolhida por modelo, exceção por linha em "Corrigir aqui".
+// T-440 e T-522 (IMP-08): sem filial e veículo na planilha; 7 modelos, o Veículo (moto ou carro, começa em Moto) escolhido por modelo, exceção por linha em "Corrigir aqui".
 import { ErroApi } from "@/lib/api/tipos";
-import type { CategoriasDaImportacao, Importacao, LinhaDaImportacao, ModeloEscolhido, NovaImportacao, PreparoDaImportacao, StatusDaLinha, TipoDeImportacao } from "@/lib/api/tipos-importacao";
+import type { TipoVeiculo } from "@/lib/api/tipos-frota";
+import type { Importacao, LinhaDaImportacao, ModeloDaImportacao, ModeloEscolhido, NovaImportacao, PreparoDaImportacao, StatusDaLinha, TipoDeImportacao } from "@/lib/api/tipos-importacao";
 import { pausa } from "./falso";
 
 type Estado = { imp: Importacao; linhas: LinhaDaImportacao[] };
@@ -12,14 +13,9 @@ let proximoId = 12;
 let limiteDeVeiculos: number | null = 150;
 let jaImportadosAntes = 0;
 let filiaisAtivas = [{ id: 1, nome: "Filial Centro" }];
-let semCategoria = false;
-
-const CATEGORIAS: CategoriasDaImportacao["opcoes"] = [
-  { id: 4, nome: "Carro compacto", tipo_veiculo: "carro" },
-  { id: 3, nome: "Scooter premium", tipo_veiculo: "moto" },
-  { id: 2, nome: "Street 150–160", tipo_veiculo: "moto" },
-  { id: 1, nome: "Urbana 110–125", tipo_veiculo: "moto" },
-];
+// Escolha guardada por linha, como a API (`_tipo_veiculo`, `_tipo_proprio`); sem escolha, a linha vai como Moto.
+const escolhido = new Map<string, TipoVeiculo>();
+const TIPOS: TipoVeiculo[] = ["moto", "carro"];
 // Os 7 modelos da frota da Moto Rápida, na ordem da planilha (42 + 32 + 6 + 6 = 86).
 const MODELOS: [string, string, number][] = [
   ["Honda", "Pop 110i", 21],
@@ -50,37 +46,32 @@ function linhasDe(tipo: TipoDeImportacao, total: number): LinhaDaImportacao[] {
       dados: erro ? erro.dados : tipo === "veiculos" ? { placa: `AAA${1000 + numero}`, ...veiculo } : { nome: `Cliente ${numero}`, documento: "***.218.330-**", celular: "85988771203" },
       erros: erro ? [{ campo: erro.campo, codigo: erro.codigo, mensagem: erro.mensagem }] : [],
       objeto: null,
-      ...(tipo === "veiculos" ? { categoria_id: null, categoria_propria: false } : {}),
+      ...(tipo === "veiculos" ? { tipo_veiculo: "moto" as const, tipo_proprio: false } : {}),
     } satisfies LinhaDaImportacao;
   });
 }
 
 const aGravar = (l: LinhaDaImportacao) => l.status === "pronta" || l.status === "acima_do_limite";
 
-/** IMP-08: como a API, a categoria do modelo é a das linhas dele que seguem o modelo. */
-function categoriaDoModelo(e: Estado, k: string, exceto?: number): number | null {
-  return e.linhas.find((l) => l.numero !== exceto && l.status !== "ignorada" && !l.categoria_propria && chave(l.dados.marca, l.dados.modelo) === k && l.categoria_id)?.categoria_id ?? null;
-}
+/** IMP-08: como a API, o Veículo do modelo é o escolhido para ele; sem escolha, Moto. */
+const tipoDoModelo = (e: Estado, k: string): TipoVeiculo => escolhido.get(`${e.imp.id}|${k}`) ?? "moto";
 
-function categorias(e: Estado): CategoriasDaImportacao | null {
+function tipos(e: Estado): ModeloDaImportacao[] | null {
   if (e.imp.tipo !== "veiculos") return null;
-  const opcoes = semCategoria ? [] : CATEGORIAS;
-  const unica = opcoes.length === 1;
-  const modelos = new Map<string, CategoriasDaImportacao["modelos"][number]>();
-  for (const l of e.linhas.filter((x) => aGravar(x) && !x.categoria_propria)) {
+  const modelos = new Map<string, ModeloDaImportacao>();
+  for (const l of e.linhas.filter((x) => aGravar(x) && !x.tipo_proprio)) {
     const k = chave(l.dados.marca, l.dados.modelo);
-    const m = modelos.get(k) ?? { marca: l.dados.marca ?? "", modelo: l.dados.modelo ?? "", veiculos: 0, categoria_id: null };
+    const m = modelos.get(k) ?? { marca: l.dados.marca ?? "", modelo: l.dados.modelo ?? "", veiculos: 0, tipo_veiculo: tipoDoModelo(e, k) };
     m.veiculos += 1;
-    m.categoria_id = m.categoria_id ?? l.categoria_id ?? null;
     modelos.set(k, m);
   }
-  return { pergunta: opcoes.length > 1, opcoes, modelos: [...modelos.values()], falta_escolher: !unica && e.linhas.some((l) => aGravar(l) && !l.categoria_id) };
+  return [...modelos.values()];
 }
 
 function recontar(e: Estado) {
   const n = (s: StatusDaLinha) => e.linhas.filter((l) => l.status === s).length;
   e.imp = { ...e.imp, contagens: { linhas: e.linhas.length, prontas: n("pronta"), com_erro: n("com_erro"), importadas: n("importada"), acima_do_limite: n("acima_do_limite") } };
-  e.imp = { ...e.imp, categorias: categorias(e) };
+  e.imp = { ...e.imp, tipos: tipos(e) };
 }
 
 function montar(tipo: TipoDeImportacao, arquivo: string, total: number): Estado {
@@ -92,7 +83,7 @@ function montar(tipo: TipoDeImportacao, arquivo: string, total: number): Estado 
     filial_padrao: tipo === "veiculos" ? { id: 1, nome: "Filial Centro" } : null,
     contagens: { linhas: total, prontas: 0, com_erro: 0, importadas: 0, acima_do_limite: 0 },
     plano: tipo === "veiculos" ? { usado: jaImportadosAntes, limite: limiteDeVeiculos, cabem: limiteDeVeiculos === null ? null : limiteDeVeiculos - jaImportadosAntes } : null,
-    categorias: null,
+    tipos: null,
     aviso: null,
     enviada_por: "Mariana Costa",
     enviada_em: "2026-10-07T13:00:00Z",
@@ -104,13 +95,13 @@ function montar(tipo: TipoDeImportacao, arquivo: string, total: number): Estado 
   return e;
 }
 
-export function reiniciarImportacaoFalso(opcoes: { veiculosEnviados?: boolean; limite?: number | null; duasFiliais?: boolean; semCategoria?: boolean } = {}) {
+export function reiniciarImportacaoFalso(opcoes: { veiculosEnviados?: boolean; limite?: number | null; duasFiliais?: boolean } = {}) {
   estados = [];
   proximoId = 12;
   limiteDeVeiculos = opcoes.limite === undefined ? 150 : opcoes.limite;
   jaImportadosAntes = 0;
   filiaisAtivas = opcoes.duasFiliais ? [{ id: 1, nome: "Filial Centro" }, { id: 2, nome: "Filial Messejana" }] : [{ id: 1, nome: "Filial Centro" }];
-  semCategoria = opcoes.semCategoria ?? false;
+  escolhido.clear();
   if (opcoes.veiculosEnviados) estados.push(montar("veiculos", "frota-moto-rapida.xlsx", 86));
 }
 reiniciarImportacaoFalso();
@@ -138,7 +129,6 @@ export const importacaoFalso = {
     if (estados.some((e) => e.imp.tipo === corpo.tipo && ["validando", "importando"].includes(e.imp.status))) throw new ErroApi(409, "importacao_em_andamento", "Já existe uma importação em andamento.");
     const filial = filiaisAtivas.length === 1 ? filiaisAtivas[0] : filiaisAtivas.find((f) => f.id === corpo.filial_id);
     if (corpo.tipo === "veiculos" && !filial) throw new ErroApi(400, "validacao", "Confira os campos destacados", undefined, { filial_id: "Escolha a filial dos veículos." });
-    if (corpo.tipo === "veiculos" && semCategoria) throw new ErroApi(422, "sem_categoria", "Cadastre os preços antes de importar veículos.");
     const e = montar(corpo.tipo, corpo.arquivo.name, corpo.tipo === "veiculos" ? 86 : 10);
     if (filial && corpo.tipo === "veiculos") e.imp = { ...e.imp, filial_padrao: filial };
     estados = [e, ...estados];
@@ -152,7 +142,7 @@ export const importacaoFalso = {
       .map((l) => ({ ...l, dados: { ...l.dados }, erros: l.erros.map((x) => ({ ...x })) }));
   },
 
-  async corrigir(id: number, numero: number, dados: Record<string, string>, categoria?: { categoria_id: number | null }): Promise<LinhaDaImportacao> {
+  async corrigir(id: number, numero: number, dados: Record<string, string>, veiculo?: { tipo_veiculo: TipoVeiculo | null }): Promise<LinhaDaImportacao> {
     await pausa(40);
     const e = achar(id);
     const l = e.linhas.find((x) => x.numero === numero);
@@ -163,9 +153,9 @@ export const importacaoFalso = {
     const erros = vazio ? [{ campo: Object.keys(dados)[0]!, codigo: "validacao", mensagem: "Campo obrigatório em branco" }] : placaCurta ? [{ campo: "placa", codigo: "VEI-01", mensagem: "Placa incompleta" }] : [];
     let nova: LinhaDaImportacao = { ...l, dados: novos, erros, status: erros.length ? "com_erro" : "pronta" };
     if (e.imp.tipo === "veiculos") {
-      const propria = categoria ? categoria.categoria_id !== null : (l.categoria_propria ?? false);
-      const categoria_id = propria ? (categoria?.categoria_id ?? l.categoria_id ?? null) : categoriaDoModelo(e, chave(novos.marca, novos.modelo), numero);
-      nova = { ...nova, categoria_id, categoria_propria: propria };
+      const proprio = veiculo ? veiculo.tipo_veiculo !== null : (l.tipo_proprio ?? false);
+      const tipo_veiculo = proprio ? (veiculo?.tipo_veiculo ?? l.tipo_veiculo ?? "moto") : tipoDoModelo(e, chave(novos.marca, novos.modelo));
+      nova = { ...nova, tipo_veiculo, tipo_proprio: proprio };
     }
     e.linhas = e.linhas.map((x) => (x.numero === numero ? nova : x));
     recontar(e);
@@ -180,13 +170,14 @@ export const importacaoFalso = {
     return { ...e.linhas.find((x) => x.numero === numero)! };
   },
 
-  async escolherCategorias(id: number, modelos: ModeloEscolhido[]): Promise<Importacao> {
+  async escolherTipos(id: number, modelos: ModeloEscolhido[]): Promise<Importacao> {
     await pausa(40);
     const e = achar(id);
     for (const m of modelos) {
-      if (!CATEGORIAS.some((c) => c.id === m.categoria_id)) throw new ErroApi(400, "validacao", "Confira os campos destacados", undefined, { categoria_id: "Escolha uma categoria da lista." });
+      if (!TIPOS.includes(m.tipo_veiculo)) throw new ErroApi(400, "validacao", "Confira os campos destacados", undefined, { tipo_veiculo: "Escolha moto ou carro." });
       const k = chave(m.marca, m.modelo);
-      e.linhas = e.linhas.map((l) => (l.status !== "importada" && l.status !== "ignorada" && !l.categoria_propria && chave(l.dados.marca, l.dados.modelo) === k ? { ...l, categoria_id: m.categoria_id } : l));
+      escolhido.set(`${e.imp.id}|${k}`, m.tipo_veiculo);
+      e.linhas = e.linhas.map((l) => (l.status !== "importada" && l.status !== "ignorada" && !l.tipo_proprio && chave(l.dados.marca, l.dados.modelo) === k ? { ...l, tipo_veiculo: m.tipo_veiculo } : l));
     }
     recontar(e);
     return { ...e.imp };
@@ -195,7 +186,7 @@ export const importacaoFalso = {
   async preparo(filial_id?: number): Promise<PreparoDaImportacao> {
     await pausa(20);
     const filial = filiaisAtivas.length === 1 ? filiaisAtivas[0]! : (filiaisAtivas.find((f) => f.id === filial_id) ?? null);
-    return { filiais: filiaisAtivas, pede_filial: filiaisAtivas.length > 1, filial, pode_importar: !semCategoria, motivo: semCategoria ? "Cadastre os preços antes de importar veículos." : null };
+    return { filiais: filiaisAtivas, pede_filial: filiaisAtivas.length > 1, filial, pode_importar: filiaisAtivas.length > 0, motivo: filiaisAtivas.length > 0 ? null : "Cadastre a filial antes de importar veículos." };
   },
 
   async importar(id: number): Promise<Importacao> {
@@ -203,7 +194,6 @@ export const importacaoFalso = {
     const e = achar(id);
     const prontas = e.linhas.filter((l) => l.status === "pronta");
     if (prontas.length === 0) throw new ErroApi(422, "nada_para_importar", "Não há linhas prontas para importar.");
-    if (e.imp.categorias?.falta_escolher) throw new ErroApi(422, "categoria_do_modelo", "Escolha a categoria de cada modelo.");
     const cabem = limiteDeVeiculos === null || e.imp.tipo === "clientes" ? prontas.length : Math.max(limiteDeVeiculos - jaImportadosAntes, 0);
     const entram = new Set(prontas.slice(0, cabem).map((l) => l.numero));
     e.linhas = e.linhas.map((l) => (l.status !== "pronta" ? l : entram.has(l.numero) ? { ...l, status: "importada" as const, objeto: { tipo: e.imp.tipo === "veiculos" ? "veiculo" : "cliente", id: 500 + l.numero } } : { ...l, status: "acima_do_limite" as const }));

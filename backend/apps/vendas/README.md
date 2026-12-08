@@ -22,15 +22,19 @@ Contrato da API: `docs/api/vendas.md` (escrito pelo arquiteto antes da implement
 
 ## O que já existe (T-420, ADR 0037)
 
-- `Venda` inteira (modelo de dados, item 17), com `origem` (`balcao`, `quitacao_locacao`).
-- `eventos.locacao_quitada` assina `locacoes.locacao_quitada` e chama
-  `services.criar_venda_da_quitacao` (`VEN-11`): venda `vendida` de R$ 0,00, veículo `alugado` →
-  `vendido`, aviso aos gerentes depois do commit.
+- `Venda` inteira (modelo de dados, item 17), com `origem` (`balcao`, `locacao_compra`).
+- Desde a T-523 (`VEN-29`): `eventos.compra_retirada` cria a venda da locação com intenção de
+  compra na retirada (`services.criar_venda_da_locacao`, `vendida`, o valor de venda gravado);
+  `eventos.locacao_quitada` grava a quitação nela (`registrar_quitacao_da_locacao`: veículo
+  `alugado` → `vendido`, aviso aos gerentes depois do commit); `eventos.compra_encerrada_antes_do_fim`
+  a cancela. A migration 0006 converteu a venda de R$ 0,00 da `VEN-11` e criou as que faltavam.
+  `selectors.modalidades()` monta a seção "Modalidade" da Nova venda (`LOC-18`).
 - `services.registrar_transferencia` e `POST /api/locacoes/{id}/transferencia/`.
 - `GET /api/vendas/` e `GET /api/vendas/{id}/` (recurso `vendas_comissoes`).
 - `leituras.py`: bloco `compra_venda` para `locacoes.Locacao` e `vendas` para a ficha do veículo;
   `selectors.transferencias_pendentes(filiais)` para o painel.
-- Funil, conversão, meta e comissão (T-418 e seguintes) filtram `origem = "balcao"`.
+- Funil, conversão, meta e ticket contam as duas origens (`VEN-29`; Interessados pela data da
+  retirada, `resumo.q_criadas`); a comissão de venda é só da de balcão.
 
 ## Fase 1c da T-502 (ADR 0042, itens 8, 13 e 14)
 
@@ -42,3 +46,13 @@ Em módulos próprios, para não cruzar com a fase 1b (`services.py`, `contratos
 - `api/fase_1c.py`: as rotas `vendas/resumo/`, `vendas/metas/`, `vendas/{id}/proposta/link/` e `publico/propostas/consultar/`.
 
 `services.enviar_proposta` e `services.criar(acao="enviar")` só chamam `envio.agendar_envio`.
+
+## Veículos à venda e vitrine (T-418, ADR 0044)
+
+- `models.py`: `ConfiguracaoVitrine` (linha única), `VeiculoNaVitrine` (código público estável, um destaque por empresa no banco) e `SelecaoVitrine` com `ItemSelecaoVitrine` (ordem).
+- `vitrine.py`: os serviços que mudam a vitrine (`ligar_no_site`, `destacar`, `publicar`, `configurar`, `criar_selecao`, `tirar_da_vitrine_ao_sair`), os códigos e os links públicos (`link_do_veiculo`, `link_da_selecao`).
+- `mostruario.py`: a leitura do mostruário (cartões, faixa, ações por perfil, plano e suporte); nunca grava.
+- `folheto.py`: o PDF de um ou de vários, síncrono, com as fotos reduzidas em memória.
+- `api/vitrine.py`: as rotas `vendas/mostruario/` e `vendas/vitrine/`.
+- `eventos.saiu_da_venda`: assina `veiculos.saiu_da_venda`.
+- Testes: `tests/aceitacao/test_t418_vitrine.py`. Seed: `seed/vitrine.py`.

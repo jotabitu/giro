@@ -36,8 +36,6 @@ from .models import (
     FormaPagamento,
     Locacao,
     Periodicidade,
-    PlanoCompra,
-    PlanoEspecial,
     StatusDesconto,
     StatusLocacao,
     StatusTroca,
@@ -158,7 +156,7 @@ def _compra_da_simulacao(montagem: services.Montagem) -> dict[str, Any] | None:
 def base() -> QuerySet[Any]:
     qs = Locacao.objects.select_related(
         "cliente",
-        "veiculo__categoria",
+        "veiculo",
         "plano_especial",
         "plano_compra",
         "plano_veiculo",
@@ -473,7 +471,7 @@ def linha(locacao: Locacao) -> dict[str, Any]:
             "id": locacao.veiculo_id,
             "modelo": f"{locacao.veiculo.marca} {locacao.veiculo.modelo}",
             "placa": locacao.veiculo.placa,
-            "tipo": locacao.veiculo.categoria.tipo_veiculo,
+            "tipo": locacao.veiculo.tipo_veiculo,
         },
         "periodicidade": locacao.periodicidade,
         "plano_especial": {"id": plano.pk, "nome": plano.nome} if plano else None,
@@ -585,7 +583,10 @@ def acoes(locacao: Locacao, usuario: Any, contrato: Contrato | None = None) -> d
     devolve = not compra or locacao.encerramento_antecipado_aprovado_em is not None
     return {
         "editar": cria and locacao.status == S.RASCUNHO,
-        "confirmar": cria and locacao.status == S.RASCUNHO,
+        # LOC-18: o rascunho com compra de antes da chave desligada não confirma (409 `LOC-18`).
+        "confirmar": cria
+        and locacao.status == S.RASCUNHO
+        and not services.compra_desligada_no_rascunho(locacao),
         "renovar": cria and not compra and em_curso and not _cancelamento_em_curso(locacao),
         "registrar_devolucao": perfil in VISTORIAM and em_curso and devolve,
         "trocar_veiculo": cria
@@ -787,7 +788,11 @@ def _cliente_do_detalhe(locacao: Locacao, usuario: Any) -> dict[str, Any]:
 
 
 def _rotulo_da_conta(conta: Any) -> str:
-    return "Caução" if conta.tipo == "caucao" else f"Parcela {conta.numero_parcela}"
+    """Só a parcela sai como "Parcela N"; nos outros tipos, o rótulo do TipoConta ("Caução",
+    "Entrada" da LOC-16, "Multa" etc.), como em `leituras._rotulo_da_conta` (T-524)."""
+    if conta.tipo == "parcela":
+        return f"Parcela {conta.numero_parcela}"
+    return str(conta.get_tipo_display())
 
 
 CAUCAO_ABATIDA = "caução abatida"
@@ -902,7 +907,7 @@ def _impedimentos_da_retirada(locacao: Locacao) -> list[str]:
     frases = [
         i["mensagem"]
         for i in clientes_selectors.impedimentos_para_retirada(
-            locacao.cliente, veiculo.categoria.tipo_veiculo, hoje
+            locacao.cliente, veiculo.tipo_veiculo, hoje
         )
     ]
     vencidos = veiculos_services.documentos_vencidos_que_bloqueiam(veiculo, hoje)
@@ -1120,7 +1125,25 @@ def detalhe(locacao: Locacao, usuario: Any) -> dict[str, Any]:
         ),
         "troca": _troca(locacao),
         "compra": compra(locacao, usuario, contas),
+        "compra_desligada": compra_desligada(locacao, acoes_da_locacao),
         "acoes": acoes_da_locacao,
+    }
+
+
+def compra_desligada(locacao: Locacao, acoes_da_locacao: dict[str, Any]) -> dict[str, Any] | None:
+    """LOC-18 (ponto T-523 · 7, CA-523-18): o rascunho com intenção de compra de antes da chave
+    desligada abre com o tipo travado, o aviso no topo e o Confirmar travado. `mudar_para` é o
+    tipo que a tela oferece no lugar (a comum, para quem edita o rascunho); mudar limpa o veículo
+    e o plano de compra na tela, e o cliente fica. Fora desse caso, `null`: ligada de novo, o
+    rascunho volta como estava."""
+    if not services.compra_desligada_no_rascunho(locacao):
+        return None
+    comum = TipoLocacao.COMUM
+    return {
+        "aviso": services.RASCUNHO_DA_COMPRA_DESLIGADA,
+        "mudar_para": (
+            {"valor": comum.value, "rotulo": comum.label} if acoes_da_locacao["editar"] else None
+        ),
     }
 
 
@@ -1132,8 +1155,9 @@ def _data_curta(momento: datetime) -> str:
 
 
 def _venda(locacao: Locacao, usuario: Any) -> dict[str, Any] | None:
-    """A venda da quitação (VEN-11), que `vendas` fornece pelo bloco `compra_venda` (ADR 0015).
-    Sem o fornecedor, ou sem venda, `None`. O botão "Transferência feita" é daqui."""
+    """A venda da locação (VEN-29), que nasce na retirada e `vendas` fornece pelo bloco
+    `compra_venda` (ADR 0015). Sem o fornecedor, ou sem venda (antes da retirada), `None`. O
+    botão "Transferência feita" é daqui, e só depois da quitação (`transferencia.pendente`)."""
     bloco = leituras.bloco(LOCACAO, "compra_venda", locacao)
     if not bloco:  # o fornecedor devolve None: `bloco` vem `{}`
         return None
@@ -1211,7 +1235,8 @@ def compra(locacao: Locacao, usuario: Any, contas: list[Any]) -> dict[str, Any] 
     )
     caucao = locacao.caucao_centavos
     pagas = services.parcelas_pagas(locacao, contas)
-    venda = _venda(locacao, usuario) if locacao.quitada_em is not None else None
+    # VEN-29 (CA-523-05): a venda aparece desde a retirada, não só na quitação.
+    venda = _venda(locacao, usuario)
     caucao_paga = services.caucao_paga(locacao, contas)
     # As contas de parcela todas pagas: a de R$ 0,00 só espera a caução (LOC-16, #575).
     contas_pagas = pagas + int(services.ultima_paga_com_caucao(locacao) and not caucao_paga)
@@ -1313,11 +1338,11 @@ def historico(locacao: Locacao, usuario: Any) -> list[dict[str, Any]]:
         for conta in financeiro_selectors.contas_da_origem(ORIGEM, locacao.pk).filter(
             status="paga"
         ):
-            nome = "Caução" if conta.tipo == "caucao" else f"Parcela {conta.numero_parcela}"
+            valor = formatar_reais(conta.valor_centavos)
             itens.append(
                 {
                     "em": conta.pago_em,
-                    "rotulo": f"{nome} paga · {formatar_reais(conta.valor_centavos)}",
+                    "rotulo": f"{_rotulo_da_conta(conta)} paga · {valor}",
                     "detalhe": conta.get_forma_display() if conta.forma else "",
                     "tipo": "pagamento",
                 }
@@ -1356,77 +1381,21 @@ def simular_renovacao(locacao: Locacao, dados: dict[str, Any]) -> dict[str, Any]
     }
 
 
-# --- Planos especiais ---
-
-
-def planos_especiais(ativo: str | None = None) -> QuerySet[PlanoEspecial]:
-    qs = PlanoEspecial.objects.prefetch_related("categorias")
-    if ativo == "false":
-        return qs.filter(ativo=False)
-    if ativo == "todos":
-        return qs
-    return qs.filter(ativo=True)
-
-
-def planos_especiais_ativos() -> int:
-    """Cartão Tabelas de preço de Configurações (LOC-01)."""
-    return int(PlanoEspecial.ativos.count())
-
-
-def representacao_plano(plano: PlanoEspecial) -> dict[str, Any]:
-    return {
-        "id": plano.pk,
-        "nome": plano.nome,
-        "periodicidade": plano.periodicidade,
-        "regra": plano.regra,
-        "preco_centavos": plano.preco_centavos,
-        "desconto_pct": plano.desconto_pct,
-        "a_partir_do_periodo": plano.a_partir_do_periodo,
-        "categorias": [{"id": c.pk, "nome": c.nome} for c in plano.categorias.all()],
-        "condicoes": plano.condicoes,
-        "locacoes_ativas": Locacao.objects.filter(plano_especial=plano, status__in=ABERTAS).count(),
-        "ativo": plano.ativo,
-    }
-
-
-# --- Planos de compra (LOC-16) ---
-
-
-def planos_compra(ativo: str | None = None, categoria: str | None = None) -> QuerySet[PlanoCompra]:
-    """Todos; `?ativo=true` para a Nova locação, `?ativo=false` os desativados."""
-    qs = PlanoCompra.objects.select_related("categoria")
-    if ativo == "true":
-        qs = qs.filter(ativo=True)
-    elif ativo == "false":
-        qs = qs.filter(ativo=False)
-    if categoria and str(categoria).isdigit():
-        qs = qs.filter(categoria_id=int(categoria))
-    return qs
-
-
-def representacao_plano_compra(plano: PlanoCompra) -> dict[str, Any]:
-    """`caucao_centavos` é a caução vigente da categoria e `ultima_parcela_centavos` sai dela;
-    os dois são de hoje e podem mudar até a confirmação."""
-    preco = veiculos_selectors.preco_vigente(plano.categoria_id, relogio.hoje())
-    caucao = preco.caucao_centavos if preco is not None else 0
-    return {
-        "id": plano.pk,
-        "nome": plano.nome,
-        "categoria": {"id": plano.categoria_id, "nome": plano.categoria.nome},
-        "periodicidade": plano.periodicidade,
-        "parcelas": plano.parcelas,
-        "valor_parcela_centavos": plano.valor_parcela_centavos,
-        "condicoes": plano.condicoes,
-        "caucao_centavos": caucao,
-        "ultima_parcela_centavos": calculo.ultima_parcela_da_compra(
-            plano.valor_parcela_centavos, caucao
-        ),
-        "locacoes_ativas": Locacao.objects.filter(plano_compra=plano, status__in=ABERTAS).count(),
-        "ativo": plano.ativo,
-    }
-
-
 def locacao_aberta(veiculo: Any) -> Locacao | None:
     """A locação `aguardando_retirada`, `ativa` ou `devolucao_atrasada` do veículo (no máximo
     uma, LOC-03). Lida pela movimentação ao criar e ao iniciar (MOV-03, ADR 0028)."""
     return Locacao.objects.filter(veiculo=veiculo, status__in=ABERTAS).order_by("-id").first()
+
+
+def tipos_da_nova_locacao() -> dict[str, Any]:
+    """`GET /api/locacoes/tipos/` (LOC-18): os tipos que a Nova locação oferece. Com a locação
+    com intenção de compra desligada, só a comum; a tela também esconde o plano de compra e o
+    veículo que só tem ele."""
+    ligada = services.compra_ligada()
+    tipos = [TipoLocacao.COMUM]
+    if ligada:
+        tipos.append(TipoLocacao.INTENCAO_COMPRA)
+    return {
+        "compra_ligada": ligada,
+        "tipos": [{"valor": t.value, "rotulo": t.label} for t in tipos],
+    }

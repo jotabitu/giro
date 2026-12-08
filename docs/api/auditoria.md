@@ -42,7 +42,7 @@ O token de suporte não consulta a auditoria da empresa (403 `PLT-07`): o suport
 
 | Tom | Quando | Seed (CA-018-09) |
 | --- | --- | --- |
-| `alerta` | evento ligado a um acesso de suporte (`suporte` preenchido ou `ator.tipo` `suporte`): entrada, saída e cada escrita feita no acesso (`AUD-03`, o destaque do suporte) | "Diego Santos entrou como suporte", "Diego Santos saiu do modo suporte" |
+| `alerta` | evento ligado a um acesso de suporte (`suporte` preenchido ou `ator.tipo` `suporte`): entrada, saída e cada escrita feita no acesso (`AUD-03`, o destaque do suporte). No `public`, também o `suporte.entrar`, gravado com o atendente como usuário, e o `suporte.link_usado` e o `suporte.link_reusado` (T-525, leva 1) | "Diego Santos entrou como suporte", "Diego Santos saiu do modo suporte" |
 | `perigo` | as ações da lista `ACOES_PERIGO` em `auditoria/textos.py`; no MVP, só `usuario.bloqueado` (login bloqueado por senhas erradas, na empresa e na plataforma, `USR-06` e `PLT-08`) | "Login bloqueado" |
 | `info` | qualquer outro evento de `configuracoes` ou `seguranca` | "Convidou João Silva", "Mudou a tabela de preço" |
 | `null` | o resto (`financeiro`, `operacao`) | "Fez sangria de R$ 500,00", "Criou a locação LOC-2856" |
@@ -85,23 +85,10 @@ Query (combinam entre si, CA-018-10):
 200: `{ "resultados": [ ...eventos... ], "proximo": "...", "anterior": null }`, paginação por cursor (25 por página).
 Escopo (CA-018-12): só os eventos do schema da empresa, que já incluem a entrada e a saída do suporte nela (o serviço do suporte grava um evento em cada schema, ADR 0010). Nunca eventos de outra empresa nem da plataforma.
 
-Caso do seed (CA-018-09), "Últimos 7 dias" em 07 out: **10 eventos** (T-201), do suporte de Diego (07 out, 13:52 e 13:40) até a mudança da tabela de preço por Mariana (01 out, 17:42); `?categoria=financeiro` traz 4; `?ator=<Bruna>` traz 4; `?categoria=suporte` traz 2; `?categoria=seguranca` traz 2 (o login bloqueado e o convite); `?categoria=configuracoes` traz 1 (a tabela de preço). "Últimos 7 dias" é de hoje − 6 até hoje, em datas do fuso da empresa (`7d` = 01 a 07 out), por isso o evento de 01 out entra e os de 30 set não.
+Caso do seed (CA-018-09), "Últimos 7 dias" em 07 out: **9 eventos** (T-201; eram 10 até a T-522), do suporte de Diego (07 out, 13:52 e 13:40) até o convite de João por Mariana (06 out, 18:10); `?categoria=financeiro` traz 4; `?ator=<Bruna>` traz 4; `?categoria=suporte` traz 2; `?categoria=seguranca` traz 2 (o login bloqueado e o convite); `?categoria=configuracoes` não traz nenhum. "Últimos 7 dias" é de hoje − 6 até hoje, em datas do fuso da empresa (`7d` = 01 a 07 out), por isso o evento de 29 set fica de fora.
 
-**O evento de 01 out no seed (T-201, tela `Admin-Auditoria`).** É a troca de preço da Street que a `LOC-15` e a LOC-2841 já usam (semanal R$ 299,40 até 30 set, R$ 329,00 desde 01 out; `seed/frota.py`), que o seed hoje grava sem evento. Passa a ser gravado pelo próprio serviço (`veiculos.services.criar_preco`), com o relógio do seed em 01 out 2026, 17:42 (20:42Z), como Mariana Costa:
-```json
-{
-  "ocorrido_em": "2026-10-01T20:42:00Z",
-  "ator": { "tipo": "usuario", "id": 1, "nome": "Mariana Costa", "iniciais": "MC" },
-  "suporte": null, "categoria": "configuracoes", "acao": "categoria.definir_preco",
-  "resumo": "Mudou a tabela de preço",
-  "detalhe": "Street 150–160 · semanal R$ 299,40 → R$ 329,00",
-  "objeto": { "tipo": "categoria", "id": 2, "codigo": null, "filial": null },
-  "regra": "LOC-15", "tom": "info"
-}
-```
-- O evento `categoria.definir_preco` passa a levar `antes` com os valores do preço que valia na véspera de `vigente_desde` (só os que mudam) e `depois` com os novos, mais `vigente_desde`. Hoje leva só o `depois`.
-- Texto pronto (formatador de `veiculos`): com preço anterior, "Mudou a tabela de preço" e o detalhe "{categoria} · {período} {antes} → {depois}", um trecho por valor que mudou, separados por " · ", na ordem diária, semanal, quinzenal, mensal, caução; preço futuro ganha "a partir de {dd mmm}" no fim. Sem preço anterior (categoria nova), "Definiu a tabela de preço" e "{categoria} · {período} {valor}" dos valores preenchidos. `categoria.trocar_preco_agendado` usa o mesmo texto.
-- A data do evento (01 out) é a do dia em que o preço passou a valer, que o seed já tem; a hora 17:42 é a da tela e é nova no seed. Teste (T-202): `test_aud_02_evento_da_tabela_de_preco` e o CA-018-09 com 10 linhas (T-204).
+**O evento de 01 out saiu do seed (T-522, ADR 0043, #699).** Até a T-522, o seed gravava às 01 out, 17:42, a troca de preço da categoria Street por Mariana ("Mudou a tabela de preço", `categoria.definir_preco`, categoria `configuracoes`, tom `info`). Sem categorias no seed nem serviço `criar_preco`, ele não existe mais, e o CA-018-09 tem 9 linhas (`test_aud_02_ca_018_09_lista_do_seed`, `test_aud_02_seed_sem_evento_da_tabela_de_preco`).
+- O texto pronto dos eventos antigos continua (formatador de `veiculos`): `categoria.definir_preco` e `categoria.trocar_preco_agendado` com preço anterior dão "Mudou a tabela de preço" e o detalhe "{categoria} · {período} {antes} → {depois}", um trecho por valor que mudou, separados por " · ", na ordem diária, semanal, quinzenal, mensal, caução, e o preço futuro ganha "a partir de {dd mmm}" no fim; sem preço anterior, "Definiu a tabela de preço" e "{categoria} · {período} {valor}". Tom `info`, como os outros de `configuracoes`.
 
 ### GET /api/auditoria/pessoas/
 Para o filtro "Pessoa": usuários que aparecem como ator no período, mais "Sistema" e "Suporte Giro". `{ "resultados": [ { "tipo": "usuario", "id": 3, "nome": "Bruna Alves" } ] }`.
@@ -113,7 +100,7 @@ Para o filtro "Pessoa": usuários que aparecem como ator no período, mais "Sist
 ### GET /api/plataforma/auditoria/eventos/
 Função: dono. Eventos do schema `public` (equipe interna, acessos de suporte, cobrança da assinatura, planos, segurança do login da plataforma). Mesma representação, mais `"empresa": { "id", "nome_exibicao", "cnpj", "apagada" }` (onde a ação aconteceu, ou `null`). Da empresa apagada (`AUD-08`), `nome_exibicao` vem `null` e a tela mostra "Dados apagados" com o CNPJ; depois de o CNPJ sair (fim do prazo de guarda das faturas), `cnpj` também vem `null`. Os campos de dados da empresa vêm como "alterado" (seção "Dados da empresa no `public`").
 Query: as mesmas da empresa, mais `?empresa=<id>`. A aba "Acessos de suporte" é `?categoria=suporte`; "Cobrança" é `?categoria=financeiro`.
-200 com `indicadores`: `{ "acessos_suporte_30d": 14, "acessos_suporte_com_edicao_30d": 3, "logins_bloqueados_hoje": 1, "mudancas_de_preco_7d": 1 }`.
+200 com `indicadores`: `{ "acessos_suporte_30d": 14, "acessos_suporte_com_edicao_30d": 3, "logins_bloqueados_hoje": 1, "mudancas_de_preco_7d": 1, "ultimo_login_bloqueado_em": "2026-10-07T11:02:00Z", "ultima_mudanca_de_preco_em": "2026-10-06T19:10:00Z" }`. Os dois momentos (T-525, leva 1, `plataforma.md`) são o evento mais novo de cada contagem, ou `null`.
 - Não lê os schemas das empresas (CA-018-16): ações de dentro da empresa, como "Bruna fez sangria", não aparecem.
 - Login bloqueado por códigos errados (`PLT-08`) aparece com ator "Desconhecido" quando o e-mail não existe, e com o IP mascarado (`177.84.x.x`).
 

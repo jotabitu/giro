@@ -1,6 +1,6 @@
 # Locações
 
-**Dono:** arquiteto · **Versão:** 07 out 2026 (T-038), troca de veículo em 10 out 2026 (T-122), `acoes.gerar_contrato` em 15 out 2026 (T-263), reserva na confirmação, nada vence antes da retirada e cancelamento automático em 03 nov 2026 (T-410), copiar link para assinar em 03 nov 2026 (T-411, `copiar-link.md`), locação com intenção de compra em 03 nov 2026 (T-420, ADR 0037), "Para retirar", seção Pagamentos com a caução e evento "Retirada" em 10 nov 2026 (T-451, T-452) · **App:** `locacoes` (schema da empresa) · **Regras:** LOC-01 a LOC-17, FIN-18, VEN-11, CLI-02, CLI-03, CLI-05, IMP-04, APR-01, APR-02, FIL-03, FIL-05, FIN-03, FIN-09, AUT-17 · **ADRs:** 0005, 0011, 0015, 0035, 0037 · **Telas:** Locacoes, Locacao, Locacao-Detalhe · **Critérios:** `docs/qa/criterios/T-410.md` (CA-410-01 a 23), `docs/qa/criterios/T-420.md` (CA-420-01 a 17)
+**Dono:** arquiteto · **Versão:** 03 dez 2026 (T-523: a chave da locação com intenção de compra, `LOC-18`, `GET /api/locacoes/tipos/`, e a venda que nasce na retirada, `VEN-29`); 30 nov 2026 (T-522 B2: sem as rotas de planos especiais e de compra, ADR 0043); 07 out 2026 (T-038), troca de veículo em 10 out 2026 (T-122), `acoes.gerar_contrato` em 15 out 2026 (T-263), reserva na confirmação, nada vence antes da retirada e cancelamento automático em 03 nov 2026 (T-410), copiar link para assinar em 03 nov 2026 (T-411, `copiar-link.md`), locação com intenção de compra em 03 nov 2026 (T-420, ADR 0037), "Para retirar", seção Pagamentos com a caução e evento "Retirada" em 10 nov 2026 (T-451, T-452) · **App:** `locacoes` (schema da empresa) · **Regras:** LOC-01 a LOC-17, FIN-18, VEN-11, CLI-02, CLI-03, CLI-05, IMP-04, APR-01, APR-02, FIL-03, FIL-05, FIN-03, FIN-09, AUT-17 · **ADRs:** 0005, 0011, 0015, 0035, 0037 · **Telas:** Locacoes, Locacao, Locacao-Detalhe · **Critérios:** `docs/qa/criterios/T-410.md` (CA-410-01 a 23), `docs/qa/criterios/T-420.md` (CA-420-01 a 17)
 
 Convenções gerais em `docs/api/README.md`. Modelo: itens 12 e 13 (`PlanoEspecial`, `Locacao`, `TrechoLocacao`, `ExtraLocacao`) em `docs/decisoes/modelo-de-dados.md`. Vistoria, devolução e acerto estão em `vistorias.md`; modelo de contrato, PDF e assinatura, em `contratos.md`; receber parcela no caixa ou por Pix, em `financeiro.md` (T-017).
 
@@ -13,8 +13,6 @@ Convenções gerais em `docs/api/README.md`. Modelo: itens 12 e 13 (`PlanoEspeci
 | Desconto até o limite (5%, `LOC-03`) | sim | sim | sim | — | — |
 | Desconto acima do limite | sim | sim (direto) e aprova os pedidos | pede (`APR-01`) | — | — |
 | Cancelar | sim | sim (direto) | pede (`APR-02`) | — | — |
-| Planos especiais | sim | — | — | — | — |
-| Planos de compra (`LOC-16`) | sim | — | — | — | — |
 | Encerrar por atraso a locação com intenção de compra (`LOC-16`) | sim | sim | — | — | — |
 
 - Permissão extra `aprovar_desconto` dá ao vendedor o direito de aprovar pedidos de outros (`USR-03`); quem pediu não aprova o próprio, e a permissão extra não abre a exceção, que é só do administrador (`APR-09`, T-249, `aprovacoes.md`).
@@ -111,7 +109,7 @@ A linha mais:
 - `total_pago_centavos` inclui a caução paga, como na tela. Caso do seed (`LOC-06`, `LOC-05`): LOC-2836 = 32900 + 32900 + 30000 = **95800**.
 - `parcelas` vêm de `financeiro.selectors` (`financeiro` está acima de `locacoes`, ADR 0011). Status como em `FIN-01` (`vence_hoje` e `atrasada` calculados).
 - **Seção Pagamentos** (`FIN-18`, `LOC-17`, T-451/T-452): `parcelas` lista as parcelas pelo número, depois a caução, depois as cobranças do acerto. Cada linha traz:
-  - `rotulo`: "Parcela 1", "Caução";
+  - `rotulo`: "Parcela N" só na conta do tipo `parcela`; nas outras, o rótulo do tipo da conta: "Caução", "Entrada" (a da compra, `LOC-16`), "Multa", "Avaria", "Acerto" (T-524);
   - `valor_hoje_centavos`: o `valor_hoje.total_centavos` da conta (`FIN-03`), o que o "Registrar pagamento" cobra hoje; antes da retirada, sem multa nem juros;
   - `conta_id`: o `id` da conta em `/api/financeiro/contas-receber/` (o mesmo `id` da linha). "Registrar pagamento" abre a mesma baixa de `Receber` (`POST /api/financeiro/contas-receber/{conta_id}/receber/`, ou o Pix e o boleto da conta), sem sair da ficha, e depois só a ficha se atualiza;
   - `acoes.receber`: o mesmo `acoes.receber` da conta em `Receber` (conta aberta e perfil que recebe no caixa: administrador, gerente, vendedor e financeiro). A tela mostra "Registrar pagamento" só por ele;
@@ -176,7 +174,7 @@ A linha mais:
 - `cancelamento` da locação cancelada pela `AUT-17`: `{ "status": "aprovado", "pedido_aprovacao_id": null, "antes_da_retirada": true, "automatico": true, "data": "2026-11-09", "multa_centavos": 0, "devolver_centavos": 62900, "motivo": "Não retirada em 3 dias da data de início" }`. `automatico` é `false` nos outros cancelamentos.
 
 ### GET /api/locacoes/{id}/historico/
-Linha do tempo de `Locacao-Detalhe`: `{ "resultados": [ { "em": "...", "rotulo": "Vistoria de saída · 12 fotos", "detalhe": "João Silva · 18.402 km · tanque cheio", "tipo": "vistoria" } ] }`. Montada a partir dos eventos de auditoria da locação (criação, contrato, mudanças de status), dos pagamentos (`financeiro.selectors`) e das vistorias (anotação de `vistorias`, ADR 0015). O vistoriador não vê os itens de pagamento.
+Linha do tempo de `Locacao-Detalhe`: `{ "resultados": [ { "em": "...", "rotulo": "Vistoria de saída · 12 fotos", "detalhe": "João Silva · 18.402 km · tanque cheio", "tipo": "vistoria" } ] }`. Montada a partir dos eventos de auditoria da locação (criação, contrato, mudanças de status), dos pagamentos (`financeiro.selectors`; cada conta paga sai como "`rotulo` paga · valor", com o mesmo `rotulo` da seção Pagamentos: "Parcela 1 paga · R$ 329,00", "Caução paga · R$ 300,00", "Entrada paga · R$ 1.000,00", T-524) e das vistorias (anotação de `vistorias`, ADR 0015). O vistoriador não vê os itens de pagamento.
 
 ---
 
@@ -494,28 +492,12 @@ chave: "aut17-aviso-{locacao_id}"
 
 ---
 
-## Planos especiais e de compra: só leitura (ADR 0041, item 2, T-495)
+## Planos especiais e de compra: guardados, sem rota (ADR 0041, item 2; ADR 0043, T-522)
 
-O plano especial e o plano de compra da categoria deixaram de receber cadastro: os planos agora são de cada veículo (`VEI-12`, `VEI-16`, `docs/api/veiculos.md`, "Preços"). O `GET` continua, porque as locações antigas apontam para eles; `POST .../desativar/` também.
-- `POST /api/planos-especiais/` e `PATCH /api/planos-especiais/{id}/`: 410 `{ "codigo": "VEI-12", "mensagem": "Os planos agora são de cada veículo, como o Entregador. Use Planos e preços do veículo." }`.
-- `POST /api/planos-compra/` e `PATCH /api/planos-compra/{id}/`: 410 `{ "codigo": "VEI-16", "mensagem": "O plano de compra agora é de cada veículo. Use Planos e preços do veículo." }`.
-
-### Planos especiais (tela Precos, as locações de antes)
-
-`GET /api/planos-especiais/` (todos) → `{ "resultados": [ { "id", "nome": "Entregador", "periodicidade": "semanal", "regra": "preco_fixo", "preco_centavos": 27900, "desconto_pct": null, "a_partir_do_periodo": null, "categorias": [], "condicoes": "Semanal com km livre e troca de óleo inclusa", "locacoes_ativas": 18, "ativo": true } ] }`.
-`POST .../desativar/` · administrador. Quem já assinou mantém (`LOC-15`). Na renovação e na troca das locações de antes, o plano especial de preço fixo ativo continua valendo e o de desconto continua contando os períodos (`LOC-08`).
-
-### Planos de compra (tela Precos, `LOC-16`, T-420, as locações de antes)
-
-`GET /api/planos-compra/` (administrador, gerente e vendedor; o vistoriador e o financeiro recebem 403; sem filtro, todos; `?ativo=true` para a Nova locação, `?ativo=false` os desativados, `?categoria=<id>`) →
-```json
-{ "resultados": [ { "id": 3, "nome": "Compra Street 24 meses", "categoria": { "id": 2, "nome": "Street 150–160" },
-  "periodicidade": "mensal", "parcelas": 24, "valor_parcela_centavos": 119000, "condicoes": "",
-  "caucao_centavos": 30000, "ultima_parcela_centavos": 89000, "locacoes_ativas": 0, "ativo": true } ] }
-```
-- `caucao_centavos` é a caução vigente da categoria; `ultima_parcela_centavos` = `max(0, valor_parcela_centavos − caucao_centavos)`, para a tela mostrar sem conta. Os dois são de hoje e podem mudar até a confirmação.
-- `POST /api/planos-compra/{id}/desativar/` · administrador. Auditoria `plano_compra.desativar`. A migração `locacoes` 0009 copiou o plano ativo mais recente de cada categoria para o plano de compra de cada veículo dela, desligado, no modo `digitar` (ADR 0041, item 3, passo 4).
-- Valem com o padrão A do ponto em aberto 1 da `LOC-16` (ADR 0037, item 2).
+O plano especial e o plano de compra da categoria deixaram de receber cadastro na ADR 0041 (os planos são de cada veículo, `VEI-12`, `VEI-16`, `docs/api/veiculos.md`, "Preços"), e na T-522 saíram também as rotas de leitura e de desativar: `GET`, `POST` e `PATCH` de `/api/planos-especiais/` e `/api/planos-compra/`, o detalhe, `POST .../desativar/` e o filtro `?categoria=`. Respondem 404, sem 410: o frontend sobe junto e não há cliente de fora (ADR 0043, item 4).
+- Os dados ficam guardados (`locacoes.PlanoEspecial`, com o M2M `categorias`, e `locacoes.PlanoCompra`): nada de negócio se apaga, e as locações de antes da ADR 0041 apontam para eles.
+- Nas locações de antes, nada muda: a renovação continua com o preço fixo e o desconto do plano especial (`LOC-08`), a troca confere o plano especial de preço fixo restrito a categorias pelo `categoria_id` do veículo novo (o veículo cadastrado depois da ADR 0043 tem categoria nula, não entra no plano restrito e usa o plano dele, `LOC-09`), e o acerto da compra antiga lê o `PlanoCompra` dela (`LOC-16`).
+- Os serviços `criar_plano`, `editar_plano`, `criar_plano_compra` e `editar_plano_compra` ficam só para montar dado antigo nos testes; `desativar_plano` e `desativar_plano_compra` saíram com as rotas. Os textos da auditoria dos eventos `plano_especial.*` e `plano_compra.*` continuam, para os eventos antigos.
 
 ---
 
@@ -536,7 +518,9 @@ A linha da lista e o detalhe ganham `tipo` (`comum` ou `intencao_compra`) e `tip
   "andamento": "Parcela 1 de 24 · faltam 23 para a transferência",
   "falta_para_quitar": [],
   "quitada_em": null,
-  "venda": null
+  "venda": { "id": 19, "codigo": "VEN-0179",
+             "transferencia": { "feita_em": null, "registrada_por": null, "pendente": false },
+             "acoes": { "registrar_transferencia": false } }
 }
 ```
 
@@ -548,7 +532,7 @@ A linha da lista e o detalhe ganham `tipo` (`comum` ou `intencao_compra`) e `tip
   - quitada, com `venda.transferencia.pendente`: "Quitada em 10/10/2028 · falta a transferência no Detran"; com a transferência registrada: "Quitada em 10/10/2028 · transferência feita em 15/10/2028" (datas no fuso da filial);
   - antes da 1ª parcela paga (`rascunho`, `aguardando_retirada`): `null`.
 - `falta_para_quitar` (CA-420-13): as outras contas da locação abertas, de `financeiro.selectors`: `[ { "conta_id": 9120, "rotulo": "Avaria · Retrovisor direito", "valor_centavos": 12000 } ]`, com o valor do dia (`FIN-03`). Vazia enquanto ainda há parcela a pagar (as parcelas não entram na lista). A caução em aberto entra como as outras contas; sem conta da caução para receber (caução que não entrou), o item é `{ "conta_id": null, "rotulo": "Caução não paga", "valor_centavos": 30000 }` (M-01 da segurança, T-420).
-- `quitada_em` e `venda` depois da quitação: `{ "id": 18, "codigo": "VEN-0178", "transferencia": { "feita_em": null, "registrada_por": null, "pendente": true }, "acoes": { "registrar_transferencia": true } }`, a venda da `VEN-11`, fornecida por `vendas` (`vendas.md`). "Transferência feita" chama `POST /api/locacoes/{id}/transferencia/` (`vendas.md`).
+- `venda` desde a retirada (`VEN-29`, T-523, CA-523-05: a ficha da LOC-2910 mostra "Venda VEN-0179"), com `transferencia.pendente` e `acoes.registrar_transferencia` em `false` até a quitação; antes da retirada (`rascunho`, `aguardando_retirada`), `null`. `quitada_em` e `venda` depois da quitação: `{ "id": 18, "codigo": "VEN-0178", "transferencia": { "feita_em": null, "registrada_por": null, "pendente": true }, "acoes": { "registrar_transferencia": true } }`, a venda da `VEN-11`, fornecida por `vendas` (`vendas.md`). "Transferência feita" chama `POST /api/locacoes/{id}/transferencia/` (`vendas.md`).
   - Como chega (T-420, combinado com o Backend 2): `vendas` registra no `ready()` a leitura `comum.leituras.registrar_anotacao("locacoes.Locacao", "compra_venda", ...)`, que devolve `vendas.selectors.venda_da_locacao(locacao_id)` (`{ id, codigo, transferencia }`); `locacoes` lê com `leituras.bloco` e põe as `acoes` (`registrar_transferencia`: transferência pendente, administrador ou gerente, fora do modo suporte). Sem o fornecedor, `venda` é `null`.
 - O vistoriador recebe `compra` sem os campos `_centavos` (`USR-09`).
 - `situacao` e `sinais`: `devolve_hoje` nunca acende neste tipo, e a locação não chega a `devolucao_atrasada` pela data (`LOC-10` não vale, CA-420-10). Encerrada pela quitação, `situacao` é `{ "codigo": "quitada", "rotulo": "Quitada", "tom": "sucesso" }`.
@@ -564,6 +548,23 @@ Corpo: `{ "tipo": "intencao_compra", "cliente_id", "veiculo_id", "inicio", "form
 - **Entrada:** com entrada, a confirmação cria uma conta `tipo = entrada`, com o vencimento da 1ª parcela; ela entra no 1º pagamento (`LOC-17`), não abate parcela e não volta no encerramento antes do fim (`LOC-16`). A primeira linha da simulação é "Entrada", e `texto_retirada` passa a "Na retirada: entrada, primeira parcela e caução.". Ex.: Pop 110i TBC-5H21, semanal, 104 × R$ 191,01, entrada R$ 1.000,00, caução R$ 300,00 → `hoje_na_retirada_centavos` 149101; a última parcela nasce R$ 0,00 e sobram R$ 108,99.
 - A confirmação congela, além de `compra_parcelas` e `compra_valor_parcela_centavos`, o `plano_compra_veiculo`, `compra_entrada_centavos`, `compra_adicional_centavos`, `compra_valor_venda_centavos` e `compra_juros_mes_pct`; `diaria_centavos` é o dia de atraso do veículo. No detalhe, `compra.plano` é `{ "id", "nome": "Locação com compra" }` (nas de antes, o plano da categoria) e `compra` ganha `periodicidade` e `entrada_centavos`.
 - `tipo` só muda no rascunho.
+- **Chave desligada** (`LOC-18`, T-523): criar ou editar o rascunho com `tipo = intencao_compra` responde 409 `{ "codigo": "LOC-18", "mensagem": "A locação com intenção de compra está desligada em Configurações › Regras de negócio." }`. A simulação continua respondendo (não grava).
+- **Rascunho com compra de antes da chave desligada** (`LOC-18`, ponto T-523 · 7, CA-523-18): o `GET /api/locacoes/{id}/` do rascunho com `tipo = intencao_compra`, com a chave desligada, traz `acoes.confirmar: false` e o bloco `compra_desligada`:
+  ```json
+  "compra_desligada": {
+    "aviso": "A locação com intenção de compra está desligada em Configurações › Regras de negócio. Mude para Comum ou descarte este rascunho.",
+    "mudar_para": { "valor": "comum", "rotulo": "Comum" }
+  }
+  ```
+  A Nova locação abre com o tipo "Com intenção de compra" marcado e travado, o `aviso` no topo e "Confirmar" travado; `mudar_para` é o único tipo que ela oferece no lugar (`null` para quem não edita o rascunho, `acoes.editar: false`). Mudar para Comum limpa na tela o veículo e o plano de compra (o veículo é escolhido de novo, na lista da comum) e mantém o cliente e o resto; o `PATCH` com `tipo = comum` e o veículo novo passa (200) e grava os `compra_*` vazios. Desligar não muda nem descarta o rascunho: com a chave ligada de novo, `compra_desligada` volta `null`, `acoes.confirmar` volta `true` e o rascunho está como estava, enquanto existir (24 h sem uso). O `PATCH` que mantém a compra e a confirmação continuam 409 `LOC-18`. Fora desse caso, `compra_desligada` é `null`.
+
+### GET /api/locacoes/tipos/
+
+Os tipos que a Nova locação oferece (`LOC-18`, T-523). Perfis: quem cria locação (administrador, gerente, vendedor).
+```json
+{ "compra_ligada": true, "tipos": [ { "valor": "comum", "rotulo": "Comum" }, { "valor": "intencao_compra", "rotulo": "Com intenção de compra" } ] }
+```
+Com a chave desligada, `compra_ligada: false` e só a comum. A tela usa o mesmo `compra_ligada` para esconder o veículo que só tem o plano de compra na Nova locação e o bloco "Locação com compra" dos preços do veículo; nada muda no veículo nem no plano.
 
 Simulação do CA-420-01 (início 10 nov 2026 10:00):
 ```json
@@ -596,6 +597,13 @@ Como na comum (reserva, contas com `aguarda_retirada`, comissão de locação da
 - cria as `compra_parcelas` parcelas de uma vez, a última com a caução abatida (no mínimo R$ 0,00), e a caução (observação "Abatida na última parcela"). A última de R$ 0,00 não vira conta (o `financeiro` não cria conta zerada, `criar_contas`): `total_parcelas` continua com o número do plano, e ela conta como paga em `compra.parcelas_pagas` e na quitação quando todas as outras estão pagas (T-420; CA-420-14: 103 contas, quita na 103ª);
 - sem modelo publicado de `finalidade = locacao_compra`: 422 `{ "codigo": "LOC-16", "mensagem": "Publique o modelo de contrato da locação com intenção de compra antes de confirmar.", "detalhes": { "link": "/admin/contratos" } }`, conferido antes de tudo o mais depois do `inicio_vencido` (CA-420-03). Na comum, nada muda (o `IMP-04` continua na geração do contrato).
 - O contrato gerado depois (`POST /api/locacoes/{id}/contrato/`) usa o modelo dessa finalidade (`contratos.md`).
+- Com a chave desligada (`LOC-18`), 409 `LOC-18` com o texto acima, também no rascunho que já existia. A locação já confirmada segue: retirada, parcelas, quitação, venda e transferência.
+
+### Venda da locação (`VEN-29`, T-523)
+
+- **Na retirada** (`LOC-17`, sozinha ou à mão), na mesma transação, `locacoes` publica `locacoes.compra_retirada`: `locacao_id`, `codigo`, `filial_id`, `cliente_id`, `veiculo_id`, `vendedor_id`, `valor_venda_centavos` (`compra_valor_venda_centavos`; na de antes do plano do veículo, o valor de venda do veículo) e `retirada_em`. `vendas` cria a venda `vendida` (`vendas.md`).
+- **Na aprovação do encerramento antes do fim** (`APR-02` aprovado ou encerrar por atraso), publica `locacoes.compra_encerrada_antes_do_fim` (`locacao_id`, `codigo`): `vendas` cancela a venda.
+- O bloco `compra.venda` do detalhe (`{ id, codigo, transferencia, acoes }`) aparece desde a retirada; `transferencia.pendente` e `acoes.registrar_transferencia` só depois da quitação.
 
 ### Renovar e trocar
 
@@ -630,7 +638,7 @@ Sem endpoint: acontece no pagamento (ADR 0037, item 4).
 | Locação | `encerrada`, `quitada_em`, `encerrada_em`; sem vistoria de devolução e sem acerto; auditoria `locacao.quitar`, ator Sistema, regra `LOC-16` |
 | Caução | continua `paga`, usada no abatimento; não volta |
 | Sobra da caução (caução maior que a parcela) | `Reembolso` `a_fazer` de `sobra_caucao_centavos` pelo `financeiro`, forma `pix`, motivo "Sobra da caução na quitação da LOC-x" (CA-420-14) |
-| Venda, veículo e aviso | evento `locacoes.locacao_quitada` (abaixo): `vendas` cria a venda de R$ 0,00 (`VEN-11`), passa o veículo de `alugado` a `vendido` e avisa os gerentes (`vendas.md`) |
+| Venda, veículo e aviso | evento `locacoes.locacao_quitada` (abaixo): `vendas` grava a quitação na venda da locação, que já existe desde a retirada (`VEN-29`; nenhuma venda de R$ 0,00), passa o veículo de `alugado` a `vendido` e avisa os gerentes (`vendas.md`) |
 | Comissão de locação (`FIN-09`) | como estava (a quitação não estorna) |
 
 - O veículo **não** volta a `disponivel`: o `encerrar(locacao, devolucao)` de sempre não é chamado.
@@ -639,7 +647,7 @@ Sem endpoint: acontece no pagamento (ADR 0037, item 4).
 
 ### Evento `locacoes.locacao_quitada`
 
-Publicado dentro da transação da quitação (não depois do commit): `locacao_id`, `codigo`, `filial_id`, `cliente_id`, `veiculo_id`, `vendedor_id` (o vendedor da locação), `quitada_em`. Assinante: `vendas.eventos` (`vendas.md`). Se o assinante falha, a quitação volta inteira, e o pagamento também (ADR 0011).
+Publicado dentro da transação da quitação (não depois do commit): `locacao_id`, `codigo`, `filial_id`, `cliente_id`, `veiculo_id`, `vendedor_id` (o vendedor da locação), `quitada_em` e, desde a T-523, `valor_venda_centavos` e `retirada_em` (para a venda que faltar nascer com o valor e a data da retirada). Assinante: `vendas.eventos` (`vendas.md`). Se o assinante falha, a quitação volta inteira, e o pagamento também (ADR 0011).
 
 ---
 
@@ -667,7 +675,9 @@ O nome do plano vem do evento; sem ele, o nome de hoje. Testes: `test_aud_loc_16
 | evento publicado | `locacoes.locacao_encerrada` (preventivas, `MAN-03`). `locacoes.locacao_cancelada` (T-410): `locacao_id`, `codigo`, `antes_da_retirada`, `automatico`, `motivo`, depois do commit de todo cancelamento antes da retirada, pedido ou automático; `vistorias` assina e descarta a saída em `rascunho`. |
 | `veiculos.selectors.planos_para_locacao(veiculo, dia)`, `plano_para_locacao(veiculo, plano_id, dia)`, `plano_do_mesmo_tipo(veiculo, tipo, nome, dia)`, `plano_compra_para_locacao(veiculo)` | T-495 (ADR 0041, item 4): de onde a locação lê o preço, no lugar de `preco_vigente`. Devolvem `PrecoDoPlano` ou `PrecoDaCompra` (frozen) com o valor e a caução do dia e as regras do veículo; sem o plano ligado, 409 `VEI-15`. |
 | `veiculos.services.alinhar_veiculos_sem_preco()` e o comando `alinhar_veiculos_sem_preco [<schema>]` | `VEI-15` (ADR 0041, item 3, passo 6): depois do `migrate_schemas`, no deploy e no `make seed`, o `disponivel` sem plano ligado vai a `indisponivel` "sem preço", pelo serviço, com auditoria do Sistema. Idempotente. |
-| `locacoes.services.quitar_se_pago(locacao)` | `LOC-16` (T-420): a quitação, chamada pelo assinante de `financeiro.parcela_paga`; publica `locacoes.locacao_quitada` (`locacao_id`, `codigo`, `filial_id`, `cliente_id`, `veiculo_id`, `vendedor_id`, `quitada_em`) dentro da transação; `vendas` assina (ADR 0037). |
+| `locacoes.services.quitar_se_pago(locacao)` | `LOC-16` (T-420): a quitação, chamada pelo assinante de `financeiro.parcela_paga`; publica `locacoes.locacao_quitada` (`locacao_id`, `codigo`, `filial_id`, `cliente_id`, `veiculo_id`, `vendedor_id`, `quitada_em`, `valor_venda_centavos`, `retirada_em`) dentro da transação; `vendas` assina (ADR 0037). |
+| eventos da venda da locação | `locacoes.compra_retirada` (na retirada) e `locacoes.compra_encerrada_antes_do_fim` (na aprovação do encerramento antes do fim), na transação; `vendas` assina (`VEN-29`, T-523). |
+| `locacoes.services.compra_ligada()`, `exigir_compra_ligada(tipo)`, `valor_de_venda(locacao)` | `LOC-18` e `VEN-29` (T-523). |
 | `locacoes.selectors.ultimo_dia_retirada(locacao) -> date` | `LOC-12` (T-410): data local do `inicio` + 3. Uma função só para a confirmação (`inicio_vencido`), a simulação, o `prazo_retirada` do detalhe e a `AUT-17`. |
 | `locacoes.services.cancelar_nao_retirada(locacao_id)` e `avisar_nao_retirada(locacao)` | `AUT-17` (T-410): o cancelamento automático e o aviso aos gerentes, acima. |
 | anotações fornecidas (ADR 0015) | `locacao_atual` para `veiculos` e `clientes`; `locacoes_ativas` e contador de operação para `filiais`; filtro `com_locacao` e contador `locacao_aberta` (inativar, `cliente_com_pendencia`) para `clientes`. |

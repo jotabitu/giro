@@ -1,6 +1,6 @@
 # Plataforma
 
-**Dono:** arquiteto · **Versão:** 15 out 2026 (T-236, empresa apagada e compra de quem já foi cliente; T-201, andamento do assistente; T-193; T-183; T-055; T-030) · **App:** `plataforma` (+ `contas` no schema `public`, ADR 0008) · **Regras:** PLT-01, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-14, PLT-16, AUD-08, IMP-01, IMP-05 · **Telas:** Plat-Login, Plat-Empresas, Plat-Empresa-Detalhe, Plat-Planos, Plat-Equipe, Admin-Assinatura, a moldura do assistente (`Onboarding-*`)
+**Dono:** arquiteto · **Versão:** 08 dez 2026 (T-525, rodada de planos e preços: listar, criar e editar plano no painel, textos e selo no plano, travas do plano com empresas, preço pela fotografia na compra, no criar empresa, no mudar plano e no agendamento, ADR 0047); 07 dez 2026 (T-525, Cancelamentos: o tempo de casa pelo relógio do domínio e `receita_que_sai.empresas` só com as pagantes, #828; a fatura no painel pelo `id`, porque o `FAT-` se repete entre empresas; leva 2 fechada: ações sobre a empresa com as `acoes`, mudar plano pela tela, criar empresa pela tela, Cancelamentos, contadores e menu, divisão em PRs); 06 dez 2026 (T-525, link de entrada do suporte de uso único, ADR 0013, adendo; levas 1 e 2 do painel: login, menu, Visão geral da `PLT-10`, conferência de empresas, detalhe, acesso de suporte e auditoria; suspender (`PLT-17`), estender o teste (`PLT-18`), faturas de todas as empresas e Cobrar (`PLT-19`); ADR 0046); 30 nov 2026 (T-522 B2: sem o passo e a etapa Preços, ADR 0043; T-236, empresa apagada e compra de quem já foi cliente; T-201, andamento do assistente; T-193; T-183; T-055; T-030) · **App:** `plataforma` (+ `contas` no schema `public`, ADR 0008) · **Regras:** PLT-01, PLT-02, PLT-03, PLT-04, PLT-05, PLT-06, PLT-07, PLT-08, PLT-09, PLT-10, PLT-11, PLT-12, PLT-14, PLT-16, PLT-17, PLT-18, PLT-19, PLT-21, AUD-02, AUD-08, IMP-01, IMP-05 · **ADRs:** 0013, 0029, 0046, 0047 · **Critérios:** `docs/qa/criterios/T-525.md` · **Telas:** Plat-Login, Plat-Login-Recuperar, Plataforma, Plat-Empresas, Plat-Empresa-Detalhe, Plat-Suporte-Acesso, Plat-Auditoria, Plat-Estender-Teste, Plat-Suspender, Plat-Mudar-Plano, Plat-Empresa-Nova, Plat-Empresa-Acoes, Plat-Cancelamentos, Plat-Cobranca, Plat-Fatura, Plat-Cobrar, Plat-Cobrar-Lote, Plat-Planos, Plat-Plano-Novo, Plat-Plano-Editar, Plat-Equipe, Admin-Assinatura, a moldura do assistente (`Onboarding-*`)
 
 Convenções gerais em `docs/api/README.md`. Modelo em `docs/decisoes/modelo-de-dados.md` (itens 1 a 5 e apoio do public).
 
@@ -10,9 +10,19 @@ Convenções gerais em `docs/api/README.md`. Modelo em `docs/decisoes/modelo-de-
 | --- | --- | --- |
 | 1 (MVP) | login da equipe com 2 etapas, `eu`, convite da equipe por comando, leitura de planos e empresas, serviço `criar_empresa` (chamado pelo Django Admin), uso do plano visto pela empresa e a checagem de limite usada pelos outros apps | T-010 |
 | 1 (MVP, decisões de 14 out 2026) | assinatura e cobrança do lado da empresa (`assinatura.md`); faturas de todas as empresas, mudança de ciclo e reativação da `cancelada` pelo Django Admin (seção "Faturas de todas as empresas") | T-184 a T-187 |
-| 2 | criar empresa pela tela, estender teste, mudar plano, suspender, editar planos, equipe interna pela tela, entrar como suporte, a tela `Plat-Cobranca` | a definir |
+| 2 | criar empresa pela tela, estender teste, mudar plano, suspender, editar planos (rodada de planos), equipe interna pela tela, entrar como suporte, a tela `Plat-Cobranca` | T-525, por levas (abaixo) |
 
 Os endpoints da fase 2 já estão descritos para o frontend planejar as telas; o backend só os implementa quando a tarefa existir. Endpoint de fase 2 chamado antes disso responde 404.
+
+**Levas do painel (T-525, `docs/plano-painel-plataforma.md`).** A fase 2 da plataforma entra por levas:
+
+| Leva | O que entra neste contrato | Seções |
+| --- | --- | --- |
+| 0 | ações "Entrar como suporte" e "Mudar plano ou ciclo" no Django Admin (#766, #771) | "Abrir o acesso de suporte pelo Django Admin", "Faturas de todas as empresas" |
+| 1 | login do painel, moldura e menu, Visão geral (`PLT-10`), Empresas, Detalhe (leitura), Entrar como suporte, Auditoria. Só o Dono usa, mas as telas seguem o `pode` e as `acoes` que a API manda | "Painel da plataforma · leva 1" e as notas "Leva 1" em Empresas e no acesso de suporte |
+| 2 | estender teste (`PLT-18`), suspender (`PLT-17`), reativar, mudar plano e criar empresa pela tela; faturas de todas as empresas e Cobrar (`PLT-19`); Cancelamentos, só leitura (`PLT-06`, `PLT-10`) | "Painel da plataforma · leva 2", "Ações sobre a empresa", "POST empresas/", "Faturas e cobrança · leva 2" e "Cancelamentos · leva 2" |
+| planos (08 dez 2026, antes do resto da leva 3) | listar, criar e editar plano; o preço que a pessoa viu vale na compra, no criar empresa, no mudar plano e no agendamento (`PLT-05`, ADR 0047) | "Planos" |
+| 3 e 4 | equipe, implantações, notas, finanças e configurações | contrato de cada leva, quando ela for liberada |
 
 ## Funções e permissões (PLT-09)
 
@@ -27,6 +37,9 @@ A API devolve em `eu.pode` o que a pessoa pode fazer; o frontend usa isso para m
 | `suspender_empresa` | sim | — | sim | — |
 | `planos_e_precos` | sim | — | — | — |
 | `equipe_interna` | sim | — | — | — |
+| `criar_empresa` (leva 2) | sim | — | — | — |
+
+`criar_empresa` é chave nova da leva 2. A `PLT-09` não dá a criação de empresa a outra função ("Dono: tudo"), e a tela precisa saber se mostra "Criar empresa".
 
 Sem a permissão: 403 `{ "codigo": "PLT-09", "mensagem": "Sua função não permite esta ação" }`.
 
@@ -78,7 +91,7 @@ Qualquer função. 200: o mesmo `usuario` de `entrar`, mais `{ "dois_fatores_ati
 
 ### Convite da equipe
 
-Fase 1: o primeiro dono e os convites saem pelo comando `python manage.py convidar_equipe_plataforma <email> <funcao>`, que imprime o link `https://admin.<dominio>/convite#<token>`. As telas usam os endpoints abaixo desde a fase 1, porque o link do convite abre uma página. A página lê o fragmento, apaga-o da barra de endereço (`history.replaceState`) e guarda o token só em memória, como em `/suporte/entrar#<token>`. O fragmento não vai ao servidor nem ao proxy, então o token não cai em log de acesso nem no Sentry (P-09 da T-057, T-072). A API recebe o token sempre no corpo.
+Fase 1: o primeiro dono e os convites saem pelo comando `python manage.py convidar_equipe_plataforma <email> <funcao>`, que imprime o link `https://admin.<dominio>/convite#<token>`. As telas usam os endpoints abaixo desde a fase 1, porque o link do convite abre uma página. A página lê o fragmento, apaga-o da barra de endereço (`history.replaceState`) e guarda o token só em memória, como em `/suporte/entrar#<codigo>`. O fragmento não vai ao servidor nem ao proxy, então o token não cai em log de acesso nem no Sentry (P-09 da T-057, T-072). A API recebe o token sempre no corpo.
 
 **POST /api/plataforma/convites/consultar/** · público
 Corpo: `{ token }`. Só lê o convite para a tela.
@@ -89,40 +102,451 @@ Corpo: `{ token }`. Só lê o convite para a tela.
 Corpo: `{ token, senha }`. Senha validada pelos validadores do Django.
 200: `{ "etapa": "configurar_2fa", "token_pre_2fa": "<jwt, 5 min>" }`. O convite fica usado; a pessoa só vira `ativo` ao confirmar o código em `2fa/verificar/`. Se o token pré-2FA vencer, ela entra por `entrar` com e-mail e senha e recebe outro.
 
+**Endereço do convite (T-525, ADR 0046, item 3 e adendo de 07 dez 2026).** O link é `https://admin.<dominio>/convite#<token>`. No host admin, `/convite` é a página do painel; no host da empresa, a da locadora. Convite enviado antes com `/plataforma/convite#<token>` continua abrindo: o Next redireciona (308) e o navegador mantém o fragmento. Teste: `test_plt_09_link_do_convite_da_equipe`.
+
 ---
+
+## Painel da plataforma · leva 1 (T-525)
+
+Só o Dono usa o painel na leva 1 (decisão 6 da T-525). As rotas e as telas já seguem o `pode` e as `acoes` da API, e as funções da `PLT-09` passam a valer sem mudar contrato quando a leva 3 trouxer a equipe.
+
+### Host, login e sessão (ADR 0046)
+
+- **Onde** (adendo de 07 dez 2026 à ADR 0046): páginas do Next na raiz de `admin.<dominio>` (no desenvolvimento, `admin.localhost`), sem prefixo. `/` é a Visão geral, `/entrar` o login, `/convite#<token>` o convite, e `/empresas`, `/empresas/{id}`, `/empresas/{id}/suporte` e `/auditoria` as outras telas. No host admin, `/plataforma/...` dá 308 para a mesma rota sem o prefixo, e as telas da locadora respondem 404. Em qualquer outro host, `/plataforma/...` responde 404, e `/entrar` e `/convite` são os da locadora. A API continua em `/api/plataforma/`.
+- **Painel e Django Admin** (`OTPAdminSite`, ADR 0029):
+  - o mesmo `Usuario` do `public`, o mesmo autenticador e os mesmos códigos de recuperação;
+  - a mesma contagem de tentativas: 3 códigos ou 5 senhas errados, em qualquer um dos dois, bloqueiam os dois por 15 minutos (`PLT-08`);
+  - sessões separadas: o painel usa os tokens daqui, e o Admin usa a sessão do Django. Entrar ou sair de um não mexe no outro;
+  - a lista de IPs vale só para `/admin/`; o painel atende qualquer IP;
+  - o painel não pede `is_staff`, e nada nele o marca.
+- **Fluxo da tela `Plat-Login`:**
+  1. Um formulário com e-mail, senha e código chama `POST auth/entrar/`.
+  2. **200 com `access`:** vai para `/`, ou para o `?proximo=`. Um `/plataforma` na frente sai (link antigo). Depois disso, o `?proximo=` só vale se, como veio e depois de decodificado, for um caminho que começa com uma barra só, sem `..`, sem `\`, sem caractere de controle, sem `//` e sem `:` em segmento; `/entrar`, `/convite`, `/api/...` e `/_next/...` não valem. Qualquer outro valor é ignorado (ADR 0046, adendo, item 4).
+  3. **200 com `etapa: "configurar_2fa"`:** passo "Configure o autenticador". Chama `2fa/configurar/`, mostra o QR code feito no navegador a partir da `otpauth_uri` e pede o código, que vai para `2fa/verificar/`. Os `codigos_recuperacao` aparecem uma vez, e a pessoa confirma que guardou antes de seguir. A tela não guarda nem manda os códigos para lugar nenhum.
+  4. **"Perdi o acesso ao autenticador"** (`Plat-Login-Recuperar`) troca o campo do código pelo `codigo_recuperacao`, na mesma chamada. Abaixo, a tela diz "Não tem os códigos? Fale com o Dono da plataforma." (`PLT-08`), sem o e-mail de segurança da referência.
+  5. **Erros:** a tela mostra a `mensagem` da API para `credenciais_invalidas`, `PLT-08` (com `tentar_de_novo_em`), `muitas_requisicoes`, `usuario_inativo` e `convite_expirado`.
+- **Sessão no frontend** (um cliente próprio, separado do da empresa):
+  - ao abrir uma página do painel sem access em memória, chama `POST auth/renovar/` com `X-Requested-With: giro`. Com 200, chama `GET auth/eu/`; com 401, vai para `/entrar?proximo=<caminho>`;
+  - 401 `sessao_encerrada` em qualquer rota leva ao login;
+  - "Sair" chama `POST auth/sair/` e vai para o login.
+- **Recusas que já existem:** token emitido para o schema de uma empresa recebe 401, e o token de suporte recebe 403 `PLT-07` em toda rota daqui.
+- **Prazo da sessão do painel** (ADR 0046, item 2, sem a `USR-06`):
+  - `POST auth/entrar/` ignora o `aparelho`, se vier;
+  - a sessão cai depois de 1 hora sem `renovar` e, em qualquer caso, 12 horas depois do login. O teto absoluto não se estende;
+  - passado o prazo, `renovar` responde 401 `sessao_encerrada`;
+  - o frontend renova o access enquanto a tela está aberta e em uso, e não renova numa aba esquecida para manter a sessão viva.
+- **Trocar a senha ou desativar a pessoa** encerra as sessões do painel e as sessões do Django dela no `public` (Admin).
+- **Bloqueio da `PLT-08`:** além do evento, o Dono (todos os `dono` ativos) recebe e-mail a cada bloqueio, no painel ou no Admin, com o e-mail bloqueado, o canal, o IP mascarado (/24) e o fim do bloqueio. Os eventos `usuario.entrar`, `usuario.entrar_falhou` e `usuario.bloqueado` levam `canal: "painel" | "admin"`. Destravar antes dos 15 minutos é só pelo servidor: `python manage.py destravar_login_plataforma <email>`, que zera as duas contagens e grava evento `seguranca`.
+- **O login não mostra números da plataforma** (ADR 0046, item 1): nenhuma rota pública manda contagens, e nenhuma página pública mostra o e-mail de alguém da equipe. O painel da esquerda da `Plat-Login` sai sem os "148 empresas, 23 em implantação, 5 chamados".
+- **Borda (devops), no host admin inteiro:**
+  - `giro_auth` (10 por minuto por IP) em `/api/plataforma/auth/` e `/api/plataforma/convites/`;
+  - `X-Robots-Tag: noindex, nofollow`, e `robots.txt` com `Disallow: /`;
+  - `frame-ancestors 'none'`, `X-Frame-Options: DENY` e `Referrer-Policy: no-referrer`;
+  - `Cache-Control: no-store` em `/api/plataforma/`;
+  - o bloco `geo $painel_permitido`, aberto por padrão.
+
+  O layout do grupo `(plataforma)` leva `meta robots noindex`.
+- Testes:
+  - `test_plt_08_painel_e_admin_contam_as_mesmas_tentativas`;
+  - `test_plt_08_token_de_empresa_no_host_admin_401`;
+  - `test_plt_08_sessao_do_painel_sem_30_dias` (aparelho ignorado, 1 h sem uso, teto de 12 h);
+  - `test_plt_08_trocar_senha_encerra_painel_e_admin`;
+  - `test_plt_08_bloqueio_avisa_o_dono`;
+  - `test_plt_08_canal_no_evento_de_login`;
+  - `test_plt_08_destravar_pelo_servidor`.
+
+### POST /api/plataforma/auth/2fa/reconfirmar/ (ADR 0032, ADR 0046, item 5)
+
+Igual à rota da empresa (`contas.md`, "Reconfirmar as 2 etapas"):
+- corpo `{ codigo }` ou `{ codigo_recuperacao }`;
+- 200 `{ access }`, só um access novo na mesma sessão (mesmo `sid`), com `auth_time` = agora, sem refresh nem cookie;
+- 401 `credenciais_invalidas`; 429 `PLT-08`, com o erro contando na mesma contagem do login;
+- auditoria `usuario.reconfirmar_2fa` e `usuario.reconfirmar_2fa_falhou`.
+
+**Ações com 2 etapas recentes:** "Entrar como suporte" (leva 1) e, na leva 2, os `POST` de `suspender`, `reativar`, `estender-teste`, `mudar-plano`, `empresas/` (criar) e `faturas/cobrar-atrasadas/`; na rodada de planos, `POST planos/` e `PATCH planos/{id}/`. Os `GET`, os `simular`, as conferências de CNPJ e subdomínio e o Cobrar de uma fatura só não pedem.
+- Sem `otp` no `amr` ou com `auth_time` de mais de 15 minutos, 403 `{ "codigo": "2fa_recente", "mensagem": "Confirme o código do autenticador para continuar." }`.
+- A tela não pergunta antes: no 403, pede o código, chama esta rota e repete o mesmo pedido uma vez, sem recarregar.
+
+Teste: `test_plt_08_reconfirmar_na_plataforma`.
+
+### Menu: `navegacao` em `GET auth/eu/`
+
+Como o `eu` da empresa (`contas.md`, "Menu e início"): a API manda o menu pronto, e o frontend só liga cada `chave` à rota e ao ícone. O `eu` da plataforma ganha:
+
+```json
+"navegacao": {
+  "inicio": { "rota": "/" },
+  "menu": [
+    { "grupo": null, "itens": [
+        { "chave": "visao_geral", "rotulo": "Visão geral", "contador": null },
+        { "chave": "empresas", "rotulo": "Empresas", "contador": "empresas" } ] },
+    { "grupo": "Configurar", "itens": [
+        { "chave": "auditoria", "rotulo": "Auditoria de acessos", "contador": null } ] }
+  ]
+}
+```
+
+- **Quando um item vem:** com a permissão da pessoa e com a tela entregue. A lista das telas entregues é a configuração `GIRO_TELAS_PLATAFORMA` do backend, global, como `GIRO_MODULOS_ATIVOS`; ao fim da leva 1, `visao_geral,empresas,auditoria`. Item sem permissão ou sem tela não vem; nunca vem desabilitado. Grupo vazio não vem.
+- **Itens, na ordem do menu novo das telas da T-409:**
+
+| Grupo | `chave` | `rotulo` | Quem vê | `contador` | Leva |
+| --- | --- | --- | --- | --- | --- |
+| — | `visao_geral` | Visão geral | todas as funções | — | 1 |
+| — | `empresas` | Empresas | `ver_empresas` | `empresas` | 1 |
+| — | `implantacoes` | Implantações | contrato da leva 3 | contrato da leva 3 | 3 |
+| — | `cancelamentos` | Cancelamentos | `cobranca_e_faturas` (`PLT-10`, "Quem vê") | `cancelamentos` | 2 |
+| Finanças | `cobranca` | Cobrança das assinaturas | `cobranca_e_faturas` | `cobranca` | 2 |
+| Finanças | `financeiro`, `despesas`, `notas` | Financeiro, Despesas, Notas fiscais | contrato da leva 4 | contrato da leva 4 | 4 |
+| Configurar | `planos` | Planos e preços | `planos_e_precos` (só o Dono) | — | planos |
+| Configurar | `equipe` | Equipe interna | `equipe_interna` | — | 3 |
+| Configurar | `auditoria` | Auditoria de acessos | só o Dono (como a rota) | — | 1 |
+| Configurar | `configuracoes` | Configurações | contrato da leva 4 (`PLT-20`) | — | 4 |
+
+- **Sem o item "Suporte"** (`PLT-07`, "Sem chamados no Giro"): o menu das telas da T-409 tem "Suporte" com o número de chamados; esse item não existe. "Entrar como suporte" fica no detalhe da empresa.
+- No celular, a moldura usa o mesmo `menu`.
+- Teste: `test_plt_09_menu_da_plataforma` (o Dono recebe os três itens da leva 1; uma pessoa do Suporte não recebe `auditoria`; item fora de `GIRO_TELAS_PLATAFORMA` não vem).
+
+### GET /api/plataforma/contadores/
+
+Qualquer função. Os números do menu:
+
+```json
+{ "contadores": { "empresas": 148 }, "atualizado_em": "2026-10-07T12:00:00Z" }
+```
+
+- Vêm só as chaves `contador` dos itens que o `eu` montou para a pessoa, pela mesma função de navegação (`painel.md`, "Contadores e menu andam juntos").
+- `empresas` é o `contagens.todas` de `GET empresas/`.
+- `cobranca` (leva 2) é o `resumo.atrasadas` de `GET faturas/`: as faturas `atrasada`, de qualquer mês. No exemplo da tela, 6.
+- `cancelamentos` (leva 2) é o `contagens.saindo` de `GET empresas/`: as empresas com cancelamento marcado, que "ainda dá para conversar". No exemplo da tela, 2.
+- A resposta pode vir de cache de até 60 segundos, por função. O frontend consulta a cada 60 segundos, como o da empresa. Uma ação do painel não limpa o cache: o número se acerta na consulta seguinte.
+
+### GET /api/plataforma/visao-geral/ (`PLT-10`, `IMP-05`)
+
+Funções: todas (`ver_empresas`). Tela `Plataforma`. Lê só o `public` (`Empresa`, `UsoEmpresa`, `FaturaAssinatura`, `FotoMensalPlataforma`); nunca entra no schema de uma empresa. Sem cache.
+
+200 (exemplo da tela, em 07 out 2026):
+
+```json
+{
+  "mes": "2026-10-01",
+  "atualizado_em": "2026-10-07T12:00:00Z",
+  "receita_recorrente": { "valor_centavos": 5460000, "empresas_pagantes": 125 },
+  "em_teste": { "empresas": 23, "com_primeira_locacao": 8 },
+  "inadimplentes": { "empresas": 6, "suspendem_em_3_dias": 2 },
+  "cancelamentos": { "no_mes": 2, "taxa_percentual": "1.60" },
+  "funil": { "empresas": 23, "etapas": [
+      { "etapa": "conta", "rotulo": "Conta", "empresas": 23 },
+      { "etapa": "marca", "rotulo": "Marca", "empresas": 19 },
+      { "etapa": "filial", "rotulo": "Filial", "empresas": 17 },
+      { "etapa": "dados", "rotulo": "Dados", "empresas": 11 },
+      { "etapa": "primeira_locacao", "rotulo": "1ª locação", "empresas": 8 } ] },
+  "precisam_de_voce": [
+    { "codigo": "implantacao_parada", "rotulo": "Implantações paradas", "detalhe": "Há 3 dias ou mais no mesmo passo", "empresas": 5 },
+    { "codigo": "fatura_atrasada", "rotulo": "Assinaturas atrasadas", "detalhe": "2 serão suspensas em 3 dias", "empresas": 6 },
+    { "codigo": "perto_do_limite", "rotulo": "Perto do limite do plano", "detalhe": "Boas chances de upgrade", "empresas": 3 }
+  ]
+}
+```
+
+Definições. Todas contam só as empresas não apagadas (`apagada_em` nulo), e o "hoje" é o do relógio do domínio (ADR 0021):
+
+| Campo | Conta | Regra |
+| --- | --- | --- |
+| `mes` | dia 1 do mês de hoje, em `America/Sao_Paulo` | — |
+| `receita_recorrente.valor_centavos` | soma do valor mensal da assinatura das empresas `ativa` e `inadimplente`: no mensal, `preco_contratado_centavos`; no anual, o valor da fatura anual ÷ 12 (`PLT-10`). Soma exata, com um arredondamento no total (`ROUND_HALF_UP`). Entra a `ativa` com cancelamento marcado, que ainda é `ativa`; não entram o downgrade agendado nem a fatura da diferença do upgrade, que não é recorrente | `PLT-10` |
+| `receita_recorrente.empresas_pagantes` | empresas `ativa` e `inadimplente`, as mesmas da lista Empresas | `PLT-10` |
+| `em_teste.empresas` | empresas `em_teste` | — |
+| `em_teste.com_primeira_locacao` | dessas, as com o passo `primeira_locacao` marcado | `IMP-01` |
+| `inadimplentes.empresas` | empresas `inadimplente` | — |
+| `inadimplentes.suspendem_em_3_dias` | dessas, as em que o D+15 da fatura atrasada mais antiga (vencimento + 15 dias) cai entre amanhã e daqui a 3 dias (`PLT-10`) | `PLT-02` |
+| `cancelamentos.no_mes` | empresas que viraram `cancelada` no mês (`cancelada_em` no mês, em `America/Sao_Paulo`), sem as que cancelaram no teste sem ter pago a 1ª fatura (`PLT-10`) | `PLT-10`, `PLT-06` |
+| `cancelamentos.taxa_percentual` | `no_mes` ÷ `empresas_pagantes` da `FotoMensalPlataforma` do mês × 100, com 2 casas (`ROUND_HALF_UP`), em texto decimal. `null` sem a foto do mês ou com 0 pagantes nela (a tela mostra "—") | `PLT-10`, ADR 0046, item 4 |
+| `funil` | empresas `em_teste`; cada etapa conta as que já concluíram aquela etapa do funil, isto é, as que estão numa etapa posterior. Conta = todas; 1ª locação = as da etapa `concluida`, o mesmo número de `com_primeira_locacao` | `IMP-05` (seed: 23 → 19 → 17 → 11 → 8) |
+| `precisam_de_voce[].empresas` | empresas cuja `situacao.codigo` (a primeira que vale, tabela de `GET empresas/`) é o `codigo` do cartão. Assim, o número bate com a lista filtrada por `?codigo=`, e o cartão leva a `/empresas?codigo=<codigo>`. Por isso, o cartão `fatura_atrasada` pode ser menor que `inadimplentes.empresas`, quando a inadimplente também marcou o cancelamento (`cancelando` vem antes) | `IMP-05`, `PLT-03` |
+| `precisam_de_voce[].detalhe` | `fatura_atrasada`: "N serão suspensas em 3 dias", contado como em `suspendem_em_3_dias` sobre as empresas do cartão (`null` com 0). Os outros têm texto fixo | — |
+
+- **Os três cartões de `precisam_de_voce` vêm sempre**, mesmo com 0, nesta ordem. O cartão "Chamados de suporte abertos" da tela não existe (`PLT-07`, CA-525-03).
+- **Quem vê os números financeiros** (`PLT-10`, `PLT-09`): sem `cobranca_e_faturas`, `receita_recorrente`, `inadimplentes` e `cancelamentos` vêm `null`, e o cartão `fatura_atrasada` não vem. Na leva 1, só o Dono entra, e ele vê tudo.
+- **A lista "Empresas" da Visão geral** usa `GET empresas/` com a aba escolhida (`?situacao=`) e a ordem `-ultimo_acesso_em`, e mostra as 4 primeiras. Na leva 1, a linha só tem "Abrir".
+- **Foto do início do mês** (ADR 0046, item 4): a tarefa `plataforma.fotografar_mes` grava `empresas_pagantes` e `receita_recorrente_centavos` pela mesma função desta rota (`plataforma.selectors.indicadores`). O seed cria a foto do mês da data de referência.
+- Testes: `test_plt_10_receita_recorrente` (mensal, anual, cancelamento marcado, apagada fora), `test_plt_10_taxa_de_cancelamento_pela_foto` (2 de 125 = "1.60"; sem foto, `null`), `test_plt_10_foto_do_mes_idempotente`, `test_imp_05_funil_da_visao_geral` (23 → 19 → 17 → 11 → 8), `test_plt_09_visao_geral_sem_numeros_financeiros`.
+
+---
+
+## Painel da plataforma · leva 2 (T-525)
+
+Liberada pelo dono em 07 dez 2026. O Dono usa; as rotas já seguem a `PLT-09` para a leva 3.
+
+### Páginas do painel na leva 2
+
+No host admin, sem prefixo (ADR 0046, adendo de 07 dez 2026):
+
+| Página | Tela | Rotas da API |
+| --- | --- | --- |
+| `/empresas/nova` | `Plat-Empresa-Nova` | `POST empresas/checar-cnpj/`, `POST empresas/checar-subdominio/`, `POST empresas/`, `GET empresas/pedidos/{chave}/` |
+| `/empresas/{id}/estender-teste` | `Plat-Estender-Teste` | `GET` e `POST empresas/{id}/estender-teste/` |
+| `/empresas/{id}/mudar-plano` | `Plat-Mudar-Plano` | `GET empresas/{id}/mudar-plano/`, `POST .../simular/`, `POST empresas/{id}/mudar-plano/` |
+| `/empresas/{id}/suspender` | `Plat-Suspender` | `GET` e `POST empresas/{id}/suspender/` |
+| diálogo no detalhe | "Reativar" | `POST empresas/{id}/reativar/` |
+| `/cobranca` | `Plat-Cobranca` | `GET faturas/` |
+| `/cobranca/{id}` | `Plat-Fatura` | `GET faturas/{id}/` |
+| `/cobranca/{id}/cobrar` | `Plat-Cobrar` | `GET` e `POST faturas/{id}/cobrar/` |
+| `/cobranca/cobrar-atrasadas` | `Plat-Cobrar-Lote` | `GET` e `POST faturas/cobrar-atrasadas/` |
+| `/cancelamentos` | `Plat-Cancelamentos` | `GET cancelamentos/` |
+
+- No celular, os botões do detalhe ficam no menu de ações (`Plat-Empresa-Acoes-Mobile`), com as mesmas `acoes`.
+- Página de ação aberta sem a `acao` correspondente `true` em `GET empresas/{id}/` volta ao detalhe, como a do suporte na leva 1.
+- Depois de uma ação com 200, a tela usa o detalhe que vem na resposta, sem recarregar.
+- As faturas de `faturas_recentes` no detalhe levam a `/cobranca/{id}` só para quem tem `cobranca_e_faturas`. Para os outros, a linha não é link.
+
+### Menu e contadores
+
+- `GIRO_TELAS_PLATAFORMA` ganha `cobranca` e `cancelamentos`. Cada chave entra no padrão de `config/settings/base.py` no PR de frontend da tela dela, numa linha, para o item não aparecer antes de a página existir.
+- O item `cancelamentos` entra no `MENU` de `plataforma/navegacao.py`, entre `empresas` e o grupo "Finanças", com o contador `cancelamentos`. O item `cobranca` já está lá; ganha o contador `cobranca`.
+- "Criar empresa", "Estender teste", "Mudar plano", "Suspender" e "Reativar" não são itens do menu.
+- Os contadores estão em `GET contadores/`, acima.
+- Teste: `test_plt_09_menu_da_leva_2` (o Dono recebe `cancelamentos` e `cobranca` com os contadores; uma pessoa do Sucesso não recebe nenhum dos dois).
+
+### `acoes` do detalhe na leva 2
+
+`GET empresas/{id}/` manda as cinco chaves. Cada uma vem `true` só quando a rota aceitaria o pedido agora, pela função e pelo estado. A empresa apagada tem tudo `false`. As conferências ficam numa função só, `plataforma.selectors.acoes_da_empresa`, a mesma que os serviços usam para recusar, para a tela e a API não discordarem.
+
+| Chave | Função (`pode`) | Estado da empresa |
+| --- | --- | --- |
+| `entrar_como_suporte` | `entrar_como_suporte` | leva 1: não `cancelada` e suporte não bloqueado |
+| `estender_teste` | `estender_teste_e_mudar_plano` | `em_teste`, 1ª fatura não paga, sem cancelamento marcado (`PLT-18`) |
+| `mudar_plano` | `estender_teste_e_mudar_plano` | `em_teste` ou `ativa`, sem cancelamento marcado (`PLT-04`, `PLT-06`) |
+| `suspender` | `suspender_empresa` | `em_teste`, `ativa` ou `inadimplente` (`PLT-17`) |
+| `reativar` | `suspender_empresa` | `suspensa` sem fatura `atrasada`; ou `cancelada` com `apagar_em` depois de hoje e sem fatura `atrasada` (`PLT-06`, `PLT-17`) |
+
+- O detalhe ganha `suspensao`: `null`, ou, na `suspensa`, `{ "motivo": "uso_indevido", "rotulo": "Uso indevido", "desde": "2026-10-28T12:00:00Z" }` (`desde` = `suspensa_em`, `modelo-de-dados.md`; `null` nas suspensas de antes da migração). Os rótulos são "Atraso de 15 dias", "Teste vencido", "Inadimplência" e "Uso indevido". A `situacao` da `suspensa` continua "Suspensa".
+- Na `suspensa` ou na `cancelada` com fatura atrasada, `reativar` vem `false`, e o detalhe ganha `reativar_recusa`: "Receba a fatura em atraso antes de reativar.". Nos outros casos, `reativar_recusa` vem `null`. A tela mostra a frase no lugar do botão, como no suporte bloqueado.
+- Teste: `test_plt_09_acoes_do_detalhe_na_leva_2`, com uma linha por chave, por função e por estado.
+
+### Auditoria e e-mails da leva 2
+
+| Ação | Evento (`public` e empresa) | Categoria no `public` | E-mail aos administradores |
+| --- | --- | --- | --- |
+| estender o teste | `empresa.estender_teste` | `financeiro` | sim (`PLT-18`) |
+| suspender | `empresa.suspender` | `financeiro` | sim (`PLT-17`) |
+| reativar | `empresa.reativar`, com `de: "suspensa" \| "cancelada"` | `financeiro` | não há regra (ponto L2-2 abaixo) |
+| mudar plano ou ciclo | `empresa.mudar_plano`, `empresa.mudar_ciclo` ou `empresa.desfazer_ciclo` | `financeiro` | sim, também ao e-mail de cobrança (ponto L2-1) |
+| criar empresa | `empresa.solicitar_criacao` (só `public`) e `empresa.criar` | `configuracoes` | o convite do administrador (`USR-01`) |
+| cobrar | `fatura_assinatura.cobrar` (só `public`) | `financeiro` | é o próprio envio (`PLT-19`) |
+
+- O ator é a pessoa da equipe (`Usuario` do `public`), com `canal: "painel"`. No Admin, continua `canal: "admin"`.
+- Os e-mails saem depois do commit, por tarefa, e nunca levam o `detalhe` nem o `motivo` escrito pela equipe.
+
+### Divisão em PRs da leva 2
+
+O backend vai em **três PRs**, nesta ordem. Cada um com as suas rotas, os testes com o código da regra no nome e o OpenAPI gerado:
+
+1. **Ações sobre a empresa** (`PLT-04`, `PLT-06`, `PLT-17`, `PLT-18`, `PLT-09`): as `acoes` e `suspensao` do detalhe; `estender-teste`, `suspender`, `reativar` (também da suspensa) e `mudar-plano` com o `simular`; o campo `Empresa.suspensao_motivo` e a migração; a chave `criar_empresa` em `pode`. **Criar empresa vai junto, no mesmo PR**: a Segurança aprovou o desenho com os ajustes S1 a S4, já neste contrato.
+2. **Faturas e cobrança** (`PLT-14`, `PLT-19`, `PLT-02`): `faturas/`, o detalhe, o Cobrar, o Cobrar todas atrasadas, o contador `cobranca` e o campo `Empresa.aceita_whatsapp`, que o Cobrar e a régua passam a olhar.
+3. **Cancelamentos** (`PLT-06`, `PLT-10`): `cancelamentos/`, o item do menu e o contador `cancelamentos`. É pequeno e só lê; pode ir junto com o 2 se o mesmo agente pegar os dois.
+
+**O frontend em paralelo,** a partir deste contrato e do OpenAPI de cada PR, com dados falsos enquanto a rota não chega:
+- já: as páginas de ação (estender, suspender, mudar plano, reativar) e o menu de ações do celular, com o 403 `2fa_recente` pelo mesmo reconfirmar da leva 1; `/cobranca` e `/cobranca/{id}`; `/cancelamentos`;
+- depois do PR 1: ligar as ações e o detalhe nas rotas reais;
+- depois do PR 1: `/empresas/nova` com o acompanhamento do pedido;
+- depois do PR 2: Cobrar e Cobrar todas atrasadas.
+
+O frontend pode ir em dois PRs (empresa; cobrança e cancelamentos), cada um depois do backend da sua parte, para o QA conferir com a rota real. Frontend e backend da leva 2 vão para a produção no mesmo lote.
+
+### Pontos da leva 2 que não são do arquiteto
+
+| Ponto | De quem | Padrão neste contrato |
+| --- | --- | --- |
+| L2-1. Mudar o plano ou o ciclo pela equipe manda e-mail aos administradores? A tela tinha a caixa "Avisar a administradora por e-mail" | dono, pelo Produto | sim, sempre, sem a caixa, com os textos do Produto (#812) em "Mudar plano ou ciclo". Se o dono decidir que não, o PR 1 tira só o envio |
+| L2-2. Reativar manda e-mail aos administradores? | dono, pelo Produto | não, como a reativação da cancelada pelo Admin hoje |
+| L2-3. "Ficaram após a oferta", a coluna "Oferta · recusou", a frase do cliente e a "Média de 12 meses" da `Plat-Cancelamentos` | dono, pelo Produto | saem: o sistema não grava a oferta vista, nem texto do cliente, e a foto mensal só existe desde a leva 1 |
+| L2-4. Criar empresa pelo painel: como a tarefa da fila `banco` prova quem pediu, e o que o pedido guarda do aceite | Segurança | **aprovado em 07 dez 2026** com os ajustes S1 a S4 (PR #813), já em "POST empresas/" |
+| L2-5. O Cobrar mostra os e-mails dos administradores e o celular do responsável ao Financeiro | Segurança | **aprovado em 07 dez 2026**, com `destino` `null` quando o WhatsApp não vai |
 
 ## Planos
 
-### GET /api/plataforma/planos/ · fase 1
-Funções: todas. Sem paginação (poucos itens).
-200:
+Leitura desde a fase 1. A edição entra na **rodada de planos e preços da T-525** (liberada pelo dono em 08 dez 2026, antes do resto da leva 3). Regras: `PLT-03`, `PLT-04`, `PLT-05`, `PLT-09`, `PLT-11`, `PLT-12`, `PLT-21` (edição de planos, do Produto). Critérios: CA-525-28 a 35. Modelo: ADR 0047.
+
+**Nesta rodada não entram:** o reajuste de quem já assina (`PLT-05`, aviso de 30 dias), desativar ou apagar plano (`ativo` não muda pela tela) e os adicionais (`PLT-03`; `GET adicionais/` não existe e responde 404). A rota `POST planos/{id}/duplicar/` da fase 2 sai: duplicar é abrir o "Novo plano" já preenchido (abaixo).
+
+### Páginas, menu e permissão
+
+| Página | Tela | Rotas da API |
+| --- | --- | --- |
+| `/planos` | `Plat-Planos` | `GET planos/` |
+| `/planos/novo` e `/planos/novo?de={id}` | `Plat-Plano-Novo` | `GET planos/{id}/` (para "Começar de"), `POST planos/` |
+| `/planos/{id}/editar` | `Plat-Plano-Editar` | `GET planos/{id}/`, `PATCH planos/{id}/` |
+
+- **Quem:** as escritas e as três páginas são de quem tem `planos_e_precos`, que é só o Dono (`PLT-09`, "Só o Dono mexe em planos"). Sem ela: 403 `PLT-09`. `GET planos/` continua aberto a quem tem `ver_empresas`, como na fase 1.
+- **Menu:** o item `planos` ("Planos e preços", grupo "Configurar", antes de `equipe`) vem com `planos_e_precos` e com `planos` em `GIRO_TELAS_PLATAFORMA`. Não tem contador. A chave entra no padrão de `config/settings/base.py` no PR do frontend da tela, como na leva 2. Na tabela do menu ("Menu: `navegacao`"), a linha `planos` passa a ser "`planos_e_precos` · sem contador · rodada de planos".
+- **2 etapas recentes:** `POST planos/` e `PATCH planos/{id}/` pedem, com o mesmo 403 `2fa_recente` e o mesmo reconfirmar da leva 1. Os `GET` não pedem.
+- **"Ver página de compra"** abre `https://<domínio principal>/compra` numa aba nova. Nenhuma rota nova.
+- Testes: `test_plt_09_so_o_dono_edita_planos` (Suporte, Financeiro e Sucesso recebem 403 no `POST` e no `PATCH`), `test_plt_09_menu_com_planos`, `test_plt_08_planos_pedem_2fa_recente`.
+
+### GET /api/plataforma/planos/
+
+`ver_empresas`. Sem paginação (poucos itens). Todos os planos, `ativo` ou não, na `ordem`.
+
 ```json
 { "resultados": [
-  { "id": 2, "nome": "Profissional", "ativo": true, "ordem": 2,
+  { "id": 2, "nome": "Profissional", "ativo": true, "a_venda": true, "destaque": true, "ordem": 2,
     "preco_mensal_centavos": 16000, "meses_cobrados_no_anual": 10, "preco_anual_centavos": 160000,
     "limite_veiculos": 150, "limite_filiais": 3, "limite_usuarios": 10,
     "recursos": ["locacoes_vistoria", "contas_receber", "contrato_digital", "vendas_comissoes", "manutencao_despesas", "conciliacao", "relatorios", "recebimento_parceiro", "cobranca_whatsapp"],
-    "empresas_no_plano": 71 }
+    "descricao": "Para locadoras com equipe e mais de uma loja.",
+    "inclui": ["Tudo do Essencial, mais despesas", "Pix e boleto automáticos"],
+    "a_mais": ["Despesas", "Pix e boleto automáticos", "Até 150 veículos, 3 filiais e 10 usuários"],
+    "empresas_no_plano": 71, "atualizado_em": "2026-12-08T12:00:00Z" }
 ], "proximo": null, "anterior": null }
 ```
-`limite_*` nulo = ilimitado. `preco_anual_centavos` é calculado pela API.
-Valores de `recursos` (ADR 0024, `PLT-12`): `locacoes_vistoria`, `contas_receber`, `contrato_digital`, `vendas_comissoes`, `manutencao_despesas`, `conciliacao`, `relatorios`, `recebimento_parceiro`, `cobranca_whatsapp`, `suporte_prioritario`. Saíram `dominio_proprio` e `api_integracoes` (`PLT-11`: não existem; voltam com uma ADR quando existirem). Os três planos (migração de dados da T-196):
+
+- `limite_*` nulo = sem limite. `preco_anual_centavos` = `preco_mensal_centavos` × `meses_cobrados_no_anual`, calculado pela API. A tela escreve "anual com {12 − meses} meses grátis" a partir dele; com 12, não escreve nada.
+- `a_venda` passa a ser o campo do plano. Antes era `ativo e a_venda`. Os planos de hoje estão todos `ativo`, então nada muda para quem já lê.
+- `destaque`: o selo "Mais escolhido" da `Compra-Planos` e do card. No máximo um plano tem `true`.
+- `descricao`, `inclui`, `a_mais`: os textos da `PLT-11`, que antes ficavam em `catalogo.py` (ADR 0047, item 4). `inclui` é o "O que inclui" da compra e da `Admin-Assinatura`; `a_mais` é o cartão "Precisa de mais veículos ou filiais?" do plano de baixo.
+- `empresas_no_plano`: as empresas não `cancelada` com este `plano`, mais as não `cancelada` com este `plano_proximo` (downgrade ou ciclo agendado para ele), mais os `PedidoCompra` em `aguardando_confirmacao`, `confirmado` ou `criando` com este plano (empresas que estão nascendo; parecer da Segurança no #836, B-2). É o `{N}` das travas abaixo. *Antes, contava só o `plano`.*
+- `atualizado_em`: vai de volta no `PATCH`.
+- Valores de `recursos` (ADR 0024, `PLT-12`): `locacoes_vistoria`, `contas_receber`, `contrato_digital`, `vendas_comissoes`, `manutencao_despesas`, `conciliacao`, `relatorios`, `recebimento_parceiro`, `cobranca_whatsapp`, `suporte_prioritario`, `vitrine` (só o Completo, `VEN-23`, ADR 0044). Os três planos de hoje:
 
 | Plano | `recursos` |
 | --- | --- |
 | Essencial | `locacoes_vistoria`, `contas_receber`, `contrato_digital` |
 | Profissional | os do Essencial, mais `vendas_comissoes`, `manutencao_despesas`, `conciliacao`, `relatorios`, `recebimento_parceiro`, `cobranca_whatsapp` |
-| Completo | os do Profissional, mais `suporte_prioritario` |
+| Completo | os do Profissional, mais `suporte_prioritario` e `vitrine` |
 
-`recursos` é o que o código liga; os textos de "O que inclui" são o catálogo (`PLT-11`, `itens` em `assinatura.md`). No `PATCH` (fase 2), valor fora da lista: 400 `validacao`.
+- **Rótulos dos módulos na tela** (o card e a lista de liga e desliga): a tela não guarda os rótulos. Eles vêm de `GET planos/` em `"rotulos_recursos": { "locacoes_vistoria": "Locação e vistoria", ... }`, no mesmo nível de `resultados`, com os mesmos nomes do 403 `PLT-12` (`Recurso.label`): "Locação e vistoria", "Contas a receber", "Contrato digital", "Vendas e comissões", "Manutenção e despesas", "Conciliação", "Relatórios", "Pix e boleto automáticos", "Cobrança pelo WhatsApp" e "Suporte prioritário". São os `label` de hoje do enum `Recurso`, mais "Vitrine de vendas" para `vitrine`.
 
-### POST /api/plataforma/planos/ · PATCH /api/plataforma/planos/{id}/ · POST /api/plataforma/planos/{id}/duplicar/ · fase 2
-Função: dono (`planos_e_precos`). Corpo com os campos acima menos os calculados.
-Mudar `preco_mensal_centavos` não altera `preco_contratado_centavos` de nenhuma empresa (`PLT-05`); a resposta traz `"empresas_afetadas_por_reajuste": 0`. Reajuste de quem já assina é outra ação (fase 2, com aviso de 30 dias).
-Desativar plano (`ativo=false`) tira da página de compra e mantém quem já assina.
+### GET /api/plataforma/planos/{id}/
 
-### GET /api/plataforma/adicionais/ · fase 2
-200: `{ "resultados": [ { "codigo": "filial", "nome": "Filial adicional", "preco_centavos": 7900, "unidade": "mes", "empresas": 14 } ] }`.
+`planos_e_precos`. Um plano, com os mesmos campos de `GET planos/`, mais `travas`, que a tela usa para mostrar o que não pode ser mudado e por quê:
+
+```json
+{ "...": "...os campos acima...",
+  "travas": { "empresas": 71,
+              "mensagem": "Este plano tem 71 empresas. Para baixar limite ou tirar módulo, crie um plano novo e mude as empresas para ele.",
+              "nome": true },
+  "mensagem_do_preco": "Preço novo vale só para novas assinaturas. As 71 empresas que já assinam continuam com o preço que contrataram." }
+```
+
+- `travas.empresas` = `empresas_no_plano`. Com 0, `travas` vem `{ "empresas": 0, "mensagem": null, "nome": false }`, e tudo fica livre.
+- `travas.nome`: `true` quando o nome não pode mudar (abaixo, "Nome").
+- `mensagem_do_preco`: a frase da tela de edição, pronta. Com 0 empresas, vem `null`.
+- 404 `nao_encontrado`.
+
+### POST /api/plataforma/planos/ · criar
+
+`planos_e_precos`, 2 etapas recentes. Corpo:
+
+```json
+{ "nome": "Profissional Plus", "preco_mensal_centavos": 22000, "meses_cobrados_no_anual": 10,
+  "limite_veiculos": 300, "limite_filiais": 5, "limite_usuarios": 20,
+  "recursos": ["locacoes_vistoria", "contas_receber", "contrato_digital", "manutencao_despesas", "recebimento_parceiro"],
+  "descricao": "Para quem passou dos 150 veículos.", "inclui": ["Tudo do Profissional", "Até 300 veículos"], "a_mais": [],
+  "a_venda": false, "destaque": false,
+  "duplicado_de": 2 }
+```
+
+- **201:** `{ "mensagem": "Plano {nome} criado.", "plano": { ...GET planos/{id}/... } }`. A tela volta para `/planos` e mostra a `mensagem`.
+- O plano nasce `ativo`, com `ordem` = a maior + 1, e sem nenhuma empresa.
+- `duplicado_de` (opcional): o `id` do plano usado em "Começar de". Só vai para a auditoria (`plano.duplicar` em vez de `plano.criar`). A tela preenche o formulário com o `GET planos/{id}/` do plano escolhido, com o nome "{nome} (cópia)", `a_venda` `false` e `destaque` `false` (Produto, 08 dez 2026). A API não copia nada sozinha.
+- Validações em "Campos e validações", abaixo.
+
+### PATCH /api/plataforma/planos/{id}/ · editar
+
+`planos_e_precos`, 2 etapas recentes. Corpo: os campos do `POST` que mudam (sem `duplicado_de`), mais `atualizado_em`, obrigatório, o do `GET`.
+
+- **200:** `{ "mensagem": "Plano Profissional salvo.", "plano": { ...GET planos/{id}/... } }` ("Plano {nome} salvo."). Quando o preço mudou e o plano tem empresas, a `mensagem` é a `mensagem_do_preco`.
+- **Trava** (parecer da Segurança no #836, B-3): o `PATCH` trava a linha do `Plano` (`select_for_update`) e, com ela travada, confere o `atualizado_em` e as travas e grava. As portas que põem uma empresa no plano (`criar_empresa`, a criação do pedido, `mudar_plano`) também travam a linha do plano escolhido antes de conferir e gravar. Assim, uma empresa não entra no plano entre a conferência das travas e a gravação.
+- **409 `plano_mudou`:** o `atualizado_em` não bate. "Este plano mudou depois que você abriu. Abra de novo para ver como ficou." Nada é gravado.
+- **409 `plano_com_empresas`** (`PLT-03`, `PLT-12`; decisão do Produto em 08 dez 2026): com `empresas_no_plano` > 0, baixar um limite (inclusive de sem limite para um número) ou tirar um recurso. "Este plano tem {N} empresas. Para baixar limite ou tirar módulo, crie um plano novo e mude as empresas para ele.", com `detalhes: { "empresas": N, "campos": ["limite_veiculos", "recursos"] }`. Nada é gravado. Subir limite e pôr recurso valem na hora para todas as empresas do plano (módulos pela `PLT-12`, limites pela `PLT-03`, no próximo pedido). Sem empresas, tudo é livre.
+- Validações em "Campos e validações", abaixo.
+
+**O preço não muda quem já assina (`PLT-05`, ADR 0047).** Mudar `preco_mensal_centavos` ou `meses_cobrados_no_anual` muda só o preço de tabela. Não mexe em `Empresa.preco_contratado_centavos`, em `preco_proximo_centavos` nem em fatura nenhuma, aberta ou não. O preço novo vale para:
+- a compra pública e o criar empresa do painel, a partir do pedido seguinte (abaixo, "Preço que muda no meio do caminho");
+- a mudança de plano para este plano (`PLT-04`: "O plano novo entra pelo preço de tabela dele"), simulada depois da edição;
+- a mudança só de ciclo, pelo preço de tabela do dia (decisão do Produto em 08 dez 2026, como hoje, `preco_no_ciclo`).
+
+Não valem para o preço novo: a fatura do período, a volta da pausa, a reativação da `cancelada` e da `suspensa` (a mesma assinatura, pelo `preco_contratado_centavos`), nem o downgrade ou o ciclo já agendados (pelo `preco_proximo_centavos`). A empresa `em_teste` também não muda: a 1ª fatura já nasceu com o preço contratado.
+
+### Campos e validações
+
+Erros de campo em 400 `validacao`, com `detalhes` por campo, como no resto da API. Os textos de cada campo estão nos CA-525-28 a 35 (Produto).
+
+| Campo | Regra |
+| --- | --- |
+| `nome` | obrigatório, 1 a 40, texto público (abaixo), único sem diferença de maiúscula, acento ou espaço nas pontas ("Já existe um plano com esse nome."). Ver "Nome", abaixo |
+| `preco_mensal_centavos` | inteiro de 100 a 10.000.000 (R$ 1,00 a R$ 100.000,00) |
+| `meses_cobrados_no_anual` | inteiro de 1 a 12 |
+| `limite_veiculos`, `limite_filiais`, `limite_usuarios` | `null` (sem limite) ou inteiro de 1 a 100.000 |
+| `recursos` | lista sem repetição, só valores do enum (ADR 0024), sempre com `locacoes_vistoria`, `contas_receber` e `contrato_digital` (`PLT-11`, `PLT-12`, `PLT-21`). Sem algum deles: "Locação e vistoria, Contas a receber e Contrato digital estão em todo plano." |
+| `descricao` | até 120, texto público (abaixo) |
+| `inclui`, `a_mais` | listas de até 8 textos, cada um de 1 a 120, texto público (abaixo) |
+| `a_venda` | bool. `true` pede `descricao` e `inclui` não vazios (a `Compra-Planos` mostra os dois, `PLT-11`) |
+| `destaque` | bool. `true` só com `a_venda` `true`. Ligar num plano tira do outro na mesma transação, e a auditoria grava os dois |
+| `ordem` | inteiro de 1 a 100. Não precisa ser única: o desempate é o `id` |
+| `ativo`, `id`, `preco_anual_centavos`, `empresas_no_plano`, `travas` | ignorados se vierem |
+
+- **Texto público** (`nome`, `descricao`, `inclui`, `a_mais`; parecer da Segurança no #836, B-1): vão à página de compra, à `Admin-Assinatura`, aos e-mails e ao PDF da fatura. A API tira os espaços das pontas, normaliza em NFC e só então conta os caracteres. Recusa caractere de controle C0 e C1 (`\x00-\x1f`, `\x7f-\x9f`, inclusive o NEL), `U+2028`, `U+2029` e os controles bidi (`U+202A` a `U+202E`, `U+2066` a `U+2069`). Um validador só, `validar_texto_publico`, em `plataforma.models`, que `validar_nome_sem_quebra` passa a chamar. Nenhum template usa `|safe` com esses textos, e o frontend nunca os põe por `dangerouslySetInnerHTML`. Em `metadata` ou JSON-LD, eles entram por `JSON.stringify`.
+- **Tirar da venda** (`a_venda` `false`; decisão do Produto em 08 dez 2026): ninguém novo entra no plano, nem pela compra nem pela equipe (`Criar empresa` e `Mudar plano` oferecem só `a_venda` mais o plano atual da empresa, como hoje com o Completo). Quem já está continua, com o mesmo preço contratado, e pode mudar de plano normalmente. O downgrade ou o ciclo já agendados para ele continuam. Desligar o `a_venda` tira o `destaque`.
+- **Último plano à venda:** tirar da venda o único plano com `a_venda` é recusado com 409 `ultimo_a_venda`, "Deixe pelo menos um plano na página de compra.".
+- **Nome:** muda só enquanto `empresas_no_plano` é 0 (`travas.nome`). Com empresas, 409 `plano_com_empresas`, "O nome não muda com empresas no plano.". O nome vai nas faturas, nos e-mails e no endereço da compra (`?plano=profissional`, `codigo_do_plano`). O Essencial também tem o nome travado, porque a oferta do cancelamento o procura pelo nome (`PLT-06`, `PLANO_DA_ALTERNATIVA`).
+
+### Auditoria
+
+Só no `public`, categoria `configuracoes`, regra `PLT-11`, ator a pessoa da equipe, `canal: "painel"`, com IP e aparelho (`AUD-01`), como os outros eventos do painel:
+
+| Ação | Evento | `antes` e `depois` |
+| --- | --- | --- |
+| criar | `plano.criar` | `depois` com todos os campos |
+| criar com "Começar de" | `plano.duplicar` | idem, mais `duplicado_de` |
+| editar | `plano.editar` | só os campos que mudaram. Preço em centavos |
+| o selo que saiu de outro plano | `plano.editar` no outro plano | `destaque` |
+
+Nenhum e-mail sai: o preço de quem assina não muda. O histórico do preço é este evento (ADR 0047, item 3). O Django Admin continua mostrando o `Plano` só para leitura.
+
+### Preço que muda no meio do caminho (ADR 0047)
+
+O preço que a pessoa viu é o que vale. Cada porta confere esse preço e guarda o valor:
+
+- **Compra pública** (`compra.md`, `POST pedidos/`): o corpo ganha `preco_centavos`, o preço do plano no ciclo escolhido que a `Compra-Checkout` mostrou. Diferente do de agora: 409 `{ "codigo": "preco_mudou", "mensagem": "O preço do plano {plano} mudou para {valor}. Confira antes de continuar.", "detalhes": { "mensal_centavos": ..., "anual_centavos": ... } }`. Nenhum pedido é criado, e a tela recarrega o catálogo. O pedido grava `preco_centavos`, e a empresa nasce com ele em `preco_contratado_centavos`, mesmo se o preço mudar até a confirmação do código. Plano tirado da venda entre o pedido e a confirmação: o pedido já aceito segue e cria a empresa. O catálogo da compra passa de `max-age=300` para `max-age=60`.
+- **Criar empresa pelo painel** (`POST empresas/`): o mesmo `preco_centavos` e o mesmo 409, gravado no mesmo `PedidoCompra`. A tela manda o preço que mostrou, o de `GET planos/`.
+- **Mudar plano** (empresa, `assinatura.md`; painel, "Mudar plano ou ciclo"): o corpo do `POST` ganha `confirmar_preco_centavos` = `preco_novo_centavos` do simular. Diferente do de agora: o mesmo 409 `valor_mudou`, com `detalhes.preco_novo_centavos` ao lado de `detalhes.diferenca_centavos`. A tela simula de novo.
+- **Downgrade e ciclo agendados:** `Empresa.preco_proximo_centavos` guarda o `preco_novo_centavos` da simulação confirmada. A fatura da virada sai por ele, e `aplicar_mudanca_agendada` o copia para `preco_contratado_centavos`. O e-mail da equipe (L2-1), a `Admin-Assinatura` e o `ciclo_agendado` do painel mostram esse valor.
+- **Ler uma vez, conferir e gravar a mesma variável** (parecer da Segurança no #836, M-1): dentro da transação, o serviço lê `preco_no_ciclo(plano, ciclo)` uma vez, compara com o valor do corpo e grava essa mesma variável em `PedidoCompra.preco_centavos` ou em `Empresa.preco_proximo_centavos` (e em `preco_contratado_centavos`, quando vale na hora). Nunca grava o valor do corpo, e não lê a tabela de novo depois da comparação. Os campos do corpo são `IntegerField` estritos: `true`, `"16000"` e `16000.0` dão 400 `validacao`.
+- **O agendamento em todas as portas** (M-2): `preco_proximo_centavos` é gravado dentro do serviço `mudar_plano`, e não na view, para valer também no "Mudar plano ou ciclo" do Django Admin (#771), no painel e na `Admin-Assinatura`. `aplicar_mudanca_agendada` grava `preco_proximo_centavos` em `preco_contratado_centavos` e confere se ele é o `valor_centavos` da fatura da virada. Se o valor divergir, a mudança não é aplicada, e o erro vai ao Sentry e à auditoria (`empresa.mudar_plano_divergente`). Uma `CheckConstraint` garante que `plano_proximo` e `preco_proximo_centavos` estão os dois nulos ou os dois preenchidos. Ela entra depois da migração de dados, para que nenhum dos cinco lugares que limpam o agendamento esqueça o preço.
+- **Compatibilidade:** `preco_centavos` e `confirmar_preco_centavos` são opcionais no PR 1 do backend, para o frontend que já está no ar não quebrar. Sem eles, a porta usa o preço de agora, como hoje. Os dois passam a ser obrigatórios no PR do frontend que começa a mandá-los, junto com o OpenAPI.
+
+Outros pontos do código que leem o plano e mudam nesta rodada:
+- `selectors.primeiro_plano_com` (o aviso "Vendas faz parte do plano Profissional."): passa a olhar só os planos `a_venda`, para não indicar um plano que ninguém pode contratar;
+- `catalogo.textos(plano)`, `compra.catalogo_a_venda` e as ofertas da `Admin-Assinatura` passam a ler `descricao`, `inclui`, `a_mais` e `destaque` do plano (ADR 0047, item 4). O serializer do catálogo público tem uma lista fechada de campos: nunca leva `empresas_no_plano`, `travas`, `atualizado_em` nem plano fora da venda.
+
+Testes:
+- `test_plt_05_editar_preco_nao_muda_quem_assina`: Profissional de R$ 160,00 para R$ 180,00. A Moto Rápida continua com 16000, e a fatura de 22 nov também. Um pedido novo e a simulação de mudança para ele dão 18000;
+- `test_plt_05_preco_novo_nao_muda_o_que_foi_prometido`: preço mudado depois do pedido (a empresa nasce com o do pedido), depois do agendamento do downgrade (a virada usa o agendado) e entre o simular e o confirmar (409 `valor_mudou`);
+- `test_plt_05_compra_com_preco_velho_409`;
+- `test_plt_12_plano_com_empresas_nao_baixa_limite_nem_tira_modulo` (409, e o subir e o pôr passam);
+- `test_plt_11_plano_fora_da_venda_nao_recebe_ninguem` (compra, criar empresa e mudar plano);
+- `test_plt_11_um_selo_so`;
+- `test_plt_11_textos_do_plano_na_compra` (o catálogo da compra lê os campos novos; a migração copia os de hoje);
+- `test_plt_11_ultimo_a_venda`;
+- `test_plt_11_nome_travado_com_empresas`;
+- `test_plt_11_editar_plano_concorrente` (409 `plano_mudou`);
+- `test_plt_11_auditoria_do_plano` (criar, duplicar, editar só com o que mudou, selo nos dois);
+- do parecer da Segurança (#836): `test_plt_05_preco_gravado_e_o_lido_na_conferencia` (M-1, com o corpo de tipo errado), `test_plt_05_virada_usa_preco_proximo_e_confere_a_fatura` (M-2, com a `CheckConstraint`), `test_plt_11_texto_do_plano_recusa_controle_e_bidi` (B-1), `test_plt_12_pedido_aberto_trava_o_plano` (B-2). No frontend, o teste "sem HTML cru" da vitrine (`components/vitrine/SemHtmlCru.test.ts`) passa a cobrir `(publico)/compra` e a `Admin-Assinatura`.
+
+### Divisão em PRs da rodada de planos
+
+O backend vai em **dois PRs**, nesta ordem. O 1 precisa entrar antes de o preço poder ser editado:
+
+1. **Preço pela fotografia** (`PLT-05`, `PLT-04`, ADR 0047, itens 1 e 2; critérios M-1 e M-2 da Segurança): `Empresa.preco_proximo_centavos` e `PedidoCompra.preco_centavos`, com as migrações e a `CheckConstraint`; a virada, a geração da fatura e o `ciclo_agendado` pelo preço agendado; `preco_centavos` na compra e no `POST empresas/`, e `confirmar_preco_centavos` nos dois mudar plano, opcionais; o `max-age=60`. Não tem tela nova. Os testes mudam o preço direto no banco.
+2. **Planos no painel** (`PLT-11`, `PLT-12`, `PLT-09`, ADR 0047, itens 3 e 4): `descricao`, `inclui`, `a_mais` e `destaque` no `Plano`, com a migração de dados a partir de `catalogo.py`; o catálogo da compra, a `Admin-Assinatura` e o `primeiro_plano_com` lendo o plano; `GET planos/` com os campos novos e `rotulos_recursos`; `GET planos/{id}/`, `POST` e `PATCH`, com as travas, a auditoria e o item `planos` no `MENU`.
+
+**O frontend em paralelo**, a partir deste contrato:
+- já: `/planos`, `/planos/novo` e `/planos/{id}/editar`, com dados falsos e o 403 `2fa_recente` pelo reconfirmar da leva 1;
+- depois do PR 1: a compra, o criar empresa e os dois mudar plano mandam `preco_centavos` e `confirmar_preco_centavos` e tratam o 409 `preco_mudou` e o `valor_mudou`. Esse PR torna os dois campos obrigatórios no backend (uma linha em cada serializer), para o QA conferir com a rota real;
+- depois do PR 2: ligar as três páginas nas rotas reais, mais a chave `planos` em `GIRO_TELAS_PLATAFORMA`.
+
+O frontend vai em dois PRs (preço que muda; telas de planos), cada um depois do backend da sua parte. Os quatro vão para a produção no mesmo lote, e a chave `planos` só entra com as telas.
 
 ---
 
@@ -130,7 +554,7 @@ Desativar plano (`ativo=false`) tira da página de compra e mantém quem já ass
 
 ### GET /api/plataforma/empresas/ · fase 1
 Funções: todas (`ver_empresas`).
-Query: `?situacao=em_teste|com_problema|saindo|ativa`, `?plano=<id>`, `?status=<enum da empresa>`, `?busca=` (nome, subdomínio, CNPJ), `?ordem=-ultimo_acesso_em|nome|-criado_em`.
+Query: `?situacao=em_teste|com_problema|saindo|ativa`, `?codigo=<situacao.codigo>` (leva 1: um dos códigos da tabela abaixo, para os cartões da Visão geral; código fora da lista, 400 `validacao`), `?plano=<id>`, `?status=<enum da empresa>`, `?busca=` (nome, subdomínio, CNPJ), `?ordem=-ultimo_acesso_em|nome|-criado_em`.
 200:
 ```json
 {
@@ -183,43 +607,107 @@ Funções: todas.
     "usuarios": { "usado": 5,  "limite": 10,  "aviso": false }
   },
   "implantacao": {
-    "etapa_funil": "precos", "concluidos": 6, "total": 10,
+    "etapa_funil": "dados", "concluidos": 5, "total": 9,
     "passos": [ { "passo": "conta", "rotulo": "Conta e acesso", "concluido_em": "2026-10-07" },
                 { "passo": "contrato", "rotulo": "Contrato", "concluido_em": null, "observacao": null },
                 { "passo": "equipe", "rotulo": "Equipe", "concluido_em": "2026-10-07", "observacao": "4 convites" } ]
   },
   "locacoes_total": 0,
-  "chamados_abertos": 1,
   "suporte_bloqueado": false,
-  "faturas_recentes": [ { "codigo": "FAT-0001", "vencimento": "2026-10-22", "valor_centavos": 16000, "status": "aberta", "observacao": "1ª cobrança após o teste" } ],
-  "acoes": { "entrar_como_suporte": true, "estender_teste": true, "mudar_plano": true, "suspender": true }
+  "faturas_recentes": [ { "id": 4, "codigo": "FAT-0001", "vencimento": "2026-10-22", "valor_centavos": 16000, "status": "aberta", "observacao": "1ª cobrança após o teste" } ],
+  "acoes": { "entrar_como_suporte": true, "estender_teste": true, "mudar_plano": true, "suspender": true, "reativar": false }
 }
 ```
-- `contagens` (conferido na T-055 com a T-010): `em_teste` e `ativa` contam o **status** da empresa; `com_problema` e `saindo` contam a **aba da situação** da tabela acima. Por isso uma empresa em teste com implantação parada conta em `em_teste` e em `com_problema`. `pagantes` = todas menos as `em_teste` (148 = 125 + 23). O filtro `?situacao=` segue a mesma regra de cada chave.
+- `contagens` (conferido na T-055 com a T-010): `em_teste` e `ativa` contam o **status** da empresa; `com_problema` e `saindo` contam a **aba da situação** da tabela acima. Por isso uma empresa em teste com implantação parada conta em `em_teste` e em `com_problema`. `pagantes` = `ativa` + `inadimplente` (`PLT-10`, decisão do dono de 06 dez 2026; antes era todas menos as `em_teste`), por isso `todas`, `pagantes` e `em_teste` podem não somar. O filtro `?situacao=` segue a mesma regra de cada chave.
 - `fatura_atrasada` sai com os dias da fatura atrasada mais antiga ("Fatura 12 dias atrasada") quando as faturas existirem (T-184); antes, "Fatura atrasada", sem os dias.
-- `implantacao_parada` conta os 3 dias desde que a empresa chegou à etapa atual do funil (`IMP-05`); o rótulo "Parada no passo N" usa o primeiro dos 10 passos ainda aberto.
-- `teste.fim` e o vencimento da 1ª fatura seguem `PLT-01`: teste de 07 a 21 out, 1ª fatura vence em 22 out (dia seguinte ao fim). `dias_restantes` = `teste.fim` − hoje (em 07 out: 14).
+- `implantacao_parada` conta os 3 dias desde que a empresa chegou à etapa atual do funil (`IMP-05`); o rótulo "Parada no passo N" usa o primeiro dos 9 passos ainda aberto.
+- `teste.fim` e o vencimento da 1ª fatura seguem `PLT-01`: teste de 07 a 21 out, 1ª fatura vence em 22 out (dia seguinte ao fim). `dias_restantes` = `teste.fim` − hoje (em 07 out: 14). Só a empresa `em_teste` tem dias de teste: nas outras, `dias_restantes` vem `null` e a tela não mostra o bloco; `inicio` e `fim` continuam, como história (achado do QA na leva 1, T-525).
+- `cliente_desde` é o dia em que a empresa foi criada, em `America/Sao_Paulo`. O seed grava nas empresas o dia do relógio do seed (Moto Rápida 07 out, Roda Vida 17 jul, Pedalada 02 ago...), e não o dia em que o seed rodou.
+- `locacoes_total` é o total de locações confirmadas da empresa (toda locação que saiu do rascunho, até a cancelada), em `UsoEmpresa`. A mesma confirmação que marca o passo `primeira_locacao` (`IMP-01`) soma 1 (`contar_locacao`), e a tarefa noturna `plataforma_recalcular_uso` corrige contando no schema. Por isso o detalhe e a Visão geral (`com_primeira_locacao`, `IMP-05`) não se contradizem.
 - **Empresa apagada** (T-236): `razao_social`, `nome_exibicao`, `responsavel` e `implantacao` vêm `null`; `uso` `null`; `cnpj`, plano, ciclo, preço, datas, `cidade` e `uf` continuam; `faturas_recentes` continua (as faturas ficam, com o tomador). `acoes` com tudo `false`.
 - `ja_foi_cliente` (`PLT-16`): `null`, ou `{ "empresa_id": 12, "apagada_em": "2027-01-20" }` quando a empresa nasceu da compra de um CNPJ já apagado (`Empresa.empresa_anterior`, a apagada mais recente com o mesmo CNPJ). A tela diz "Já foi cliente" com a data.
 - `acoes` já combina a função de quem pede com o estado da empresa; o frontend mostra só o que vier `true`.
-- Passos da implantação, nesta ordem: `conta`, `marca`, `filial`, `ramo`, `precos`, `contrato`, `recebimentos`, `importar`, `equipe`, `primeira_locacao`. `etapa_funil` é a etapa do funil de `IMP-05` (`conta`, `marca`, `filial`, `precos`, `dados`, `primeira_locacao`, `concluida`): a primeira etapa do funil cujo passo ainda não foi concluído, com `dados` = passo `importar`. Os passos `ramo`, `contrato`, `recebimentos` e `equipe` contam em `concluidos`, mas não movem o funil.
+- Passos da implantação, nesta ordem: `conta`, `marca`, `filial`, `ramo`, `contrato`, `recebimentos`, `importar`, `equipe`, `primeira_locacao` (9). `etapa_funil` é a etapa do funil de `IMP-05` (`conta`, `marca`, `filial`, `dados`, `primeira_locacao`, `concluida`): a primeira etapa do funil cujo passo ainda não foi concluído, com `dados` = passo `importar`. Os passos `ramo`, `contrato`, `recebimentos` e `equipe` contam em `concluidos`, mas não movem o funil.
+- **O passo e a etapa Preços saíram** (T-522, ADR 0043, `IMP-05`): o preço é de cada veículo. A migração `plataforma 0017_funil_sem_precos` passa a empresa que estava parada em `precos` para a etapa que o cálculo dá sem ele, com `etapa_implantacao_desde` na hora da migração (ela não cai em "precisam de ajuda" por um passo que não fez). O `"precos"` já marcado em `UsoEmpresa.passos_implantacao` fica guardado e não conta em `concluidos`, `total`, `passos` nem no funil; `registrar_passo_implantacao("precos")` levanta `ValueError`.
 - `faturas_recentes`: as 5 faturas mais novas da empresa (`FaturaAssinatura`, T-184), da mais nova para a mais antiga; vazio até a T-184.
-- Na fase 1, `acoes` vem com tudo `false` (as ações são da fase 2) e `chamados_abertos` vem 0 (suporte é da fase 2). O exemplo acima mostra a fase 2.
+- Na fase 1, `acoes` vem com tudo `false` (as ações são da fase 2). O exemplo acima mostra a fase 2.
+
+**Leva 1: conferência da lista e do detalhe com as telas e com o backend** (T-525, `Plat-Empresas`, `Plat-Empresa-Detalhe`):
+
+- **`chamados_abertos` sai** do detalhe (`PLT-07`, "Sem chamados no Giro"; CA-525-03). O cartão "Chamados" da tela sai junto.
+- **`acoes.entrar_como_suporte`** liga na leva 1: `true` quando a pessoa tem `entrar_como_suporte`, a empresa não está `cancelada` nem apagada e o suporte não está bloqueado (`suporte_bloqueado`). Com o suporte bloqueado, a tela mostra, no lugar do botão, a frase da recusa: "O administrador da empresa bloqueou o acesso do suporte". As outras `acoes` continuam `false` até a leva 2.
+- **`acoes.reativar`** é chave nova (leva 2), porque a ação `reativar` existe (abaixo) e o detalhe não tinha a chave. Até a leva 2, vem `false`.
+- **O que falta no backend de hoje** (o contrato já pedia, T-236):
+  - a lista não manda `cnpj`, `apagada` nem `ja_foi_cliente`;
+  - o detalhe não manda `apagada` nem `ja_foi_cliente`;
+  - com a empresa apagada, `nome_exibicao` `null` precisa passar pelos serializers (hoje `CharField` sem `allow_null`);
+  - em `GET auditoria/eventos/`, `empresa` não manda `cnpj` nem `apagada` (`auditoria.md`).
+- **"Últimas atividades"** (`GET empresas/{id}/atividades/`) fica fora das levas 1 e 2 (decisão do dono, ponto T-525 · P6). A rota lê a auditoria do schema da empresa, com nomes de pessoas da locadora, e depende da revisão da segurança (T-032). O "Ver auditoria" do bloco leva a `/auditoria?empresa=<id>`, que mostra os eventos do `public` daquela empresa.
+- **Botões da tela sem regra:** "Exportar" (Empresas), "Oferecer upgrade" e "Ligar" (Visão geral) não têm rota e saem das telas (decisão do dono, ponto T-525 · P12; a exportação da plataforma é da fase 2, `AUD-07`). "Criar empresa" é da leva 2 (`POST empresas/`).
+- **Cartão "Saindo · cancelam até 31 out":** a API não manda a data. O cartão fica com "cancelamento marcado", sem data.
+- **"Mostrando 8 de 148":** o total é o da aba escolhida, em `contagens`. A paginação continua por cursor.
+- Testes: `test_plt_07_acao_entrar_como_suporte_no_detalhe` (bloqueado, cancelada e função sem permissão dão `false`), `test_aud_08_empresa_apagada_na_lista_e_no_detalhe`, `test_plt_07_detalhe_sem_chamados`.
 
 ### GET /api/plataforma/empresas/{id}/atividades/ · fase 2
 Últimas atividades da empresa (Plat-Empresa-Detalhe). Lê um resumo dos eventos de auditoria do schema da empresa, só das categorias `configuracoes` e `seguranca` e sem dados pessoais. Pendente de revisão da segurança (T-032) antes de implementar.
 
-### POST /api/plataforma/empresas/ · fase 2 (o serviço é fase 1)
-Função: dono. Na fase 1 o Django Admin chama o mesmo serviço, `plataforma.services.criar_empresa`.
+### POST /api/plataforma/empresas/ · leva 2 (`PLT-01`, `PLT-16`, ADR 0040)
+Função: `criar_empresa` (só o Dono). Tela `Plat-Empresa-Nova` ("Para venda feita pela equipe."). Pede 2 etapas recentes (403 `2fa_recente`).
+
+**A criação não acontece na requisição** (ADR 0040, itens 1 e 6). Como o "Criar empresa" do Django Admin (`compra.solicitar_criacao_pelo_admin`), o `POST` grava um `PedidoCompra` em `criando` e enfileira `plataforma.criar_empresa` na fila `banco`. A tela acompanha o pedido. *Antes, este contrato dizia 201 com a empresa pronta, de antes da ADR 0040.*
+
 Corpo:
 ```json
-{ "razao_social": "...", "nome_exibicao": "...", "cnpj": "...", "subdominio": "motorapida", "cidade": "Fortaleza", "uf": "CE",
+{ "razao_social": "Motos do Litoral Locações Ltda", "nome_exibicao": "Motos do Litoral", "cnpj": "...",
+  "subdominio": "motoslitoral", "cidade": "Fortaleza", "uf": "CE",
   "plano_id": 2, "ciclo": "mensal",
-  "administrador": { "nome": "Mariana Costa", "email": "mariana@motorapida.com.br", "celular": "85998124410" } }
+  "administrador": { "nome": "Fernanda Lima", "email": "fernanda@motoslitoral.com.br", "celular": "85998124410",
+                     "aceita_whatsapp": true } }
 ```
-O serviço, numa transação: cria `Empresa` (`em_teste`, `teste_inicio` = hoje, `teste_fim` = hoje + 14, `preco_contratado_centavos` = preço do plano), `Dominio`, o schema (`migrate_schemas` daquela empresa), `UsoEmpresa`, `ConfiguracaoEmpresa` padrão e o administrador como `Usuario` `convite_pendente` com convite por e-mail (`USR-01`). O e-mail sai depois do commit.
-201: o mesmo corpo de `GET /empresas/{id}/`.
-409 `{ "codigo": "subdominio_em_uso" }`; 409 `{ "codigo": "cnpj_em_uso", "mensagem": "Este CNPJ já tem uma assinatura no Giro. Para voltar, fale com a equipe Giro." }`; 409 `{ "codigo": "fatura_anterior_em_atraso", "mensagem": "Há uma fatura em aberto da assinatura anterior. Fale com a equipe Giro para pagar antes de assinar de novo." }` (`PLT-16`, abaixo).
+
+- **Campos:** como no checkout da compra (`compra.md`, "POST pedidos/"), sem `forma_pagamento` e sem `aceite_termos`. A tela ganha o campo "Razão social", que vem preenchido pela consulta do CNPJ, e a caixa "Mensagens pelo WhatsApp" do responsável (`PLT-02`, T-387). `cidade` e `uf` são opcionais. `ciclo` é `mensal` ou `anual`, padrão `mensal`; a tela mostra o preço do plano no ciclo escolhido.
+- **Planos:** só os à venda (`PLT-11`, catálogo da fase 1). Outro plano, 400 `validacao` com "O plano {nome} ainda não está à venda.". A tela lê a lista de `GET planos/` com `a_venda: true`.
+- **Teste grátis:** não se escolhe. A caixa "Começar com teste grátis de 14 dias" sai. A API decide pela situação do CNPJ (`PLT-16`): `nova`, com teste; `ja_foi_cliente`, sem teste, 1ª fatura hoje. A tela mostra o que `checar-cnpj/` disse.
+- **Sem o limite diário da compra pública:** o teto de criações por dia e o limite por IP são da rota pública.
+
+**202:**
+```json
+{ "pedido": { "chave": "3f0c...", "status": "criando" } }
+```
+A tela vai para o acompanhamento e consulta `GET empresas/pedidos/{chave}/` a cada 2 segundos enquanto o `status` for `criando`.
+
+**Erros:**
+- 400 `validacao`, com `campos`: CNPJ que não confere, subdomínio fora do formato ou reservado (abaixo), e-mail ou celular inválido, plano fora da venda, nome vazio.
+- 409 `subdominio_em_uso` ("Este endereço já está em uso. Escolha outro."), 409 `cnpj_em_uso` e 409 `fatura_anterior_em_atraso`, com as mensagens da `PLT-16` (abaixo). São conferidos no `POST` e de novo na tarefa; se a situação mudar entre os dois, o pedido vira `falhou` com a mensagem da `PLT-16`, como na compra.
+- 403 `PLT-09` e 403 `2fa_recente`.
+
+**Pedido do painel e a tarefa** (ADR 0040, item 10: a fila não prova quem pediu). Ponto L2-4, com o parecer da Segurança:
+- `PedidoCompra.origem` ganha o valor `painel`. O pedido guarda `solicitado_por` (o `Usuario` do `public`) e `solicitado_verificado_em` (o `auth_time` do token, que a checagem de 2 etapas recentes já conferiu).
+- A tarefa só cria se, no banco, quem pediu ainda é `ativo`, tem a função com `criar_empresa` pela mesma tabela `permissoes.PODE` da view (sem lista copiada), tem autenticador confirmado, e se `solicitado_verificado_em` é de no máximo 15 minutos antes do `criado_em` do pedido (a janela do `2fa_recente`). Assim, um pedido gravado sem passar pela view, pelo shell ou pelo Redis, não é aceito.
+- Pedido recusado por quem pediu vira `falhou`, sem criar nada, com evento `seguranca` no `public` com o id do pedido e o motivo (`inativo`, `sem_funcao`, `sem_autenticador` ou `verificacao_vencida`), sem dado pessoal.
+- **O corpo não escolhe a origem:** o serializer não aceita `origem`, `solicitado_por`, `solicitado_verificado_em`, `situacao_cnpj` nem `forma_pagamento`. A view grava esses campos a partir de `request.user` e do token. Campo a mais é ignorado, e o pedido fica `painel`.
+- O pedido guarda `aceita_whatsapp`, que passa à `Empresa` (abaixo, "Aceite do WhatsApp").
+- Auditoria `empresa.solicitar_criacao` (com `origem: "painel"`, quem pediu e `aceita_whatsapp`) e, na tarefa, `empresa.criar` (com `aceita_whatsapp` e quem marcou o aceite: a pessoa da equipe, ou `compra` quando foi o próprio responsável). Prova o consentimento (LGPD, art. 8º, § 2º).
+
+**GET /api/plataforma/empresas/pedidos/{chave}/** · `criar_empresa`. O andamento, no formato de `GET /api/publico/compra/pedidos/{chave}/` (`compra.md`), com duas diferenças:
+- **sem convite a mais** (parecer da Segurança, S1, condição): a rota não chama `andamento_do_pedido` como ele está, porque ele chama `_link_de_acesso`, que cria um convite a mais do administrador e grava `acesso_entregue_em` na primeira leitura depois do `pronto`. O andamento do painel não gera convite e não grava `acesso_entregue_em`: a montagem ganha um parâmetro (`com_acesso=False`) ou é uma função separada. O único convite é o do e-mail (`USR-01`). `acessar` não vem na resposta. A tela diz "{nome} recebe um e-mail para criar a senha e seguir o assistente.";
+- no `pronto`, vem `empresa.id`, e a tela leva ao detalhe (`/empresas/{id}`).
+
+Pedido de outra origem, ou de mais de 24 horas depois do `pronto`: 404 `pedido_nao_encontrado`.
+
+**POST /api/plataforma/empresas/checar-cnpj/** e **POST /api/plataforma/empresas/checar-subdominio/** · `criar_empresa`. As mesmas conferências da compra (`compra.md`, "POST cnpj/" e "POST subdominio/"), pelas mesmas funções (`compra.checar_cnpj` e `compra.checar_subdominio`), com o mesmo corpo e a mesma resposta. Sem o limite por IP da rota pública; no lugar, um escopo por usuário, como o `cep_usuario`: `checar_empresa_usuario`, 30 por minuto, somando as duas rotas, com 429 `muitas_requisicoes` e `Retry-After` no formato de sempre (S2; o `checar-cnpj/` consulta um serviço de fora, ADR 0039). A tela usa a primeira para preencher razão social, nome, cidade e UF e mostrar o aviso da `PLT-16`, e a segunda para o "disponível" e a sugestão do endereço.
+
+**Aceite do WhatsApp** (`PLT-02`, T-387; vai no PR 2 da leva 2). A `Empresa` ganha `aceita_whatsapp` (booleano, padrão `false`), o aceite do responsável. Hoje o aceite fica só no `PedidoCompra` (`compra.md`), e a régua da assinatura manda WhatsApp a qualquer `responsavel_telefone`, contra a `PLT-02`.
+- `criar_empresa` grava o aceite do pedido.
+- A migração preenche as empresas que já existem com o `aceita_whatsapp` do pedido que as criou; sem pedido, `false`.
+- A régua (D0 e D+3) e o Cobrar só mandam WhatsApp com `aceita_whatsapp` e com telefone.
+- Apagar a empresa (`AUD-08`) volta o campo a `false`.
+- Teste: `test_plt_02_whatsapp_so_com_aceite`.
+
+Testes da criação pelo painel: `test_plt_01_criar_empresa_pelo_painel` (202, pedido `painel`, empresa em teste com o aceite; `origem: "compra"` no corpo não muda a origem), `test_plt_01_andamento_do_painel_nao_gera_convite` (o pedido `pronto` lido duas vezes: `acesso_entregue_em` continua nulo e há um convite só), `test_plt_01_tarefa_recusa_verificacao_vencida`, `test_plt_01_checar_empresa_limite_por_usuario`, `test_plt_16_criar_pelo_painel_ja_foi_cliente`, `test_plt_09_so_o_dono_cria_empresa`, `test_plt_08_criar_empresa_pede_2fa_recente`, `test_plt_01_tarefa_recusa_pedido_do_painel_sem_dono_ativo`.
+
+As regras abaixo valem para as três portas (compra, Django Admin e painel), porque todas chamam `criar_empresa`. O serviço, numa transação: cria `Empresa` (`em_teste`, `teste_inicio` = hoje, `teste_fim` = hoje + 14, `preco_contratado_centavos` = preço do plano), `Dominio`, o schema (`migrate_schemas` daquela empresa), `UsoEmpresa`, `ConfiguracaoEmpresa` padrão e o administrador como `Usuario` `convite_pendente` com convite por e-mail (`USR-01`). O e-mail sai depois do commit.
+Recusas da `PLT-16`: 409 `{ "codigo": "cnpj_em_uso", "mensagem": "Este CNPJ já tem uma assinatura no Giro. Para voltar, fale com a equipe Giro." }`; 409 `{ "codigo": "fatura_anterior_em_atraso", "mensagem": "Há uma fatura em aberto da assinatura anterior. Fale com a equipe Giro para pagar antes de assinar de novo." }` (abaixo).
 
 **CNPJ único só entre empresas não apagadas** (achado B-02 da T-230, T-236): a restrição de `Empresa.cnpj` é parcial, `UniqueConstraint(fields=["cnpj"], condition=Q(apagada_em__isnull=True))`, com um índice comum em `cnpj` para achar as apagadas. Uma empresa apagada e uma nova podem ter o mesmo CNPJ; duas não apagadas, não.
 
@@ -243,21 +731,193 @@ A tela de compra (`Compra-Checkout`, fase 2, sem rota pública ainda) usa o mesm
 400 `validacao`: subdomínio só aceita `a-z`, `0-9` e `-`, de 3 a 30 caracteres, e não pode ser reservado (`admin`, `www`, `api`, `app`, `suporte`, `status`).
 Regras: PLT-01.
 
-### Ações sobre a empresa · fase 2
-Todas `POST /api/plataforma/empresas/{id}/<acao>/`, com `motivo` obrigatório, e respondem 200 com o corpo de `GET /empresas/{id}/`. Transição fora da tabela de estados → 409 `{ "codigo": "transicao_empresa" }`.
+### Ações sobre a empresa · leva 2
+Todas `POST /api/plataforma/empresas/{id}/<acao>/`, com motivo obrigatório, e respondem 200 com o corpo de `GET /empresas/{id}/` (o `mudar-plano` manda também a `mensagem`, abaixo). Transição fora da tabela de estados → 409 `{ "codigo": "transicao_empresa", "mensagem": "..." }`. Empresa que não existe, ou apagada: 404.
 
-| Ação | Função | Corpo | Regra |
+| Ação | `pode` | Corpo | Regra |
 | --- | --- | --- | --- |
-| `estender-teste` | dono, sucesso | `{ dias, motivo }` | PLT-01 |
-| `mudar-plano` | dono, sucesso | `{ plano_id, ciclo, motivo }`. Upgrade vale na hora; downgrade e mudança de ciclo gravam `plano_proximo` (e `ciclo_proximo`) e valem na próxima fatura (`PLT-04`). Se o uso não cabe no plano menor: 422 `{ "codigo": "PLT-04", "detalhes": { "veiculos": { "usado": 86, "limite": 30 } } }` | PLT-04 |
-| `suspender` | dono, financeiro | `{ motivo }` | tabela de estados |
-| `reativar` | dono, financeiro | `{ motivo }`. Da `suspensa` → `ativa`; da `cancelada` dentro dos 90 dias, sem fatura atrasada (409 `fatura_em_atraso`), → `ativa` com fatura nova no dia seguinte ao fim do período pago, se ele ainda corre, ou no dia da volta (`plataforma.services.reativar_empresa`, `assinatura.md`, "Mudança de ciclo e reativação pela equipe") | tabela de estados, PLT-06 |
+| `estender-teste` | `estender_teste_e_mudar_plano` (Dono, Sucesso) | abaixo | PLT-18 |
+| `mudar-plano` | `estender_teste_e_mudar_plano` (Dono, Sucesso) | abaixo | PLT-04 |
+| `suspender` | `suspender_empresa` (Dono, Financeiro) | abaixo | PLT-17 |
+| `reativar` | `suspender_empresa` (Dono, Financeiro) | abaixo, da `suspensa` e da `cancelada` | tabela de estados, PLT-06, PLT-17 |
 
-### POST /api/plataforma/empresas/{id}/acessos-suporte/ · fase 2
-Função com `entrar_como_suporte`. Corpo: `{ motivo, chamado_id?, duracao_minutos: 15|30|60, permissao: "ver"|"ver_editar" }`.
-201: `{ "acesso_suporte_id": 31, "fim": "...", "url_entrada": "https://motorapida.girolocadoras.com.br/suporte/entrar#<token>" }`. O token é do tipo `suporte` (ADR 0013): sem refresh, sem usuário da empresa, vence no `fim` e é conferido no `public` a cada requisição. Vai no fragmento da URL, não na query, para não ficar em log; a página de entrada o guarda em memória e limpa o fragmento. Com permissão `ver`, só as rotas marcadas como "só ver" respondem (sem exportação, URL assinada nem dado pessoal completo).
+As `acoes` do detalhe dizem quais destas a tela mostra ("Painel da plataforma · leva 2", "`acoes` do detalhe").
+
+**Ordem das conferências**, igual em todas: 403 `PLT-09` (função), depois 403 `2fa_recente` (só nos `POST`), depois 404, depois 400 `validacao`, depois o estado (409 ou 422). A função vem antes para quem não pode nunca ser levado a reconfirmar o código à toa.
+
+**2 etapas recentes** (ADR 0046, item 5): os `POST` de `estender-teste`, `mudar-plano`, `suspender` e `reativar` respondem 403 `2fa_recente`. Os `GET` de opções e o `simular` não pedem. Teste parametrizado pelas seis rotas da leva 2 que pedem (estas quatro, `POST empresas/` e `faturas/cobrar-atrasadas/`), para uma rota nova não sair sem a checagem: `test_plt_08_acoes_da_leva_2_pedem_2fa_recente`.
+
+**Travas:** cada serviço trava a `Empresa` (`SELECT ... FOR UPDATE`), como `mudar_plano` e `reativar_empresa` já fazem. Duas ações ao mesmo tempo na mesma empresa passam uma de cada vez, e a segunda confere o estado que a primeira deixou.
+
+#### Estender o teste · leva 2 (`PLT-18`, CA-525-07 e 08)
+
+**GET /api/plataforma/empresas/{id}/estender-teste/** · `estender_teste_e_mudar_plano`. Monta a tela `Plat-Estender-Teste` com as datas calculadas pela API:
+
+```json
+{ "teste_fim": "2026-10-21",
+  "opcoes": [
+    { "dias": 3,  "novo_fim": "2026-10-24", "primeira_fatura": { "vencimento": "2026-10-25", "valor_centavos": 16000 } },
+    { "dias": 7,  "novo_fim": "2026-10-28", "primeira_fatura": { "vencimento": "2026-10-29", "valor_centavos": 16000 } },
+    { "dias": 14, "novo_fim": "2026-11-04", "primeira_fatura": { "vencimento": "2026-11-05", "valor_centavos": 16000 } } ],
+  "motivos": [
+    { "codigo": "implantacao_parada", "rotulo": "Implantação parada" },
+    { "codigo": "esperando_dados", "rotulo": "Esperando dados do sistema antigo" },
+    { "codigo": "pedido_comercial", "rotulo": "Pedido comercial" },
+    { "codigo": "problema_no_giro", "rotulo": "Problema no Giro" } ] }
+```
+
+**POST /api/plataforma/empresas/{id}/estender-teste/** · `estender_teste_e_mudar_plano`. Corpo `{ "dias": 7, "motivo": "esperando_dados", "detalhe": "Esperando a planilha de clientes do sistema antigo." }`. `detalhe` é obrigatório, com até 500 caracteres.
+
+- **200:** o corpo de `GET empresas/{id}/`.
+- **409 `transicao_empresa`:** a empresa não está `em_teste`, ou a 1ª fatura já foi paga, com a mensagem "Só a empresa em teste, com a 1ª fatura ainda não paga, tem o teste estendido.".
+- **Cancelamento marcado:** 409 `transicao_empresa`, com a mesma mensagem (`PLT-18`).
+- **400 `validacao`:** `dias` fora de 3, 7 e 14, motivo fora da lista ou detalhe vazio.
+- **403 `PLT-09`:** pessoa sem a permissão.
+
+O serviço `plataforma.services.estender_teste`, numa transação, com a `Empresa` travada:
+1. `teste_fim` += `dias`.
+2. A 1ª fatura passa a vencer em `teste_fim` + 1 dia, que vira o `dia_vencimento` das seguintes (`PLT-01`). O período e a competência são recalculados por `proximo_periodo`, com o mesmo valor.
+3. **Fatura já emitida no parceiro:** depois do commit, a tarefa `plataforma_reemitir_fatura` cancela a cobrança antiga no parceiro, com novas tentativas, e emite a nova pelo caminho de sempre se a data de emissão nova (vencimento − 5 dias, `PLT-02`) já chegou. Se ainda não chegou, a emissão diária a pega. Um pagamento da cobrança antiga que chegar antes do cancelamento ainda dá baixa na fatura: o backend guarda o id antigo até o cancelamento ser confirmado.
+4. A faixa e os avisos do teste (`IMP-06`) leem `teste_fim` e já saem com o novo fim.
+5. Grava o evento `empresa.estender_teste` (regra `PLT-18`, com motivo, detalhe, dias e as datas antes e depois) no `public` e no schema da empresa.
+6. Manda o e-mail aos administradores depois do commit (assunto e texto na `PLT-18`, sem o detalhe da equipe).
+
+Sem limite de vezes. Testes: `test_plt_18_estender_teste` (CA-525-07: 21 → 28 out, FAT-0001 em 29 out, re-emitida; uma segunda extensão de 3 dias leva a 31 out e 01 nov) e `test_plt_18_quem_nao_estende` (CA-525-08).
+
+#### Suspender · leva 2 (`PLT-17`, CA-525-04 a 06)
+
+**GET /api/plataforma/empresas/{id}/suspender/** · `suspender_empresa`. Monta a tela `Plat-Suspender`:
+
+```json
+{ "motivos": [ { "codigo": "uso_indevido", "rotulo": "Uso indevido" } ],
+  "confirmacao": { "nome": "Moto Rápida" } }
+```
+
+- Vêm só os motivos que o estado permite: `inadimplencia` só na `inadimplente`; `uso_indevido` na `em_teste`, na `ativa` e na `inadimplente`.
+- Em outro estado, 409 `transicao_empresa`.
+- "Pedido do cliente" não existe (`PLT-17`).
+
+**POST /api/plataforma/empresas/{id}/suspender/** · `suspender_empresa`. Corpo `{ "motivo": "inadimplencia", "detalhe": "...", "nome_confirmacao": "Moto Rápida" }`.
+
+- **200:** o corpo de `GET empresas/{id}/`.
+- **409 `transicao_empresa`:** motivo que o estado não permite (CA-525-06).
+- **422 `nome_nao_confere`:** o nome é comparado pela mesma regra do cancelamento (`cancelamento.md`, `nome_confirmacao`).
+- **400 `validacao`:** detalhe vazio ou com mais de 500 caracteres.
+- **403 `PLT-09`:** pessoa sem a permissão (CA-525-05).
+
+O serviço `plataforma.services.suspender_empresa` grava o estado `suspensa` e um campo novo da `Empresa`, `suspensao_motivo`. Os valores são `atraso` (D+15), `teste_vencido`, `inadimplencia` e `uso_indevido`; a suspensão automática passa a gravar os dois primeiros.
+
+- **`suspensa_em`:** toda entrada na `suspensa` (pela equipe ou automática) grava o momento; sair o limpa.
+- **Migração:** as empresas já `suspensa` ganham `teste_vencido` quando nunca pagaram uma fatura e têm `teste_fim`, e `atraso` nos outros casos. Nenhuma ganha `uso_indevido`. Fora da `suspensa`, o campo fica vazio; sair da `suspensa`, por qualquer caminho, o limpa.
+- **Cancelamento marcado:** a `PLT-17` não o exclui. A empresa com cancelamento marcado pode ser suspensa, e o cancelamento segue o caso da suspensa (`PLT-06`).
+
+- **Na baixa de uma fatura** (webhook), a volta da `suspensa` para `ativa` na hora só acontece quando `suspensao_motivo` não é `uso_indevido`; com `uso_indevido`, a fatura fica paga e a empresa continua `suspensa`.
+- A régua e as faturas continuam, como na suspensão do D+15. O D+15 de uma empresa já suspensa não muda nada.
+- O evento `empresa.suspender` (regra `PLT-17`, com motivo e detalhe) vai para as duas auditorias.
+- O e-mail aos administradores sai depois do commit, com o assunto e o texto de cada motivo na `PLT-17`, sem o detalhe da equipe. Não há WhatsApp: a caixa "Avisar por e-mail e WhatsApp" da tela sai.
+
+Testes: `test_plt_17_suspender_por_inadimplencia` (CA-525-04: suspensa em 28 out, volta a `ativa` ao pagar), `test_plt_17_uso_indevido_so_volta_por_reativar` (CA-525-05), `test_plt_17_motivos_e_estados` (CA-525-06).
+
+#### Reativar a suspensa · leva 2 (`PLT-17`)
+
+**POST /api/plataforma/empresas/{id}/reativar/** · `suspender_empresa`. Corpo `{ "motivo": "Uso indevido resolvido com a empresa em 08 out." }`, texto obrigatório, até 500 caracteres. Não há tela própria: é um diálogo no detalhe, com o campo do motivo.
+
+O serviço `reativar_empresa` passa a aceitar a `suspensa`; hoje ele só aceita a `cancelada`. As duas origens:
+
+- **Da `suspensa`** (`PLT-17`, "Reativar a suspensa"): vale para qualquer motivo de suspensão. A empresa volta a `em_teste` se hoje ≤ `teste_fim`, senão a `ativa`. Nenhuma fatura nasce nem muda: as faturas e a régua continuaram durante a suspensão. `suspensao_motivo` é limpo.
+- **Da `cancelada`** (`PLT-06`): como hoje, dentro dos 90 dias (`apagar_em` depois de hoje), → `ativa`, com a fatura nova da `assinatura.md` ("Mudança de ciclo e reativação pela equipe").
+
+Respostas:
+- **200:** o corpo de `GET empresas/{id}/`.
+- **409 `fatura_em_atraso`**, "Receba a fatura em atraso antes de reativar.": há fatura `atrasada`, nas duas origens.
+- **409 `transicao_empresa`:** a empresa não está `suspensa` nem `cancelada`, ou a `cancelada` já passou do prazo de apagamento.
+- **400 `validacao`:** motivo vazio ou longo demais.
+
+Auditoria `empresa.reativar` nos dois lugares, com `de: "suspensa"` (e o `suspensao_motivo` que tinha) ou `de: "cancelada"`, o motivo e quem fez. E-mail aos administradores: ponto L2-2.
+
+Testes: `test_plt_17_reativar_a_suspensa` (uso indevido em teste volta a `em_teste`; depois do fim do teste, a `ativa`; com fatura atrasada, 409) e os da `cancelada` que já existem (`test_plt_06_reativar_no_periodo_pago`, `test_plt_06_reativar_so_com_atrasada_paga`).
+
+#### Mudar plano ou ciclo · leva 2 (`PLT-04`, `PLT-11`, tela `Plat-Mudar-Plano`)
+
+O mesmo serviço do "Mudar plano ou ciclo" do Admin (leva 0), `mudar_plano_pela_equipe`: muda o plano, muda o ciclo e desfaz o ciclo agendado. As recusas e os textos são os da `PLT-04` e da `assinatura.md`; nada é novo aqui, só a porta.
+
+**GET /api/plataforma/empresas/{id}/mudar-plano/** · `estender_teste_e_mudar_plano`. Monta a tela:
+
+```json
+{ "empresa": { "id": 12, "nome_exibicao": "Moto Rápida", "status": "em_teste" },
+  "atual": { "plano": { "id": 2, "nome": "Profissional" }, "ciclo": "mensal", "preco_contratado_centavos": 16000 },
+  "resumo": "Moto Rápida · hoje no Profissional, em teste",
+  "ciclo_agendado": null,
+  "planos": [
+    { "id": 1, "nome": "Essencial", "atual": false,
+      "preco_centavos": { "mensal": 13000, "anual": 130000 }, "meses_cobrados_no_anual": 10,
+      "limites": { "veiculos": 30, "filiais": 1, "usuarios": 3 },
+      "cabe": false, "nao_cabe": "Não cabe: 86 veículos para um limite de 30, 5 usuários para um limite de 3, 1 despesa aguardando aprovação e 2 despesas a pagar." },
+    { "id": 2, "nome": "Profissional", "atual": true,
+      "preco_centavos": { "mensal": 16000, "anual": 160000 }, "meses_cobrados_no_anual": 10,
+      "limites": { "veiculos": 150, "filiais": 3, "usuarios": 10 },
+      "cabe": true, "nao_cabe": null } ],
+  "aviso": "A empresa está em teste: o plano muda agora, sem cobrança. A 1ª fatura já vem com o valor novo." }
+```
+
+- `planos`: os à venda (`a_venda`, `PLT-11`) e o atual, na ordem do catálogo. O Completo não vem enquanto não estiver à venda.
+- `meses_cobrados_no_anual`: o mesmo campo de `GET planos/`. É o texto do cartão Anual: "{meses} mensalidades pagam 12 meses · R$ X por ano", com o X vindo de `preco_centavos.anual`.
+- `cabe` e `nao_cabe` vêm de `excede_no_plano`, o mesmo cálculo da recusa 422 `PLT-04`: `cabe` é `false` quando algo não cabe. `nao_cabe` lista **tudo** o que não cabe numa frase só (CA-525-14): primeiro os itens acima do limite, na ordem do catálogo (veículos, filiais, usuários), como "{usado} {item} para um limite de {limite}", depois o que está aberto nos módulos que saem (`PLT-12`, os textos de `abertos`), separados por vírgula e com "e" antes do último. Se o plano não aceita a atividade da empresa, a frase é só "Não cabe: o plano {nome} não inclui vendas.". No plano atual e nos que cabem, `null`.
+- `ciclo_agendado`: `null`, ou `{ "plano": {...}, "ciclo": "anual", "vale_em": "2026-11-22", "texto": "Ciclo anual agendado a partir de 22 nov." }` (`PLT-04`, "Desfazer o ciclo agendado"). Com ele, a tela abre no ciclo agendado.
+- `aviso`: o texto do estado: em teste com a 1ª fatura em aberto, o do exemplo; senão, "O aumento vale na hora e cobra a diferença proporcional. A redução vale na próxima fatura.".
+- A tela ganha o seletor de ciclo ("Mensal" e "Anual"). O motivo é um campo de texto, como no Admin; a lista "Pedido do cliente", "Passou do limite", "Oferta de retenção" e "Correção" sai. A caixa "Avisar a administradora por e-mail" sai: o e-mail sai sempre (ponto L2-1, abaixo).
+- Na empresa fora de `em_teste` e `ativa`, ou com cancelamento marcado, 409 `transicao_empresa` com a mensagem da `PLT-04` ("Pague a fatura em atraso antes de mudar de plano." ou "Desfaça o cancelamento antes de mudar de plano.").
+
+**POST /api/plataforma/empresas/{id}/mudar-plano/simular/** · `estender_teste_e_mudar_plano`. Corpo `{ "plano_id": 3, "ciclo": "mensal" }`. Não grava nada (ADR 0005) e não pede 2 etapas recentes. Responde como o simular da empresa (`assinatura.md`, "POST /api/assinatura/mudanca-plano/simular/"), pela mesma `simular_mudanca_plano` com `por=POR_EQUIPE`, com dois casos a mais:
+- mudança de ciclo: `tipo: "ciclo"`, `vale_em` = a próxima fatura ainda não gerada, `mensagem` "O plano Profissional anual vale a partir de 22 nov.";
+- o plano e o ciclo de hoje com um ciclo agendado: `tipo: "desfazer_ciclo"`, `mensagem` "A mudança para o anual será desfeita. A empresa continua no mensal.". Depois de a fatura sair, 409 com "A fatura de 22 nov já saiu no ciclo anual. A mudança não se desfaz mais.".
+
+A tela mostra "Hoje", "Depois" e "Diferença" com `preco_novo_centavos`, `diferenca_centavos`, `fatura_diferenca` e `proxima_fatura`, e a `mensagem`. Ela não calcula nada. As recusas são as do `POST`, abaixo.
+
+**POST /api/plataforma/empresas/{id}/mudar-plano/** · `estender_teste_e_mudar_plano`. Corpo `{ "plano_id": 3, "ciclo": "mensal", "motivo": "Pedido da Mariana por e-mail em 08 out.", "confirmar_valor_centavos": 0 }`. `motivo` é obrigatório, até 500 caracteres. `confirmar_valor_centavos` é o `diferenca_centavos` do simular.
+
+- **200:** `{ "mensagem": "O plano Completo vale agora. A primeira fatura, em 22 out, fica em R$ 899,00.", "empresa": { ...o corpo de GET empresas/{id}/... } }`. A tela mostra a `mensagem` no detalhe. É a única ação que manda a `mensagem`, porque a `PLT-04` tem um texto para cada caso (desfazer o ciclo inclusive).
+- **409 `valor_mudou`:** a diferença mudou entre simular e confirmar, com `detalhes.diferenca_centavos`. Nada é gravado; a tela simula de novo.
+- **422 `PLT-04`:** o uso não cabe, com os `detalhes` completos (limites, `abertos`, `atividade`), como na `assinatura.md`.
+- **422 `mesmo_plano`**, "Este já é o seu plano.": o plano e o ciclo de hoje, sem ciclo agendado.
+- **409 `transicao_empresa`:** estado (acima), downgrade já agendado ("Já existe uma mudança agendada para 22 nov. Desfaça antes de escolher outra."), ciclo já agendado ("O ciclo anual já está agendado a partir de 22 nov.") e fatura que já saiu no ciclo agendado.
+- **400 `validacao`:** motivo vazio ou longo, ciclo fora de `mensal` e `anual`, plano fora da venda ("O plano Completo ainda não está à venda.").
+
+Efeitos: os de `mudar_plano` (fatura da diferença, agendamento, troca no teste) e a auditoria `empresa.mudar_plano`, `empresa.mudar_ciclo` ou `empresa.desfazer_ciclo`, com o motivo e quem fez.
+
+**E-mail** (ponto L2-1, padrão A; textos do Produto no #812). Sai depois do commit, aos administradores ativos e ao e-mail de cobrança (`destinatarios_da_cobranca`), sem o motivo. Vale também para o "Mudar plano ou ciclo" do Django Admin, que chama o mesmo serviço. Datas como `dia_e_mes` ("22 nov"), valores em reais. Assunto: "A assinatura da empresa {empresa} no Giro mudou". Texto pelo `tipo` da simulação:
+
+| Caso | Texto |
+| --- | --- |
+| no teste, troca livre | "A equipe Giro mudou o plano da empresa {empresa} para o {plano}. O teste grátis continua até {fim do teste}, e a 1ª fatura, de {valor}, vence em {data}." |
+| upgrade com período pago | "A equipe Giro mudou o plano da empresa {empresa} para o {plano}, a partir de hoje. A diferença de {valor}, de {início} a {fim}, vence em {data}. A partir de {próximo vencimento}, a fatura é de {valor do plano}." |
+| downgrade | "A equipe Giro agendou a mudança da empresa {empresa} para o plano {plano}, a partir de {data}. Até lá, a empresa continua no {plano atual}." |
+| ciclo | "A equipe Giro mudou a assinatura da empresa {empresa} para o ciclo {ciclo}, a partir de {data}. A fatura de {data} será de {valor}." |
+| desfazer o ciclo | "A mudança da empresa {empresa} para o ciclo {ciclo agendado} foi desfeita. A assinatura continua no {ciclo atual}, de {valor}." |
+
+A mudança feita pelo próprio administrador na `Admin-Assinatura` não manda este e-mail. Teste: `test_plt_04_equipe_muda_plano_avisa_por_email` (os cinco casos, sem o motivo no texto).
+
+Desfazer o downgrade que o administrador agendou (`DELETE /api/assinatura/mudanca-plano/`) continua só do lado da empresa: a `PLT-04` dá esse desfazer ao administrador, e o painel não tem a rota.
+
+Testes: `test_plt_04_equipe_muda_plano_pelo_painel` (upgrade em teste, CA-ASS-13; downgrade que não cabe, CA-ASS-15), `test_plt_04_equipe_muda_e_desfaz_ciclo_pelo_painel`, `test_plt_11_painel_sem_plano_fora_da_venda`, `test_plt_09_quem_nao_muda_plano`.
+
+### POST /api/plataforma/empresas/{id}/acessos-suporte/ · leva 1 (a rota já existe)
+Função com `entrar_como_suporte`. Corpo: `{ motivo, duracao_minutos: 15|30|60, permissao: "ver"|"ver_editar" }`. `motivo` é texto livre, obrigatório, com até 500 caracteres; nele vai o número do chamado de fora, se houver. `chamado_id` sai do corpo (`PLT-07`, "Sem chamados no Giro").
+201: `{ "acesso_suporte_id": 31, "fim": "...", "url_entrada": "https://motorapida.girolocadoras.com.br/suporte/entrar#<codigo>" }`. O link leva um **código de entrada de uso único** (`PLT-07`, "Link de entrada de uso único"; ADR 0013, adendo de 06 dez 2026), não o token. O código vai no fragmento da URL, não na query, para não ficar em log; o banco guarda só o hash dele. A página de entrada troca o código pelo token de suporte uma vez (`POST /api/auth/suporte/entrar/`, `contas.md`, "Página de entrada"); aberto de novo, em qualquer navegador, o link mostra "Este link já foi usado. Abra um novo acesso de suporte." e não entra. Sem prazo curto para o primeiro uso: o código vale até ser usado ou até o acesso acabar. O token que sai da troca é do tipo `suporte` (ADR 0013): sem refresh, sem usuário da empresa, vence no `fim`, fica só em memória na aba (recarregar a aba encerra a sessão) e é conferido no `public` a cada requisição, junto com o `jti` da troca. Com permissão `ver`, só as rotas marcadas como "só ver" respondem (sem exportação, URL assinada nem dado pessoal completo).
 422 `{ "codigo": "PLT-07", "mensagem": "O administrador da empresa bloqueou o acesso do suporte" }`.
-Efeitos: e-mail ao administrador da empresa na hora; evento nas duas auditorias.
+409 `{ "codigo": "empresa_cancelada", "mensagem": "Esta empresa cancelou a assinatura. O suporte não entra." }` (já existe no serviço e faltava aqui).
+403 `2fa_recente` (ADR 0046, item 5), antes de qualquer outra conferência; a tela reconfirma e repete. Teste: `test_plt_07_suporte_pede_2fa_recente`.
+Efeitos: e-mail aos administradores da empresa na hora; evento `suporte.entrar` nas duas auditorias (a abertura). A entrada efetiva pelo link grava `suporte.link_usado`, e a tentativa de usar de novo, `suporte.link_reusado` (`contas.md`, "Página de entrada").
+O código e o token nunca vão para log, auditoria nem Sentry. A resposta 201 sai com `Cache-Control: no-store`.
+
+**Leva 1: tela `Plat-Suporte-Acesso`** (`/empresas/{id}/suporte`, CA-525-03):
+- Lê o nome da empresa e as `acoes` de `GET empresas/{id}/`. Sem `acoes.entrar_como_suporte`, a página volta ao detalhe.
+- **O motivo é um campo de texto** com a dica "Se houver, o número do chamado.". As opções prontas da referência ("Chamado #1042 · ...", "Ajudar na implantação", "Investigar erro relatado") e o "Detalhe (opcional)" viram esse campo único.
+- **O aviso** diz "Os administradores da empresa recebem um aviso por e-mail agora.", porque o e-mail vai a todos os administradores, e não só à responsável da compra.
+- **Com 201,** a tela abre `url_entrada` numa aba nova, com `noopener` e `noreferrer`, e mostra o fim do acesso. O link não é guardado no estado da tela, no armazenamento do navegador, no log nem no Sentry. Ele vale para uma entrada só: para entrar de novo (outro navegador, aba recarregada ou fechada), abre-se outro acesso.
+- **Erros:** a tela mostra a `mensagem` de 422 `PLT-07`, 409 `empresa_cancelada` e 403 `PLT-09`.
+- A tela `Plat-Modo-Suporte` é a faixa do lado da empresa, que já existe (`contas.md`, "Modo suporte").
+- Teste: `test_plt_07_acesso_sem_chamado_id`.
 
 ### Abrir o acesso de suporte pelo Django Admin · fase 1 (`PLT-07`, T-358)
 
@@ -268,7 +928,7 @@ No MVP, a equipe abre o acesso pelo Django Admin, sem a tela `Plat-Suporte-Acess
   - duração: 15, 30 ou 60 minutos;
   - permissão: "Só ver" ou "Ver e editar".
 - **O que chama:** `plataforma.services.abrir_acesso_suporte`, o mesmo serviço da rota acima. O operador é o usuário do Admin (`nome` do `AcessoSuporte`). Valem os mesmos efeitos: e-mail ao administrador, evento nas duas auditorias e a recusa `PLT-07` quando a empresa bloqueou o suporte. A recusa aparece como erro no formulário e não cria acesso.
-- **O link de entrada** (`url_de_entrada_do_suporte`, com o token no fragmento) aparece **uma vez**, na página de resposta da ação, com `Cache-Control: no-store`. Ali estão o botão "Abrir" (nova aba) e o fim do acesso.
+- **O link de entrada** (`url_de_entrada_do_suporte(acesso, codigo)`, com o código de uso único no fragmento, ADR 0013, adendo de 06 dez 2026) aparece **uma vez**, na página de resposta da ação, com `Cache-Control: no-store`. Ali estão o botão "Abrir" (nova aba) e o fim do acesso, com a frase "O link vale para uma entrada só.". Aberto de novo, o link mostra "Este link já foi usado. Abra um novo acesso de suporte.".
   - O link **não** vai para o framework de mensagens do Django, que pode guardar o texto em cookie ou na sessão.
   - O link não vai para log nem para o histórico do Admin (`LogEntry` só com "Abriu acesso de suporte" e o id).
   - Para ter outro link, abre-se outro acesso.
@@ -282,6 +942,223 @@ Até a `Plat-Cobranca` (fase 2), a equipe Giro vê as faturas de todas as empres
 - `FaturaAssinatura`: lista com código, empresa (razão social e CNPJ; na fatura com tomador gravado, o tomador dela, `assinatura.md`, "Tomador da fatura"; da empresa apagada sem tomador, "Dados apagados" e o CNPJ), tipo, período, valor, vencimento, status, forma, pago em, tentativas do cartão e situação da nota; filtros por status, tipo, vencimento, forma e "nota pendente"; busca por código, razão social e CNPJ (também os do tomador); filtro "empresa apagada". Na fatura `atrasada` de empresa apagada, o detalhe mostra o `email_cobranca` da fatura e o link da 2ª via da cobrança, para a equipe cobrar à mão (`AUD-08`, `cancelamento.md`). Sem incluir, editar nem apagar: a baixa vem só do webhook, e fatura paga não se edita (`PLT-14`). Ação "Pedir a nota de novo" nas faturas pagas com a nota em `erro` ou pendente (`PLT-15`, `assinatura.md`).
 - `Empresa`: ações "Mudar plano ou ciclo" e "Reativar", com motivo obrigatório, que chamam `mudar_plano` e `reativar_empresa` (os mesmos serviços das ações acima) e gravam a auditoria nos dois lugares com o usuário da equipe.
 - Quem entra no Django Admin é só o dono (`is_superuser` no `public`); as funções da `PLT-09` valem nas ações pela tela, na fase 2.
+
+### Auditoria da plataforma · leva 1 (tela `Plat-Auditoria`)
+
+A rota já existe e está em `auditoria.md` ("Auditoria da plataforma"): `GET /api/plataforma/auditoria/eventos/`, só o Dono, com `?categoria=`, `?ator=`, o período e `?empresa=`. Conferência com a tela:
+
+- As abas "Tudo", "Acessos de suporte", "Cobrança", "Configurações" e "Segurança" usam `?categoria=`.
+- O filtro "Empresa" usa `?empresa=`, que também atende o "Ver auditoria" do detalhe.
+- **Lista do filtro "Empresa":** não há rota nova. O campo é uma busca: a tela chama `GET empresas/?busca=<texto>&ordem=nome` (nome, subdomínio ou CNPJ, também a empresa apagada pelo CNPJ) e mostra a primeira página, com `id` e `nome_exibicao` (na apagada, "Dados apagados" e o CNPJ). Quem vê a auditoria (o Dono) já tem `ver_empresas`. Com o `?empresa=<id>` vindo do "Ver auditoria", o nome do chip sai de `GET empresas/{id}/`. Teste: `test_aud_02_filtro_empresa_pela_busca_de_empresas`.
+- O filtro "Pessoa" sai até a leva 3, porque não há rota que liste a equipe (`GET equipe/`).
+- **Cartões:** `indicadores` já tem os quatro números. Para as linhas "hoje, 08:02" e "ontem", ele ganha `ultimo_login_bloqueado_em` e `ultima_mudanca_de_preco_em` (momentos, ou `null`). A linha "todos com chamado" sai (`PLT-07`).
+- "Exportar CSV" sai: a exportação da plataforma é da fase 2 (`auditoria.md`). "Guardado por 5 anos" é a `AUD-02`.
+- Teste: `test_aud_02_indicadores_da_plataforma_com_os_momentos`.
+
+---
+
+## Faturas e cobrança · leva 2 (`PLT-14`, `PLT-19`, CA-525-09 e 10)
+
+Função: `cobranca_e_faturas` (Dono e Financeiro), em todas as rotas. Telas `Plat-Cobranca`, `Plat-Fatura`, `Plat-Cobrar` e `Plat-Cobrar-Lote`. Lê só o `public` (`FaturaAssinatura`, `Empresa` e os eventos do `public`). A leitura pelo Django Admin continua como está.
+
+**A fatura no painel é pelo `id`** (pk da `FaturaAssinatura` no `public`). O código `FAT-` é sequencial por empresa (`PLT-14`) e se repete entre empresas: no seed, Pedalada, Vento Sul, Estrada Fácil e Moto Rápida têm todas a FAT-0001. As rotas, as páginas e o lote usam o `id`; o `codigo` vem junto em toda resposta, só para mostrar. A API da empresa (`assinatura.md`) continua por `{codigo}`, que lá é único. Id que não existe: 404.
+
+### GET /api/plataforma/faturas/
+
+Query:
+- `?aba=todas|atrasadas|abertas|pagas` (padrão `todas`);
+- `?mes=AAAA-MM` (vencimento no mês; padrão, o mês de hoje). A aba `atrasadas` ignora o mês e lista todas as atrasadas (`PLT-14`);
+- `?empresa=<id>`;
+- `?busca=` (código, razão social, CNPJ, também os do tomador);
+- `?forma=cartao|pix_automatico|boleto`;
+- `?nota=pendente`.
+
+A fatura `cancelada` só aparece com `?status=cancelada`. Paginação por cursor, ordem `vencimento`, `id`.
+
+**O mês na lista** (`PLT-14`, ponto T-525 · P14): as faturas "do mês" são as que vencem no mês **mais as atrasadas de qualquer mês**. Assim, com `?mes=2026-09`, a aba `todas` e `contagens.todas` trazem as que vencem em setembro e todas as `atrasada` de hoje, também a de outubro. A aba `abertas` e a `pagas` ficam só no mês. `resumo.faturas_do_mes` e `resumo.faturas_pagas` contam só as que vencem no mês. Teste: `test_plt_14_faturas_do_mes_com_as_atrasadas`.
+
+200:
+
+```json
+{ "mes": "2026-10-01",
+  "resumo": { "recebido_centavos": 4900000, "faturas_pagas": 112, "faturas_do_mes": 125,
+              "em_aberto": 7, "atrasadas": 6, "suspendem_em_3_dias": 2,
+              "cartao_recusado": 3, "nova_tentativa_amanha": 3 },
+  "contagens": { "todas": 125, "atrasadas": 6, "abertas": 7, "pagas": 112 },
+  "resultados": [
+    { "id": 812, "codigo": "FAT-2209", "empresa": { "id": 31, "nome_exibicao": "Rota Sul Locadora", "cnpj": "...", "apagada": false },
+      "plano": { "id": 3, "nome": "Completo" }, "tipo": "mensalidade", "descricao": "Plano Completo · 25 set a 24 out",
+      "vencimento": "2026-09-25", "valor_centavos": 89900, "status": "atrasada",
+      "forma": "boleto", "forma_rotulo": "Boleto", "cartao_recusado": false,
+      "situacao": { "rotulo": "12 dias atrasada", "detalhe": "Suspende em 3 dias", "tom": "perigo" },
+      "pago_em": null, "acoes": { "cobrar": true, "recibo": false } } ],
+  "proximo": null, "anterior": null }
+```
+
+**`resumo`:**
+- `recebido_centavos`: soma das faturas pagas com `pago_em` no mês.
+- `faturas_pagas` e `faturas_do_mes`: as faturas com vencimento no mês, sem as canceladas.
+- `em_aberto`: faturas `aberta`.
+- `atrasadas`: faturas `atrasada`, de qualquer mês.
+- `suspendem_em_3_dias`: como na Visão geral (`PLT-10`).
+- `cartao_recusado`: faturas abertas ou atrasadas com `cartao_recusado_em`.
+- `nova_tentativa_amanha`: dessas, as com uma recusa só (`PLT-02`, nova tentativa no dia seguinte).
+
+**`situacao`**, pronta da API:
+
+| `status` | `rotulo` | `detalhe` |
+| --- | --- | --- |
+| `atrasada` | "N dias atrasada" | "Suspende em N dias" quando o D+15 cai em até 3 dias e a empresa está `inadimplente`; senão, o último marco da régua enviado ("Lembrete D+7 enviado"); senão, `null` |
+| `aberta` | "Vence hoje" ou "Vence em N dias" | o marco da régua de hoje ("Lembrete D-3 hoje") ou o último enviado; senão, `null` |
+| `paga` | "Paga" | "Paga em 05 out" |
+| `cancelada` | "Cancelada" | `null` |
+
+- Os marcos vêm dos eventos `fatura_assinatura.regua` do `public`, que já são a marca de cada envio. Sem a régua rodar (o seed não a roda), a aberta e a atrasada ficam com `detalhe` `null`. O "Suspende em N dias" não depende de evento: sai sempre que a empresa está `inadimplente` e o D+15 cai em até 3 dias.
+- `acoes.cobrar` vem `true` na `aberta` e na `atrasada`, menos na fatura de empresa apagada sem cobrança viva (abaixo, "Empresa apagada" do Cobrar); `acoes.recibo` vem `true` na `paga` com `recibo_url`.
+- **Empresa apagada:** como no Django Admin, o tomador gravado na fatura, ou "Dados apagados" com o CNPJ.
+- Sem "Exportar" (`AUD-07`, fase 2) e sem "Editar régua": a régua é fixa (`PLT-02`, `PLT-20`). O bloco da régua na tela é só leitura.
+
+### GET /api/plataforma/faturas/{id}/
+
+O detalhe da `Plat-Fatura`:
+
+```json
+{ "id": 799, "codigo": "FAT-2196", "empresa": { "id": 40, "nome_exibicao": "Vai de Moto", "cnpj": "...", "apagada": false },
+  "plano": { "id": 2, "nome": "Profissional" }, "descricao": "Plano Profissional · 05 out a 04 nov",
+  "vencimento": "2026-10-05", "valor_centavos": 16000, "status": "paga",
+  "pagamento": { "forma": "pix", "forma_rotulo": "Pix", "pago_em": "2026-10-05T12:14:00Z", "recibo_url": "https://..." },
+  "nota": { "situacao": "processando", "rotulo": "Processando", "numero": "", "url": "" },
+  "historico": [ { "em": "2026-09-25T09:00:00Z", "rotulo": "Fatura criada" },
+                 { "em": "2026-10-02T09:00:00Z", "rotulo": "Lembrete D-3 por e-mail" },
+                 { "em": "2026-10-05T12:14:00Z", "rotulo": "Paga pelo Pix" } ],
+  "acoes": { "cobrar": false, "recibo": true } }
+```
+
+- `historico` vem dos eventos do `public` cujo objeto é a fatura: criação, marcos da régua, cobranças à mão (`fatura_assinatura.cobrar`, com quem enviou e os canais), baixa e cancelamento.
+- **Sem "Desconto":** a assinatura não tem desconto.
+- **Sem "Taxa do Asaas · entrou em Despesas":** as despesas da plataforma são da leva 4 e ainda não têm regra.
+- O "Recibo enviado a ..." só aparece quando houver evento dele.
+
+### GET e POST /api/plataforma/faturas/{id}/cobrar/ (`PLT-19`)
+
+**GET** monta a `Plat-Cobrar`:
+
+```json
+{ "id": 812, "codigo": "FAT-2209", "empresa": { "id": 31, "nome_exibicao": "Rota Sul Locadora" }, "plano": { "nome": "Completo" },
+  "valor_centavos": 89900, "vencimento": "2026-09-25", "dias_atraso": 12, "suspensao_automatica_em": "2026-10-10",
+  "canais": [
+    { "canal": "email", "destinatarios": ["financeiro@rotasul.com.br", "marcelo@rotasul.com.br"] },
+    { "canal": "whatsapp", "destino": "(81) 99801-4477 · Marcelo", "vai": true, "motivo": null } ],
+  "mensagem": "<texto fixo pronto, com o link de pagamento>",
+  "ja_enviado": [ { "em": "2026-09-25T09:00:00Z", "rotulo": "Vence hoje · e-mail e WhatsApp" } ] }
+```
+
+- **E-mail:** vai ao e-mail de cobrança e aos administradores ativos.
+- **WhatsApp:** vai ao responsável só com `Empresa.aceita_whatsapp` e com telefone (`PLT-02`; o campo está em "POST empresas/", "Aceite do WhatsApp"). Sem aceite, `vai: false` e `motivo: "Sem o aceite de mensagens pelo WhatsApp."`; sem telefone, `motivo: "Sem celular do responsável."`. Com `vai: false`, por qualquer motivo, `destino` vem `null`, sem o número (L2-5, minimização).
+- **Provedor de WhatsApp:** hoje só existe o provedor `falso` (`integracoes/whatsapp`). Enquanto o provedor real não entrar, a produção não manda WhatsApp de verdade. Lá, o canal vem com `vai: false` e `motivo: "O envio pelo WhatsApp ainda não está ligado."`, para a tela não prometer o que não sai. Quem decide se o provedor está ligado é uma função de `integracoes.whatsapp` (`provedor_real()`), que os testes trocam.
+- **Os canais não se escolhem** (`PLT-19`): as caixas "E-mail", "WhatsApp" e "Incluir link de pagamento" da tela viram a lista acima, só para ler.
+- **Mensagem:** o texto é fixo, sem campo para editar e sem multa: os textos da aberta e da atrasada e o assunto do e-mail estão na `PLT-19`. O "sem multa até 10 out" da tela sai.
+- **`suspensao_automatica_em`:** o D+15 da fatura atrasada mais antiga, só com a empresa `inadimplente`; senão, `null`.
+
+**POST**, sem corpo:
+
+- **200:** `{ "enviado_em": "...", "canais": ["email", "whatsapp"], "ja_enviado": [ ... ] }`.
+- **O link:** é o link de pagamento atual, pelo mesmo serviço do "Pagar" da empresa (`assinatura.md`), que cria a cobrança no parceiro se a fatura ainda não foi emitida.
+  - Com cobrança viva, é a página do cartão ou o boleto dela. Sem cobrança viva e com forma cadastrada, o `POST` a cria pelo `pagar_fatura`. Sem forma, é a página Assinatura da empresa, onde fica o "Pagar".
+  - O `GET` não chama o parceiro: a `mensagem` mostra o link de agora, e o `POST` pode mandar o da cobrança que acabou de criar.
+- **409 `{ "codigo": "PLT-19", "mensagem": "Só a fatura aberta ou atrasada pode ser cobrada." }`:** a fatura `paga` ou `cancelada`, no `GET` e no `POST`. Com o 409 no `GET`, a tela volta ao detalhe da fatura.
+- **503 `parceiro_indisponivel`:** nada é enviado.
+- **Clique repetido:** um segundo POST da mesma fatura em até 60 segundos responde 200 com o mesmo envio, sem mandar de novo.
+- **O que não muda:** o vencimento e os marcos da régua. A régua só olha os eventos `fatura_assinatura.regua`, e o envio à mão grava `fatura_assinatura.cobrar`, com a regra `PLT-19`, quem enviou e os canais.
+- **Envio:** e-mail e WhatsApp saem por tarefa depois do commit.
+- **Empresa apagada** (`AUD-08`): vai só ao `email_cobranca` guardado na fatura, sem administradores e sem WhatsApp (`PLT-19`). O link é só o da cobrança viva; nunca a página Assinatura, que não existe mais com o schema apagado, nem uma cobrança nova, porque o apagamento tirou a `FormaPagamentoAssinatura` com o cliente no parceiro. Sem cobrança viva (a empresa que nunca escolheu a forma), não há link para mandar: `acoes.cobrar` vem `false` na lista e no detalhe, e o `GET` e o `POST` respondem 409 `{ "codigo": "PLT-19", "mensagem": "Esta fatura não tem link de pagamento: a empresa foi apagada sem cobrança emitida." }`, sem enviar nada e sem evento. Decisão do dono de 07 dez (opção A do ponto L2-4), registrada na `PLT-19`.
+
+### GET e POST /api/plataforma/faturas/cobrar-atrasadas/ (`PLT-19`, `Plat-Cobrar-Lote`)
+
+- **GET:** `{ "faturas": [ { "id", "codigo", "empresa": { "id", "nome_exibicao" }, "dias_atraso", "valor_centavos" } ], "total_centavos": 239400 }`, com todas as faturas `atrasada`.
+- **POST:** corpo `{ "faturas": [812, 815, ...] }`, com os `id` das faturas que a tela mostrou.
+  - Manda uma cobrança por fatura, como o POST acima, só às que ainda estão `atrasada`.
+  - **202:** `{ "enviadas": 6, "ignoradas": [ { "id": 820, "codigo": "FAT-2226", "motivo": "paga" } ] }`.
+  - Cada envio é uma tarefa, com o seu evento.
+  - Pede 2 etapas recentes: 403 `2fa_recente` (ADR 0046, item 5). O Cobrar de uma fatura só não pede.
+- A fatura `aberta` nunca entra (CA-525-10). Mandada ao `POST`, o que só acontece pela API (o `GET` traz só as atrasadas, e a atrasada não volta a `aberta`), vai em `ignoradas` como `nao_encontrada`, com `codigo` `null`, como o `id` que não existe.
+
+- **Lote grande:** o `POST` aceita até 200 faturas (400 `validacao` acima disso, ou com item que não é inteiro). Um `id` repetido conta uma vez. Um `id` que não existe vai em `ignoradas` com `codigo: null` e `motivo: "nao_encontrada"`. O envio repetido de uma fatura em até 60 segundos vai em `ignoradas` com `motivo: "enviada_agora"`.
+- **Empresa apagada sem cobrança viva:** a fatura continua no `GET` (é `atrasada`), mas o `POST` não manda nada a ela e a põe em `ignoradas` com `motivo: "apagada_sem_link"` (`PLT-19`, decidido pelo dono em 07 dez).
+- **Motivos de `ignoradas`:** `paga`, `cancelada`, `enviada_agora`, `nao_encontrada` e `apagada_sem_link`. A frase de cada um, que a tela mostra depois do envio, está na `PLT-19`.
+
+Testes: `test_plt_19_cobrar_uma_fatura` (CA-525-09: canais, sem mudar o vencimento nem o D+7, "Já enviado", evento), `test_plt_19_cobrar_todas_atrasadas` (CA-525-10), `test_plt_19_paga_ou_cancelada_409`, `test_plt_19_apagada_sem_link_409_e_ignorada` (`acoes.cobrar` `false`, 409 no `GET` e no `POST`, `apagada_sem_link` no lote), `test_plt_09_faturas_so_dono_e_financeiro`, `test_plt_02_whatsapp_so_com_aceite`.
+
+---
+
+## Cancelamentos · leva 2 (`PLT-06`, `PLT-10`, tela `Plat-Cancelamentos`)
+
+Só leitura. `pode`: `cobranca_e_faturas` (Dono e Financeiro; `PLT-10`, "Quem vê"). Lê só o `public` (`Empresa`, `FaturaAssinatura`, `FotoMensalPlataforma`). Contas pelo relógio do domínio (ADR 0021), sem as empresas apagadas na lista "Saindo", mas com elas nas contagens de 12 meses (o motivo e as datas ficam na linha apagada, `cancelamento.md`, "Linha da Empresa").
+
+### GET /api/plataforma/cancelamentos/
+
+Query: `?mes=AAAA-MM` (padrão, o mês de hoje). O seletor da tela mostra o mês de hoje e os 11 anteriores.
+
+200 (exemplo da tela, em 07 out 2026):
+
+```json
+{ "mes": "2026-10-01",
+  "taxa": { "taxa_percentual": "1.60", "cancelamentos": 2, "empresas_pagantes": 125 },
+  "receita_que_sai": { "valor_centavos": 29000, "empresas": 2 },
+  "saindo": [
+    { "empresa": { "id": 51, "nome_exibicao": "Garupa Motos" },
+      "plano": { "id": 2, "nome": "Profissional" }, "meses_de_casa": 7,
+      "cancela_em": "2026-10-30", "rotulo": "Cancela em 30 out",
+      "valor_mensal_centavos": 16000,
+      "motivo": { "codigo": "faltou_funcao", "rotulo": "Faltou alguma função" } } ],
+  "por_que_cancelam": { "cancelamentos": 31, "motivos": [
+      { "codigo": "preco_alto", "rotulo": "Preço alto para o meu tamanho", "empresas": 9, "percentual": "29.03" },
+      { "codigo": "faltou_funcao", "rotulo": "Faltou alguma função", "empresas": 6, "percentual": "19.35" },
+      { "codigo": "outro_sistema", "rotulo": "Vou usar outro sistema", "empresas": 3, "percentual": "9.68" },
+      { "codigo": "fechar_ou_pausar", "rotulo": "Vou fechar ou pausar a locadora", "empresas": 7, "percentual": "22.58" },
+      { "codigo": "outro", "rotulo": "Outro motivo", "empresas": 6, "percentual": "19.35" } ] },
+  "quando_saem": { "cancelamentos": 31, "faixas": [
+      { "faixa": "ate_3_meses", "rotulo": "Até 3 meses", "empresas": 14, "percentual": "45.16" },
+      { "faixa": "3_a_12_meses", "rotulo": "3 a 12 meses", "empresas": 12, "percentual": "38.71" },
+      { "faixa": "mais_de_12_meses", "rotulo": "Mais de 12 meses", "empresas": 5, "percentual": "16.13" } ] } }
+```
+
+| Campo | Conta | Regra |
+| --- | --- | --- |
+| `taxa` | a do mês pedido, pela mesma função de `GET visao-geral/` (`cancelamentos.no_mes` e `taxa_percentual`, com a foto do mês). Sem foto do mês, `taxa_percentual` e `empresas_pagantes` vêm `null`, e a tela mostra "—" | `PLT-10` |
+| `receita_que_sai` | soma do valor mensal (`PLT-10`: no mensal, o preço contratado; no anual, a fatura anual ÷ 12, um arredondamento no total) das pagantes (`ativa` e `inadimplente`) da lista `saindo`; `empresas` é quantas somaram, e não o tamanho da lista, porque a em teste não soma (`PLT-10`, "Receita que sai"). Não depende do `?mes=` | `PLT-10` |
+| `saindo` | as empresas com cancelamento marcado (`acesso_ate` preenchido, `status` diferente de `cancelada`), hoje, ordem `cancela_em`. Não depende do `?mes=`. São as mesmas de `contagens.saindo` de `GET empresas/` e do contador `cancelamentos` | `PLT-06` |
+| `saindo[].cancela_em` | `acesso_ate` + 1 dia, o dia em que vira `cancelada`; `rotulo` como o `situacao.rotulo` da lista Empresas | `PLT-06` |
+| `saindo[].meses_de_casa` | meses completos do início da casa (abaixo) até hoje | `PLT-10` |
+| `saindo[].valor_mensal_centavos` | o da `receita_que_sai`, por linha; `null` na que não é pagante (na prática, a `em_teste`), e a tela mostra "Em teste" | `PLT-10` |
+| início da casa | o dia em que a empresa foi criada (`PLT-10`), pelo relógio do domínio: o `teste_inicio`; sem teste (`PLT-16`), o `periodo_inicio` da 1ª fatura. Não usa o `criado_em`, que é do relógio real e, com `GIRO_DATA_REFERENCIA`, não se compara com o `cancelada_em` (ADR 0021). Em produção, os dois caem no mesmo dia. O `cliente_desde` do detalhe da empresa continua pelo `criado_em` | `PLT-10`, ADR 0021 |
+| `saindo[].motivo` | `motivo_cancelamento`, com o rótulo de `cancelamento.md` | `PLT-06` |
+| `por_que_cancelam`, `quando_saem` | os cancelamentos dos 12 meses que terminam no mês pedido (o mês e os 11 anteriores, por `cancelada_em` em `America/Sao_Paulo`), contados como os `cancelamentos.no_mes` da `PLT-10`: sem quem nunca pagou uma fatura | `PLT-10` |
+| `motivos` | sempre os cinco da `PLT-06`, nesta ordem, também com 0 | `PLT-06` |
+| `faixas` | tempo de casa do início da casa até o dia do `cancelada_em` (`America/Sao_Paulo`), em meses completos: `ate_3_meses` com menos de 3; `3_a_12_meses` de 3 a 11; `mais_de_12_meses` com 12 ou mais | `PLT-10` |
+| `percentual` | `empresas` ÷ `cancelamentos` × 100, 2 casas, `ROUND_HALF_UP`, em texto decimal; com 0 cancelamentos, `null` | — |
+
+- A linha de "Saindo" tem só "Abrir", que leva ao detalhe da empresa (`/empresas/{id}`).
+- **Saem da tela:** "Ligar" e "Exportar" (decisão do dono, ponto T-525 · P12; `AUD-07`); o "Difícil de usar" e os rótulos da tela, que dão lugar aos cinco motivos da `PLT-06` (divergência 4 de `docs/plano-painel-plataforma.md`); e, pelo ponto L2-3, "Ficaram após a oferta", a coluna "Oferta · recusou", a frase do cliente entre aspas e a "Média de 12 meses". A frase final da tela ("O motivo é obrigatório no cancelamento...") fica.
+- A frase do bloco "Quando saem" fica (`PLT-10`): "{percentual} saem nos 3 primeiros meses.", com o `percentual` da faixa `ate_3_meses` como a API manda, também com 0,00%; com 0 cancelamentos (`percentual` `null`), a frase não aparece. A tela só monta o texto; a conta é a da API.
+- 400 `validacao` com `?mes=` fora do formato ou fora dos 12 meses do seletor.
+- Testes: `test_plt_10_cancelamentos_do_mes_e_12_meses` (quem nunca pagou fica fora; apagada conta nos 12 meses; percentuais), `test_plt_06_saindo_e_receita_que_sai` (mensal e anual), `test_plt_09_cancelamentos_so_dono_e_financeiro`.
+
+---
+
+## Pontos decididos pelo dono (T-525, 06 dez 2026)
+
+Os pontos P1 a P15 do #774 foram decididos pelo dono no padrão A (#775) e estão nas regras; este contrato segue as regras:
+
+| Pontos | Regra | No contrato |
+| --- | --- | --- |
+| P1 a P5 (pagantes, receita do anual, cancelamentos do mês, suspensas em 3 dias, quem vê) | `PLT-10` | Visão geral; `contagens.pagantes` da lista Empresas; `resumo` das faturas |
+| P6 ("Últimas atividades") e P12 ("Oferecer upgrade", "Ligar", "Exportar") | `docs/regras/pontos-em-aberto.md`, T-525 · P6 e P12; `AUD-07` | notas da leva 1 em Empresas |
+| P7 e P13 (texto do Cobrar, empresa apagada) | `PLT-19` | Cobrar |
+| P8 (e-mails), P9 (estender com cancelamento marcado), P10 (reativar a suspensa) | `PLT-17`, `PLT-18` | ações sobre a empresa |
+| P11 ("Não tem os códigos?") | `PLT-08` | login (`Plat-Login-Recuperar`) |
+| P14 (faturas do mês) | `PLT-14` | `GET faturas/` |
+| P15 (caso dos indicadores) | `docs/regras/dados-de-teste.md`, "Indicadores da plataforma em 07 out" | `test_plt_10_receita_recorrente` e `test_plt_10_taxa_de_cancelamento_pela_foto` usam também esse caso: receita R$ 290,00, 2 pagantes, 3 em teste, 1 inadimplente, taxa "0.00" (0 de 2) |
 
 ---
 
@@ -325,50 +1202,50 @@ Caso do seed: Moto Rápida → 86 de 150, 1 de 3, 5 de 10, nenhum `aviso` (`PLT-
 ### GET /api/implantacao/ · andamento do assistente (T-201)
 Perfis: administrador e token de suporte (só leitura); os demais, 403 `{ "codigo": "permissao" }`. As rotas `/implantacao/*` do frontend são só do administrador. Lido do `public` (`UsoEmpresa.passos_implantacao`) por `plataforma.selectors.andamento_do_assistente(empresa)`, como o `GET /api/assinatura/`. Decisão da T-190 (proposta 9, T-172): a moldura do assistente marca os passos feitos pelo que a API manda, e não por conta própria.
 
-200 (empresa no Profissional com 6 dos 10 passos da implantação, o exemplo da faixa de `Configurações`):
+200 (empresa no Profissional com 5 dos 9 passos da implantação, o exemplo da faixa de `Configurações`):
 ```json
 {
   "concluida": false,
-  "total": 8,
-  "feitos": 5,
+  "total": 7,
+  "feitos": 4,
   "proximo": "contrato",
   "passos": [
     { "passo": "marca",        "numero": 1, "rotulo": "Empresa e marca",     "feito": true,  "feito_em": "2026-10-07" },
     { "passo": "filial",       "numero": 2, "rotulo": "Primeira filial",     "feito": true,  "feito_em": "2026-10-07" },
     { "passo": "ramo",         "numero": 3, "rotulo": "O que a empresa faz", "feito": true,  "feito_em": "2026-10-07" },
-    { "passo": "precos",       "numero": 4, "rotulo": "Tabela de preços",    "feito": true,  "feito_em": "2026-10-07" },
-    { "passo": "contrato",     "numero": 5, "rotulo": "Modelo de contrato",  "feito": false, "feito_em": null },
-    { "passo": "recebimentos", "numero": 6, "rotulo": "Recebimentos",        "feito": false, "feito_em": null },
-    { "passo": "importar",     "numero": 7, "rotulo": "Importar dados",      "feito": false, "feito_em": null },
-    { "passo": "equipe",       "numero": 8, "rotulo": "Convidar equipe",     "feito": true,  "feito_em": "2026-10-07" }
+    { "passo": "contrato",     "numero": 4, "rotulo": "Modelo de contrato",  "feito": false, "feito_em": null },
+    { "passo": "recebimentos", "numero": 5, "rotulo": "Recebimentos",        "feito": false, "feito_em": null },
+    { "passo": "importar",     "numero": 6, "rotulo": "Importar dados",      "feito": false, "feito_em": null },
+    { "passo": "equipe",       "numero": 7, "rotulo": "Convidar equipe",     "feito": true,  "feito_em": "2026-10-07" }
   ]
 }
 ```
-- **Os passos do assistente** são os 10 passos da implantação (acima, "Passos da implantação") menos `conta` (feito na compra, antes do assistente) e `primeira_locacao` (feita fora dele, na nova locação): 8 passos, nesta ordem, com os rótulos da tela (diferentes dos rótulos do painel da plataforma em `contrato` e `equipe`). No Essencial (sem `recebimento_parceiro`, `PLT-12`), `recebimentos` sai: 7 passos, e `importar` é o 6 ("Passo 6 de 7"). Passo `recebimentos` guardado continua guardado e volta ao subir de plano.
+- **Os passos do assistente** são os 9 passos da implantação (acima, "Passos da implantação") menos `conta` (feito na compra, antes do assistente) e `primeira_locacao` (feita fora dele, na nova locação): 7 passos, nesta ordem, com os rótulos da tela (diferentes dos rótulos do painel da plataforma em `contrato` e `equipe`). No Essencial (sem `recebimento_parceiro`, `PLT-12`), `recebimentos` sai: 6 passos, e `importar` é o 5 ("Passo 5 de 6"). O passo `precos` ("Tabela de preços", `Onboarding-Precos`) saiu na T-522. Passo `recebimentos` guardado continua guardado e volta ao subir de plano.
 - `numero` e `total` são o "Passo N de M" da tela; a tela acha o próprio passo pela chave e não conta nada. `feito_em` é a data, em `America/Sao_Paulo`, em que o passo foi marcado.
 - `feito` vem de `registrar_passo_implantacao` (cada contrato diz qual ação marca o seu passo: `empresas.md` a marca, `filiais.md` a filial, `importacao.md` o importar, e assim por diante). Pular ("Pular por agora", "Cadastrar um por um depois") e "Salvar e sair" **não** marcam passo: o passo continua `feito: false` e o assistente só navega. Não há rota de pular. Isso fecha o ponto que `empresas.md` deixava para "o contrato do assistente".
 - `proximo`: o primeiro passo do assistente ainda não feito, na ordem; `null` quando todos estão feitos.
 - `concluida` = `IMP-01` (passo `primeira_locacao` marcado). Com `true`, a tela inicial deixa de ser a de implantação (`contas.md`, `inicio.variante`); o assistente continua abrindo para quem quiser terminar um passo.
-- Contagens diferentes de propósito: aqui conta o assistente (5 de 8); a faixa de `Configurações` e o painel da plataforma contam os 10 passos da implantação (6 de 10). A tela não mostra os dois lado a lado (T-200).
+- Contagens diferentes de propósito: aqui conta o assistente (4 de 7); a faixa de `Configurações` e o painel da plataforma contam os 9 passos da implantação (5 de 9). A tela não mostra os dois lado a lado (T-200).
 - O botão "Continuar implantação" da `Configurações` (`configuracoes.md`, `acao`) leva ao `proximo` daqui desde a casca do assistente (T-335): `acao.passo` é o `proximo`, inclusive para passo ainda sem tela (T-340).
-- Teste (T-202): `test_imp_05_andamento_do_assistente` (o exemplo acima dá 5 de 8 com `proximo: "contrato"`; no Essencial, 7 passos sem `recebimentos`; pular não marca; vendedor 403; token de suporte 200).
+- Teste (T-202): `test_imp_05_andamento_do_assistente` (o exemplo acima dá 4 de 7 com `proximo: "contrato"`; no Essencial, 6 passos sem `recebimentos`; pular não marca; vendedor 403; token de suporte 200).
 
 ### Quando cada passo conta como feito (`IMP-07`, T-358)
 
-`registrar_passo_implantacao` é idempotente, e o passo feito continua feito: desfazer depois não desmarca. Por exemplo, inativar a categoria ou cancelar o convite (`IMP-07`). Vale tanto no assistente quanto na tela de Configurações que faz a mesma coisa.
+`registrar_passo_implantacao` é idempotente, e o passo feito continua feito: desfazer depois não desmarca. Por exemplo, cancelar o convite (`IMP-07`). Vale tanto no assistente quanto na tela de Configurações que faz a mesma coisa.
 
 | Passo | O que marca | Onde marca | Situação no código |
 | --- | --- | --- | --- |
 | `marca` | "Continuar" do passo, que grava a marca | `PATCH /api/marca/` (`empresas.md`) | já existe |
 | `filial` | a criação da filial matriz | `POST /api/filiais/` (`filiais.md`). A primeira filial nasce sempre matriz | marca só quando a filial nasce matriz (T-366) |
 | `ramo` | gravar o ramo | `PUT /api/ramo/` (`empresas.md`) | já existe |
-| `precos` | a primeira categoria ativa com preço vigente (diária, semanal ou mensal maior que zero), da empresa ou de uma filial (`LOC-01`, `FIL-04`) | `POST /api/categorias/` com `preco`, `POST /api/categorias/{id}/precos/` e `PUT .../precos/{vigente_desde}/` (`veiculos.md`): marca quando o preço gravado já vale hoje (`vigente_desde` ≤ hoje) | feito na T-366. Se a categoria só tem preço agendado para o futuro, o passo fica aberto até a data. Na data, a primeira leitura de `GET /api/implantacao/` ou de `GET /api/configuracoes/` confere (`veiculos.selectors.tem_preco_vigente()`) e marca. Não há tarefa agendada para isso |
 | `contrato` | o primeiro modelo de contrato de locação publicado (`IMP-04`) | `POST /api/contratos/modelos/{id}/publicar/` (`contratos.md`) | já existe |
 | `recebimentos` | a subconta **aprovada** pelo parceiro (`FIN-04`), só com `recebimento_parceiro` (`PLT-12`) | transição `pendente → aprovada` da `ContaPagamento` (abaixo, "Recebimentos da empresa") | feito na T-366: marca na transição para `aprovada`, em `atualizar_recebimentos`; `conectar_recebimentos` não marca mais |
 | `importar` | concluir uma importação | `importacao.md` | já existe. "Cadastrar um por um depois" é pular |
 | `equipe` | o primeiro convite enviado, mesmo sem aceite (`USR-01`) | `POST /api/usuarios/convites/` (`contas.md`) | feito na T-366. O convite do administrador da compra (`criar_empresa`) não conta: ele é o passo `conta` |
 
-Testes: `test_imp_07_precos_marca_com_preco_vigente`, `test_imp_07_precos_agendado_marca_na_data`, `test_imp_07_equipe_marca_no_primeiro_convite`, `test_imp_07_recebimentos_so_com_a_subconta_aprovada`, `test_imp_07_filial_marca_na_matriz` e `test_imp_07_desfazer_nao_desmarca`.
+O passo `precos` e a conferência dele na leitura (o preço agendado que chegava à data) saíram na T-522 (ADR 0043): nenhum app registra conferência de passo hoje.
+
+Testes: `test_imp_07_sem_passo_precos`, `test_imp_07_equipe_marca_no_primeiro_convite`, `test_imp_07_recebimentos_so_com_a_subconta_aprovada`, `test_imp_07_filial_marca_na_matriz` e `test_imp_07_desfazer_nao_desmarca`.
 
 ### Rotas de cada passo do assistente (T-358)
 
@@ -380,7 +1257,6 @@ O assistente (`/implantacao/[passo]`) não tem rotas próprias além do `GET /ap
 | Passo (tela) | Lê | Grava | Observação |
 | --- | --- | --- | --- |
 | Primeira filial (`Onboarding-Filial`) | `GET /api/filiais/` (se já há matriz, o passo já está feito e mostra a matriz) | `POST /api/filiais/` com `matriz: true` (campos da Nova filial, `filiais.md`) | O aviso do endereço da nota (`PLT-15`) já está em `filiais.md`. Limite do plano: 422 `PLT-03` |
-| Tabela de preços (`Onboarding-Precos`) | `GET /api/categorias/` | `POST /api/categorias/` com o primeiro `preco`; para mudar o preço, `POST /api/categorias/{id}/precos/` | São as mesmas rotas da tela `Precos` (`/admin/precos`). O passo mostra só categorias e preço; extras e planos especiais ficam na tela `Precos` |
 | Modelo de contrato (`Onboarding-Contrato`) | `GET /api/contratos/modelos-prontos/` e `GET /api/contratos/modelos/` | `POST /api/contratos/modelos/` `{ nome, a_partir_de }`, depois `POST /api/contratos/modelos/{id}/publicar/` | A prévia usa `POST .../previa/`. Editar o texto é na tela `Modelos de contrato` |
 | Recebimentos (`Onboarding-Recebimentos`) | `GET /api/recebimentos/` | `POST /api/recebimentos/` | Abaixo. Não aparece no Essencial |
 | Convidar equipe (`Onboarding-Equipe`) | `GET /api/usuarios/?situacao=convites` e `GET /api/filiais/` | `POST /api/usuarios/convites/`, um por pessoa | Limite do plano: 422 `PLT-03`; e-mail em uso: 409 |
@@ -467,7 +1343,7 @@ O conjunto da empresa é `recursos_da_empresa()`: os `recursos` do plano atual, 
 
 | Recurso | Rotas |
 | --- | --- |
-| `locacoes_vistoria` | `/api/locacoes/...`, `/api/planos-especiais/...`, `/api/vistorias/...` (inclusive agenda e avarias), `/api/devolucoes/...`. Ficam abertas (núcleo, `veiculos`): `/api/categorias/...`, `/api/extras/...`, preços |
+| `locacoes_vistoria` | `/api/locacoes/...`, `/api/vistorias/...` (inclusive agenda e avarias), `/api/devolucoes/...`. Ficam abertas (núcleo, `veiculos`): `/api/extras/...` e os preços do veículo. `/api/planos-especiais/...`, `/api/planos-compra/...` e `/api/categorias/...` saíram na T-522 |
 | `contas_receber` | nenhuma rota fecha no MVP (todos os planos têm): `/api/financeiro/contas-receber/...`, `/api/financeiro/caixas/...`, devoluções ao cliente |
 | `contrato_digital` | nenhuma rota fecha (todos os planos têm) |
 | `vendas_comissoes` | `/api/vendas/...` (fase 2), `/api/financeiro/comissoes/...` (fase 2) |
@@ -480,7 +1356,7 @@ O conjunto da empresa é `recursos_da_empresa()`: os `recursos` do plano atual, 
 
 Rotas que ainda não existem entram na tabela com o contrato do módulo delas; quem escreve o contrato diz o recurso.
 
-**Implantação.** Sem `recebimento_parceiro`, o passo `recebimentos` sai da lista de `PASSOS_IMPLANTACAO` da empresa: no Essencial são 9 passos, e `concluidos`, `total` e `faltam` (`configuracoes.md`, `GET /api/plataforma/empresas/{id}/`) contam 9. Passo `recebimentos` já marcado continua guardado e volta a contar ao subir de plano.
+**Implantação.** Sem `recebimento_parceiro`, o passo `recebimentos` sai da lista de `PASSOS_IMPLANTACAO` da empresa: no Essencial são 8 passos, e `concluidos`, `total` e `faltam` (`configuracoes.md`, `GET /api/plataforma/empresas/{id}/`) contam 8. Passo `recebimentos` já marcado continua guardado e volta a contar ao subir de plano.
 
 **Downgrade.** O que está aberto nos módulos que saem recusa o downgrade (`assinatura.md`, 422 `PLT-04` com `detalhes.abertos`; grupos na ADR 0024, item 7), e também a atividade que o plano novo não aceita (`detalhes.atividade`: quem só vende não vai para o Essencial, ADR 0024, item 10). O painel da plataforma (`mudar-plano`, fase 2) usa o mesmo serviço e a mesma recusa.
 
@@ -499,6 +1375,7 @@ Os apps da empresa usam só estas funções do `plataforma` (ADR 0011):
 | `plataforma.services.registrar_passo_implantacao(passo)` | Marca o passo da implantação e move o funil (`IMP-05`). |
 | `plataforma.services.copiar_endereco_da_matriz(endereco)` | Chamada por `filiais.services.criar_filial` quando a filial nasce matriz; grava o endereço da nota da assinatura só se a empresa ainda não tem (`PLT-15`, `assinatura.md`). |
 | `plataforma.services.concluir_implantacao(objeto)` | Na confirmação da 1ª locação (ou venda), marca o passo `primeira_locacao` uma vez só, com o evento `implantacao.concluir` na auditoria da empresa (`IMP-01`). |
+| `plataforma.services.contar_locacao()` | Na confirmação de cada locação, soma 1 a `UsoEmpresa.locacoes_total` depois do commit, sem trava longa (T-525). `locacoes` também registra o contador `locacoes_total` (`registrar_contador`) para a correção noturna. |
 | `plataforma.services.registrar_acesso()` | Atualiza `ultimo_acesso_em` (no máximo 1 escrita a cada 5 min por empresa). |
 | `plataforma.selectors.recursos_para(plano, atividade)` | Função pura: `plano.recursos` menos `locacoes_vistoria` quando `atividade` não aluga e menos `vendas_comissoes` quando não vende. Base de `recursos_da_empresa`, do downgrade e da troca de ramo (ADR 0024, itens 2, 7 e 9). |
 | `plataforma.selectors.atividades_aceitas(plano)` | Atividades com pelo menos um módulo de operação (`locacoes_vistoria` ou `vendas_comissoes`) em `recursos_para(plano, atividade)`, na ordem `aluga`, `vende`, `ambos`. Essencial: `("aluga", "ambos")` (ADR 0024, item 10). |

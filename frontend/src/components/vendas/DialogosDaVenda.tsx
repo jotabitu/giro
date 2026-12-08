@@ -46,7 +46,7 @@ export function RespostaDoCliente({ venda, aoFechar }: { venda: VendaDetalhe; ao
   );
 }
 
-const SAI_DAS_ABERTAS = "A venda sai das abertas e o veículo fica livre para outra proposta.";
+export const SAI_DAS_ABERTAS = "A venda sai das abertas e o veículo fica livre para outra proposta.";
 
 /** Qualquer estado em andamento → perdida, com o motivo obrigatório. O pedido de desconto pendente é cancelado pela API. */
 export function PerderVenda({ venda, aoFechar }: { venda: VendaDetalhe; aoFechar: () => void }) {

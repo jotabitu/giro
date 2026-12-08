@@ -68,18 +68,21 @@ def _venda() -> Venda:
     return Venda.objects.get()
 
 
-def test_ven_11_quitacao_cria_a_venda_de_zero(cenario, quitada):  # noqa: F811
-    """CA-420-12: `vendida`, R$ 0,00, "Quitação da LOC-x", cliente, veículo, filial e vendedora
-    da locação, sem contas a receber nem comissão."""
+def test_ven_29_quitacao_sem_venda_cria_a_da_locacao(cenario, quitada):  # noqa: F811
+    """VEN-29 (T-523), no lugar do CA-420-12: a locação que chega à quitação sem venda (retirada
+    antes da VEN-29 e não migrada) ganha a venda da locação, `vendida`, com cliente, veículo,
+    filial e vendedora da locação, sem contas a receber nem comissão. O evento sem o valor e a
+    retirada deixa R$ 0,00 e a data da quitação."""
     venda = _venda()
     assert quitada["codigo"] == "LOC-2856"
     assert venda.codigo == "VEN-0001"
     assert (venda.status, venda.origem, venda.preco_final_centavos) == (
         "vendida",
-        "quitacao_locacao",
+        "locacao_compra",
         0,
     )
-    assert venda.descricao == "Quitação da LOC-2856"
+    assert venda.descricao == "Locação com compra da LOC-2856"
+    assert venda.locacao_quitada_em == relogio.agora()
     assert venda.cliente is not None and venda.cliente.nome == "Lucas Ferreira"
     assert venda.veiculo.placa == "SAK1D39"
     assert venda.vendedor == cenario.pessoas["Bruna"]
@@ -108,8 +111,8 @@ def test_ven_11_veiculo_vai_de_alugado_para_vendido(quitada):
 
 def test_ven_11_auditoria_do_sistema(quitada):
     venda = _venda()
-    evento = EventoAuditoria.objects.get(acao="venda.criar_da_quitacao")
-    assert (evento.ator_tipo, evento.regra, evento.objeto_id) == ("sistema", "VEN-11", venda.pk)
+    evento = EventoAuditoria.objects.get(acao="venda.criar_da_locacao")
+    assert (evento.ator_tipo, evento.regra, evento.objeto_id) == ("sistema", "VEN-29", venda.pk)
     vendido = EventoAuditoria.objects.get(acao="veiculo.vendido")
     assert vendido.ator_tipo == "sistema"
 
@@ -174,12 +177,12 @@ def test_ven_11_falha_na_venda_desfaz_a_quitacao(cenario):  # noqa: F811
     assert Veiculo.objects.get(pk=criada["veiculo"]["id"]).status == "reservado"
 
 
-def test_ven_11_nao_se_cancela(quitada):
+def test_ven_29_venda_da_locacao_nao_se_cancela(quitada):
     with pytest.raises(Conflito) as erro:
         services.cancelar(_venda(), "Desistência", None)
     assert (erro.value.codigo, erro.value.mensagem) == (
-        "VEN-11",
-        "A venda da quitação de uma locação não se cancela.",
+        "VEN-29",
+        "Esta venda segue a locação LOC-2856. Mude pela locação.",
     )
 
 
@@ -293,15 +296,23 @@ def test_ven_11_lista_de_vendas(cenario, quitada):  # noqa: F811
     assert resposta.status_code == 200, resposta.json()
     [venda] = resposta.json()["resultados"]
     assert venda["codigo"] == "VEN-0001"
-    assert (venda["origem"], venda["origem_rotulo"]) == ("quitacao_locacao", "Quitação de locação")
+    assert (venda["origem"], venda["origem_rotulo"]) == ("locacao_compra", "Locação com compra")
+    assert (venda["tipo_contrato"], venda["tipo_contrato_rotulo"]) == (
+        "locacao_compra",
+        "Locação com compra",
+    )
     assert venda["preco_final_centavos"] == 0
-    assert venda["descricao"] == "Quitação da LOC-2856"
+    assert venda["descricao"] == "Locação com compra da LOC-2856"
     assert venda["locacao"] == {"id": quitada["id"], "codigo": "LOC-2856"}
     assert venda["vendedor"]["nome"] == "Bruna"
     assert venda["veiculo"]["placa"] == "SAK1D39"
     # T-502: as ações do fluxo de balcão ficam todas falsas na venda da quitação.
     assert venda["acoes"]["registrar_transferencia"] is True
-    assert not any(v for k, v in venda["acoes"].items() if k != "registrar_transferencia")
+    assert venda["acoes"]["assumir"]["permitido"] is False
+    assert venda["acoes"]["apagar_dados_interessado"]["permitido"] is False  # VEN-28
+    assert venda["acoes"]["trocar_vendedor"]["permitido"] is False  # VEN-28
+    objetos = ("registrar_transferencia", "assumir", "apagar_dados_interessado", "trocar_vendedor")
+    assert not any(v for k, v in venda["acoes"].items() if k not in objetos)
     detalhe = cenario.moto.api("Bruna").get(f"{VENDAS}{venda['id']}/")
     assert detalhe.status_code == 200
     assert detalhe.json()["acoes"]["registrar_transferencia"] is False

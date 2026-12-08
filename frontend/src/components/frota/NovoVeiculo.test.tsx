@@ -38,7 +38,7 @@ describe("tela Cadastrar veículo", () => {
   it("mostra os campos do contrato e as filiais da pessoa", () => {
     sessao.veiculos = "editar";
     const h = html(<NovoVeiculoForm />);
-    for (const t of ["Placa", "Marca", "Modelo", "Chassi", "Renavam", "Km atual", "Tipo de plano", "Salvar veículo", "Salvar e cadastrar outro"]) expect(h).toContain(t);
+    for (const t of ["Placa", "Marca", "Modelo", "Chassi", "Renavam", "Km atual", "Veículo", "Salvar veículo", "Salvar e cadastrar outro"]) expect(h).toContain(t);
     expect(h).toContain("Nunca diminui depois de salvo");
     expect(h).toContain(">Filial Centro</option>");
   });
@@ -52,16 +52,25 @@ describe("tela Cadastrar veículo", () => {
     for (const flex of ['<option value="flex">Flex</option>', '<option value="gasolina">Gasolina</option>']) expect(h).toContain(flex);
   });
 
-  it("test_vei_11_tipo_antes_da_categoria_com_moto_marcado (CA-438-01)", () => {
+  it("test_vei_11_tipo_do_veiculo_com_moto_marcado_e_sem_tipo_de_plano (CA-438-01, ADR 0043)", () => {
     sessao.veiculos = "editar";
     const h = html(<NovoVeiculoForm />);
-    const tipo = h.indexOf(">Moto ou carro</label>");
+    const tipo = h.indexOf(">Veículo</label>");
     expect(tipo).toBeGreaterThan(h.indexOf(">Filial</label>"));
-    expect(tipo).toBeLessThan(h.indexOf(">Tipo de plano</label>"));
     expect(h).toMatch(/<option value="moto" selected="">Moto<\/option>/);
     expect(h).toContain('<option value="carro">Carro</option>');
-    // O controle de tipo saiu do cabeçalho: um só campo de tipo na tela.
-    expect(h.match(/Tipo de plano/g)).toHaveLength(1);
+    // ADR 0043: o tipo de plano e a prévia dos preços da categoria saíram do cadastro.
+    expect(h).not.toContain("Tipo de plano");
+    expect(h).not.toContain("Preços da categoria");
+  });
+
+  it("test_vei_12_rodape_do_cadastro_diz_indisponivel_sem_preco (T-522)", () => {
+    sessao.veiculos = "editar";
+    const h = html(<NovoVeiculoForm />);
+    expect(h).toContain(
+      "O veículo entra na frota como Indisponível, sem preço. Ele passa a Disponível quando tiver um plano ligado em Planos e preços. Placa e chassi não podem repetir, nem de veículo vendido ou baixado.",
+    );
+    expect(h).not.toContain("entra na frota como Disponível");
   });
 
   it("a leitura do CRLV-e está ligada e a FIPE segue desativada (VEI-08)", () => {
@@ -70,7 +79,12 @@ describe("tela Cadastrar veículo", () => {
     expect(h).toMatch(/<button(?![^>]*disabled)[^>]*>Enviar CRLV-e/);
     expect(h).toContain('accept=".pdf,application/pdf"');
     expect(h).toContain("Envie o PDF do CRLV-e e preenchemos placa");
-    expect(h).toContain('list="modelos-do-catalogo"');
+    // T-521 (CA-521-04): o modelo usa a lista de sugestões do design system, não o datalist do navegador.
+    expect(h).not.toContain("<datalist");
+    expect(h).not.toContain('list="modelos-do-catalogo"');
+    expect(h).toMatch(/<input[^>]*role="combobox"[^>]*name="modelo"/);
+    expect(h).toContain('role="listbox" aria-label="Da lista FIPE"');
+    expect(h).toContain("Escolha da lista ou digite");
     expect(h).not.toContain("Validade do CRLV");
     expect(h).toContain("A consulta FIPE ainda não está disponível");
   });

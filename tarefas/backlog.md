@@ -413,10 +413,15 @@ A fase 2 foi aberta pelo dono em 29 out 2026, **sem atividade iniciada**: nenhum
 - **Pronto quando:** a API devolve o comprovante com URL assinada, a despesa paga mostra "Ver comprovante", teste.
 - **Parte do backend feita em 03 nov 2026** (branch `t-416-comprovante-despesa`, handoff `tarefas/handoffs/T-416-backend.md`): a despesa devolve `comprovante` com URL de 15 minutos na lista, no detalhe e no pagamento; `null` para o suporte (`AUD-09`). Frontend feito em 04 nov 2026 na mesma branch (PR #456): botão "Ver comprovante" (handoff `tarefas/handoffs/T-416-frontend.md`).
 
-#### T-418 · Catálogo de vendas interno
-- **Agentes:** produto (regra), arquiteto, design-system (tela), backend, frontend · **Regras:** `VEN-01` a `VEN-10`, `PLT-11`, `PLT-12` · **Depende de:** T-414 (fotos), módulo de vendas (`backend/apps/vendas/` está vazio) · **Origem:** nota "Catalogo de vendas dos veiculos".
-- **Decisão do dono (29 out):** os dois, catálogo interno primeiro. Lista dos veículos à venda com fotos e preço para o vendedor mostrar ou mandar por link ou PDF. Entra junto o botão "Colocar à venda" da ficha, hoje parado.
-- **Pronto quando:** regra e contrato escritos, tela de referência, catálogo com link e PDF, teste.
+#### T-418 · Veículos à venda: mostruário interno e controles da vitrine
+- **Agentes:** produto (regra) → design-system (tela) → arquiteto → backend e frontend · **Regras:** `VEN-01` a `VEN-10`, `VEI-10` (fotos), `PLT-11`, `PLT-12` · **Origem:** nota "Catalogo de vendas dos veiculos"; replanejada com o dono em 30 nov 2026.
+- **Já feito:** fotos do veículo (T-414 e T-437), "Colocar à venda" na ficha (T-518) e o módulo de vendas (T-501 a T-503). Nada mais bloqueia.
+- **Decisão do dono (30 nov 2026): o catálogo interno e a configuração da vitrine viram uma tela só, "Veículos à venda", no menu Vendas.** Referência: o canvas "Mostruário de vendas" (https://claude.ai/artifact/VoBfJ6o991HxiWhBS4yZqy), prancheta "Veículos à venda · mostruário e vitrine".
+  - **Mostruário, para todos os perfis de venda:** cartões dos veículos `a_venda` com foto de capa, placa, ano, km e preço; "Mostrar ao cliente" (fotos em tela cheia); "Enviar link" (a página do veículo na vitrine, `/vitrine/<veículo>`, só se o veículo está no site); "PDF" do veículo; escolher vários e mandar num link ou num PDF só.
+  - **Só gerente e administrador:** "No site" (liga e desliga cada veículo na vitrine) e "Destacar" (o veículo que abre o site) em cada cartão; a faixa com o estado do site (publicado ou fora do ar, endereço, quantos aparecem, contatos dos últimos 7 dias) e a chave que liga e desliga; "Configurar vitrine" com os textos do destaque (etiqueta, título, texto de apoio, mostrar km e revisões), o WhatsApp da vitrine e a filial exibida.
+  - **Sem o plano Completo:** o mostruário funciona só com "Mostrar ao cliente" e PDF, sem link, sem as colunas do site e sem a faixa (a vitrine é só do Completo, `PLT-11`).
+  - **Fora:** simulador de parcelas, juros, garantia, bloco de troca e cor própria da vitrine (logo e cor vêm de Administração › Marca).
+- **Pronto quando:** regras com código (o que aparece, quem vê o quê, link e PDF, sem o Completo); a tela levada do canvas para `docs/telas` (desktop e celular, cor da marca de exemplo sem verde-limão sobre branco); contrato; tela no sistema com link e PDF; testes.
 - **Leva da T-420** (decisão do dono de 03 nov 2026, CA-420-12): se esta tarefa fizer a tela `Vendas`, a venda da quitação aparece nela com o rótulo "Quitação de locação" (`origem_rotulo`), e o funil, a conversão e a meta não a contam (`origem = "balcao"`, `vendas.md`). Se a tela `Vendas` ficar para outra tarefa, o critério vai junto.
 
 #### T-419 · Vitrine pública de vendas
@@ -628,11 +633,14 @@ Saíram da comparação com um sistema de gestão de revenda de motos, feita em 
 
 #### T-483 · Site de vendas da empresa (vitrine pública)
 - **Agente:** produto → design-system → arquiteto → backend e frontend · **Regras:** `VEI` (finalidade venda, `a_venda`), `PLT` (plano Completo), white label · **Origem:** já planejada em `docs/plano.md` ("Site de vendas") e nas telas que faltam (`docs/regras/pontos-em-aberto.md`).
-- **Depende de:** T-418 (catálogo de vendas interno). **Substitui a T-419** (decisão do dono de 18 nov 2026).
+- **Depende de:** T-418 (a tela "Veículos à venda", onde a vitrine é ligada e cada veículo entra ou sai do site). **Substitui a T-419** (decisão do dono de 18 nov 2026).
 - **O caso:** a revenda quer mostrar o estoque à venda num site público com a marca dela, sem cadastrar em outro lugar.
-- **Decidido pelo dono em 30 out 2026 (vindo da T-419):** a vitrine entra só no plano Completo (`PLT-11`); fica pronta e liga quando o Completo for à venda (T-378). Começa no subdomínio da locadora no Giro (`/vendas`), e a locadora pode apontar um domínio próprio depois.
-- **Contato:** a T-419 previa o pedido de proposta (`docs/plano.md`, "Site de vendas"); esta prevê o interesse pelo WhatsApp. O produto escolhe um dos dois, ou os dois, e registra em `docs/regras/pontos-em-aberto.md` se precisar do dono.
-- **Pronto quando:** existem regras para o que aparece (só veículo `a_venda`, liga e desliga a publicação por veículo, quais campos e fotos saem, preço), para o contato (botão de interesse que abre o WhatsApp da filial ou do vendedor e registra o interesse) e para o endereço (subdomínio da empresa); telas da vitrine, da página do veículo e do pedido de interesse; ADR do arquiteto (página pública, cache, SEO, isolamento entre empresas); API pública só de leitura sem dado pessoal; testes. Revisão da segurança antes de ligar.
+- **Decidido pelo dono em 30 out 2026 (vindo da T-419):** a vitrine entra só no plano Completo (`PLT-11`); fica pronta e liga quando o Completo for à venda (T-378). A locadora pode apontar um domínio próprio depois.
+- **Decidido pelo dono em 30 nov 2026:**
+  - **Endereço:** subdomínio da locadora no Giro, em `/vitrine` (troca o `/vendas` de 30 out).
+  - **Desenho:** o site do canvas "Mostruário de vendas" (https://claude.ai/artifact/VoBfJ6o991HxiWhBS4yZqy), prancheta "Site de vendas · desktop": destaque, lista com filtro, contato. Sem simulador de parcelas, sem juros, sem garantia e sem bloco de troca; o preço aparece sozinho (as formas são as que já existem: à vista ou entrada e parcelas; financiamento só na fase 3, `VEN-18`).
+  - **Contato, os dois:** botão de WhatsApp da vitrine e formulário. O formulário vira interessado em Vendas, com o veículo escolhido, e avisa vendedores, gerentes e administradores.
+- **Pronto quando:** regras com código para o que aparece (só veículo `a_venda` marcado "No site", quais campos e fotos saem, preço), para o contato (WhatsApp e formulário, interessado e aviso) e para o endereço (`/vitrine` no subdomínio); telas do site, da página do veículo e do contato levadas do canvas para `docs/telas` (desktop e celular); ADR do arquiteto (página pública, cache, SEO, isolamento entre empresas, proteção do formulário); API pública só de leitura sem dado pessoal; testes. Revisão da segurança antes de ligar.
 
 #### T-484 · Canal de origem da venda
 - **Agente:** produto → fullstack · **Regras:** `VEN`, `CLI` · **Origem:** comparação de 13 nov 2026.
@@ -703,3 +711,30 @@ Hoje o backend só tem a venda da quitação (`VEN-11`), a transferência e o ca
 #### T-504 · Seed: vendas de setembro e outubro e conferência
 - **Agente:** qa · **Regras:** `VEN-06`, `VEN-12` · **Depende de:** T-502 e T-499.
 - **Pronto quando:** as 4 vendas concluídas de setembro (R$ 55.000,00) e as 4 de outubro (R$ 31.200,00) de `dados-de-teste.md`, criadas pelos serviços de venda; ticket médio e variação conferidos; os casos `xfail` de venda da T-019 (VEN-0177) ligados; teste ponta a ponta do fluxo.
+
+#### T-527 · Prazo para os dados pessoais dos pedidos que falharam
+- **Origem:** achado da Segurança no parecer do contrato da leva 2 da T-525 (#813), de baixa prioridade e anterior à leva. Entrou no backlog com o aval do dono em 07 dez 2026; fica para depois da T-525.
+- **Agente:** backend (com a Segurança na revisão) · **Regras:** `AUD-06`, `PLT-16` · **Depende de:** T-525.
+- **O problema:** `expirar_pedidos_compra` só apaga os dados pessoais do pedido `expirado`. O pedido `falhou` (da compra pública, do Django Admin e do painel) guarda nome, e-mail e celular do administrador sem prazo.
+- **Pronto quando:** o pedido `falhou` tem prazo para apagar nome, e-mail e celular, e o mesmo serviço faz a limpeza, com evento de auditoria e teste. O prazo vem do Produto; se a regra não cobrir, ele leva ao dono com as opções.
+
+#### T-528 · Relógio simulado nas contas de tempo da compra pública
+- **Origem:** achado do Backend no PR #818 (T-525, leva 2), em 07 dez 2026. Com `GIRO_DATA_REFERENCIA` ligada, `criado_em` (`auto_now`, relógio real) é comparado com o agora do `comum.relogio` (simulado). No #818 o mesmo descompasso foi corrigido no criar empresa pelo painel (`PedidoCompra.solicitado_em`). Entrou no backlog com o aval do dono em 07 dez 2026; fica para depois da T-525.
+- **Agente:** backend · **Regras:** `PLT-01`, `PLT-16` · **Depende de:** T-525.
+- **O problema:** o limite de 3 pedidos por dia da compra pública (`apps/plataforma/compra.py`, perto da linha 507, `criado_em__gte` com o agora simulado) conta todo pedido como recente quando a data simulada está no passado; o selector perto da linha 1395 de `apps/plataforma/selectors.py` (`criado_em__lt`) tem a mesma mistura. Só aparece no desenvolvimento, no QA e na homologação com data simulada.
+- **Pronto quando:** as duas contas usam o mesmo relógio dos dois lados, com teste com data simulada e o código da regra no nome.
+
+#### T-529 · Ajustes baixos da Segurança na cobrança do painel
+- **Origem:** parecer da Segurança no #825 (T-525, leva 2, faturas e cobrança), em 07 dez 2026: aprovado sem alto nem médio, com três baixas. Entrou no backlog com o aval do dono em 07 dez 2026; fica para depois da T-525.
+- **Agente:** backend (com a Segurança na revisão; o item 2 passa antes pelo Produto) · **Regras:** `PLT-09`, `PLT-19`, `AUD-02`, `AUD-09`.
+- **O que fazer:**
+  1. A tarefa do "Cobrar todas atrasadas" recebe pela fila o ator (nome, id e IP) e grava a auditoria em nome dele. Mandar só o id e conferir no banco quem pediu, como a tarefa da criação de empresa pelo painel.
+  2. O `GET faturas/{id}/cobrar/` mostra os e-mails completos dos administradores da locadora. O Produto decide se mascara (e como); se a regra não cobrir, leva ao dono com as opções.
+  3. Os `POST` de cobrar não têm limite por usuário, só a trava de 60 s por fatura. Definir o limite com a Segurança.
+- **Pronto quando:** os três itens resolvidos (ou o 2 decidido como está), com teste com o código da regra no nome.
+
+#### T-533 · Avaliar cifrar o CPF e a CNH guardados no contrato
+- **Origem:** observação baixa B-1 da Segurança no hotfix #833 (T-531), em 07 dez 2026. Com o hotfix, o CPF (ou CNPJ) e a CNH saem inteiros no contrato, como o dono decidiu (ponto 1 da T-530, #832), e ficam em claro no `versao_texto_html` e no PDF, enquanto o resto do sistema guarda esses números cifrados (ADR 0014). Entrou no backlog com o aval do dono em 07 dez 2026; fase 2, sem urgência.
+- **Agente:** seguranca (com o arquiteto) · **Regras:** `AUD-04`, `AUD-06`, `LOC-15` · **ADR:** 0014.
+- **O que fazer:** avaliar se o texto do contrato e o PDF guardados devem ser cifrados no armazenamento, sem quebrar o hash do PDF assinado (a prova do contrato), e registrar a base legal da LGPD para guardar o documento com os números inteiros pelo prazo legal.
+- **Pronto quando:** parecer da Segurança com a decisão (cifrar ou manter, e por quê) e, se cifrar, uma ADR e a tarefa de implementação.

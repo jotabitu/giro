@@ -5,6 +5,7 @@ from . import views
 urlpatterns = [
     path("locacoes/", views.LocacoesView.as_view()),
     path("locacoes/simular/", views.SimularLocacaoView.as_view()),
+    path("locacoes/tipos/", views.TiposDaNovaLocacaoView.as_view()),
     path("locacoes/<int:pk>/", views.LocacaoView.as_view()),
     path("locacoes/<int:pk>/confirmar/", views.ConfirmarLocacaoView.as_view()),
     path("locacoes/<int:pk>/historico/", views.HistoricoLocacaoView.as_view()),
@@ -18,10 +19,4 @@ urlpatterns = [
     path("locacoes/<int:pk>/contrato/pdf/", views.PdfDoContratoView.as_view()),
     path("locacoes/<int:pk>/contrato/reenviar/", views.ReenviarContratoView.as_view()),
     path("locacoes/<int:pk>/contrato/link/", views.LinkDoContratoView.as_view()),
-    path("planos-compra/", views.PlanosCompraView.as_view()),
-    path("planos-compra/<int:pk>/", views.PlanoCompraView.as_view()),
-    path("planos-compra/<int:pk>/desativar/", views.DesativarPlanoCompraView.as_view()),
-    path("planos-especiais/", views.PlanosEspeciaisView.as_view()),
-    path("planos-especiais/<int:pk>/", views.PlanoEspecialView.as_view()),
-    path("planos-especiais/<int:pk>/desativar/", views.DesativarPlanoEspecialView.as_view()),
 ]

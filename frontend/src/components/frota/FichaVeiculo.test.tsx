@@ -62,7 +62,7 @@ describe("ficha do veículo, gerente", () => {
 
   it("desktop: seções e rótulos na ordem da referência", () => {
     const t = texto(desktop);
-    ordem(t, ["Veículos", "QXA-4B21", "Honda CG 160 Fan", "Editar", "Movimentar", "Mandar para oficina", "Rendeu no ano", "Ocupação", "Custo de manutenção", "Km atual", "Agora", "Locações", "Manutenções", "Dados", "Documentos"]);
+    ordem(t, ["Veículos", "QXA-4B21", "Honda CG 160 Fan", "Editar", "Rendeu no ano", "Ocupação", "Custo de manutenção", "Km atual", "Agora", "Locações", "Manutenções", "Ações", "Movimentar", "Mandar para oficina", "Dados", "Documentos"]);
     ordem(t, ["· 2023 · vermelha · Filial Centro", "R$ 9.870", "locações − custos", "86%", "últimos 90 dias", "R$ 353", "no ano", "18.950", "atualizado 23 set"]);
     // "Agora": o que a API manda (T-242). Período, plano, pagamentos e "faltam X km" ficam como pedido ao arquiteto.
     ordem(t, ["Agora", "Alugado desde 23 set", "Carlos Menezes", "LOC-2841", "Período", "23 set → 28 out", "Ver locação", "Próxima manutenção", "Troca de óleo", "aos 19.900 km"]);
@@ -75,13 +75,13 @@ describe("ficha do veículo, gerente", () => {
     expect(t).toContain("próxima: troca de óleo aos 19.900 km");
     ordem(t, ["Contrato", "Cliente", "Período", "Situação", "LOC-2841", "Carlos Menezes", "23 set → 28 out", "Em andamento", "LOC-2702", "LOC-2640"]);
     ordem(t, ["Serviço", "Data", "Km", "Custo", "Troca de óleo", "12 set", "18.900 km", "R$ 48,00", "Pastilha de freio", "R$ 95,00", "Revisão 15 mil", "R$ 210,00"]);
-    ordem(t, ["Chassi", "9C2KC2210PR004401", "Renavam", "01289934410", "Compra", "mar 2023 · R$ 13.900", "Valor de venda (FIPE)", "R$ 12.400", "Tipo de plano", "Street 150–160", "Preço de hoje", "Semanal R$ 329,00"]);
+    ordem(t, ["Chassi", "9C2KC2210PR004401", "Renavam", "01289934410", "Compra", "mar 2023 · R$ 13.900", "Valor de venda (FIPE)", "R$ 12.400", "Veículo", "Moto"]);
     ordem(t, ["CRLV 2026", "Em dia", "IPVA 2026", "Pago", "Seguro", "Vence em 18 dias", "Rastreador", "Online"]);
   });
 
   it("desktop: Editar abre a edição, Movimentar e Mandar para oficina ficam desativados e o alugado não tem ação de status (VEI-23)", () => {
-    expect(desktop).toMatch(/<a class="wl-btn" href="\/veiculos\/501\/editar">Editar<\/a>/);
-    for (const nome of ["Movimentar", "Mandar para oficina"]) expect(desktop).toMatch(new RegExp(`<button[^>]*disabled[^>]*>(<svg.*?</svg>)?${nome}</button>`));
+    expect(desktop).toMatch(/<a class="wl-btn" href="\/veiculos\/501\/editar">(<svg.*?<\/svg>)?Editar<\/a>/);
+    for (const nome of ["Movimentar", "Mandar para oficina"]) expect(desktop).toMatch(new RegExp(`<button[^>]*class="wl-acao"[^>]*disabled=""[^>]*>(?:(?!</button>).)*?class="wl-acao__nome">${nome}</span>`));
     // A API não libera colocar à venda, voltar para a frota nem baixa no alugado: a tela não mostra nada desativado no lugar.
     expect(texto(desktop)).not.toMatch(/Colocar à venda|Voltar para a frota|Dar baixa/);
   });
@@ -229,11 +229,11 @@ describe("ficha do veículo, vistoriador (D-25, USR-09)", () => {
   it("usr_09: a ficha vem sem valores e a tela não mostra compra, venda, plano padrão, rendimento nem custo", async () => {
     await entrarComo("joao@motorapida.com.br");
     const ficha = await veiculos.obter(501);
-    for (const chave of ["preco_vigente", "valor_venda_centavos", "referencia_fipe_centavos", "valor_compra_centavos", "data_compra", "indicadores_financeiros"]) expect(chave in ficha, chave).toBe(false);
+    for (const chave of ["valor_venda_centavos", "referencia_fipe_centavos", "valor_compra_centavos", "data_compra", "indicadores_financeiros"]) expect(chave in ficha, chave).toBe(false);
     const { desktop, celular } = await pagina(501);
     for (const h of [desktop, celular]) {
       const t = texto(h);
-      for (const fora of ["Compra", "Valor de venda", "À venda por", "Preço de hoje", "Rendeu no ano", "Custo de manutenção", "Manutenções"]) expect(t, fora).not.toContain(fora);
+      for (const fora of ["Compra", "Valor de venda", "À venda por", "Rendeu no ano", "Custo de manutenção", "Manutenções"]) expect(t, fora).not.toContain(fora);
       expect(t).not.toMatch(/R\$ \d/);
       expect(t).toContain("Ocupação");
     }
@@ -345,8 +345,8 @@ describe("ficha do veículo vendido (VEN-11, LOC-16, T-420)", () => {
     id: 1,
     codigo: "VEN-0001",
     status: "vendida",
-    origem: "quitacao_locacao",
-    origem_rotulo: "Quitação de locação",
+    origem: "locacao_compra",
+    origem_rotulo: "Locação com compra",
     descricao: "Quitação da LOC-2876",
     cliente: { id: 9, nome: "Paula Tavares" },
     vendida_em: "2026-11-13T12:37:00Z",
@@ -358,7 +358,7 @@ describe("ficha do veículo vendido (VEN-11, LOC-16, T-420)", () => {
     const t = await comVendas({ itens: [venda] });
     expect(t).toContain("Venda");
     expect(t).toContain("VEN-0001");
-    expect(t).toContain("Quitação de locação");
+    expect(t).toContain("Locação com compra");
     expect(t).toContain("Transferência no Detran feita em 13/11/2026 · Rodrigo Pinheiro");
   });
 

@@ -1,7 +1,8 @@
 """`python manage.py seed_moto_rapida` (T-127): empresa de exemplo para conferir as telas.
 
 Idempotente: rodar de novo não duplica nada. `--codigo <e-mail>` mostra o código de 2 etapas de
-agora das contas do seed (administrador e financeiro), só em desenvolvimento.
+agora das contas do seed (administrador e financeiro), só em desenvolvimento. `--caso
+contato-site` grava o caso "Contato pelo site em 07 out" (T-483), com a vitrine aberta.
 """
 
 import os
@@ -10,7 +11,7 @@ from typing import Any
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from comum.erros import ErroDeNegocio
-from seed import moto_rapida
+from seed import contato_site, moto_rapida
 
 
 class Command(BaseCommand):
@@ -18,12 +19,22 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("--codigo", metavar="EMAIL", help="mostra o código de 2 etapas")
+        parser.add_argument(
+            "--caso", choices=["contato-site"], help="caso a mais, fora do seed padrão"
+        )
 
     def handle(self, *args: Any, **opcoes: Any) -> None:
         if os.environ.get("DJANGO_SETTINGS_MODULE", "").endswith(".prod"):
             raise CommandError("O seed da Moto Rápida não roda em produção.")
         if opcoes["codigo"]:
             self.stdout.write(moto_rapida.codigo_de_2fa(opcoes["codigo"]))
+            return
+        if opcoes["caso"] == "contato-site":
+            try:
+                criou = contato_site.semear_contatos(moto_rapida.SUBDOMINIO, moto_rapida.INICIO)
+            except ErroDeNegocio as erro:
+                raise CommandError(erro.mensagem) from erro
+            self.stdout.write("Contatos pelo site gravados." if criou else "Já existiam.")
             return
         try:
             resultado = moto_rapida.semear()

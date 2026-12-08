@@ -16,7 +16,6 @@ from ..models import (
     FormaPagamento,
     ParcelamentoMensal,
     Periodicidade,
-    PlanoCompra,
     PlanoEspecial,
     TipoLocacao,
 )
@@ -113,17 +112,6 @@ class EncerrarPorAtrasoSerializer(serializers.Serializer[Any]):
     data = serializers.DateField(  # type: ignore[assignment]
         required=False, allow_null=True, help_text="padrão hoje; não antes de hoje"
     )
-
-
-class PlanoCompraEntradaSerializer(serializers.Serializer[Any]):
-    """LOC-16 (padrão A): nome, categoria, periodicidade, parcelas (2 a 260) e valor."""
-
-    nome = serializers.CharField(max_length=60)
-    categoria_id = serializers.IntegerField()
-    periodicidade = serializers.ChoiceField(choices=PlanoCompra.PeriodicidadeCompra.choices)
-    parcelas = serializers.IntegerField()
-    valor_parcela_centavos = serializers.IntegerField()
-    condicoes = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class ConfirmarLocacaoSerializer(serializers.Serializer[Any]):
@@ -607,6 +595,19 @@ class CompraLocacaoSerializer(serializers.Serializer[Any]):
     venda = VendaDaCompraSerializer(allow_null=True)
 
 
+class TipoDaLocacaoSerializer(serializers.Serializer[Any]):
+    valor = serializers.ChoiceField(choices=TipoLocacao.choices)
+    rotulo = serializers.CharField()
+
+
+class CompraDesligadaSerializer(serializers.Serializer[Any]):
+    aviso = serializers.CharField(help_text="LOC-18: o aviso no topo da Nova locação")
+    mudar_para = TipoDaLocacaoSerializer(
+        allow_null=True,
+        help_text="O tipo que a tela oferece no lugar (Comum); null para quem não edita",
+    )
+
+
 class LocacaoDetalheSerializer(LocacaoSerializer):
     cliente = ClienteDaLocacaoSerializer()  # type: ignore[assignment]
     filial = IdNomeLocacaoSerializer()
@@ -637,6 +638,13 @@ class LocacaoDetalheSerializer(LocacaoSerializer):
     )
     troca = TrocaPendenteSerializer(allow_null=True)
     compra = CompraLocacaoSerializer(allow_null=True, help_text="LOC-16; null na comum")
+    compra_desligada = CompraDesligadaSerializer(
+        allow_null=True,
+        help_text=(
+            "LOC-18: o rascunho com intenção de compra com a chave desligada (tipo e Confirmar "
+            "travados); null fora desse caso"
+        ),
+    )
     acoes = AcoesLocacaoSerializer()
 
 
@@ -677,46 +685,6 @@ class ItemHistoricoLocacaoSerializer(serializers.Serializer[Any]):
 
 class HistoricoLocacaoSerializer(serializers.Serializer[Any]):
     resultados = ItemHistoricoLocacaoSerializer(many=True)
-
-
-class PlanoEspecialSerializer(serializers.Serializer[Any]):
-    id = serializers.IntegerField()
-    nome = serializers.CharField()
-    periodicidade = serializers.CharField()
-    regra = serializers.CharField()
-    preco_centavos = serializers.IntegerField(allow_null=True)
-    desconto_pct = _pct(allow_null=True)
-    a_partir_do_periodo = serializers.IntegerField(allow_null=True)
-    categorias = IdNomeLocacaoSerializer(many=True)
-    condicoes = serializers.CharField(allow_blank=True)
-    locacoes_ativas = serializers.IntegerField()
-    ativo = serializers.BooleanField()
-
-
-class PlanoCompraSerializer(serializers.Serializer[Any]):
-    id = serializers.IntegerField()
-    nome = serializers.CharField()
-    categoria = IdNomeLocacaoSerializer()
-    periodicidade = serializers.CharField()
-    parcelas = serializers.IntegerField()
-    valor_parcela_centavos = serializers.IntegerField()
-    condicoes = serializers.CharField(allow_blank=True)
-    caucao_centavos = serializers.IntegerField(help_text="a caução vigente da categoria")
-    ultima_parcela_centavos = serializers.IntegerField(help_text="max(0, parcela − caução)")
-    locacoes_ativas = serializers.IntegerField()
-    ativo = serializers.BooleanField()
-
-
-class ListaDePlanosCompraSerializer(serializers.Serializer[Any]):
-    resultados = PlanoCompraSerializer(many=True)
-    proximo = serializers.CharField(allow_null=True)
-    anterior = serializers.CharField(allow_null=True)
-
-
-class ListaDePlanosEspeciaisSerializer(serializers.Serializer[Any]):
-    resultados = PlanoEspecialSerializer(many=True)
-    proximo = serializers.CharField(allow_null=True)
-    anterior = serializers.CharField(allow_null=True)
 
 
 # --- Renovação e cancelamento (LOC-08, LOC-12, LOC-13, APR-02) ---
@@ -774,3 +742,18 @@ class PedidoAprovacaoRefSerializer(serializers.Serializer[Any]):
 
 class CancelamentoPedidoSerializer(serializers.Serializer[Any]):
     pedido_aprovacao = PedidoAprovacaoRefSerializer()
+
+
+# --- Tipos da Nova locação (LOC-18, T-523) ---
+
+
+class TipoDaNovaLocacaoSerializer(serializers.Serializer[Any]):
+    valor = serializers.ChoiceField(choices=TipoLocacao.choices)
+    rotulo = serializers.CharField()
+
+
+class TiposDaNovaLocacaoSerializer(serializers.Serializer[Any]):
+    compra_ligada = serializers.BooleanField(
+        help_text="LOC-18: falso com a locação com intenção de compra desligada na empresa."
+    )
+    tipos = TipoDaNovaLocacaoSerializer(many=True)

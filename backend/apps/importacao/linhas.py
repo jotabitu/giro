@@ -3,9 +3,10 @@ validação da linha (IMP-02).
 
 A linha passa pelas mesmas validações do cadastro pela tela (`validar_novo` de veículos e de
 clientes), mais o que só a planilha tem: célula em branco, número e data em texto e a repetição
-dentro da própria planilha. A planilha de veículos não tem filial nem categoria (IMP-08): a
-filial é a da importação, e a categoria é escolhida na tela, por modelo, e guardada na linha
-(`CATEGORIA` e `CATEGORIA_PROPRIA`, chaves internas que não são colunas).
+dentro da própria planilha. A planilha de veículos não tem filial nem veículo (moto ou carro,
+IMP-08): a filial é a da importação, e o veículo é escolhido na tela, por modelo, e guardado na
+linha (`TIPO` e `TIPO_PROPRIO`, chaves internas que não são colunas). O modelo sem escolha
+começa em Moto (IMP-08, ADR 0043).
 
 Em clientes, a mensagem nunca repete o valor da célula: os `erros` não são cifrados.
 """
@@ -17,11 +18,9 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
-from django.db.models import Q
-
 from apps.clientes import services as clientes
 from apps.veiculos import services as veiculos
-from apps.veiculos.models import Categoria
+from apps.veiculos.models import TipoVeiculo
 from comum.campos import buscar_por_hash
 from comum.documentos import placa_com_hifen, so_digitos
 
@@ -43,13 +42,13 @@ OBRIGATORIAS_VEICULO = (
     "km",
 )
 OBRIGATORIAS_CLIENTE = ("nome", "documento", "celular")
-# IMP-08: a categoria escolhida para a linha (pelo modelo ou como exceção em "Corrigir aqui").
-CATEGORIA = "_categoria_id"
-CATEGORIA_PROPRIA = "_categoria_propria"  # "1": a linha não segue a categoria do modelo
-INTERNAS = (CATEGORIA, CATEGORIA_PROPRIA)
+# IMP-08: o veículo escolhido para a linha (pelo modelo ou como exceção em "Corrigir aqui").
+TIPO = "_tipo_veiculo"
+TIPO_PROPRIO = "_tipo_proprio"  # "1": a linha não segue o veículo do modelo
+INTERNAS = (TIPO, TIPO_PROPRIO)
+TIPO_INICIAL = TipoVeiculo.MOTO.value  # IMP-08: a escolha por modelo começa em Moto
 # Campo do erro do serviço → coluna da planilha.
 COLUNA_DO_CAMPO = {
-    "categoria_id": "categoria",
     "km_atual": "km",
     "valor_compra_centavos": "valor_compra",
     "endereco.cep": "cep",
@@ -66,13 +65,8 @@ def erro(campo: str, mensagem: str, codigo: str = "validacao") -> Erro:
     return {"campo": campo, "codigo": codigo, "mensagem": mensagem}
 
 
-def categorias_da_filial(filial_id: int | None) -> list[Categoria]:
-    """IMP-08, FIL-04: as categorias ativas da empresa ou da filial dos veículos."""
-    return list(
-        Categoria.ativos.filter(Q(filial__isnull=True) | Q(filial_id=filial_id)).order_by(
-            "tipo_veiculo", "nome", "id"
-        )
-    )
+def tipo_valido(tipo: Any) -> bool:
+    return tipo in TipoVeiculo.values
 
 
 def chave_do_modelo(marca: str, modelo: str) -> str:
@@ -80,25 +74,21 @@ def chave_do_modelo(marca: str, modelo: str) -> str:
     return f"{normalizar_nome(marca)}|{normalizar_nome(modelo)}"
 
 
+def tipo_da_linha(valores: dict[str, Any]) -> str:
+    """IMP-08: o veículo escolhido para a linha; sem escolha, Moto, como a tela começa."""
+    escolhido = valores.get(TIPO, "")
+    return str(escolhido) if tipo_valido(escolhido) else TIPO_INICIAL
+
+
 @dataclass
 class Contexto:
-    """A filial da importação e as categorias que ela oferece, lidas uma vez por importação."""
+    """A filial da importação, lida uma vez por importação."""
 
-    categorias: list[Categoria]
     filial_padrao_id: int | None
 
     @classmethod
     def carregar(cls, filial_padrao_id: int | None) -> "Contexto":
-        return cls(
-            categorias=categorias_da_filial(filial_padrao_id), filial_padrao_id=filial_padrao_id
-        )
-
-    def categoria(self, valores: dict[str, str]) -> Categoria | None:
-        """A escolhida para a linha; com uma categoria só, ela, sem pergunta (IMP-08)."""
-        escolhida = valores.get(CATEGORIA, "")
-        if escolhida:
-            return next((c for c in self.categorias if str(c.pk) == escolhida), None)
-        return self.categorias[0] if len(self.categorias) == 1 else None
+        return cls(filial_padrao_id=filial_padrao_id)
 
 
 @dataclass
@@ -181,12 +171,10 @@ def _veiculo(valores: dict[str, str], contexto: Contexto) -> Resultado:
     elif km:
         dados["km_atual"] = int(km.replace(".", ""))
 
-    # IMP-08: filial e categoria não vêm da planilha.
+    # IMP-08: filial e veículo (moto ou carro) não vêm da planilha.
     if contexto.filial_padrao_id is not None:
         dados["filial_id"] = contexto.filial_padrao_id
-    categoria = contexto.categoria(valores)
-    if categoria is not None:
-        dados["categoria_id"] = categoria.pk
+    dados["tipo_veiculo"] = tipo_da_linha(valores)
 
     texto = valores.get("capacidade_tanque_litros", "")
     if texto:
@@ -311,8 +299,8 @@ def validar(
     rotulos = ROTULOS[tipo]
     for e in dono:
         coluna = COLUNA_DO_CAMPO.get(e["campo"], e["campo"])
-        if coluna in r.campos_com_erro or coluna == "categoria":
-            continue  # IMP-08: a categoria é escolhida na tela depois da conferência
+        if coluna in r.campos_com_erro:
+            continue
         mensagem = e["mensagem"]
         if mensagem == "Campo obrigatório.":
             mensagem = f"{rotulos.get(coluna, coluna)} em branco"

@@ -376,3 +376,78 @@ def plataforma_expirar_pedidos_compra() -> dict[str, int]:
     from .compra import expirar_pedidos_compra
 
     return expirar_pedidos_compra()
+
+
+@shared_task(name="plataforma_fotografar_mes")
+def plataforma_fotografar_mes(**_: Any) -> bool:
+    """Às 00:10 (ADR 0046, item 4): a foto do mês corrente, se ainda não existe. Idempotente; a
+    foto nunca é reescrita. Devolve se tirou a foto agora."""
+    from .services import fotografar_mes
+
+    return fotografar_mes()[1]
+
+
+@shared_task(name="plataforma_avisar_administradores")
+def plataforma_avisar_administradores(
+    empresa_id: int, assunto: str, texto: str, com_cobranca: bool = False
+) -> int:
+    """T-525 leva 2: o e-mail das ações da equipe (estender o teste, suspender, mudar plano ou
+    ciclo) aos administradores ativos da empresa e, com `com_cobranca`, ao e-mail de cobrança
+    (PLT-04, PLT-15, PLT-17, PLT-18). Um e-mail por endereço; nunca leva o detalhe da equipe."""
+    from .services import _administradores_ativos, destinatarios_da_cobranca, enviar_a_cada_um
+
+    with schema_context(get_public_schema_name()):
+        empresa = Empresa.objects.prontas().get(pk=empresa_id)
+        if empresa.apagada_em is not None:
+            return 0
+        destinatarios = (
+            destinatarios_da_cobranca(empresa) if com_cobranca else _administradores_ativos(empresa)
+        )
+    return enviar_a_cada_um(destinatarios, assunto, texto)
+
+
+@shared_task(
+    name="plataforma_reemitir_fatura",
+    autoretry_for=(ParceiroForaDoAr,),
+    retry_backoff=60,
+    retry_backoff_max=60 * 60,
+    max_retries=24,
+)
+def plataforma_reemitir_fatura(fatura_id: int) -> str:
+    """PLT-18: a 1ª fatura com o vencimento novo da extensão do teste. Cancela a cobrança antiga
+    no parceiro e emite a nova se a data de emissão já chegou. Parceiro fora do ar: tenta de
+    novo mais tarde."""
+    from .services import reemitir_fatura
+
+    return reemitir_fatura(fatura_id)
+
+
+@shared_task(name="plataforma_enviar_cobranca")
+def plataforma_enviar_cobranca(evento_id: int) -> int:
+    """PLT-19: o e-mail e o WhatsApp de uma cobrança à mão, depois do commit do evento
+    `fatura_assinatura.cobrar`. Não leva dado pessoal na fila: só o id do evento."""
+    from .cobranca import enviar_cobranca
+
+    return enviar_cobranca(evento_id)
+
+
+@shared_task(
+    name="plataforma_cobrar_fatura",
+    autoretry_for=(ParceiroForaDoAr,),
+    retry_backoff=60,
+    max_retries=5,
+)
+def plataforma_cobrar_fatura(fatura_id: int, ator: dict[str, Any]) -> str:
+    """PLT-19, "Cobrar todas atrasadas": a cobrança de uma fatura, com o seu evento, em nome de
+    quem pediu. A que deixou de estar `atrasada` (paga entre a tela e a tarefa) fica de fora."""
+    from comum.auditoria import Ator, usar_ator
+    from comum.erros import Conflito
+
+    from .cobranca import cobrar_fatura
+
+    with usar_ator(Ator(**ator)):
+        try:
+            cobranca = cobrar_fatura(fatura_id, so_atrasada=True)
+        except Conflito:
+            return "ignorada"
+    return "repetida" if cobranca.repetida else "enviada"

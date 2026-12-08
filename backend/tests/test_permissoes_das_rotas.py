@@ -16,6 +16,7 @@ from apps.contas.api.acesso import VIEWS_DE_ACESSO
 from apps.contas.api.usuarios import VIEWS_DE_CONVITE
 from apps.contratos.api.views import VIEWS_DE_ASSINATURA
 from apps.vendas.api.fase_1c import VIEWS_DA_PROPOSTA_PUBLICA
+from apps.vendas.api.vitrine_publica import VIEWS_DA_VITRINE_PUBLICA
 from apps.vistorias.api.views import VIEWS_DO_RECIBO_PUBLICO
 from comum.permissoes import EmpresaOperando, EscopoDeFilial
 from config import urls
@@ -27,7 +28,8 @@ from config import urls
 # de contrato (S-15, T-090) é do cliente final, sem login nem filial; mantém `EmpresaOperando`.
 # A página pública do recibo (T-411) também é do cliente final e só lê: vale com a empresa
 # suspensa. A página pública da proposta (T-502, fase 1c, VEN-15) é igual: o cliente lê o PDF
-# pelo token, sem login nem filial.
+# pelo token, sem login nem filial. O site público da vitrine (T-483, ADR 0045) é do visitante,
+# sem login nem filial; a empresa suspensa já cai na "não encontrada" pelo resolvedor.
 EXCECOES: set[type[APIView]] = {
     SpectacularAPIView,
     SpectacularSwaggerView,
@@ -36,6 +38,7 @@ EXCECOES: set[type[APIView]] = {
     *VIEWS_DE_ASSINATURA,
     *VIEWS_DO_RECIBO_PUBLICO,
     *VIEWS_DA_PROPOSTA_PUBLICA,
+    *VIEWS_DA_VITRINE_PUBLICA,
 }
 METODOS = ("get", "post", "put", "patch", "delete")
 
@@ -88,15 +91,18 @@ def test_outros_apps_filtram_filial_so_por_filtrar_por_filial():
 # PLT-12, ADR 0024, item 4: as rotas por recurso de `docs/api/plataforma.md`.
 RECURSO_DAS_ROTAS = {
     "api/locacoes/": "locacoes_vistoria",
-    "api/planos-especiais/": "locacoes_vistoria",
-    "api/planos-compra/": "locacoes_vistoria",  # LOC-16 (T-420)
     "api/vistorias/": "locacoes_vistoria",
     "api/devolucoes/": "locacoes_vistoria",
     "api/publico/recibos/": "locacoes_vistoria",  # T-411: a página pública do recibo
     "api/publico/propostas/": "vendas_comissoes",  # T-502 1c: a página pública da proposta
+    "api/publico/vitrine/": "vitrine",  # T-483: o site público, plano conferido no resolvedor
     "api/financeiro/despesas/": "manutencao_despesas",
     "api/financeiro/conciliacao/": "conciliacao",
     "api/relatorios/": "relatorios",
+    # T-418 (VEN-21, VEN-22): o link de vários e os controles da vitrine são do recurso vitrine;
+    # o mostruário e o PDF ficam no de vendas. A primeira chave que casa vale.
+    "api/vendas/mostruario/selecao/": "vitrine",
+    "api/vendas/vitrine/": "vitrine",
     "api/vendas/": "vendas_comissoes",
     "api/financeiro/comissoes/": "vendas_comissoes",
     "api/manutencao/": "manutencao_despesas",

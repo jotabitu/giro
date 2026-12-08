@@ -5,7 +5,7 @@
 // reserva: o caminho principal é o 301 do nginx de www. para o domínio raiz.
 
 /** Nome do host sem porta e em minúsculas ("Giro.ceo:443" vira "giro.ceo"). */
-function semPorta(host: string): string {
+export function semPorta(host: string): string {
   return host.trim().toLowerCase().replace(/:\d+$/, "");
 }
 

@@ -17,6 +17,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from comum import relogio
+from comum.autenticacao import dois_fatores_recente, token_da_requisicao
+from comum.erros import SemPermissao
 from comum.permissoes import com_padrao, exige_perfil
 
 from .. import selectors, services
@@ -26,9 +28,11 @@ from ..permissoes import exige_permissao
 SO_ADMINISTRADOR: list[type[BasePermission]] = com_padrao(exige_perfil("administrador"))
 
 
+SUPORTE_PEDE_2_ETAPAS = ("2fa_recente", "Confirme o código do autenticador para continuar.")
+
+
 class AbrirAcessoSerializer(serializers.Serializer[Any]):
     motivo = serializers.CharField(max_length=500)
-    chamado_id = serializers.IntegerField(required=False, allow_null=True)
     duracao_minutos = serializers.ChoiceField(choices=[15, 30, 60])
     permissao = serializers.ChoiceField(choices=PermissaoSuporte.choices)
 
@@ -89,10 +93,13 @@ class AbrirAcessoSuporteView(APIView):
         summary="Entrar como suporte (PLT-07)",
     )
     def post(self, request: Request, pk: int) -> Response:
+        # A1 (ADR 0046, item 5): 2 etapas recentes antes de qualquer outra conferência.
+        if not dois_fatores_recente(token_da_requisicao(request)):
+            raise SemPermissao(*SUPORTE_PEDE_2_ETAPAS)
         dados = AbrirAcessoSerializer(data=request.data)
         dados.is_valid(raise_exception=True)
         empresa = get_object_or_404(Empresa.objects.prontas().exclude(schema_name="public"), pk=pk)
-        acesso, token = services.abrir_acesso_suporte(
+        acesso, codigo = services.abrir_acesso_suporte(
             empresa,
             request.user,
             motivo=dados.validated_data["motivo"],
@@ -103,9 +110,11 @@ class AbrirAcessoSuporteView(APIView):
             {
                 "acesso_suporte_id": acesso.pk,
                 "fim": acesso.fim,
-                "url_entrada": services.url_de_entrada_do_suporte(acesso, token),
+                "url_entrada": services.url_de_entrada_do_suporte(acesso, codigo),
             },
             status=status.HTTP_201_CREATED,
+            # O link de uso único aparece uma vez: nada guarda a resposta (contrato, PLT-07).
+            headers={"Cache-Control": "no-store"},
         )
 
 

@@ -1,11 +1,14 @@
 "use client";
 
 // Exemplos do preview. Os dados são de demonstração (Moto Rápida); telas reais mostram o que a API devolve.
-import { ArrowUpRight, Menu as IconeMenu, BarChart3, Bell, CarFront, FileText, LayoutGrid, Plus, Receipt, Settings, SlidersHorizontal, Tag, Users, Wrench } from "lucide-react";
+import { ArrowDownToLine, ArrowLeftRight, Truck, ArrowUpRight, Menu as IconeMenu, BarChart3, Bell, CarFront, FileText, LayoutGrid, Plus, Receipt, Settings, SlidersHorizontal, Tag, Users, Wrench } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   AlertCard,
   BarraDeAcoes,
+  LinhaDeAcao,
+  PainelDeAcoes,
+  SeparadorDeAcoes,
   useBlocoVisivel,
   Button,
   CodigoVerificacao,
@@ -37,8 +40,10 @@ import {
   SelectField,
   Sidebar,
   StatusBadge,
+  CampoComSugestoes,
   CampoDeDinheiro,
   TextField,
+  SilhuetaVeiculo,
   VehicleCard,
 } from "@/design-system";
 
@@ -56,6 +61,7 @@ function ExemploButton() {
         <Button variante="marca">Ver alertas</Button>
         <Button>Exportar</Button>
         <Button variante="quieto">Cancelar</Button>
+        <Button variante="critico">Suspender empresa</Button>
         <Button variante="solido" disabled>
           Salvar
         </Button>
@@ -317,6 +323,19 @@ function ExemploLinhaDeLista() {
   );
 }
 
+function ExemploPainelDeAcoes() {
+  return (
+    <div className="max-w-[360px]">
+      <PainelDeAcoes>
+        <LinhaDeAcao rotulo="Transferir" detalhe="Mudar de filial, com vistoria rápida" icone={<Icone de={ArrowLeftRight} />} onClick={() => undefined} />
+        <LinhaDeAcao rotulo="Movimentar" detalhe="Veículo alugado não se movimenta." icone={<Icone de={Truck} />} disabled />
+        <SeparadorDeAcoes />
+        <LinhaDeAcao perigo rotulo="Dar baixa" detalhe="Tirar da frota de vez" icone={<Icone de={ArrowDownToLine} />} onClick={() => undefined} />
+      </PainelDeAcoes>
+    </div>
+  );
+}
+
 function ExemploBarraDeAcoes() {
   const [ocupado, setOcupado] = useState(false);
   const blocos = useBlocoVisivel();
@@ -391,6 +410,33 @@ function ExemploTextField() {
       <TextField rotulo="Quilometragem na saída" placeholder="Ex.: 12.430" dica="Leia no painel do veículo" />
       <TextField rotulo="CNH" defaultValue="Vencida em 03/09/2026" erro="CNH vencida: renove antes de alugar" />
     </Linha>
+  );
+}
+
+const MODELOS_DO_EXEMPLO = [
+  { valor: "CG 160 Fan", apoio: "Honda" },
+  { valor: "CG 160 Start", apoio: "Honda" },
+  { valor: "CG 160 Titan", apoio: "Honda" },
+  { valor: "Factor 150", apoio: "Yamaha" },
+  { valor: "Pop 110i ES", apoio: "Honda" },
+];
+
+function ExemploCampoComSugestoes() {
+  const [modelo, setModelo] = useState("CG 160 Fan");
+  const [livre, setLivre] = useState("");
+  const daLista = (texto: string) => MODELOS_DO_EXEMPLO.some((m) => m.valor.toLowerCase() === texto.trim().toLowerCase());
+  const filtrar = (texto: string) => MODELOS_DO_EXEMPLO.filter((m) => m.valor.toLowerCase().includes(texto.trim().toLowerCase()));
+  return (
+    <div className="flex flex-col gap-6">
+      {/* A lista aberta fica por cima do que vem abaixo: o espaço dela é reservado aqui. */}
+      <div className="min-h-[280px]">
+        <CampoComSugestoes rotulo="Modelo" abertoNoInicio value={modelo} onChange={(e) => setModelo(e.target.value)} opcoes={filtrar("CG")} escolhida={modelo} aoEscolher={(o) => setModelo(o.valor)} dica={daLista(modelo) ? "Da lista FIPE" : "Escolha da lista ou digite"} />
+      </div>
+      <Linha>
+        <CampoComSugestoes rotulo="Modelo" value={livre} onChange={(e) => setLivre(e.target.value)} opcoes={filtrar(livre)} escolhida={livre} aoEscolher={(o) => setLivre(o.valor)} dica={daLista(livre) ? "Da lista FIPE" : "Escolha da lista ou digite"} />
+        <CampoComSugestoes rotulo="Modelo" defaultValue="" opcoes={[]} aoEscolher={() => {}} erro="Informe o modelo" />
+      </Linha>
+    </div>
   );
 }
 
@@ -644,6 +690,12 @@ function ExemploVehicleCard() {
       <div style={{ width: 520, maxWidth: "100%" }}>
         <VehicleCard tipo="carro" placa="ROE-2A88" status="Devolução hoje" modelo="Fiat Mobi Like" cliente="Pedro Alencar" contrato="LOC-2847" diasCorridos={27} diasContratados={30} fatos={fatos} acao={abrir} />
       </div>
+      <div className="rounded-[22px] bg-surface-sunken px-4 py-[14px]" style={{ width: 340, maxWidth: "100%" }}>
+        <SilhuetaVeiculo tipo="moto" />
+      </div>
+      <div className="rounded-[22px] bg-surface-sunken px-4 py-[14px]" style={{ width: 340, maxWidth: "100%" }}>
+        <SilhuetaVeiculo tipo="carro" />
+      </div>
     </div>
   );
 }
@@ -688,6 +740,7 @@ const EXEMPLOS: Record<SlugExemplo, () => ReactNode> = {
   "alert-card": ExemploAlertCard,
   "aviso": ExemploAviso,
   "button": ExemploButton,
+  "campo-com-sugestoes": ExemploCampoComSugestoes,
   "codigo-verificacao": ExemploCodigoVerificacao,
   "dialogo": ExemploDialogo,
   "escolha": ExemploEscolha,
@@ -703,6 +756,7 @@ const EXEMPLOS: Record<SlugExemplo, () => ReactNode> = {
   "linha-de-lista": ExemploLinhaDeLista,
   "barra-de-acoes": ExemploBarraDeAcoes,
   "lista-com-rolagem": ExemploListaComRolagem,
+  "painel-de-acoes": ExemploPainelDeAcoes,
   "progress-bar": ExemploProgressBar,
   "search-field": ExemploSearchField,
   "segmented-control": ExemploSegmentedControl,

@@ -123,7 +123,16 @@ class VeiculoEntradaSerializer(ComBlocosDaVei09, serializers.Serializer[Any]):
         choices=Combustivel.choices, required=False, allow_null=True
     )
     km_atual = serializers.IntegerField(min_value=0, required=False)
-    categoria_id = serializers.IntegerField()
+    # VEI-11 (ADR 0043): obrigatório, sem padrão; a falta é 400 com a frase da regra.
+    tipo_veiculo = serializers.ChoiceField(
+        choices=TipoVeiculo.choices,
+        error_messages={
+            "required": "Escolha moto ou carro.",
+            "null": "Escolha moto ou carro.",
+            "blank": "Escolha moto ou carro.",
+            "invalid_choice": "Escolha moto ou carro.",
+        },
+    )
     filial_id = serializers.IntegerField()
     capacidade_tanque_litros = serializers.DecimalField(
         max_digits=5, decimal_places=1, required=False, allow_null=True, min_value=0
@@ -219,6 +228,8 @@ class DicasDaLeituraSerializer(serializers.Serializer[Any]):
     marca_modelo = serializers.CharField(allow_null=True)
     # T-415: as versões do catálogo que batem com o texto, para a pessoa escolher uma.
     candidatos = ModeloSerializer(many=True)
+    # T-521: a versão que a leitura preencheu, a mais parecida com o texto; `null` sem versões.
+    escolhido = ModeloSerializer(allow_null=True)
 
 
 class LeituraCrlvSerializer(serializers.Serializer[Any]):
@@ -248,7 +259,11 @@ class VeiculoEdicaoSerializer(ComBlocosDaVei09, serializers.Serializer[Any]):
     combustivel = serializers.ChoiceField(
         choices=Combustivel.choices, required=False, allow_null=True
     )
-    categoria_id = serializers.IntegerField(required=False)
+    tipo_veiculo = serializers.ChoiceField(
+        choices=TipoVeiculo.choices,
+        required=False,
+        error_messages={"invalid_choice": "Escolha moto ou carro."},
+    )
     capacidade_tanque_litros = serializers.DecimalField(
         max_digits=5, decimal_places=1, required=False, allow_null=True, min_value=0
     )
@@ -320,30 +335,6 @@ class CorrigirKmSerializer(serializers.Serializer[Any]):
     motivo = serializers.CharField()
 
 
-class PrecoEntradaSerializer(serializers.Serializer[Any]):
-    diaria_centavos = serializers.IntegerField(min_value=0)
-    semanal_centavos = serializers.IntegerField(min_value=0)
-    mensal_centavos = serializers.IntegerField(min_value=0)
-    caucao_centavos = serializers.IntegerField(min_value=0)
-
-
-class NovoPrecoSerializer(PrecoEntradaSerializer):
-    vigente_desde = serializers.DateField(required=False)
-
-
-class CategoriaEntradaSerializer(serializers.Serializer[Any]):
-    nome = serializers.CharField(max_length=60)
-    tipo_veiculo = serializers.ChoiceField(choices=TipoVeiculo.choices)
-    filial_id = serializers.IntegerField(required=False, allow_null=True)
-    preco = PrecoEntradaSerializer()
-
-
-class CategoriaEdicaoSerializer(serializers.Serializer[Any]):
-    nome = serializers.CharField(max_length=60, required=False)
-    tipo_veiculo = serializers.ChoiceField(choices=TipoVeiculo.choices, required=False)
-    filial_id = serializers.IntegerField(required=False, allow_null=True)
-
-
 class ExtraEntradaSerializer(serializers.Serializer[Any]):
     nome = serializers.CharField(max_length=60)
     valor_centavos = serializers.IntegerField(min_value=0)
@@ -356,17 +347,6 @@ class ExtraEntradaSerializer(serializers.Serializer[Any]):
 class IdNomeSerializer(serializers.Serializer[Any]):
     id = serializers.IntegerField()
     nome = serializers.CharField()
-
-
-class PrecoSerializer(serializers.Serializer[Any]):
-    diaria_centavos = serializers.IntegerField()
-    semanal_centavos = serializers.IntegerField()
-    mensal_centavos = serializers.IntegerField()
-    caucao_centavos = serializers.IntegerField()
-
-
-class PrecoComDataSerializer(PrecoSerializer):
-    vigente_desde = serializers.DateField()
 
 
 class SituacaoDoVeiculoSerializer(serializers.Serializer[Any]):
@@ -422,7 +402,6 @@ class VeiculoSerializer(serializers.Serializer[Any]):
     cor = serializers.CharField()
     combustivel = serializers.ChoiceField(choices=Combustivel.choices, allow_null=True)
     tipo_veiculo = serializers.ChoiceField(choices=TipoVeiculo.choices)
-    categoria = IdNomeSerializer()
     filial = IdNomeSerializer()
     status = serializers.ChoiceField(choices=StatusVeiculo.choices)
     motivo_status = serializers.CharField(allow_null=True)
@@ -432,7 +411,6 @@ class VeiculoSerializer(serializers.Serializer[Any]):
         max_digits=5, decimal_places=1, allow_null=True
     )
     # Ausentes para o vistoriador, que não vê valores (D-25, USR-09).
-    preco_vigente = PrecoSerializer(allow_null=True, required=False)
     valor_venda_centavos = serializers.IntegerField(allow_null=True, required=False)
     referencia_fipe_centavos = serializers.IntegerField(allow_null=True, required=False)
     valor_compra_centavos = serializers.IntegerField(allow_null=True, required=False)
@@ -665,50 +643,6 @@ class ListaDeVeiculosSerializer(serializers.Serializer[Any]):
     resultados = VeiculoSerializer(many=True)
     proximo = serializers.CharField(allow_null=True)
     anterior = serializers.CharField(allow_null=True)
-
-
-class CategoriaSerializer(serializers.Serializer[Any]):
-    id = serializers.IntegerField()
-    nome = serializers.CharField()
-    tipo_veiculo = serializers.ChoiceField(choices=TipoVeiculo.choices)
-    filial = IdNomeSerializer(allow_null=True)
-    ativo = serializers.BooleanField()
-    modelos_resumo = serializers.CharField()
-    veiculos = serializers.IntegerField()
-    # Ausentes para o vistoriador (D-25, USR-09).
-    preco_vigente = PrecoComDataSerializer(allow_null=True, required=False)
-    proximo_preco = PrecoComDataSerializer(allow_null=True, required=False)
-
-
-class ListaDeCategoriasSerializer(serializers.Serializer[Any]):
-    resultados = CategoriaSerializer(many=True)
-
-
-class PrecoHistoricoSerializer(PrecoComDataSerializer):
-    alterado_por = serializers.CharField(allow_null=True)
-    alterado_em = serializers.DateTimeField()
-
-
-class ListaDePrecosSerializer(serializers.Serializer[Any]):
-    resultados = PrecoHistoricoSerializer(many=True)
-
-
-class PrecoCriadoSerializer(PrecoHistoricoSerializer):
-    locacoes_em_andamento_mantidas = serializers.IntegerField()
-
-
-class MudancaDePrecoSerializer(serializers.Serializer[Any]):
-    categoria = IdNomeSerializer()
-    vigente_desde = serializers.DateField()
-    campo = serializers.CharField()
-    antes_centavos = serializers.IntegerField(allow_null=True)
-    depois_centavos = serializers.IntegerField()
-    alterado_por = serializers.CharField(allow_null=True)
-    alterado_em = serializers.DateTimeField()
-
-
-class ListaDeMudancasDePrecoSerializer(serializers.Serializer[Any]):
-    resultados = MudancaDePrecoSerializer(many=True)
 
 
 class ExtraSerializer(serializers.Serializer[Any]):
@@ -1033,6 +967,8 @@ class VeiculoDosPrecosSerializer(serializers.Serializer[Any]):
     marca = serializers.CharField()
     modelo = serializers.CharField()
     status = serializers.ChoiceField(choices=StatusVeiculo.choices)
+    # VEI-11: "desta moto" ou "deste carro" nos textos fixos da tela de preços.
+    tipo_veiculo = serializers.ChoiceField(choices=TipoVeiculo.choices)
 
 
 class PrecosDoVeiculoSerializer(serializers.Serializer[Any]):

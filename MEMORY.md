@@ -4,6 +4,18 @@ Histórico e contexto do projeto, consultado sob demanda. Regras fixas ficam no 
 
 ## Decisões de Design
 
+### [2026-12-07] Suíte do backend: schema de reserva e seed uma vez por worker (T-526)
+- Nos testes, o schema que o `plataforma.banco.criar_schema` cria é uma das 6 reservas (`reserva_t526_N`, migradas de verdade uma vez por sessão no `backend/conftest.py`), renomeada com `ALTER SCHEMA ... RENAME` na transação do teste; o rollback devolve a reserva. O código de produção não muda e o `migrate_schemas` de verdade roda em seguida. Fora disso (alias `migracao`, `SET ROLE`, retomada, reservas esgotadas no teste), segue pelas migrações.
+- **Não use o `clone_schema` do django-tenants (`TENANT_BASE_SCHEMA`):** no CI ele levou ~222 s por empresa, contra ~15 s da migração, e deixou a suíte em 2 h 34 min (#792, primeiro commit). O `SET search_path` de função é texto e não acompanha nem cópia nem rename: o conftest reescreve (senão o `auditoria_expurgar` apaga na reserva). Outro nome de schema gravado em texto por migração precisa do mesmo cuidado.
+- **Autovacuum desligado nas tabelas confirmadas do banco de teste** (`_sem_autovacuum` no `backend/conftest.py`; a cópia semeada herda). Com as reservas confirmadas, o ANALYZE do autovacuum esperava a transação do teste na linha de `pg_class` (o `GRANT` das concessões) e o `DROP SCHEMA` do AUD-08 esperava o ANALYZE: deadlock intermitente no `test_aud_08_nao_apaga_outra_empresa` (CI da develop, run 47865552617). Tabela nova gravada fora da transação dos testes entra no mesmo desligamento.
+- O seed roda uma vez por worker num banco cópia (`<banco>_seed`, `CREATE DATABASE ... TEMPLATE`, fixture `banco_semeado` em `tests/aceitacao/conftest.py`); cada módulo entra nele numa transação que volta. Use `semeado`/`seed` como antes; o `on_commit` do seed é descartado.
+
+### [2026-11-30] Veículo de cada modelo começa em Moto pela API (T-522 B2, ADR 0043)
+Na importação, o `tipos` de `GET /api/importacoes/{id}/` já vem com `tipo_veiculo: "moto"` no modelo sem escolha, e "Importar" não trava por isso (IMP-08: "começa em Moto"). A tela mostra o que a API devolve; ela não preenche Moto por conta própria. Migração em `plataforma` (schema público) usa `queryset.update()`, nunca `save()`: o `save()` do `TenantMixin` recusa atualizar a empresa fora do próprio schema. Tipos das rotas que saíram ficam em `frontend/src/lib/api/tipos-legado-precos.ts` até a F2 tirar as telas.
+
+### [2026-11-28] Tipo no veículo e campo antigo fora da auditoria (T-522 B1, ADR 0043)
+Moto ou carro é `Veiculo.tipo_veiculo` (sem default); nada lê `veiculo.categoria` fora das locações antigas. Campo de negócio que vira dado antigo sai do retrato da auditoria declarando `FORA_DO_RETRATO = ("campo",)` no model (`comum.auditoria.retrato`). Nos testes, a frota (`tests/aceitacao/frota.py`) não tem categoria: use o grupo da tabela (`criar_veiculo(n, "Urbana 110–125", filial)`, `com_planos_do_grupo`, `frota.grupos`).
+
 ### [2026-11-26] Remover arquivo de dado pessoal depois do commit (T-517)
 O arquivo que o registro soltou (documento do cliente no excluir e na anonimização, PDF da proposta na troca de cliente) sai por `comum.tasks.apagar_depois_do_commit(caminhos, pastas)`. Ela agenda a tarefa `arquivos_apagar` no `on_commit`, com nova tentativa (12 vezes, de 60 s até 1 h), e a resposta não depende dela. Não chame `arquivos.provedor().apagar` direto depois do `atomic`: com o armazenamento fora do ar, isso dava 500 e deixava o arquivo órfão. Nos testes, envolva a chamada com `django_capture_on_commit_callbacks(execute=True)`.
 Quem cria registro ligado ao cliente (locação, venda, conta) chama `clientes.services.travar_para_vincular(cliente_id)` dentro da transação (CLI-13, corrida com o excluir).
@@ -229,3 +241,32 @@ Favicon: o ícone do Giro aparece em todas as abas do navegador, inclusive no si
 
 ### [2026-11-24] Dinheiro ao digitar: um campo só (T-509)
 - Todo campo de reais usa `CampoDeDinheiro` (ou `InputDeDinheiro` em input solto) de `design-system`: os dígitos entram pela direita como centavos e a pontuação aparece a cada tecla. A máscara roda no próprio evento, então serve a `register` e a campo controlado, e o texto continua sendo lido por `centavosDoTexto`/`centavosDoCampo` (a API segue recebendo centavos). `prefixo` põe "R$ " só onde a tela já mostrava. Não crie campo de dinheiro com `TextField` e `inputMode` à mão.
+
+### [2026-11-30] Veículos à venda e vitrine no app `vendas` (T-418, ADR 0044)
+- Recurso de plano `vitrine` (só Completo). Sem linha em `VeiculoNaVitrine` = fora do site; o código público do veículo nunca muda e só o sufixo do endereço identifica (o prefixo é livre para a T-483). Estado efetivo da vitrine = `publicada` e o recurso: nada é gravado no downgrade.
+- `veiculos.services.transicionar` publica `veiculos.saiu_da_venda`; `vendas` desliga site e destaque em nome do Sistema. Não criar evento genérico de status.
+- Implementação (#710): `plataforma.selectors.recursos_para` tira `vitrine` junto com `vendas_comissoes` (ramo só locação). O PDF (`vendas/folheto.py`) reduz as fotos com `Image.draft` antes de decodificar: 12 veículos × 4 fotos de 10 MB levaram 9 s. A foto do PDF precisa de altura fixa (`height` + `object-fit`), senão a página do veículo transborda para duas.
+
+### [2026-12-01] Site público da vitrine (T-483, ADR 0045)
+- Páginas no Next, grupo `(vitrine)`, renderizadas no servidor (prévia do WhatsApp e buscadores); o servidor do Next chama `/api/publico/vitrine/` com `X-Forwarded-Host` e o `X-Forwarded-For` do nginx. A rede do Next tem que estar em `GIRO_REDES_PROXY`, senão todo visitante vira o mesmo IP e os limites calam o site.
+- Sem cache nenhum (`no-store`): "na hora" sem ganchos de invalidação. Cache só com ADR nova.
+- Venda do site: `origem` continua `balcao` (funil, meta e ticket leem só `balcao`); o "Site" é `contato_site_em`. Sem cadastro, nome e celular ficam na venda (`VEN-14` como está). Consentimento vai no evento, sem nome nem telefone (`AUD-06`).
+- Fotos públicas: variantes em `FotoVeiculo` geradas só por Celery; rota pública pela posição (nunca o `pk`), 302 para URL de 120 s.
+
+### [2026-12-03] Data simulada não vale para `criado_em` (conferência da T-483)
+- `criado_em` é `auto_now_add` (relógio real): com `GIRO_DATA_REFERENCIA`, o que se cria pela tela fica fora das contagens por mês de criação (o funil de outubro mostra 0 interessados). Só em desenvolvimento.
+
+### [2026-12-07] Painel da plataforma sem o prefixo `/plataforma` (adendo à ADR 0046)
+- No host admin, as telas ficam na raiz (`/`, `/entrar`, `/convite#token`, `/empresas`). As pastas continuam em `(plataforma)/plataforma/`: o middleware reescreve pelo host, e `/plataforma/...` dá 308 para a rota sem prefixo. Duas pastas não podem servir a mesma URL no App Router, então `/entrar` e `/convite` se resolvem pelo host, nunca por pasta.
+- O `matcher` do middleware precisa rodar também no prefetch, senão o roteador guarda a tela errada. O painel se reconhece pelo host, não pelo caminho. A API `/api/plataforma/` não mudou.
+
+### [2026-12-07] Painel da plataforma: textos da auditoria e `locacoes_total` (achados do QA, T-525)
+- Textos dos eventos da plataforma ficam em `apps/plataforma/textos.py` e os de usuário em `apps/contas/textos.py`, registrados no `ready()`. Ação nova sem texto cai no genérico ("Criou o fatura assinatura"): peça a linha ao Produto (`auditoria-e-lgpd.md`, "Textos dos eventos").
+- `UsoEmpresa.locacoes_total` não era mantido (ficava 0). Agora `contar_locacao` soma na confirmação e o contador `locacoes_total` entra no `recalcular_uso`; o seed recalcula depois das locações e grava `criado_em` das empresas pelo relógio do seed.
+
+### [2026-12-07] Painel da plataforma, leva 2: criar empresa e aceite do WhatsApp (T-525)
+- Criar empresa pelo painel não é síncrono: grava `PedidoCompra` com `origem=painel` e vai à fila `banco` (ADR 0040). A tarefa confere no banco que quem pediu ainda é dono ativo com autenticador (item 10); o painel não tem `is_staff`, então não reaproveita a checagem do Admin.
+- A `Empresa` ganhou `aceita_whatsapp`. Antes o aceite ficava só no pedido e a régua mandava WhatsApp a qualquer `responsavel_telefone`. Só existe o provedor `falso`: em produção o Cobrar mostra o canal como "ainda não está ligado".
+
+### [2026-12-07] Fatura no painel da plataforma pelo `id` (T-525)
+- O `FAT-` é sequencial por empresa e se repete entre empresas (FAT-0001 em várias no seed). No painel (`public`), rotas, páginas e o lote do Cobrar usam o pk da `FaturaAssinatura`; o `codigo` vem só para mostrar. A API da empresa continua por `{codigo}`.

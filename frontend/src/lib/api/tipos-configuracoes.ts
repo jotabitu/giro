@@ -14,3 +14,7 @@ export type Ramo = S["Ramo"];
 export type AtividadeDoRamo = S["AtividadeEnum"];
 export type TrabalhaCom = S["TrabalhaComEnum"];
 export type CorpoDoRamo = S["MudarRamo"];
+
+// "Regras de negócio" (LOC-18).
+export type RegrasDeNegocio = S["RegrasDeNegocio"];
+export type RegraDeNegocio = S["RegraDeNegocio"];

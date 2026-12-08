@@ -32,4 +32,4 @@ Contrato da API: `docs/api/relatorios.md` (escrito pelo arquiteto antes da imple
 
 - `GET /api/configuracoes/` (`docs/api/configuracoes.md`): só quem tem `pode.administracao` (403 `permissao` aos outros), o suporte sem `auditoria` e `exportar` (PLT-07), sem cache e sem depender de `configuracoes` em `GIRO_MODULOS_ATIVOS` (essa chave liga só o item `config` do menu).
 - `selectors.configuracoes(usuario, suporte)` chama só os selectors da tabela "Fontes" (8 consultas com todos os cartões); os textos ficam em `configuracoes.py`, função pura.
-- Cartão só de app ativo, pela tabela de item e app de `contas.navegacao` (USR-05). `marca` depende de `empresas`, fora do padrão até a T-153 e a T-154.
+- Cartão só de app ativo, pela tabela de item e app de `contas.navegacao` (USR-05). `marca`, `ramo` e `regras_negocio` dependem de `empresas`, no padrão desde 05 dez 2026 (T-523).

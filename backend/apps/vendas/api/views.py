@@ -40,18 +40,24 @@ from comum.rede import ip_do_cliente
 from .. import envio, selectors, services
 from ..models import OrigemVenda, StatusVenda, Venda
 from .serializers import (
+    ApagarDadosInteressadoSerializer,
     CriarVendaSerializer,
+    DadosApagadosSerializer,
     EditarVendaSerializer,
     ListaDeVendasSerializer,
+    ModalidadesSerializer,
     PedirAprovacaoSerializer,
     PerderSerializer,
     RespostaSerializer,
     SimulacaoSerializer,
     SimularVendaSerializer,
     TransferenciaEntradaSerializer,
+    TrocarVendedorSerializer,
+    VendaCriadaSerializer,
     VendaDetalheSerializer,
     VendaEnviadaSerializer,
     VendaSerializer,
+    VendedorTrocadoSerializer,
 )
 
 # O vistoriador não vê vendas; o financeiro só lê (`vendas.md`, "Quem pode").
@@ -110,6 +116,14 @@ class VendasView(ViewDeVendas):
             OpenApiParameter("veiculo", int),
             OpenApiParameter("cliente", int),
             OpenApiParameter(
+                "busca",
+                str,
+                description=(
+                    "T-503: nome do cliente ou do interessado, marca e modelo, placa (com ou "
+                    "sem hífen) ou número da venda"
+                ),
+            ),
+            OpenApiParameter(
                 "ordem",
                 enum=["ultimo_contato"],
                 description="VEN-16: da mais antiga para a mais recente pelo último contato",
@@ -141,7 +155,7 @@ class VendasView(ViewDeVendas):
 
     @extend_schema(
         request=CriarVendaSerializer,
-        responses={201: VendaDetalheSerializer},
+        responses={201: VendaCriadaSerializer},
         summary="Nova venda: interessado, proposta ou pedido de aprovação (VEN-01, VEN-02, VEN-10,"
         " VEN-13, VEN-14)",
     )
@@ -149,8 +163,18 @@ class VendasView(ViewDeVendas):
         entrada = CriarVendaSerializer(data=request.data)
         entrada.is_valid(raise_exception=True)
         dados = dict(entrada.validated_data)
-        venda = services.criar(dados, request.user, dados.pop("acao"))
-        return Response(_detalhe(venda, request), status=status.HTTP_201_CREATED)
+        acao = dados.pop("acao")
+        venda = services.criar(dados, request.user, acao)
+        detalhe = _detalhe(venda, request)
+        enviada = acao == services.Acao.ENVIAR  # VEN-19: o mesmo retorno do POST /enviar/
+        return Response(
+            {
+                **detalhe,
+                "email_enviado": envio.tem_email(venda) if enviada else None,
+                "texto": envio.texto_do_envio(venda) if enviada else None,
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class SimularView(ViewDeAcao):
@@ -165,6 +189,14 @@ class SimularView(ViewDeAcao):
         conta, limite = services.simular(dict(entrada.validated_data), request.user)
         dados = {**asdict(conta), "limite_desconto_pct": limite}
         return Response(SimulacaoSerializer(dados).data)
+
+
+class ModalidadesView(ViewDeAcao):
+    """VEN-29: a seção "Modalidade" da Nova venda (só leitura; nada é gravado na escolha)."""
+
+    @extend_schema(responses=ModalidadesSerializer, summary='Seção "Modalidade" da Nova venda')
+    def get(self, request: Request) -> Response:
+        return Response(ModalidadesSerializer(selectors.modalidades()).data)
 
 
 class VendaView(ViewDeVendas):
@@ -255,6 +287,74 @@ class PerderView(ViewDeAcao):
             _venda(request, pk), entrada.validated_data.get("motivo", ""), request.user
         )
         return Response(_detalhe(venda, request))
+
+
+class AssumirView(ViewDeAcao):
+    """ "Assumir" a venda do site sem vendedor (VEN-28, ADR 0045, item 12)."""
+
+    suporte_proibido = True
+    mensagem_suporte_proibido = services.SUPORTE_NAO_ASSUME
+
+    @extend_schema(
+        request=None,
+        responses=VendaDetalheSerializer,
+        summary="Assumir a venda do site: quem pede vira o vendedor (VEN-28)",
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        venda = services.assumir(_venda(request, pk), request.user)
+        return Response(_detalhe(venda, request))
+
+
+class ApagarDadosInteressadoView(ViewDeVendas):
+    """ "Apagar dados do interessado" (VEN-28, AUD-06; pontos T-483 seg · 1 e 2): só o
+    administrador; o suporte não usa a ação (PLT-07)."""
+
+    permission_classes = com_padrao(exige_perfil(*sorted(services.APAGAM_DADOS)))
+    suporte_proibido = True
+    mensagem_suporte_proibido = services.SUPORTE_NAO_APAGA
+
+    @extend_schema(
+        request=ApagarDadosInteressadoSerializer,
+        responses=DadosApagadosSerializer,
+        summary="Apagar o nome e o celular do interessado sem cadastro (VEN-28, AUD-06)",
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        entrada = ApagarDadosInteressadoSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        venda = _venda(request, pk)
+        quantas = services.apagar_dados_interessado(
+            venda, entrada.validated_data.get("motivo", ""), request.user
+        )
+        return Response(
+            {
+                "mensagem": services.mensagem_dos_dados_apagados(quantas),
+                "venda": _detalhe(venda, request),
+            }
+        )
+
+
+class VendedorDaVendaView(ViewDeVendas):
+    """Trocar o vendedor (VEN-28): gerente e administrador, no escopo de filial; o suporte não
+    troca (ponto T-483 qa · 4)."""
+
+    permission_classes = REGISTRAM
+    suporte_proibido = True
+    mensagem_suporte_proibido = services.SUPORTE_NAO_TROCA
+
+    @extend_schema(
+        request=TrocarVendedorSerializer,
+        responses=VendedorTrocadoSerializer,
+        summary="Trocar o vendedor da venda (VEN-28)",
+    )
+    def patch(self, request: Request, pk: int) -> Response:
+        entrada = TrocarVendedorSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        venda = services.trocar_vendedor(
+            _venda(request, pk), entrada.validated_data["vendedor_id"], request.user
+        )
+        return Response(
+            {"mensagem": services.mensagem_da_troca(venda), "venda": _detalhe(venda, request)}
+        )
 
 
 class AssinaturaView(ViewDeAcao):

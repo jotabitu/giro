@@ -22,7 +22,7 @@ function html(el: ReactElement, semear?: (c: QueryClient) => void) {
   return renderToStaticMarkup(<QueryClientProvider client={c}>{el}</QueryClientProvider>);
 }
 
-const NENHUMA = { editar: false, enviar: false, registrar_resposta: false, pedir_aprovacao: false, perder: false, cancelar: false, registrar_transferencia: false, preparar_assinatura: false, cancelar_assinatura: false, copiar_link_contrato: false, reenviar_contrato: false };
+const NENHUMA = { editar: false, enviar: false, registrar_resposta: false, pedir_aprovacao: false, perder: false, cancelar: false, registrar_transferencia: false, preparar_assinatura: false, cancelar_assinatura: false, copiar_link_contrato: false, reenviar_contrato: false, assumir: { permitido: false, motivo: null }, apagar_dados_interessado: { permitido: false, motivo: null, janela: null }, trocar_vendedor: { permitido: false, motivo: null, janela: null } };
 
 const BASE: Venda = {
   id: 177,
@@ -30,6 +30,9 @@ const BASE: Venda = {
   status: "aguardando_aprovacao",
   origem: "balcao",
   origem_rotulo: "Balcão",
+  tipo_contrato: "venda",
+  tipo_contrato_rotulo: "Venda",
+  motivo_cancelamento: null,
   descricao: "",
   cliente: { id: 1312, nome: "Diego Martins" },
   interessado: null,
@@ -53,6 +56,8 @@ const BASE: Venda = {
   comissao_centavos: 63204,
   transferencia: { feita_em: null, registrada_por: null, pendente: false },
   contrato_pdf_disponivel: false,
+  origem_site: null,
+  nome_no_site: null,
   acoes: { ...NENHUMA, perder: true },
 };
 
@@ -61,6 +66,7 @@ const VEN_0177: VendaDetalhe = {
   documentos: null,
   perder_texto: null,
   conclusao_texto: null,
+  envio_texto: null,
   calculo: {
     preco_tabela_centavos: 2290000,
     desconto_pct: "8.00",
@@ -158,6 +164,18 @@ describe("Venda: recusada, enviada e perdida", () => {
     expect(t).not.toContain("Pedir aprovação do gerente");
   });
 
+  it("test_ven_19_texto_do_envio_da_api_fica_na_tela_ao_recarregar", () => {
+    const base: VendaDetalhe = { ...VEN_0177, status: "proposta", aprovacao: null, acoes: { ...NENHUMA, editar: true, enviar: true } };
+    const com = "Proposta enviada para diego@exemplo.com em 07 out. Sem resposta do cliente, ela vence em 14 out.";
+    expect(texto(html(<FormularioDaVenda venda={{ ...base, envio_texto: com }} />))).toContain(com);
+    const sem = "A proposta foi salva, mas este cliente não tem e-mail cadastrado. Copie o link e envie para ele.";
+    expect(texto(html(<FormularioDaVenda venda={{ ...base, envio_texto: sem }} />))).toContain(sem);
+    // O aviso logo depois do envio traz o mesmo texto e não duplica.
+    const h = texto(html(<FormularioDaVenda venda={{ ...base, envio_texto: com }} avisoDosDados={{ tom: "info", texto: com }} />));
+    expect(h.split(com)).toHaveLength(2);
+    expect(texto(html(<FormularioDaVenda venda={base} />))).not.toContain("Proposta enviada para");
+  });
+
   it("test_ven_13_perdida_mostra_o_motivo_sem_acoes", () => {
     const perdida: VendaDetalhe = { ...VEN_0177, status: "perdida", situacao_texto: "Perdida · proposta vencida", motivo_perda: "proposta vencida", aprovacao: null, acoes: NENHUMA };
     const t = texto(html(<FormularioDaVenda venda={perdida} />));
@@ -209,11 +227,11 @@ describe("Vendas (lista)", () => {
   const lista = (resultados: Venda[]): ListaDeVendas => ({ proximo: null, anterior: null, resultados });
   const enviada: Venda = { ...BASE, id: 175, codigo: "VEN-0175", status: "proposta", comprador_nome: "Thiago Ramos", forma: "a_vista", forma_texto: "Pix à vista", situacao_texto: "Proposta enviada", preco_final_centavos: 1320000, veiculo: { id: 5, placa: "QYB5H60", modelo: "Honda Biz 125" } };
   const vendida: Venda = { ...BASE, id: 173, codigo: "VEN-0173", status: "vendida", comprador_nome: "Paulo Rocha", forma: "a_vista", forma_texto: "Pix à vista", situacao_texto: "Vendida 06 out", preco_final_centavos: 790000, comissao_centavos: 23700, acoes: NENHUMA };
-  const quitacao: Venda = { ...BASE, id: 18, codigo: "VEN-0178", status: "vendida", origem: "quitacao_locacao", origem_rotulo: "Quitação de locação", comprador_nome: "Lucas Ferreira", locacao: { id: 2901, codigo: "LOC-2901" }, forma: "", forma_texto: "", situacao_texto: "Quitação de locação", preco_final_centavos: 0, comissao_centavos: null, transferencia: { feita_em: null, registrada_por: null, pendente: true }, acoes: NENHUMA };
+  const quitacao: Venda = { ...BASE, id: 18, codigo: "VEN-0178", status: "vendida", origem: "locacao_compra", origem_rotulo: "Locação com compra", tipo_contrato: "locacao_compra", tipo_contrato_rotulo: "Locação com compra", comprador_nome: "Lucas Ferreira", locacao: { id: 2901, codigo: "LOC-2901" }, forma: "", forma_texto: "", situacao_texto: "Vendida 07 out", preco_final_centavos: 1590000, comissao_centavos: null, transferencia: { feita_em: null, registrada_por: null, pendente: true }, acoes: NENHUMA };
   const semear = (c: QueryClient) => {
-    c.setQueryData(["vendas", "pendentes"], lista([quitacao]));
-    c.setQueryData(["vendas", "abertas", "todas", null], lista([BASE, enviada]));
-    c.setQueryData(["vendas", "vendidas", hoje.slice(0, 7), null], lista([vendida, quitacao]));
+    c.setQueryData(["vendas", "pendentes", ""], lista([quitacao]));
+    c.setQueryData(["vendas", "abertas", "todas", "", null], lista([BASE, enviada]));
+    c.setQueryData(["vendas", "vendidas", hoje.slice(0, 7), "", null], lista([vendida, quitacao]));
   };
 
   it("test_ven_19_situacao_e_forma_como_a_api_manda", () => {
@@ -225,11 +243,11 @@ describe("Vendas (lista)", () => {
     expect(h).toContain('href="/vendas/nova"');
   });
 
-  it("test_ven_11_quitacao_com_rotulo_e_transferencia_pendente", () => {
+  it("test_ven_29_venda_da_locacao_com_rotulo_e_transferencia_pendente", () => {
     const h = html(<TelaVendas />, semear);
     const t = texto(h);
     expect(t).toContain("Transferências pendentes");
-    expect(t).toContain("Quitação de locação");
+    expect(t).toContain("Locação com compra");
     expect(t).toContain("Falta a transferência no Detran");
     expect(h).toContain('href="/locacoes/2901"');
   });

@@ -20,6 +20,7 @@ from apps.financeiro.models import (
     PendenciaPagamento,
     Reembolso,
 )
+from apps.locacoes import services as locacoes_services
 from apps.locacoes.models import Locacao
 from apps.notificacoes.models import Notificacao
 from apps.veiculos.models import HistoricoStatusVeiculo, Veiculo
@@ -86,7 +87,14 @@ def _ativa_pelo_caixa(cenario: Cenario, plano_id: int) -> Locacao:
     )
     locacao.refresh_from_db()
     assert (locacao.status, locacao.quitada_em) == ("ativa", None)
-    assert not Venda.objects.exists()
+    # VEN-29 (T-523): a venda da locação nasceu na retirada, ainda sem a quitação.
+    venda = Venda.objects.get()
+    assert (venda.status, venda.origem, venda.vendida_em) == (
+        "vendida",
+        "locacao_compra",
+        locacao.retirada_em,
+    )
+    assert venda.locacao_quitada_em is None
     return locacao
 
 
@@ -110,13 +118,17 @@ def _conferir_quitacao(cenario: Cenario, locacao: Locacao) -> Venda:
     assert caucao.status == "paga"
     assert not Reembolso.objects.exists()
 
-    venda = Venda.objects.get()
+    venda = Venda.objects.get()  # VEN-29: a da retirada, e nenhuma outra
     assert (venda.status, venda.origem, venda.preco_final_centavos) == (
         "vendida",
-        "quitacao_locacao",
-        0,
+        "locacao_compra",
+        locacoes_services.valor_de_venda(locacao) or 0,
     )
-    assert venda.descricao == f"Quitação da {locacao.codigo}"
+    assert (venda.vendida_em, venda.locacao_quitada_em) == (
+        locacao.retirada_em,
+        locacao.quitada_em,
+    )
+    assert venda.descricao == f"Locação com compra da {locacao.codigo}"
     assert (venda.locacao_id, venda.cliente_id, venda.veiculo_id, venda.filial_id) == (
         locacao.pk,
         locacao.cliente_id,
@@ -127,8 +139,10 @@ def _conferir_quitacao(cenario: Cenario, locacao: Locacao) -> Venda:
     assert venda.transferencia_feita_em is None
     assert not ContaReceber.objects.filter(origem_tipo="venda").exists()
     assert not Comissao.objects.filter(origem_tipo="venda").exists()
-    criou = EventoAuditoria.objects.get(acao="venda.criar_da_quitacao")
-    assert (criou.ator_tipo, criou.regra) == ("sistema", "VEN-11")
+    criou = EventoAuditoria.objects.get(acao="venda.criar_da_locacao")
+    assert (criou.ator_tipo, criou.regra) == ("sistema", "VEN-29")
+    quitou_a_venda = EventoAuditoria.objects.get(acao="venda.quitacao_da_locacao")
+    assert (quitou_a_venda.ator_tipo, quitou_a_venda.regra) == ("sistema", "VEN-29")
 
     assert Veiculo.objects.get(pk=locacao.veiculo_id).status == "vendido"
     [vendido] = HistoricoStatusVeiculo.objects.filter(veiculo_id=locacao.veiculo_id, para="vendido")

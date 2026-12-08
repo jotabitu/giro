@@ -21,7 +21,7 @@ from apps.financeiro import services as financeiro
 from apps.plataforma.models import Empresa
 from apps.plataforma.services import recalcular_uso
 from apps.veiculos import services as veiculos_services
-from apps.veiculos.models import Categoria, Veiculo
+from apps.veiculos.models import Veiculo
 
 from .ator import administradora, como
 from .financeiro import _nota
@@ -44,6 +44,8 @@ class Parado:
     venda_centavos: int
     # (descrição, valor, dia) das despesas ligadas ao veículo que contam no custo.
     despesas: tuple[tuple[str, int, str], ...] = ()
+    # VEI-08: vazio fica sem combustível (caso "Site da vitrine em 07 out": flex no PVE-1A07).
+    combustivel: str = ""
 
 
 URBANA = "Urbana 110–125"
@@ -56,13 +58,14 @@ PARADOS: tuple[Parado, ...] = (
         "Honda",
         "Biz 125",
         "9C2JC4810PR200107",
-        "vermelha",
+        "branca",
         9120,
         "2026-08-15",
         "2026-08-03",
         1120000,
         1290000,
         (("Revisão e pneu traseiro", 45000, "2026-08-10"),),
+        "flex",
     ),
     Parado(
         "PVF2B18",
@@ -70,7 +73,7 @@ PARADOS: tuple[Parado, ...] = (
         "Honda",
         "CG 160 Fan",
         "9C2KC2210PR200218",
-        "preta",
+        "vermelha",
         12480,
         "2026-09-06",
         "2026-08-28",
@@ -166,10 +169,9 @@ def _despesa_recusada(
 
 
 def _preencher_tabela(veiculo: Veiculo, categoria: str) -> None:
-    """VEI-15 (T-494): "Colocar à venda" pede um plano ligado. Os três chegaram antes do preço
-    vigente da categoria (a Urbana vale desde 01 out, a Street desde 01 set), e o cadastro os
-    deixou com os planos desligados e o preço de 01 out agendado. A Mariana preenche a tabela da
-    moto com os valores da tabela do seed, pela tela de preços; nada muda nos números do
+    """VEI-15 (T-494): "Colocar à venda" pede um plano ligado. O cadastro deixou os três "sem
+    preço", com os planos em R$ 0,00 desligados (ADR 0043, item 5). A Mariana preenche a tabela
+    da moto com os valores da tabela do seed, pela tela de preços; nada muda nos números do
     estoque (`dados-de-teste.md`)."""
     if veiculos_services.tem_plano_ligado(veiculo):
         return
@@ -190,7 +192,6 @@ def _preencher_tabela(veiculo: Veiculo, categoria: str) -> None:
 def garantir_estoque_parado(
     empresa: Empresa,
     centro: Filial,
-    categorias: dict[str, Categoria],
     pessoas: dict[str, Usuario],
     relogio: RelogioDoSeed,
 ) -> bool:
@@ -207,12 +208,15 @@ def garantir_estoque_parado(
         extras: dict[str, Any] = {}
         if dados.categoria == STREET:
             extras["capacidade_tanque_litros"] = Decimal("16.0")
+        if dados.combustivel:
+            extras["combustivel"] = dados.combustivel
         relogio.em(f"{dados.compra_em} 09:00")
         veiculo = cadastrar_veiculo(
             NUMERO_BASE + posicao,
-            categorias[dados.categoria],
+            dados.categoria,
             centro,
             "disponivel",
+            com_precos=False,
             placa=dados.placa,
             chassi=dados.chassi,
             marca=dados.marca,

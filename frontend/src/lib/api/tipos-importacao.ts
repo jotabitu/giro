@@ -10,8 +10,7 @@ export type Importacao = S["Importacao"];
 export type LinhaDaImportacao = S["Linha"];
 export type ErroDaLinha = S["ErroDaLinha"];
 export type NovaImportacao = { tipo: TipoDeImportacao; arquivo: File; filial_id?: number };
-/** IMP-08 (T-440): "Categoria de cada modelo" e as categorias que a filial da importação oferece. */
-export type CategoriasDaImportacao = S["CategoriasDaImportacao"];
+/** IMP-08 (T-522): "Veículo de cada modelo", com o `tipo_veiculo` que a API vai gravar. */
 export type ModeloDaImportacao = S["ModeloDaImportacao"];
 export type ModeloEscolhido = S["ModeloEscolhido"];
 /** Antes do envio de veículos: a filial (a única ativa ou a escolhida) e se dá para importar. */

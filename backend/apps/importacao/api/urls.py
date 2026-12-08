@@ -21,9 +21,9 @@ urlpatterns: list[URLPattern] = [
         name="importacao-linha-ignorar",
     ),
     path(
-        "importacoes/<int:pk>/categorias/",
-        views.CategoriasView.as_view(),
-        name="importacao-categorias",
+        "importacoes/<int:pk>/tipos/",
+        views.TiposView.as_view(),
+        name="importacao-tipos",
     ),
     path(
         "importacoes/<int:pk>/importar/", views.ImportarView.as_view(), name="importacao-importar"

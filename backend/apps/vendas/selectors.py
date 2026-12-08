@@ -7,13 +7,16 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from django.db.models import Count, QuerySet, Sum
+from django.db.models import Count, Q, QuerySet, Sum, Value
+from django.db.models.functions import Concat
 
 from apps.clientes import selectors as clientes_selectors
 from apps.clientes.models import StatusCliente
 from apps.contratos import selectors as contratos_selectors
 from apps.contratos.models import Contrato, StatusContrato
+from apps.empresas import selectors as empresas_selectors
 from apps.filiais import selectors as filiais_selectors
+from apps.filiais.models import Filial
 from apps.financeiro.models import (
     Comissao,
     ContaReceber,
@@ -21,14 +24,26 @@ from apps.financeiro.models import (
     StatusComissao,
     StatusConta,
 )
+from apps.plataforma.models import Recurso
 from comum import relogio
 from comum.classificacao import mascarar_email, mascarar_nome, mascarar_telefone
+from comum.conexao import conexao
 from comum.dinheiro import formatar_reais
 from comum.documentos import placa_com_hifen
+from comum.empresa import STATUS_OPERANDO, tem_recurso
 from comum.permissoes import PERFIS_QUE_VEEM_TODAS, filiais_permitidas
 
 from . import calculo, resumo, services
-from .models import EM_ANDAMENTO, OrigemVenda, StatusVenda, Venda
+from .models import (
+    EM_ANDAMENTO,
+    ConfiguracaoVitrine,
+    OrigemVenda,
+    StatusVenda,
+    TipoContrato,
+    Venda,
+)
+
+RECURSO_VITRINE = Recurso.VITRINE  # só no Completo (ADR 0044, item 2)
 
 RELACIONADOS = (
     "filial",
@@ -50,12 +65,16 @@ def base() -> QuerySet[Venda]:
 
 
 def visiveis(usuario: Any) -> QuerySet[Venda]:
-    """As vendas das filiais da pessoa; o vendedor vê só as dele (`USR-08`); o vistoriador,
+    """As vendas das filiais da pessoa; o vendedor vê só as dele (`USR-08`) e as do site sem
+    vendedor (`VEN-28`); o vistoriador,
     nenhuma (a rota responde 403 antes)."""
     perfil = getattr(usuario, "perfil", "")
     qs = base().filter(filial_id__in=filiais_permitidas(usuario))
     if perfil == "vendedor":
-        qs = qs.filter(vendedor_id=usuario.pk)
+        # VEN-28 (ADR 0045, item 12): e as do site ainda sem vendedor, da filial dele.
+        qs = qs.filter(
+            Q(vendedor_id=usuario.pk) | Q(vendedor__isnull=True, contato_site_em__isnull=False)
+        )
     elif perfil not in (*PERFIS_QUE_VEEM_TODAS, "gerente"):
         qs = qs.none()
     return qs
@@ -80,12 +99,13 @@ def filtrar(usuario: Any, parametros: Any) -> QuerySet[Venda]:
     if origem := parametros.get("origem"):
         qs = qs.filter(origem=origem)
     if parametros.get("transferencia_pendente") == "true":
-        # VEN-11 e VEN-17: as duas origens, como o índice `venda_transferencia_pendente`.
-        qs = qs.filter(status=StatusVenda.VENDIDA, transferencia_feita_em__isnull=True)
+        # VEN-11, VEN-17 e VEN-29: a da locação só depois da quitação.
+        qs = qs.filter(services.q_transferencia_pendente())
     for campo in ("veiculo", "cliente", "filial"):
         valor = parametros.get(campo)
         if valor and str(valor).isdigit():
             qs = qs.filter(**{f"{campo}_id": int(valor)})
+    qs = buscar(qs, parametros.get("busca"), usuario)
     status = parametros.get("status")
     if status in StatusVenda.values:
         qs = qs.filter(status=status)
@@ -109,6 +129,28 @@ def filtrar(usuario: Any, parametros: Any) -> QuerySet[Venda]:
         else:
             qs = qs.filter(criado_em__gte=inicio, criado_em__lt=fim)
     return qs.order_by("-id")
+
+
+def buscar(qs: QuerySet[Venda], busca: Any, usuario: Any) -> QuerySet[Venda]:
+    """`?busca=` da tela `Vendas` ("Cliente, veículo ou número", T-503): o nome do cliente ou do
+    interessado, a marca e o modelo do veículo ("Honda CB 300F"), a placa (com ou sem hífen) e o
+    número da venda ("VEN-0177" ou "177"), sem diferença de maiúsculas. O suporte vê o nome do
+    interessado mascarado (`AUD-09`) e por isso não busca por ele."""
+    texto = str(busca or "").strip()
+    if not texto:
+        return qs
+    placa = texto.replace("-", "").replace(" ", "").upper()
+    filtro = (
+        Q(codigo__icontains=texto)
+        | Q(cliente__nome__icontains=texto)
+        | Q(veiculo_texto__icontains=texto)
+        | Q(veiculo__placa__icontains=placa)
+    )
+    if not _suporte(usuario):
+        filtro |= Q(cliente__isnull=True, interessado_nome__icontains=texto)
+    return qs.annotate(
+        veiculo_texto=Concat("veiculo__marca", Value(" "), "veiculo__modelo")
+    ).filter(filtro)
 
 
 def _pessoa(usuario: Any) -> dict[str, Any] | None:
@@ -218,7 +260,94 @@ def _aprovacao(venda: Venda) -> dict[str, Any] | None:
     }
 
 
-def _acoes(venda: Venda, usuario: Any) -> dict[str, bool]:
+def _origem_site(venda: Venda) -> dict[str, str] | None:
+    """ "Contato pelo site em 07 out, 10:15" (`VEN-28`), no fuso da filial."""
+    if venda.contato_site_em is None:
+        return None
+    return {"texto": f"Contato pelo site em {_dia_e_hora(venda.contato_site_em, venda)}"}
+
+
+def _nome_no_site(venda: Venda, usuario: Any) -> str | None:
+    """ "Nome no site: Carla S." só quando há cadastro com outro nome (`VEN-28`). O suporte vê
+    mascarado (`AUD-09`)."""
+    nome = venda.nome_no_site
+    if not nome or venda.cliente is None or nome == venda.cliente.nome:
+        return None
+    return mascarar_nome(nome) if _suporte(usuario) else nome
+
+
+def _assumir(venda: Venda, usuario: Any) -> dict[str, Any]:
+    """ "Assumir" (`VEN-28`): a venda do site ainda sem vendedor, para quem vende na filial dela.
+    Sem motivo quando não aparece: a tela só mostra o botão com `permitido`."""
+    return {"permitido": services.pode_assumir(venda, usuario), "motivo": None}
+
+
+TITULO_APAGAR_DADOS = "Apagar dados do interessado"
+EM_ANDAMENTO_VAI_PARA_PERDIDA = "A venda em andamento vai para perdida."
+USE_SO_A_PEDIDO = "Use só quando a pessoa pedir."
+
+
+def _apagar_dados(venda: Venda, usuario: Any, *, com_janela: bool = False) -> dict[str, Any]:
+    """ "Apagar dados do interessado" (`VEN-28`, `AUD-06`): só o administrador, na venda sem
+    cadastro com o celular guardado. No detalhe, com o botão, a `janela` da confirmação: o nome,
+    as vendas sem cadastro com o mesmo celular (todas as filiais) e a frase da venda em andamento
+    (sem nenhuma em andamento, `null`). Na lista, a `janela` vem `null`."""
+    permitido = services.pode_apagar_dados_interessado(venda, usuario)
+    janela = None
+    if permitido and com_janela:
+        vendas = services.vendas_do_interessado(venda.interessado_celular)
+        janela = {
+            "titulo": TITULO_APAGAR_DADOS,
+            "texto": (
+                f"O nome e o celular de {venda.interessado_nome} saem destas vendas, sem volta:"
+            ),
+            "vendas": [
+                {
+                    "id": v.pk,
+                    "codigo": v.codigo,
+                    "veiculo": f"{v.veiculo.marca} {v.veiculo.modelo}".strip(),
+                }
+                for v in vendas
+            ],
+            "em_andamento": (
+                EM_ANDAMENTO_VAI_PARA_PERDIDA
+                if any(v.status in EM_ANDAMENTO for v in vendas)
+                else None
+            ),
+            "aviso": USE_SO_A_PEDIDO,
+        }
+    return {"permitido": permitido, "motivo": None, "janela": janela}
+
+
+TITULO_TROCAR_VENDEDOR = "Trocar vendedor"
+
+
+def _trocar_vendedor(venda: Venda, usuario: Any, *, com_janela: bool = False) -> dict[str, Any]:
+    """ "Trocar vendedor" (`VEN-28`, "Trocar o vendedor"): o gerente e o administrador, na venda
+    de balcão em andamento que já tem vendedor. No detalhe, com o botão, a `janela`: a frase sem
+    nome e as pessoas que podem receber a venda (vendedor, gerente e administrador ativos da
+    filial), cada uma com a sua frase e `atual` no vendedor de agora. Na lista, `null`."""
+    permitido = services.pode_trocar_vendedor(venda, usuario)
+    janela = None
+    if permitido and com_janela:
+        janela = {
+            "titulo": TITULO_TROCAR_VENDEDOR,
+            "texto": services.frase_da_troca(None),
+            "pessoas": [
+                {
+                    "id": p.pk,
+                    "nome": p.nome,
+                    "texto": services.frase_da_troca(p.nome),
+                    "atual": p.pk == venda.vendedor_id,
+                }
+                for p in services.quem_pode_vender(venda)
+            ],
+            "botao": TITULO_TROCAR_VENDEDOR,
+        }
+    return {"permitido": permitido, "motivo": None, "janela": janela}
+
+
+def _acoes(venda: Venda, usuario: Any) -> dict[str, Any]:
     mexe = services.pode_mexer(venda, usuario)
     edita = mexe and venda.contrato_id is None and venda.status in EDITAVEIS
     na_assinatura = mexe and venda.status in services.NA_ASSINATURA
@@ -241,6 +370,9 @@ def _acoes(venda: Venda, usuario: Any) -> dict[str, bool]:
             and contratos_selectors.pode_copiar_link(_contrato_vigente(venda))
         ),
         "reenviar_contrato": na_assinatura and venda.contrato_id is not None,
+        "assumir": _assumir(venda, usuario),
+        "apagar_dados_interessado": _apagar_dados(venda, usuario),
+        "trocar_vendedor": _trocar_vendedor(venda, usuario),
     }
 
 
@@ -377,8 +509,14 @@ def _documentos(venda: Venda, usuario: Any) -> dict[str, Any] | None:
 
 
 def _texto_de_perder(venda: Venda, usuario: Any) -> str | None:
-    """O diálogo "Marcar como perdida" (VEN-19)."""
-    if venda.status not in EM_ANDAMENTO or not services.pode_mexer(venda, usuario):
+    """O diálogo "Marcar como perdida" (VEN-19). Nulo para quem não marca; a exceção é o vendedor
+    com a entrada paga, que lê por que não marca. A venda do site sem vendedor, o vendedor só
+    marca depois de assumir (`VEN-28`): até lá, nulo."""
+    if (
+        venda.status not in EM_ANDAMENTO
+        or not services.pode_mexer(venda, usuario)
+        or services.vendedor_sem_assumir(venda, usuario)
+    ):
         return None
     if venda.entrada_paga_em is None:
         return "A venda sai das abertas e o veículo fica livre para outra proposta."
@@ -421,6 +559,10 @@ def representacao(
         "status": venda.status,
         "origem": venda.origem,
         "origem_rotulo": OrigemVenda(venda.origem).label,
+        # VEN-29: a etiqueta do tipo de contrato, outra coisa que a origem (balcão ou site).
+        "tipo_contrato": tipo_contrato(venda),
+        "tipo_contrato_rotulo": TipoContrato(tipo_contrato(venda)).label,
+        "motivo_cancelamento": venda.motivo_cancelamento or None,
         "descricao": venda.descricao,
         "cliente": _cliente(venda),
         "interessado": _interessado(venda, usuario),
@@ -451,16 +593,24 @@ def representacao(
         "comissao_centavos": comissao_centavos,
         "transferencia": _transferencia(venda),
         "contrato_pdf_disponivel": _pdf_disponivel(venda, com_pdf),
+        "origem_site": _origem_site(venda),
+        "nome_no_site": _nome_no_site(venda, usuario),
         "acoes": _acoes(venda, usuario),
     }
 
 
 def detalhe(venda: Venda, usuario: Any) -> dict[str, Any]:
     """A venda inteira: o item da lista, o `calculo`, a `aprovacao` e, da fase 1b, o
-    `contrato`, a `conta_entrada`, os `documentos` e os textos da etapa (ADR 0042, item 14)."""
+    `contrato`, a `conta_entrada`, os `documentos` e os textos da etapa (ADR 0042, item 14).
+    `envio_texto` (T-503, `VEN-19`): o texto do estado "Proposta enviada"."""
+    from . import envio
+
     comissao = comissoes([venda]).get(venda.pk)
+    item = representacao(venda, usuario, comissao)
+    item["acoes"]["apagar_dados_interessado"] = _apagar_dados(venda, usuario, com_janela=True)
+    item["acoes"]["trocar_vendedor"] = _trocar_vendedor(venda, usuario, com_janela=True)
     return {
-        **representacao(venda, usuario, comissao),
+        **item,
         "calculo": _calculo(venda),
         "aprovacao": _aprovacao(venda),
         "contrato": _contrato(venda, usuario),
@@ -468,10 +618,18 @@ def detalhe(venda: Venda, usuario: Any) -> dict[str, Any]:
         "documentos": _documentos(venda, usuario),
         "perder_texto": _texto_de_perder(venda, usuario),
         "conclusao_texto": _conclusao(venda, comissao),
+        "envio_texto": envio.texto_do_detalhe(venda, _suporte(usuario)),
     }
 
 
 # --- Interface interna (`vendas.md`) ---
+
+
+def tipo_contrato(venda: Venda) -> str:
+    """VEN-29: "Locação com compra" na venda da locação; "Venda" em todas as outras."""
+    if venda.origem == OrigemVenda.LOCACAO_COMPRA:
+        return TipoContrato.LOCACAO_COMPRA
+    return TipoContrato.VENDA
 
 
 def venda_da_quitacao(locacao_id: int) -> Venda | None:
@@ -489,7 +647,7 @@ def venda_da_locacao(locacao_id: int) -> dict[str, Any] | None:
 def _pendencia_da_transferencia(venda: Venda) -> dict[str, Any]:
     rotulo = f"Transferência no Detran · {placa_com_hifen(venda.veiculo.placa)}"
     dia = f"{services.data_da_quitacao(venda):%d/%m/%Y}"
-    if venda.origem == OrigemVenda.QUITACAO_LOCACAO:
+    if venda.origem == OrigemVenda.LOCACAO_COMPRA:  # VEN-29: registra-se na ficha da locação
         return {
             "tipo": "transferencia_quitacao",
             "locacao_id": venda.locacao_id,
@@ -517,11 +675,7 @@ def transferencias_pendentes(filiais: Iterable[int]) -> list[dict[str, Any]]:
     """As vendas `vendida` sem transferência das filiais (a da quitação, `VEN-11`, e a de
     balcão, `VEN-17`), para as `pendencias.itens` do painel (`painel.md`, lido por
     `relatorios`). A mais antiga primeiro."""
-    pendentes = base().filter(
-        filial_id__in=list(filiais),
-        status=StatusVenda.VENDIDA,
-        transferencia_feita_em__isnull=True,
-    )
+    pendentes = base().filter(services.q_transferencia_pendente(), filial_id__in=list(filiais))
     return [_pendencia_da_transferencia(v) for v in pendentes.order_by("vendida_em", "id")]
 
 
@@ -559,17 +713,131 @@ def vendidas_entre(
     filiais: Iterable[int], inicio: Any, fim: Any, vendedor_id: int | None = None
 ) -> tuple[int, int]:
     """VEN-12: (número, soma dos preços finais) das vendas das filiais que viraram `vendida`
-    entre `inicio` (inclusive) e `fim` (exclusive) e continuam `vendida`. A venda da quitação
-    (VEN-11, R$ 0,00) fica fora, como no funil e na meta. Com `vendedor_id`, só as dele (USR-08,
-    o resumo das vendas da T-502)."""
+    entre `inicio` (inclusive) e `fim` (exclusive) e continuam `vendida`, das duas origens: a
+    venda da locação com intenção de compra conta no mês da retirada (VEN-29). Com
+    `vendedor_id`, só as dele (USR-08, o resumo das vendas da T-502)."""
+    vendas = _vendidas_entre(filiais, inicio, fim, vendedor_id)
+    totais = vendas.order_by().aggregate(quantidade=Count("id"), soma=Sum("preco_final_centavos"))
+    return int(totais["quantidade"] or 0), int(totais["soma"] or 0)
+
+
+def comissao_das_vendidas_entre(
+    filiais: Iterable[int], inicio: Any, fim: Any, vendedor_id: int | None = None
+) -> int:
+    """FIN-09: soma da comissão viva (não estornada) das mesmas vendas de `vendidas_entre`, o
+    "comissão R$ 936,00" de "Vendidas em outubro" (T-503). A venda da locação com intenção de
+    compra não tem comissão de venda (VEN-29) e não soma nada. Com `vendedor_id`, só as dele."""
+    ids = _vendidas_entre(filiais, inicio, fim, vendedor_id).values("id")
+    soma = (
+        Comissao.objects.filter(origem_tipo=services.ORIGEM, origem_id__in=ids)
+        .exclude(status=StatusComissao.ESTORNADA)
+        .aggregate(soma=Sum("valor_centavos"))["soma"]
+    )
+    return int(soma or 0)
+
+
+def _vendidas_entre(
+    filiais: Iterable[int], inicio: Any, fim: Any, vendedor_id: int | None
+) -> QuerySet[Venda]:
     vendas = Venda.objects.filter(
         filial_id__in=list(filiais),
         status="vendida",
-        origem=OrigemVenda.BALCAO,
         vendida_em__gte=inicio,
         vendida_em__lt=fim,
     )
     if vendedor_id is not None:
         vendas = vendas.filter(vendedor_id=vendedor_id)
-    totais = vendas.order_by().aggregate(quantidade=Count("id"), soma=Sum("preco_final_centavos"))
-    return int(totais["quantidade"] or 0), int(totais["soma"] or 0)
+    return vendas
+
+
+# --- Vitrine (T-418, ADR 0044, itens 3 e 11; lidos também pela T-483) ---
+
+
+def configuracao_vitrine() -> ConfiguracaoVitrine:
+    """A configuração da vitrine da empresa, criada vazia na primeira leitura (`VEN-22`, "A
+    configuração nasce vazia"). Só quem tem o recurso `vitrine` chega aqui."""
+    configuracao, _ = ConfiguracaoVitrine.objects.get_or_create(pk=1)
+    return configuracao
+
+
+def filial_exibida(configuracao: ConfiguracaoVitrine | None = None) -> Filial | None:
+    """A filial do contato da vitrine e do PDF: a gravada, se ativa; senão a matriz atual (ADR
+    0044, item 10, caso 2). Nada é gravado. Sem configuração (leitura do PDF sem o recurso),
+    a gravada, se houver linha."""
+    if configuracao is None:
+        configuracao = ConfiguracaoVitrine.objects.select_related("filial_exibida").first()
+    gravada = configuracao.filial_exibida if configuracao is not None else None
+    if gravada is not None and gravada.ativo:
+        return gravada
+    matriz: Filial | None = Filial.objects.filter(matriz=True, ativo=True).first()
+    return matriz
+
+
+def empresa_operando() -> bool:
+    """A empresa do schema num estado que opera: `em_teste`, `ativa` ou `inadimplente` (ponto
+    T-483 · 1). Sem empresa (testes de unidade no schema de teste), opera."""
+    status = getattr(conexao().tenant, "status", None)
+    return status is None or status in STATUS_OPERANDO
+
+
+def vitrine_aberta(configuracao: ConfiguracaoVitrine | None = None) -> bool:
+    """O site abre (`VEN-24`, "Quando abre"; ADR 0045, item 3): o recurso `vitrine` no plano, a
+    empresa num estado que opera e "Site publicado" ligado. Lê a configuração sem criar a linha:
+    sem linha, fechada. Usada pelas rotas públicas, pela faixa do mostruário e pelo formulário."""
+    if configuracao is None:
+        configuracao = ConfiguracaoVitrine.objects.filter(pk=1).first()
+    publicada = configuracao is not None and configuracao.publicada
+    return tem_recurso(RECURSO_VITRINE) and empresa_operando() and publicada
+
+
+def vitrine_no_ar(configuracao: ConfiguracaoVitrine | None = None) -> bool:
+    """O estado efetivo da ADR 0044 (item 3), que passa a incluir o status da empresa (ADR 0045,
+    item 3): o mesmo que `vitrine_aberta`. Nada é gravado na mudança de plano (`VEN-23`)."""
+    return vitrine_aberta(configuracao)
+
+
+def veiculos_no_site() -> QuerySet[Any]:
+    """Os veículos `a_venda` com "No site", com a vitrine no ar; senão nenhum (T-483)."""
+    from apps.veiculos.models import Veiculo
+
+    if not vitrine_no_ar():
+        return Veiculo.objects.none()
+    return Veiculo.objects.filter(status="a_venda", na_vitrine__no_site=True)
+
+
+def contatos_da_vitrine(desde: datetime) -> int:
+    """Contatos recebidos pelo formulário da vitrine desde `desde` (`VEN-22`, ponto T-418 · 9):
+    as vendas criadas por ele (`contato_site_em`, T-483). O repetido e o toque no WhatsApp não
+    criam venda e não contam (`VEN-28`)."""
+    return Venda.objects.filter(contato_site_em__gte=desde).count()
+
+
+# --- Seção "Modalidade" da Nova venda (VEN-29, T-523) ---
+
+MODALIDADE_VENDA = {
+    "valor": "venda",
+    "rotulo": "Venda normal",
+    "ajuda": "Proposta, assinatura e pagamento da venda.",
+    "destino": None,
+}
+MODALIDADE_LOCACAO_COMPRA = {
+    "valor": "locacao_compra",
+    "rotulo": "Locação com intenção de compra",
+    "ajuda": "O cliente paga as parcelas e fica com o veículo ao quitar. Abre a Nova locação.",
+    # A tela acrescenta `&cliente=<id>` quando o cliente já foi escolhido (ponto T-523 · 5).
+    "destino": "/locacoes/nova?tipo=intencao_compra",
+}
+
+
+def modalidades() -> dict[str, Any]:
+    """`GET /api/vendas/modalidades/` (VEN-29): a seção "Modalidade" da Nova venda. Vem só com a
+    locação com intenção de compra ligada (LOC-18) e o módulo de locação no plano; sem ela, a
+    seção não aparece. A escolha não grava nada: "Locação com intenção de compra" leva à Nova
+    locação com o tipo já escolhido."""
+    mostrar = empresas_selectors.locacao_compra_ligada() and tem_recurso(Recurso.LOCACOES_VISTORIA)
+    return {
+        "mostrar": mostrar,
+        "titulo": "Modalidade",
+        "padrao": MODALIDADE_VENDA["valor"],
+        "opcoes": [MODALIDADE_VENDA, MODALIDADE_LOCACAO_COMPRA] if mostrar else [],
+    }

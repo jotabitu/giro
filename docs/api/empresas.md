@@ -1,6 +1,6 @@
 # Empresas: marca e ramo da locadora
 
-**Dono:** arquiteto · **Versão:** 15 out 2026 (T-224, ramo; antes T-153, T-130, T-132 e T-128) · **App:** `empresas` (schema da empresa) · **Regras:** IMP (passo 5 · Marca; passo 7 · Ramo), USR-02 (nome no autenticador), PLT-12 (ramo e módulos) · **ADRs:** 0004 (white label por tokens), 0002 (empresa pelo subdomínio), 0005 (simulação), 0022 (sanitização do logo), 0024 (módulos por plano) · **Segurança:** S-12 (logo SVG) · **Telas:** Login, Convite, Acesso-Senha, Admin-Marca (prévia), Onboarding-Marca, Onboarding-Ramo, e a casca (`Main`, `Menu`)
+**Dono:** arquiteto · **Versão:** 03 dez 2026 (T-523, regras de negócio, `LOC-18`); 15 out 2026 (T-224, ramo; antes T-153, T-130, T-132 e T-128) · **App:** `empresas` (schema da empresa) · **Regras:** IMP (passo 5 · Marca; passo 7 · Ramo), USR-02 (nome no autenticador), PLT-12 (ramo e módulos), LOC-18 (regras de negócio) · **ADRs:** 0004 (white label por tokens), 0002 (empresa pelo subdomínio), 0005 (simulação), 0022 (sanitização do logo), 0024 (módulos por plano) · **Segurança:** S-12 (logo SVG) · **Telas:** Login, Convite, Acesso-Senha, Admin-Marca (prévia), Onboarding-Marca, Onboarding-Ramo, e a casca (`Main`, `Menu`)
 
 Convenções gerais em `docs/api/README.md`. Este contrato traz a **leitura** da marca (T-128) e a **escrita** (T-130: tela `Admin-Marca` e passo `Onboarding-Marca`, com logo, cor e nome, a sanitização da S-12 e a prévia das cores pela API) e o **ramo** (T-224: passo `Onboarding-Ramo` e a troca em Configurações, `PLT-12`, ADR 0024).
 
@@ -259,6 +259,49 @@ Erros:
 
 Testes com o código: `test_vei_19_*` em `tests/aceitacao/test_t486_487_estoque_parado.py`.
 
+## Regras de negócio (T-523, `LOC-18`)
+
+A tela "Regras de negócio" (`/admin/regras-de-negocio`, cartão `regras_negocio` de Configurações, `configuracoes.md`). Por enquanto, uma chave: a locação com intenção de compra. Campo `ConfiguracaoEmpresa.locacao_compra_ligada` (booleano, padrão `true`; nasce ligada em toda empresa, nova ou que já existe, migration `empresas` 0009).
+
+### GET /api/regras-de-negocio/
+
+Perfis: o administrador; o suporte lê, nos dois modos. Os outros perfis: 403 `{ "mensagem": "Seu perfil não tem acesso a esta página" }`, como Configurações.
+
+```json
+{
+  "subtitulo": "Ligue ou desligue partes do sistema na sua empresa.",
+  "pode_mudar": true,
+  "aviso": null,
+  "regras": [
+    {
+      "chave": "locacao_compra",
+      "titulo": "Locação com intenção de compra",
+      "explicacao": "O cliente paga um número fixo de parcelas e fica com o veículo ao quitar. Cada locação desse tipo também aparece em Vendas.",
+      "ligada": true,
+      "desligar": {
+        "titulo": "Desligar a locação com intenção de compra?",
+        "texto": "A Nova locação deixa de oferecer a locação com intenção de compra, e os planos de compra dos veículos ficam guardados. As locações desse tipo já confirmadas continuam até o fim, com as parcelas, a quitação e a venda.",
+        "confirmar": "Desligar",
+        "cancelar": "Continuar ligada"
+      }
+    }
+  ]
+}
+```
+
+No modo suporte, `pode_mudar: false` e `aviso: "No modo suporte você não muda as regras de negócio da empresa."` (o aviso fixo acima da chave travada). `desligar` é o diálogo de confirmação; ligar de novo não pede confirmação.
+
+### PATCH /api/regras-de-negocio/
+
+Só o administrador. Corpo: `{ "locacao_compra": false }`. 200: o corpo do `GET` mais `"mensagem": "Locação com intenção de compra desligada."` (ou "... ligada."), o aviso de sucesso. Grava o evento `empresa.mudar_locacao_compra` (categoria configurações, `regra: "LOC-18"`) com `antes: {"locacao_compra_ligada": true}` e `depois: {"locacao_compra_ligada": false}`; a mesma posição de antes responde 200 sem evento. Na auditoria, o `resumo` é o do aviso, "Locação com intenção de compra desligada" (ou "... ligada"), e o `detalhe`, "De ligada para desligada" (ou "De desligada para ligada"), CA-523-12 e 13 (T-524).
+
+- 400 `validacao` em `locacao_compra` sem o campo ou fora de booleano.
+- 403 `{ "mensagem": "Seu perfil não tem acesso a esta página" }` para os outros perfis; 403 `{ "codigo": "PLT-07", "mensagem": "No modo suporte você não muda as regras de negócio da empresa." }` para o suporte, mesmo com "ver e editar".
+
+Desligada (`locacoes.md`, `vendas.md`): criar, editar ou confirmar locação com intenção de compra responde 409 `LOC-18`; `GET /api/locacoes/tipos/` traz só a comum; a seção "Modalidade" da Nova venda não vem (`GET /api/vendas/modalidades/`). As locações abertas, os planos de compra dos veículos e o modelo de contrato ficam como estão.
+
+Testes com o código: `test_loc_18_*` em `tests/aceitacao/test_t523_venda_da_locacao.py`.
+
 ## Dados (`ConfiguracaoEmpresa`, `modelo-de-dados.md`)
 
 A tarefa que implementa esta leitura acrescenta à linha única de `ConfiguracaoEmpresa`:
@@ -308,3 +351,5 @@ O seed (`seed_moto_rapida`) não grava marca: a Moto Rápida responde com o padr
 | `empresas.services.mudar_ramo(atividade, trabalha_com, por)` | O único caminho para mudar o ramo (passo 7 e Configurações), descrito em `PUT /api/ramo/`. |
 | `comum.empresa.atividade()` | Registrada por `empresas` no `ready()`; `plataforma` lê o ramo por ela (ADR 0024, item 2). |
 | `empresas.selectors.meta_ocupacao_pct()` | Para o painel (`relatorios`). Sem a linha, `Decimal("80.00")`. |
+| `empresas.selectors.locacao_compra_ligada()`, `texto_da_chave(ligada)` | `LOC-18`: lidas por `locacoes` (409 e tipos), `vendas` (modalidade) e `relatorios` (resumo do cartão). Sem a linha, ligada. |
+| `empresas.services.mudar_locacao_compra(ligada)` | `LOC-18`: o único caminho para mudar a chave. |

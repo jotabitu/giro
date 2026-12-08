@@ -29,10 +29,12 @@ MARCADORES: tuple[Marcador, ...] = (
     Marcador("filial.cnpj", "CNPJ da filial", "12.345.678/0001-90"),
     Marcador("filial.endereco", "Endereço da filial", "Av. Bezerra de Menezes, 1200, Centro"),
     Marcador("filial.telefone", "Telefone da filial", "(85) 3333-1200"),
+    Marcador("filial.email", "E-mail da filial", "centro@motorapida.com.br"),  # T-532
     Marcador("cliente.nome", "Nome do cliente", "Lucas Ferreira"),
     Marcador("cliente.cpf", "CPF ou CNPJ do cliente", "123.456.789-09"),
     Marcador("cliente.nascimento", "Nascimento do cliente", "14/03/1995"),
     Marcador("cliente.endereco", "Endereço do cliente", "Rua das Flores, 45, Fortaleza/CE"),
+    Marcador("cliente.cep", "CEP do cliente", "60110-000"),  # T-532
     Marcador("cliente.celular", "Celular do cliente", "(85) 98877-1203"),
     Marcador("cliente.email", "E-mail do cliente", "lucas@exemplo.com.br"),
     Marcador("cliente.cnh_numero", "Número da CNH", "01234567890"),
@@ -47,6 +49,7 @@ MARCADORES: tuple[Marcador, ...] = (
     Marcador("veiculo.renavam", "Renavam", "01234567890"),
     Marcador("veiculo.ano", "Ano", "2024/2024"),
     Marcador("veiculo.cor", "Cor", "Vermelha"),
+    Marcador("veiculo.combustivel", "Combustível", "Gasolina"),  # T-532
     Marcador("veiculo.km_saida", "Km na saída", "18.402"),
     Marcador("locacao.codigo", "Código da locação", "LOC-2856"),
     Marcador("locacao.inicio", "Início", "07/10/2026 12:30"),
@@ -63,6 +66,7 @@ MARCADORES: tuple[Marcador, ...] = (
     Marcador("cobranca.multa_atraso_pct", "Multa por atraso", "2,00%"),
     Marcador("cobranca.juros_mes_pct", "Juros por mês", "1,00%"),
     Marcador("contrato.data", "Data do contrato", "07/10/2026"),
+    Marcador("contrato.data_extenso", "Data do contrato por extenso", "07 de outubro de 2026"),
     Marcador("contrato.cidade_assinatura", "Cidade da assinatura", "Fortaleza/CE"),
 )
 # LOC-16 (T-420): só no modelo de finalidade `locacao_compra`; em outro, `marcador_invalido`.
@@ -89,6 +93,16 @@ MARCADORES_VENDA: tuple[Marcador, ...] = (
         "Primeiro vencimento",
         "um mês depois da conclusão da venda",
     ),
+    # T-532: o modelo pronto de compra e venda do dono.
+    Marcador("venda.km_veiculo", "Km do veículo na venda", "3.120"),
+    Marcador(
+        "venda.forma_pagamento",
+        "Forma de pagamento com os valores",
+        "entrada de R$ 5.000,00 e 12 parcelas mensais de R$ 1.339,00, a primeira um mês "
+        "depois da conclusão da venda",
+    ),
+    # Km do veículo ao gerar o contrato + 3.000 (texto do dono; ponto em aberto da T-532).
+    Marcador("venda.garantia_km", "Km limite da garantia", "6.120"),
 )
 FINALIDADE_COMPRA = "locacao_compra"
 FINALIDADE_VENDA = "venda"

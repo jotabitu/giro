@@ -208,7 +208,10 @@ def _anular_links(cliente: Cliente) -> list[str]:
     venda = apps.get_model("vendas", "Venda")
     vendas = venda.objects.filter(cliente=cliente)
     pastas = [f"{schema_atual()}/vendas/venda/{pk}/" for pk in vendas.values_list("pk", flat=True)]
-    vendas.update(token_proposta_hash=None, token_proposta_expira_em=None, proposta_pdf=None)
+    # VEN-28 (ponto T-483 seg · 2): o nome digitado no formulário do site também sai.
+    vendas.update(
+        token_proposta_hash=None, token_proposta_expira_em=None, proposta_pdf=None, nome_no_site=""
+    )
     return pastas
 
 

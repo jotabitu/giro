@@ -24,12 +24,12 @@ from apps.importacao import selectors, services
 from apps.importacao.models import Importacao, LinhaImportacao
 from apps.notificacoes.models import Notificacao
 from apps.plataforma.models import Empresa, UsoEmpresa
-from apps.plataforma.services import abrir_acesso_suporte
 from apps.veiculos.models import HistoricoStatusVeiculo, Veiculo
 from comum import arquivos, relogio
+from tests.suporte import abrir_e_entrar_como_suporte
 
 from .conftest import cliente as cliente_http
-from .frota import criar_categorias, criar_veiculo
+from .frota import criar_veiculo
 from .test_t012_filiais import HOST, MotoRapida
 
 URL = "/api/importacoes/"
@@ -43,18 +43,18 @@ COLUNAS_VEICULO = [
     "cor",
     "km",
 ]
-# T-440 (IMP-08): sem a coluna categoria. Os 7 modelos da frota da Moto Rápida, na ordem da
-# planilha, e a categoria de cada um (42 + 32 + 6 + 6 = 86).
+# IMP-08 (T-440, T-522): sem as colunas categoria e veículo. Os 7 modelos da frota da Moto
+# Rápida, na ordem da planilha, e o Veículo de cada um (80 motos + 6 carros = 86).
 MODELOS = [
-    ("Honda", "Pop 110i", 21, "Urbana 110–125"),
-    ("Honda", "Biz 125", 21, "Urbana 110–125"),
-    ("Honda", "CG 160 Fan", 16, "Street 150–160"),
-    ("Yamaha", "Factor 150", 16, "Street 150–160"),
-    ("Yamaha", "NMax 160", 6, "Scooter premium"),
-    ("Renault", "Kwid", 3, "Carro compacto"),
-    ("Fiat", "Mobi", 3, "Carro compacto"),
+    ("Honda", "Pop 110i", 21, "moto"),
+    ("Honda", "Biz 125", 21, "moto"),
+    ("Honda", "CG 160 Fan", 16, "moto"),
+    ("Yamaha", "Factor 150", 16, "moto"),
+    ("Yamaha", "NMax 160", 6, "moto"),
+    ("Renault", "Kwid", 3, "carro"),
+    ("Fiat", "Mobi", 3, "carro"),
 ]
-CATEGORIA_DO_MODELO = {modelo: categoria for _, modelo, _, categoria in MODELOS}
+TIPO_DO_MODELO = {modelo: tipo for _, modelo, _, tipo in MODELOS}
 COLUNAS_CLIENTE = ["nome", "documento", "celular", "email", "nascimento", "cnh_numero"]
 JULIANA = ["Juliana Alves", "052.218.330-18", "(85) 99812-3344", "", "14/03/1998", "04512345678"]
 MARCOS = ["Marcos Lima", "529.982.247-25", "(85) 98877-1122", "", "", ""]
@@ -64,7 +64,6 @@ MARCOS = ["Marcos Lima", "529.982.247-25", "(85) 98877-1122", "", "", ""]
 def moto(empresa_a, planos, relogio_jwt) -> MotoRapida:
     moto = MotoRapida(empresa_a, planos["Profissional"])
     moto.filial = moto.centro()
-    moto.categorias = criar_categorias(moto.pessoas["Mariana"])
     return moto
 
 
@@ -125,29 +124,26 @@ def _linhas(api, importacao_id: int, status: str = "") -> list[dict[str, Any]]:
     return list(resposta.json()["resultados"])
 
 
-def escolher_categorias(api, importacao_id: int, moto: Any = None) -> None:
-    """IMP-08: a categoria de cada modelo ainda sem categoria, pela tabela de `MODELOS` (modelo
-    fora da tabela vai para a Street 150–160)."""
+def escolher_tipos(api, importacao_id: int, moto: Any = None) -> None:
+    """IMP-08: a tela manda o Veículo de cada modelo, pela tabela de `MODELOS` (modelo fora da
+    tabela fica em Moto, como a tela começa)."""
     corpo = api.get(f"{URL}{importacao_id}/").json()
-    categorias = corpo.get("categorias") or {}
-    ids = {c["nome"]: c["id"] for c in categorias.get("opcoes", [])}
-    faltam = [m for m in categorias.get("modelos", []) if m["categoria_id"] is None]
-    if not categorias.get("pergunta") or not faltam:
-        return
     modelos = [
         {
             "marca": m["marca"],
             "modelo": m["modelo"],
-            "categoria_id": ids[CATEGORIA_DO_MODELO.get(m["modelo"], "Street 150–160")],
+            "tipo_veiculo": TIPO_DO_MODELO.get(m["modelo"], "moto"),
         }
-        for m in faltam
+        for m in corpo.get("tipos") or []
     ]
-    resposta = api.post(f"{URL}{importacao_id}/categorias/", {"modelos": modelos}, format="json")
+    if not modelos:
+        return
+    resposta = api.post(f"{URL}{importacao_id}/tipos/", {"modelos": modelos}, format="json")
     assert resposta.status_code == 200, resposta.json()
 
 
 def _importar(api, capturar, importacao_id: int):
-    escolher_categorias(api, importacao_id)
+    escolher_tipos(api, importacao_id)
     return _rodando(capturar, api.post, f"{URL}{importacao_id}/importar/", {}, format="json")
 
 
@@ -161,7 +157,7 @@ def _suporte(moto: MotoRapida, permissao: str):
                 nome="Diego Santos",
                 funcao_plataforma="suporte",
             )
-    _, token = abrir_acesso_suporte(
+    _, token = abrir_e_entrar_como_suporte(
         Empresa.objects.get(pk=moto.empresa.pk),
         diego,
         motivo="Chamado #1042",
@@ -246,10 +242,18 @@ def test_imp_02_83_prontos_3_com_erro_e_86_depois_de_corrigir(
         "acima_do_limite": 0,
     }
     assert Veiculo.objects.count() == 86
+    # IMP-08: o Veículo escolhido por modelo; IMP-08 e VEI-15: todos nascem sem preço.
+    assert Veiculo.objects.filter(tipo_veiculo="carro").count() == 6
+    assert set(Veiculo.objects.filter(tipo_veiculo="carro").values_list("modelo", flat=True)) == {
+        "Kwid",
+        "Mobi",
+    }
+    assert Veiculo.objects.exclude(status="indisponivel").count() == 0
     qxa = Veiculo.objects.get(placa="QXA4B21")
-    assert qxa.status == "disponivel"
+    # ADR 0043, item 5: nasce "sem preço", com o tipo e sem categoria.
+    assert (qxa.status, qxa.motivo_status) == ("indisponivel", "Sem preço · ligue um plano")
     assert qxa.filial_id == moto.filial.pk
-    assert qxa.categoria.nome == "Urbana 110–125"
+    assert (qxa.tipo_veiculo, qxa.categoria_id) == ("moto", None)
     historico = HistoricoStatusVeiculo.objects.get(veiculo=qxa)
     assert (historico.origem_tipo, historico.origem_id) == ("importacao", imp)
     linha_14 = _linhas(api, imp, "importada")[12]
@@ -280,7 +284,7 @@ def test_imp_02_correcao_que_ainda_tem_erro_continua_com_erro(
 
 
 def test_imp_02_ja_cadastrado_e_erro_nao_atualizacao(moto, django_capture_on_commit_callbacks):
-    existente = criar_veiculo(1, moto.categorias["Urbana 110–125"], moto.filial, cor="Vermelha")
+    existente = criar_veiculo(1, "Urbana 110–125", moto.filial, cor="Vermelha")
     linhas = _frota(3)
     linhas[0][0] = existente.placa
     linhas[1][1] = existente.chassi

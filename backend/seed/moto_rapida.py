@@ -1,13 +1,14 @@
 """Seed parcial da Moto Rápida (T-127): o que não depende do financeiro da T-017.
 
 Cria, pelos serviços de domínio e de forma idempotente (cada passo confere o que já existe):
-empresa com subdomínio, Filial Centro, uma pessoa por perfil, as 4 categorias com os preços, as
-86 motos e carros, os clientes e as 42 locações abertas de 07 out 2026 (LOC-2836 pela confirmação
-de verdade). O financeiro de 07 out (caixa, despesas, caução) vem de `seed/financeiro.py` (T-019).
+empresa com subdomínio, Filial Centro, uma pessoa por perfil, as 86 motos e carros com os preços
+de cada um, os clientes e as 42 locações abertas de 07 out 2026 (LOC-2836 pela confirmação de
+verdade). O financeiro de 07 out (caixa, despesas, caução) vem de `seed/financeiro.py` (T-019).
 """
 
+import json
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from django.db import transaction
@@ -30,17 +31,29 @@ from apps.filiais import services as filiais_services
 from apps.filiais.models import Filial
 from apps.financeiro import services as financeiro_services
 from apps.financeiro.models import Caixa, ContaReceber, StatusConta
-from apps.locacoes import services as locacoes_services
-from apps.locacoes.models import Locacao, PlanoEspecial
-from apps.plataforma.models import Empresa, Plano
-from apps.plataforma.services import Administrador, criar_empresa, registrar_passo_implantacao
+from apps.locacoes.models import Locacao
+from apps.plataforma.models import Empresa, FaturaAssinatura, Plano, TipoFatura
+from apps.plataforma.services import (
+    Administrador,
+    criar_empresa,
+    fotografar_mes,
+    gerar_fatura_do_periodo,
+    marcar_faturas_atrasadas,
+    pagar_fatura,
+    processar_webhook_fatura,
+    recalcular_uso,
+    registrar_passo_implantacao,
+    registrar_webhook_principal,
+    virar_estado_da_empresa,
+)
 from apps.veiculos import services as veiculos_services
-from apps.veiculos.models import Categoria, Veiculo
-from comum.estados import transicionar
+from apps.veiculos.models import Veiculo
+from integracoes.pagamentos import provedor
+from integracoes.pagamentos.falso import PagamentosFalso, simular_pagamento
 
-from . import carteira, estoque, fotos, frota, precos
+from . import carteira, estoque, fotos, frota, precos, vitrine
 from . import financeiro as financeiro_do_seed
-from .relogio import RelogioDoSeed
+from .relogio import FUSO, RelogioDoSeed
 
 SUBDOMINIO = "motorapida"
 CNPJ = "12.345.678/0001-95"
@@ -87,18 +100,22 @@ CENTRO: dict[str, Any] = {
 
 # Equipe da plataforma Giro (schema público): o dono, com 2 etapas (PLT-08, PLT-09).
 DONO_DA_PLATAFORMA = ("Dono Giro", "dono@giro.example")
-# Empresas fictícias para o painel da plataforma (PLT-01, PLT-02). subdomínio → (nome, estado,
-# início do teste). A assinatura ativa e a inadimplente seguem a tabela de estados (em_teste →
-# ativa → inadimplente). Pausada e cancelada ficam em teste: `Empresa.TRANSICOES` ainda não tem
-# serviço de pausar nem de cancelar (fase 2), e o seed não grava estado direto (ver T-138).
-OUTRAS_EMPRESAS = {
-    "pedalada": ("Pedalada Motos", "ativa", "2026-08-03"),
-    "rodavida": ("Roda Vida Locações", "inadimplente", "2026-07-06"),
-    "ventosul": ("Vento Sul Veículos", "pausada", "2026-08-17"),
-    "estradafacil": ("Estrada Fácil Aluguel", "cancelada", "2026-06-01"),
+# Empresas fictícias para o painel da plataforma (PLT-01, PLT-02, PLT-10). subdomínio →
+# (nome, início do teste, vencimentos das mensalidades pagas). O estado de cada uma sai da
+# história, não é gravado: o seed anda os dias até 07 out pelos mesmos serviços das tarefas
+# diárias (gerar a fatura, atrasar, virar o estado) e dá a baixa pelo webhook (T-138, PLT-14).
+# O teste dura 14 dias e a 1ª fatura vence no dia seguinte ao fim dele (PLT-01).
+# - Pedalada (Essencial): faturas de 17 ago e 17 set pagas, a de 17 out nasce em 12 out: `ativa`.
+# - Roda Vida (Profissional): faturas de 01 ago e 01 set pagas, a de 01 out sem pagamento:
+#   `inadimplente` desde 02 out (o D+15 cai em 16 out).
+# - Vento Sul e Estrada Fácil: ainda no teste em 07 out, só com a conta e a filial.
+# Pausada e cancelada não entram no seed (o painel da leva 1 não as mostra).
+OUTRAS_EMPRESAS: dict[str, tuple[str, str, tuple[str, ...]]] = {
+    "pedalada": ("Pedalada Motos", "2026-08-02", ("2026-08-17", "2026-09-17")),
+    "rodavida": ("Roda Vida Locações", "2026-07-17", ("2026-08-01", "2026-09-01")),
+    "ventosul": ("Vento Sul Veículos", "2026-10-02", ()),
+    "estradafacil": ("Estrada Fácil Aluguel", "2026-09-30", ()),
 }
-DIA_DA_ATIVACAO = {"ativa": "2026-08-18", "inadimplente": "2026-07-21"}
-DIA_DA_FALTA = "2026-09-25"  # fatura de 21 set sem pagamento: inadimplente (PLT-02)
 
 
 def _cnpj_ficticio(base: int) -> str:
@@ -148,38 +165,85 @@ def _equipe_da_plataforma(criado: list[str]) -> None:
             criado.append(f"equipe {nome.split()[0]}")
 
 
+def _dar_baixa(empresa: Empresa, vencimento: date) -> None:
+    """A baixa da mensalidade que vence em `vencimento`, como na produção: a cobrança nasce no
+    parceiro (falso, no desenvolvimento), é paga lá e o aviso da conta principal baixa a fatura
+    pelo serviço (PLT-14). Quem leva a empresa a `ativa` ao pagar é a própria baixa (PLT-02)."""
+    if not isinstance(provedor(), PagamentosFalso):
+        raise RuntimeError("O seed das empresas da plataforma só roda com o parceiro falso.")
+    with schema_context(get_public_schema_name()):
+        fatura = FaturaAssinatura.objects.get(
+            empresa=empresa, tipo=TipoFatura.MENSALIDADE, vencimento=vencimento
+        )
+    fatura = pagar_fatura(empresa, fatura.codigo, "boleto")
+    corpo = simular_pagamento(str(fatura.cobranca_externa_id), evento_id=f"evt_seed_{fatura.pk}")
+    evento = PagamentosFalso().validar_webhook({}, json.dumps(corpo).encode())
+    aviso = registrar_webhook_principal(evento, corpo) if evento is not None else None
+    resultado = processar_webhook_fatura(aviso.pk) if aviso is not None else "sem_aviso"
+    if resultado != "baixada":
+        raise RuntimeError(f"A baixa da {fatura.codigo} de {empresa.subdominio}: {resultado}.")
+
+
+def _andar_os_dias(
+    empresa: Empresa, relogio: RelogioDoSeed, de: date, pagas: tuple[str, ...]
+) -> None:
+    """Os dias de `de` até 07 out, como as tarefas diárias: a virada das 00:05 (faturas
+    atrasadas e estado da empresa), a geração das 06:00 e, no dia do vencimento, a baixa das
+    faturas que o caso diz que foram pagas."""
+    ate = date.fromisoformat(INICIO[:10])
+    dia = de
+    while dia <= ate:
+        relogio.em(f"{dia.isoformat()} 00:05")
+        marcar_faturas_atrasadas(dia)
+        virar_estado_da_empresa(empresa.pk, dia)
+        relogio.em(f"{dia.isoformat()} 06:00")
+        gerar_fatura_do_periodo(empresa.pk, dia)
+        if dia.isoformat() in pagas:
+            relogio.em(f"{dia.isoformat()} 10:00")
+            _dar_baixa(empresa, dia)
+        dia += timedelta(days=1)
+
+
 def _outras_empresas(relogio: RelogioDoSeed, criado: list[str]) -> None:
-    """4 empresas pequenas (empresa, administrador e uma filial), cada uma no estado da assinatura
-    que os serviços alcançam hoje."""
-    for numero, (subdominio, (nome, estado, inicio)) in enumerate(OUTRAS_EMPRESAS.items(), 1):
+    """4 empresas pequenas (empresa, administrador e uma filial) com a assinatura que a história
+    de `OUTRAS_EMPRESAS` produz até 07 out."""
+    for numero, (subdominio, (nome, inicio, pagas)) in enumerate(OUTRAS_EMPRESAS.items(), 1):
         with schema_context(get_public_schema_name()):
             if Empresa.objects.filter(subdominio=subdominio).exists():
+                _cliente_desde(subdominio, f"{inicio} 09:00")
                 continue
-        relogio.em(f"{inicio} 09:00")
-        email = f"admin@{subdominio}.example"
-        empresa = criar_empresa(
-            razao_social=f"{nome} Ltda",
-            nome_exibicao=nome,
-            cnpj=_cnpj_ficticio(30000000 + numero * 1111),
-            subdominio=subdominio,
-            plano=Plano.objects.get(nome="Essencial" if numero % 2 else "Profissional"),
-            administrador=Administrador(nome=f"Admin {nome.split()[0]}", email=email),
-            cidade="Fortaleza",
-            uf="CE",
-        )
-        with tenant_context(empresa):
-            administrador = Usuario.objects.get(email=email)
-            _ativar(administrador)
-            filiais_services.criar_filial(
-                {**CENTRO, "nome": "Filial Matriz", "cnpj": None}, administrador
+        with transaction.atomic():
+            relogio.em(f"{inicio} 09:00")
+            email = f"admin@{subdominio}.example"
+            empresa = criar_empresa(
+                razao_social=f"{nome} Ltda",
+                nome_exibicao=nome,
+                cnpj=_cnpj_ficticio(30000000 + numero * 1111),
+                subdominio=subdominio,
+                plano=Plano.objects.get(nome="Essencial" if numero % 2 else "Profissional"),
+                administrador=Administrador(nome=f"Admin {nome.split()[0]}", email=email),
+                cidade="Fortaleza",
+                uf="CE",
             )
-        if estado in DIA_DA_ATIVACAO:
-            relogio.em(f"{DIA_DA_ATIVACAO[estado]} 09:00")
-            transicionar(empresa, "ativa", acao="empresa.ativar", regra="PLT-01")
-        if estado == "inadimplente":
-            relogio.em(f"{DIA_DA_FALTA} 09:00")
-            transicionar(empresa, "inadimplente", acao="empresa.inadimplente", regra="PLT-02")
+            with tenant_context(empresa):
+                administrador = Usuario.objects.get(email=email)
+                _ativar(administrador)
+                filiais_services.criar_filial(
+                    {**CENTRO, "nome": "Filial Matriz", "cnpj": None}, administrador
+                )
+            _andar_os_dias(empresa, relogio, date.fromisoformat(inicio), pagas)
+        _cliente_desde(subdominio, f"{inicio} 09:00")
         criado.append(f"empresa {subdominio}")
+
+
+def _cliente_desde(subdominio: str, quando: str) -> None:
+    """`criado_em` é `auto_now_add` (hora real): a empresa do seed passa a ter nascido no dia do
+    relógio do seed, o "Cliente desde" do painel (T-525). Idempotente: acerta também a base que
+    o seed antigo criou com a data real."""
+    with schema_context(get_public_schema_name()):
+        Empresa.objects.filter(subdominio=subdominio).update(
+            criado_em=datetime.fromisoformat(quando).replace(tzinfo=FUSO)
+        )
 
 
 @dataclass
@@ -248,6 +312,7 @@ def semear() -> Resultado:
     existente: list[str] = []
     with RelogioDoSeed(INICIO) as relogio:
         empresa = _empresa(relogio, criado, existente)
+        _cliente_desde(SUBDOMINIO, INICIO)
         with tenant_context(empresa):
             with transaction.atomic():
                 mariana = Usuario.objects.get(email=PESSOAS["Mariana Costa"][0])
@@ -260,10 +325,18 @@ def semear() -> Resultado:
                     criado.append("filial")
                 pessoas = _pessoas(mariana, centro, criado)
             carregar_negocio(empresa, centro, pessoas, relogio, criado, existente)
+        # O resumo do painel com as locações do seed (`locacoes_total`, IMP-05, T-525).
+        recalcular_uso(empresa)
     with RelogioDoSeed(INICIO) as relogio:
         _dono_da_plataforma(criado)
         _equipe_da_plataforma(criado)
         _outras_empresas(relogio, criado)
+        # A foto do início do mês da PLT-10 (ADR 0046, item 4), para a taxa de cancelamento: a de
+        # 01 out dos dados de teste. O relógio volta a 07 out porque, na 1ª rodada, as outras
+        # empresas o deixam em outro dia, e na 2ª, não.
+        relogio.em(INICIO)
+        if fotografar_mes()[1]:
+            criado.append("foto do mês da plataforma")
     return Resultado(empresa, criado, existente)
 
 
@@ -300,18 +373,17 @@ def carregar_negocio(
             if frota.garantir_dados_do_crlv():
                 criado.append("dados do CRLV-e do QXA-4B21")
     with transaction.atomic():
-        categorias = {c.nome: c for c in Categoria.objects.all()}
-        if estoque.garantir_estoque_parado(empresa, centro, categorias, pessoas, relogio):
+        if estoque.garantir_estoque_parado(empresa, centro, pessoas, relogio):
             criado.append("estoque à venda parado")
     with transaction.atomic():
-        if precos.garantir_precos_dos_veiculos(empresa, centro, categorias, pessoas, relogio):
+        if precos.garantir_precos_dos_veiculos(empresa, centro, pessoas, relogio):
             criado.append("preços da Pop TBC-5H21 e do QXA-4B21")
     with transaction.atomic():
         # VEI-15 (ADR 0041, item 3, passo 6): o disponível sem plano ligado fica sem preço.
         alinhados = veiculos_services.alinhar_veiculos_sem_preco()
         if alinhados["sem_preco"] or alinhados["com_preco"]:
             criado.append("veículos sem preço alinhados")
-    _configuracao(criado)
+    _configuracao()
     if not Caixa.objects.exists():
         with transaction.atomic():
             financeiro_do_seed.carregar(centro, pessoas, relogio)
@@ -322,39 +394,18 @@ def carregar_negocio(
     with transaction.atomic():
         if fotos.garantir_fotos_do_qxa(relogio):
             criado.append("fotos do QXA-4B21")
+    with transaction.atomic():
+        if vitrine.garantir_vitrine(centro, relogio):
+            criado.append("galeria dos veículos à venda e vitrine")
 
 
-PASSOS_FEITOS_NO_DEV = ("marca", "ramo", "precos", "contrato", "recebimentos", "importar", "equipe")
+PASSOS_FEITOS_NO_DEV = ("marca", "ramo", "contrato", "recebimentos", "importar", "equipe")
 
 
-def _configuracao(criado: list[str]) -> None:
-    """Planos especiais da tabela (Entregador R$ 279,00 por semana, Mensal fidelidade −10% a
-    partir do 3º mês) e os passos do assistente de implantação (IMP-01): a Moto Rápida já passou
-    por todos, e a Mariana entra no painel geral."""
-    if not PlanoEspecial.objects.exists():
-        urbana = Categoria.objects.get(nome="Urbana 110–125")
-        locacoes_services.criar_plano(
-            {
-                "nome": "Entregador",
-                "periodicidade": "semanal",
-                "regra": "preco_fixo",
-                "preco_centavos": 27900,
-                "categorias": [urbana.pk],
-                "condicoes": "Km livre e troca de óleo inclusa",
-            }
-        )
-        locacoes_services.criar_plano(
-            {
-                "nome": "Mensal fidelidade",
-                "periodicidade": "mensal",
-                "regra": "desconto",
-                "desconto_pct": "10.00",
-                "a_partir_do_periodo": 3,
-                "categorias": [],
-                "condicoes": "10% a partir do 3º mês seguido",
-            }
-        )
-        criado.append("planos especiais")
+def _configuracao() -> None:
+    """Os passos do assistente de implantação (IMP-01): a Moto Rápida já passou por todos, e a
+    Mariana entra no painel geral. Os planos especiais saíram com a categoria (ADR 0043): não há
+    mais tela nem locação nova que os leia; um banco antigo fica com os seus."""
     for passo in PASSOS_FEITOS_NO_DEV:
         registrar_passo_implantacao(passo)
 

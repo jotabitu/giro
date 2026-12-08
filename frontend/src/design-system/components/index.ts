@@ -17,6 +17,7 @@ export { LinhaDeLista, ListaDeLinhas } from "./LinhaDeLista/LinhaDeLista";
 export { KpiGrid, KpiTile, KpiVariacao } from "./KpiTile/KpiTile";
 export { ListaComRolagem } from "./ListaComRolagem/ListaComRolagem";
 export { Panel } from "./Panel/Panel";
+export { LinhaDeAcao, PainelDeAcoes, SeparadorDeAcoes, type LinhaDeAcaoProps } from "./PainelDeAcoes/PainelDeAcoes";
 export { ProgressBar } from "./ProgressBar/ProgressBar";
 export { SeletorDeFilial, type SeletorDeFilialProps } from "./SeletorDeFilial/SeletorDeFilial";
 export { TODAS, type OpcaoFilial } from "./SeletorDeFilial/logica";
@@ -26,7 +27,9 @@ export { SegmentedControl, type OpcaoSegmento } from "./SegmentedControl/Segment
 export { Sidebar, type FilialAtiva, type GrupoMenu, type ItemMenu, type MarcaDaSidebar } from "./Sidebar/Sidebar";
 export { Contador, StatusBadge, type TomStatus } from "./StatusBadge/StatusBadge";
 export { TextField, type TextFieldProps } from "./TextField/TextField";
+export { CampoComSugestoes, type CampoComSugestoesProps, type OpcaoDeSugestao } from "./CampoComSugestoes/CampoComSugestoes";
 export { CampoDeDinheiro, InputDeDinheiro, propsDeDinheiro, type CampoDeDinheiroProps } from "./CampoDeDinheiro/CampoDeDinheiro";
 export { centavosDoColado, digitosDoDinheiro, mascaraDinheiro } from "./CampoDeDinheiro/logica";
 export { IlustracaoVeiculo, type TipoVeiculo } from "./VehicleCard/IlustracaoVeiculo";
+export { SilhuetaVeiculo } from "./VehicleCard/SilhuetaVeiculo";
 export { VehicleCard, type FatoVeiculo } from "./VehicleCard/VehicleCard";

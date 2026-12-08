@@ -14,7 +14,17 @@ export type CalculoDaVenda = S["CalculoDaVenda"];
 export type AprovacaoDaVenda = S["AprovacaoDaVenda"];
 export type SimulacaoDaVenda = S["SimulacaoDaVenda"];
 export type InteressadoDaVenda = S["InteressadoDaVenda"];
+/** Os números da tela Vendas e as metas por vendedor (T-503, fase 1c; VEN-08, VEN-09, VEN-12). */
+export type ResumoDeVendas = S["ResumoDeVendas"];
+export type QuadroDeMetas = S["QuadroDeMetas"];
+export type DefinirMetas = S["DefinirMetas"];
+export type VendaCriada = S["VendaCriada"];
 export type VendaEnviada = S["VendaEnviada"];
+export type LinkDaProposta = S["LinkDaProposta"];
+export type DadosApagados = S["DadosApagados"];
+export type JanelaApagarDados = S["JanelaApagarDados"];
+export type JanelaTrocarVendedor = S["JanelaTrocarVendedor"];
+export type VendedorTrocado = S["VendedorTrocado"];
 export type ContratoDaVenda = S["ContratoDaVenda"];
 export type ContaEntradaDaVenda = S["ContaEntradaDaVenda"];
 export type DocumentosDaVenda = S["DocumentosDaVenda"];
@@ -32,6 +42,8 @@ export type FiltroDeVendas = {
   /** AAAA-MM: nas vendidas, o mês da venda; nas outras, o da criação. */
   mes?: string;
   veiculo?: number;
+  /** Nome do cliente ou do interessado, marca e modelo, placa (com ou sem hífen) ou número (VEN-0177 ou 177). */
+  busca?: string;
   cursor?: string;
 };
 
@@ -52,3 +64,14 @@ export type NovaVenda = PropostaDaVenda & {
 };
 
 export type EdicaoDaVenda = PropostaDaVenda & { cliente_id?: number | null; interessado?: InteressadoDaVenda | null };
+
+// Veículos à venda: mostruário e vitrine (T-418, VEN-20 a VEN-23, docs/api/vendas.md).
+export type Mostruario = S["Mostruario"];
+export type CartaoDoMostruario = S["Cartao"];
+export type FaixaDaVitrine = S["Faixa"];
+export type ConfiguracaoDaVitrine = S["ConfiguracaoVitrine"];
+export type EdicaoDaVitrine = S["PatchedConfigurarVitrine"];
+export type SelecaoDaVitrine = S["SelecaoCriada"];
+
+/** VEN-29: a seção "Modalidade" da Nova venda. */
+export type ModalidadesDaVenda = S["Modalidades"];

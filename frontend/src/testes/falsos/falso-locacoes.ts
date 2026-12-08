@@ -3,19 +3,18 @@
 // O formato das respostas é o do OpenAPI (tipos-locacoes.ts); os números vêm da carteira de outubro (hoje = 07 out 2026).
 import { pausa, perfilAtualFalso } from "./falso";
 import { ErroApi } from "@/lib/api/tipos";
-import { veiculosFalso } from "./falso-frota";
+import { tabelaDoVeiculoFalso, veiculosFalso } from "./falso-frota";
 import { clientesFalso } from "./falso-clientes";
 import { PLANOS_DA_TABELA } from "./falso-precos-veiculo";
 import type {
   CompraDaLocacao,
-  PlanoDeCompra,
   LinkDoContrato,
   AbaLocacoes,
   AvisoLocacao,
   EntradaDaLocacao,
   ExtraDeLocacao,
-  PlanoEspecial,
   SimulacaoDaLocacao,
+  TiposDaNovaLocacao,
   FiltroLocacoes,
   FormaDevolucaoCancelamento,
   HistoricoDaLocacao,
@@ -94,6 +93,8 @@ type Semente = {
 };
 
 /** Planos de compra (LOC-16): o seed do CA-420-01. A tela Precos e a Nova locação leem daqui. */
+/** Plano de compra do seed (CA-420-01), só para a simulação do falso: a rota `/api/planos-compra/` saiu na T-522 (ADR 0043). */
+type PlanoDeCompra = { id: number; nome: string; categoria: { id: number; nome: string }; periodicidade: "semanal" | "mensal"; parcelas: number; valor_parcela_centavos: number; condicoes: string; caucao_centavos: number; ultima_parcela_centavos: number; locacoes_ativas: number; ativo: boolean };
 export const PLANOS_COMPRA: PlanoDeCompra[] = [
   { id: 3, nome: "Compra Street 24 meses", categoria: { id: 2, nome: "Street 150–160" }, periodicidade: "mensal", parcelas: 24, valor_parcela_centavos: 119000, condicoes: "", caucao_centavos: 30000, ultima_parcela_centavos: 89000, locacoes_ativas: 1, ativo: true },
   { id: 4, nome: "Compra Urbana 24 meses", categoria: { id: 1, nome: "Urbana 110–125" }, periodicidade: "mensal", parcelas: 24, valor_parcela_centavos: 99000, condicoes: "", caucao_centavos: 30000, ultima_parcela_centavos: 69000, locacoes_ativas: 0, ativo: true },
@@ -479,6 +480,7 @@ function detalhe(s: Semente): LocacaoCompleta {
       : null,
     acoes: acoesDe(s, perfil),
     compra: compraDe(s, ps, vistoriador),
+    compra_desligada: null, // LOC-18: só no rascunho com compra com a chave desligada
   };
   if (!vistoriador) return base;
   // O vistoriador não recebe nenhum valor: sem pagamento, preços, parcelas, extras nem desconto (docs/api/locacoes.md).
@@ -571,6 +573,7 @@ const EXTRAS: ExtraDeLocacao[] = [
   { id: 4, nome: "Condutor adicional", valor_centavos: 400, cobranca: "unica", ativo: true },
 ];
 
+type PlanoEspecial = { id: number; nome: string; periodicidade: Periodicidade; regra: "preco_fixo" | "desconto_a_partir"; preco_centavos: number | null; desconto_pct: string | null; a_partir_do_periodo: number | null; categorias: never[]; condicoes: string; locacoes_ativas: number; ativo: boolean };
 const PLANOS: PlanoEspecial[] = [
   { id: 1, nome: "Entregador", periodicidade: "semanal", regra: "preco_fixo", preco_centavos: 27900, desconto_pct: null, a_partir_do_periodo: null, categorias: [], condicoes: "Semanal com km livre e troca de óleo inclusa", locacoes_ativas: 18, ativo: true },
   { id: 2, nome: "Mensal fidelidade", periodicidade: "mensal", regra: "desconto_a_partir", preco_centavos: null, desconto_pct: "10.00", a_partir_do_periodo: 3, categorias: [], condicoes: "10% a partir do 3º mês seguido", locacoes_ativas: 4, ativo: true },
@@ -626,7 +629,7 @@ async function simular(e: EntradaDaLocacao): Promise<SimulacaoDaLocacao> {
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(e.desconto_pct) || Number(e.desconto_pct) > 100) campos.desconto_pct = "Informe um percentual de 0 a 100";
   if (Object.keys(campos).length > 0) throw new ErroApi(400, "validacao", "Confira os campos destacados", undefined, campos);
 
-  const pv = veiculo.preco_vigente!;
+  const pv = tabelaDoVeiculoFalso(veiculo.id);
   const precoDe = (k: number) => {
     if (plano?.regra === "preco_fixo" && plano.preco_centavos) return plano.preco_centavos;
     const tabela = pl ? pl.valor_centavos : per === "diaria" ? pv.diaria_centavos : per === "semanal" ? pv.semanal_centavos : pv.mensal_centavos;
@@ -696,7 +699,7 @@ async function simularCompra(e: EntradaDaLocacao): Promise<SimulacaoDaLocacao> {
   exigirCria();
   const [cliente, veiculo] = await Promise.all([clientesFalso.interno(e.cliente_id), veiculosFalso.obter(e.veiculo_id)]);
   const campos: Record<string, string> = {};
-  const plano = planoDeCompraDe(e, veiculo.categoria.id);
+  const plano = planoDeCompraDe(e, tabelaDoVeiculoFalso(veiculo.id).categoriaId);
   if (!plano || !plano.ativo) campos.plano_compra_id = "Este veículo não tem locação com compra ligada.";
   if ((e.extras ?? []).length > 0) campos.extras = "A locação com intenção de compra usa o valor do plano.";
   if (Number(e.desconto_pct) !== 0) campos.desconto_pct = "A locação com intenção de compra usa o valor do plano.";
@@ -757,25 +760,20 @@ async function semente(id: number, e: EntradaDaLocacao, status: StatusLocacao, a
     eventos: anterior?.eventos ?? [[AGORA_DO_SEED, "Locação criada", ""]],
     entrada: e,
     ...(e.tipo === "intencao_compra" && sim.compra
-      ? { compra: { plano: { id: planoDeCompraDe(e, veiculo.categoria.id)?.id ?? 0, nome: planoDeCompraDe(e, veiculo.categoria.id)?.nome ?? "" }, total: sim.compra.parcelas_total, valorCentavos: sim.compra.valor_parcela_centavos, ultimaCentavos: sim.compra.ultima_parcela_centavos } }
+      ? { compra: { plano: { id: planoDeCompraDe(e, tabelaDoVeiculoFalso(veiculo.id).categoriaId)?.id ?? 0, nome: planoDeCompraDe(e, tabelaDoVeiculoFalso(veiculo.id).categoriaId)?.nome ?? "" }, total: sim.compra.parcelas_total, valorCentavos: sim.compra.valor_parcela_centavos, ultimaCentavos: sim.compra.ultima_parcela_centavos } }
       : {}),
   };
 }
 
 export const locacoesFalso = {
+  async tipos(): Promise<TiposDaNovaLocacao> {
+    await pausa(100);
+    return { compra_ligada: true, tipos: [{ valor: "comum", rotulo: "Comum" }, { valor: "intencao_compra", rotulo: "Com intenção de compra" }] };
+  },
+
   async extras(): Promise<{ resultados: ExtraDeLocacao[] }> {
     await pausa(100);
     return { resultados: EXTRAS.filter((x) => x.ativo) };
-  },
-
-  async planosDeCompra(f: { categoria?: number } = {}): Promise<{ resultados: PlanoDeCompra[] }> {
-    await pausa(100);
-    return { resultados: PLANOS_COMPRA.filter((p) => p.ativo && (!f.categoria || p.categoria.id === f.categoria)) };
-  },
-
-  async planosEspeciais(): Promise<{ resultados: PlanoEspecial[] }> {
-    await pausa(100);
-    return { resultados: PLANOS.filter((p) => p.ativo) };
   },
 
   async simular(e: EntradaDaLocacao): Promise<SimulacaoDaLocacao> {

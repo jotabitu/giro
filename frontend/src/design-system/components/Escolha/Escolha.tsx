@@ -7,6 +7,8 @@ export type OpcaoDeEscolha = {
   titulo: string;
   /** Linha de apoio abaixo do título ("Pix ou TED"). */
   apoio?: string;
+  /** Opção que existe mas não pode ser escolhida ("Não cabe: 86 veículos para um limite de 30"). As setas a pulam. */
+  desabilitada?: boolean;
 };
 
 export type EscolhaProps = {
@@ -24,11 +26,15 @@ export function Escolha({ opcoes, valor, aoMudar, rotulo, desabilitado = false }
     const passo = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!passo) return;
     e.preventDefault();
-    const proxima = opcoes[(indice + passo + opcoes.length) % opcoes.length];
-    if (!proxima) return;
-    aoMudar(proxima.valor);
-    const botoes = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=radio]");
-    botoes?.[(indice + passo + opcoes.length) % opcoes.length]?.focus();
+    // Pula as opções desabilitadas; se todas estiverem, não muda nada.
+    for (let i = 1; i <= opcoes.length; i++) {
+      const alvo = (((indice + passo * i) % opcoes.length) + opcoes.length) % opcoes.length;
+      const proxima = opcoes[alvo];
+      if (!proxima || proxima.desabilitada) continue;
+      aoMudar(proxima.valor);
+      e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=radio]")[alvo]?.focus();
+      return;
+    }
   }
 
   return (
@@ -43,7 +49,7 @@ export function Escolha({ opcoes, valor, aoMudar, rotulo, desabilitado = false }
             className="wl-choice__item"
             aria-checked={marcada}
             tabIndex={marcada || (!opcoes.some((x) => x.valor === valor) && i === 0) ? 0 : -1}
-            disabled={desabilitado}
+            disabled={desabilitado || o.desabilitada}
             onClick={() => aoMudar(o.valor)}
             onKeyDown={(e) => aoTeclar(e, i)}
           >

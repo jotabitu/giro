@@ -1,6 +1,6 @@
 # Veículos, categorias e preços
 
-**Dono:** arquiteto · **Versão:** 24 nov 2026 (T-507, aluguel ligado ou desligado, `VEI-21`); 18 nov 2026 (T-494, preços do veículo, `VEI-12` a `VEI-17`, ADR 0041); 05 nov 2026 (T-422, referência FIPE, ADR 0038); 03 nov 2026 (T-414, fotos do veículo, `VEI-10`, ADR 0036; T-421, dados do CRLV-e, rastreador e anotações, `VEI-09`, e leitura do CRLV-e no editar; T-410, "Reservado na LOC-x" e bloco `reserva`); 16 out 2026 (T-293, valor do dia na linha Pagamentos; T-286, movimentações; T-275, blocos da ficha); 15 out 2026 (T-247, leitura do CRLV-e); 07 out 2026 (T-036), emendas de 09 out 2026 (T-088) · **App:** `veiculos` (schema da empresa) · **Regras:** VEI-01 a VEI-10, MAN-03, VIS-01, FIN-01, MOV-01 a MOV-06, LOC-01, LOC-02, LOC-15, PLT-03, APR-06, AUD-05 · **ADRs:** 0011, 0015, 0026, 0036, 0038 · **Telas:** Frota, Veiculo, Veiculo-Novo, Precos · **Critérios:** `docs/qa/criterios/T-247.md` (CA-247-01 a 07), `docs/qa/criterios/T-421.md` (CA-421-01 a 14)
+**Dono:** arquiteto · **Versão:** 05 dez 2026 (T-523, `?para_locacao=` da Nova locação, `LOC-16`, `LOC-18`); 28 nov 2026 (T-522 B1: `tipo_veiculo` do veículo, sem categoria no cadastro, no editar, na ficha e na transferência; nascimento "sem preço"; ADR 0043); 24 nov 2026 (T-507, aluguel ligado ou desligado, `VEI-21`); 18 nov 2026 (T-494, preços do veículo, `VEI-12` a `VEI-17`, ADR 0041); 05 nov 2026 (T-422, referência FIPE, ADR 0038); 03 nov 2026 (T-414, fotos do veículo, `VEI-10`, ADR 0036; T-421, dados do CRLV-e, rastreador e anotações, `VEI-09`, e leitura do CRLV-e no editar; T-410, "Reservado na LOC-x" e bloco `reserva`); 16 out 2026 (T-293, valor do dia na linha Pagamentos; T-286, movimentações; T-275, blocos da ficha); 15 out 2026 (T-247, leitura do CRLV-e); 07 out 2026 (T-036), emendas de 09 out 2026 (T-088) · **App:** `veiculos` (schema da empresa) · **Regras:** VEI-01 a VEI-10, MAN-03, VIS-01, FIN-01, MOV-01 a MOV-06, LOC-01, LOC-02, LOC-15, PLT-03, APR-06, AUD-05 · **ADRs:** 0011, 0015, 0026, 0036, 0038 · **Telas:** Frota, Veiculo, Veiculo-Novo, Precos · **Critérios:** `docs/qa/criterios/T-247.md` (CA-247-01 a 07), `docs/qa/criterios/T-421.md` (CA-421-01 a 14)
 
 Convenções gerais em `docs/api/README.md`. Modelo: itens 8 a 10 e apoio (`PrecoCategoria`, `Extra`, `HistoricoStatusVeiculo`, `LeituraKm`, `TransferenciaVeiculo`) em `docs/decisoes/modelo-de-dados.md`.
 
@@ -31,12 +31,10 @@ Ver é liberado a todos os perfis no escopo das suas filiais porque toda a opera
   "renavam": "01289934410",
   "marca": "Honda", "modelo": "CG 160 Fan", "ano_fabricacao": 2025, "ano_modelo": 2025, "cor": "vermelha", "combustivel": "gasolina",
   "tipo_veiculo": "moto",
-  "categoria": { "id": 2, "nome": "Street 150–160" },
   "filial": { "id": 1, "nome": "Filial Centro" },
   "status": "disponivel",
   "motivo_status": null,
   "km_atual": 3120, "km_atualizado_em": "2026-10-07T11:00:00Z", "capacidade_tanque_litros": "16.0",
-  "preco_vigente": { "diaria_centavos": 5490, "semanal_centavos": 32900, "mensal_centavos": 119000, "caucao_centavos": 30000 },
   "valor_venda_centavos": null, "referencia_fipe_centavos": null,
   "valor_compra_centavos": 1390000, "data_compra": "2025-03-10",
   "entrou_na_frota_em": "2025-03-12",
@@ -53,7 +51,7 @@ Ver é liberado a todos os perfis no escopo das suas filiais porque toda a opera
 }
 ```
 
-- `aviso_preco` (T-494, `VEI-15`, ADR 0041): na lista e na ficha, em qualquer status, `"A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda."` quando o veículo não tem nenhum plano ligado (de aluguel ou a locação com compra); senão `null`. Não é status: o veículo `disponivel` sem plano vai para `indisponivel` com `motivo_status` "Sem preço · ligue um plano" (seção "Preços do veículo").
+- `aviso_preco` (T-494, `VEI-15`, ADR 0041): na lista e na ficha, em qualquer status, `"A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda."` quando o veículo não tem nenhum plano ligado (de aluguel ou a locação com compra); senão `null`. No carro, "deste carro", pelo tipo do veículo (`VEI-11`, T-522); a recusa 409 `VEI-15` traz o mesmo texto. Não é status: o veículo `disponivel` sem plano vai para `indisponivel` com `motivo_status` "Sem preço · ligue um plano" (seção "Preços do veículo").
 - `aluguel_ligado` (T-507, `VEI-21`): o "Oferecer aluguel" do veículo. `false` não é status: a Frota e a ficha mostram o selo neutro "Aluguel desativado" ao lado do status, que continua o dele (seção "Aluguel desligado").
 
 - **Dias em estoque** (T-486, `VEI-18`, `VEI-19`): na lista e na ficha, `a_venda_desde` (data da última entrada no estoque, em `America/Sao_Paulo`), `dias_em_estoque` (inteiro, 0 = colocado à venda hoje) e `parado` (`dias_em_estoque` acima do limite da empresa). Exemplo do PVE-1A07 em 07 out: `"a_venda_desde": "2026-08-15", "dias_em_estoque": 53, "parado": true`.
@@ -62,7 +60,7 @@ Ver é liberado a todos os perfis no escopo das suas filiais porque toda a opera
   - Para o vistoriador, os três campos ficam **ausentes** (não nulos), como os valores.
   - A tela só mostra: "53 dias", "1 dia", "Hoje" com 0, e o tom de alerta quando `parado`.
 - `placa` sai sem hífen no campo, e a tela põe o hífen; dentro de um texto montado pela API, sai com hífen (`docs/api/README.md`, Convenções, T-340). Aceita padrão antigo (`ABC1234`) e Mercosul (`ABC1D23`). `chassi` com 17 letras e números.
-- `preco_vigente`: preço da categoria vigente hoje (`LOC-15`). A coluna "Diária" da Frota usa `diaria_centavos`; veículo `a_venda` mostra `valor_venda_centavos`.
+- `tipo_veiculo` (`VEI-11`, ADR 0043): `moto` ou `carro`, do próprio veículo. Decide a CNH exigida (`CLI-02`), os itens da vistoria (`VIS-01`), os filtros Moto e Carro e os textos "desta moto" ou "deste carro". `categoria` e `preco_vigente` (o preço da categoria) saíram da lista e da ficha na T-522: o preço é de cada veículo (seção "Preços do veículo").
 - `situacao`: a API decide. Base no `status` do veículo; um bloco com `alerta` (ADR 0015) sobrepõe, ex.: "Atrasado" (`perigo`) quando a locação atual está `devolucao_atrasada`.
 - `situacao.desde` (T-449, `LOC-10`, "Data e dias do atraso na tela"): data (`"2026-10-14"`, em `America/Sao_Paulo`) do "desde" do card "Agora" da ficha, copiada de `locacao_atual.desde`. Na devolução atrasada, é a data do fim previsto ("Atrasado desde 14 out"); com a locação `ativa` ou `aguardando_retirada`, a do início ("Alugado desde 30 set", "Reservado na LOC-2856 desde 05 nov"). Sem locação aberta, `null`, e a tela mostra só o `rotulo`. A tela não usa `inicio` nem `fim_previsto` para montar esse texto.
 - `acoes`: combina perfil, `status` e a tabela de transições; o frontend mostra só o que vier `true`. `corrigir_km` vem `true` também para o vistoriador, que pede a correção (`APR-06`).
@@ -149,7 +147,7 @@ Veículo `indisponivel` (CRLV vencido) com a ida ao despachante agendada:
 
 ### GET /api/veiculos/
 Perfis: todos (escopo de filial).
-Query: `?status=`, `?tipo_veiculo=moto|carro`, `?categoria=<id>`, `?busca=` (placa, modelo, chassi), `?ordem=placa|-km_atual|modelo|em_estoque`. A filial vem do `X-Filial` (`filiais.md`).
+Query: `?status=`, `?tipo_veiculo=moto|carro` (pelo tipo do veículo), `?busca=` (placa, modelo, chassi), `?ordem=placa|-km_atual|modelo|em_estoque`. A filial vem do `X-Filial` (`filiais.md`).
 - `?ordem=em_estoque` (T-486, `VEI-18`): do mais parado para o menos (a entrada mais antiga primeiro, com data e hora), depois a placa; os veículos sem o número (fora do estoque ou sem entrada) vão para o fim. Com `?status=a_venda` e sem `?ordem`, essa é a ordem padrão.
 200:
 ```json
@@ -164,6 +162,10 @@ Query: `?status=`, `?tipo_veiculo=moto|carro`, `?categoria=<id>`, `?busca=` (pla
 - `contagens` respeitam os filtros de filial e tipo, não o de status (para as abas). `em_movimentacao` conta só o status (`MOV-03`, T-286).
 - `?em_movimentacao=true`: os veículos com movimentação `agendada`, `em_transito` ou `no_local`, em qualquer status (o bloco `movimentacao_aberta`, acima; ADR 0028).
 - `?movimentavel=true` (T-300): a escolha do veículo na Nova movimentação. Só os veículos para os quais `acoes.movimentar` viria `true`: `disponivel` sem locação `aguardando_retirada` (depois da T-410, o veículo dessa locação é `reservado`; a guarda fica como defesa), `indisponivel`, `em_manutencao` ou `a_venda`, sem movimentação aberta, nas filiais em que o usuário cria movimentação (`MOV-02`, `MOV-03`). Combina com `?busca=` e `?tipo_veiculo=`. A tela não filtra por conta própria, e o 409 `MOV-03` do `POST` continua como última palavra (o veículo pode mudar entre a lista e o envio). Para vendedor, vistoriador e financeiro, a lista vem vazia.
+- `?para_locacao=comum|intencao_compra` (T-523, `LOC-16`, `LOC-18`, `VEI-15`, `VEI-16`, `VEI-21`): a escolha do veículo na Nova locação, pelo tipo escolhido. A tela passa o tipo junto com `?status=disponivel` e não filtra por conta própria.
+  - `intencao_compra`: só os veículos com o plano de compra ligado (CA-523-01: a TBC-5H21). Com a locação com intenção de compra desligada na empresa (`LOC-18`), a lista vem vazia.
+  - `comum`: só os veículos com um plano de aluguel ligado. O veículo que só tem o plano de compra aparece só para a compra (`VEI-15`), e por isso some da Nova locação com a chave desligada (CA-523-12), sem mudar de status: na Frota (sem o filtro) ele continua `disponivel`. O veículo com o aluguel desligado (`VEI-21`) também não entra na lista da comum, mesmo com planos de aluguel ligados guardados: com a compra ligada, aparece só na lista da compra; com a `LOC-18` desligada, em lista nenhuma da Nova locação, como o que só tem o plano de compra (correção de 05 dez 2026, QA #760, Produto #762). O `aviso_aluguel` dos preços e o 409 `VEI-21` ficam para quem chega por uma lista desatualizada.
+  - Outro valor, ou sem o parâmetro: não filtra (a Frota). O 409 `LOC-18` e o `VEI-21` da criação continuam como última palavra.
 - `vendido` e `baixado` só aparecem com `?status=vendido` ou `?status=baixado` (histórico).
 - Exportar: `POST /api/veiculos/exportar/` `{ formato: "planilha" | "csv", filtros }`, só administrador (exportar é da Administração), → 202 `{ "exportacao_id" }`; o arquivo sai pela exportação em segundo plano (`AUD-07`), não na resposta.
 
@@ -235,25 +237,27 @@ O que a ficha de referência mostra e a representação não trazia. Tudo só no
 
 ### POST /api/veiculos/
 Perfis: administrador, gerente.
-Corpo: `{ placa, chassi, renavam?, marca, modelo, ano_fabricacao, ano_modelo, cor, combustivel?, km_atual, categoria_id, filial_id, capacidade_tanque_litros?, valor_compra_centavos?, data_compra?, entrou_na_frota_em?, documento?, rastreador?, anotacoes? }` (os três últimos da `VEI-09`, formato abaixo; todos opcionais, `VEI-01`). Com o CRLV lido (`VEI-08`), o mesmo corpo vai em `multipart/form-data`, com o bloco do documento ("Preencher pelo CRLV-e", abaixo). Sem `capacidade_tanque_litros`, o combustível do acerto é informado à mão (`DEV-01`).
-201: representação (status `disponivel`).
-400 `validacao`: placa ou chassi fora do formato, categoria de outra filial, ano inválido.
+Corpo: `{ placa, chassi, renavam?, marca, modelo, ano_fabricacao, ano_modelo, cor, combustivel?, km_atual, tipo_veiculo, filial_id, capacidade_tanque_litros?, valor_compra_centavos?, data_compra?, entrou_na_frota_em?, documento?, rastreador?, anotacoes? }` (os três últimos da `VEI-09`, formato abaixo; todos opcionais, `VEI-01`). Com o CRLV lido (`VEI-08`), o mesmo corpo vai em `multipart/form-data`, com o bloco do documento ("Preencher pelo CRLV-e", abaixo). Sem `capacidade_tanque_litros`, o combustível do acerto é informado à mão (`DEV-01`).
+`tipo_veiculo` (`moto` | `carro`, o "Veículo" da tela) é obrigatório e não tem padrão (ADR 0043): sem ele, ou com outro valor, 400 `{ "tipo_veiculo": ["Escolha moto ou carro."] }`. `categoria_id` saiu do corpo; enviado, é ignorado, como qualquer campo fora do contrato. A leitura do CRLV-e não preenche o tipo.
+201: representação, com status `indisponivel` e `motivo_status` "Sem preço · ligue um plano" (`VEI-15`, ponto T-522 · 1, padrão A): o veículo nasce com os planos `diaria`, `semanal` e `mensal` em R$ 0,00, desligados (seção "Veículo novo"). O primeiro plano ligado na tela de preços o leva a `disponivel`.
+400 `validacao`: placa ou chassi fora do formato, tipo do veículo ausente ou inválido, ano inválido.
 409 `{ "codigo": "VEI-01", "mensagem": "Já existe um veículo com esta placa", "detalhes": { "campo": "placa", "veiculo_id": 77 } }`; o mesmo para `chassi`. Vale para veículo em qualquer estado, inclusive `vendido` e `baixado`.
 422 `PLT-03`: limite de veículos do plano.
-Efeitos: grava a primeira `LeituraKm` e o `HistoricoStatusVeiculo` inicial; `atualizar_uso("veiculos", +1)`.
+Efeitos: grava a primeira `LeituraKm` e o `HistoricoStatusVeiculo` inicial (`"" → indisponivel`); `atualizar_uso("veiculos", +1)`.
 Recompra numa troca (`VEN-05`, `VEI-07`) não passa por aqui: a venda chama `veiculos.services.receber_na_troca(chassi, ...)`, que acha o cadastro pelo chassi e leva o veículo de `vendido` para `indisponivel`.
-Regras: VEI-01, PLT-03.
+Recebido numa troca com chassi novo, `receber_na_troca` exige `tipo_veiculo` nos dados, como o cadastro, e o veículo nasce `indisponivel`.
+Regras: VEI-01, VEI-11, VEI-15, PLT-03.
 
 ### PATCH /api/veiculos/{id}/
-Perfis: administrador, gerente. Corpo: `renavam`, `marca`, `modelo`, `ano_fabricacao`, `ano_modelo`, `cor`, `combustivel`, `categoria_id`, `capacidade_tanque_litros`, `valor_compra_centavos`, `data_compra`, `documento`, `rastreador`, `anotacoes` (`VEI-09`), e `leitura?`, o comprovante da leitura no editar (abaixo).
+Perfis: administrador, gerente. Corpo: `renavam`, `marca`, `modelo`, `ano_fabricacao`, `ano_modelo`, `cor`, `combustivel`, `tipo_veiculo`, `capacidade_tanque_litros`, `valor_compra_centavos`, `data_compra`, `documento`, `rastreador`, `anotacoes` (`VEI-09`), e `leitura?`, o comprovante da leitura no editar (abaixo).
 Não mudam por aqui: `placa` e `chassi` (corrigir é ação do administrador, abaixo), `status`, `km_atual`, `filial`.
-Mudar a categoria vale para locações novas; locação em andamento mantém o preço congelado (`LOC-15`).
+`categoria_id` saiu (ADR 0043); enviado, é ignorado.
 
-**Tipo do veículo** (`VEI-11`, T-438): o tipo é o `tipo_veiculo` da categoria; não há campo de tipo no veículo. Para trocar de moto para carro (ou o contrário), o `PATCH` manda só o `categoria_id` de uma categoria do tipo novo, e a resposta traz o `tipo_veiculo` dela. Um `tipo_veiculo` no corpo é ignorado.
-- **409 `tipo_com_locacao_aberta`**: a categoria nova é de outro tipo e o veículo tem locação aberta (`reservado` ou `alugado`, locação `aguardando_retirada`, `ativa` ou `devolucao_atrasada`, ou troca de veículo pedida, `LOC-09`). Nada é gravado. `{ "codigo": "tipo_com_locacao_aberta", "mensagem": "Este veículo está na LOC-2841. Troque o tipo depois da devolução.", "detalhes": null }`. A mesma frase vem antes em `acoes.motivo_trocar_tipo`.
-- Trocar de categoria **sem** mudar o tipo continua livre em qualquer estado em que o veículo se edita.
-- **Auditoria** (`AUD-01`): no `veiculo.editar`, a troca de categoria leva `categoria_id` e `categoria_nome` de antes e depois; com troca de tipo, também `tipo_veiculo` (`"moto"` → `"carro"`).
-- Testes: `test_vei_11_*` em `tests/aceitacao/test_t438_tipo_do_veiculo.py` (CA-438-04, 07 a 11, 13 e 14).
+**Tipo do veículo** (`VEI-11`, ADR 0043): o `PATCH` manda `tipo_veiculo` (`moto` | `carro`); outro valor dá 400 "Escolha moto ou carro.".
+- **409 `tipo_com_locacao_aberta`**: o tipo muda e o veículo tem locação aberta (`reservado` ou `alugado`, locação `aguardando_retirada`, `ativa` ou `devolucao_atrasada`, ou troca de veículo pedida, `LOC-09`). Nada é gravado. `{ "codigo": "tipo_com_locacao_aberta", "mensagem": "Este veículo está na LOC-2841. Troque o tipo depois da devolução.", "detalhes": null }`. A mesma frase vem antes em `acoes.motivo_trocar_tipo`.
+- Mandar o mesmo tipo de hoje não é troca e passa em qualquer estado em que o veículo se edita.
+- **Auditoria** (`AUD-01`): no `veiculo.editar`, a troca leva `tipo_veiculo` de antes e depois (`"moto"` → `"carro"`). A categoria saiu do retrato dos eventos novos; os antigos não mudam.
+- Testes: `test_vei_11_*` em `tests/aceitacao/test_t438_tipo_do_veiculo.py` e `tests/aceitacao/test_t522_tipo_no_veiculo.py`.
 
 ### POST /api/veiculos/{id}/corrigir-identificacao/
 Perfil: administrador. Corpo: `{ placa?, chassi?, motivo }`. Para erro de digitação. 409 `VEI-01` se colidir. Auditoria `operacao`, com antes e depois.
@@ -374,7 +378,7 @@ Só no `GET /api/veiculos/{id}/` (não vem na Frota). `null` para quem não excl
 O aviso com histórico mostra `motivo` e, em seguida, `caminho`; o botão "Colocar à venda" do aviso segue `acoes.colocar_a_venda`. Os botões ("Excluir veículo", "Manter veículo", "Fechar") são da tela.
 
 ### POST /api/veiculos/{id}/transferir/ (saiu)
-**Saiu do contrato com as movimentações (T-286, ADR 0028, item 6; rota removida na T-288 parte 2).** "Transferir" na ficha abre a Nova movimentação (`MOV-06`), e a transferência acontece na chegada, por `veiculos.services.transferir` com a origem `movimentacao`. O `POST` responde 404. O serviço segue com as regras da `VEI-04` (categoria no destino, `TransferenciaVeiculo`, auditoria com a categoria de antes e a de depois) para a chegada, a importação e o seed.
+**Saiu do contrato com as movimentações (T-286, ADR 0028, item 6; rota removida na T-288 parte 2).** "Transferir" na ficha abre a Nova movimentação (`MOV-06`), e a transferência acontece na chegada, por `veiculos.services.transferir` com a origem `movimentacao`. O `POST` responde 404. O serviço segue com as regras da `VEI-04` (`TransferenciaVeiculo` e auditoria) para a chegada, a importação e o seed. Desde a T-522 (ADR 0043, `FIL-04`, `MOV-06`), a transferência só muda a filial: não há categoria no destino, e `categoria_origem` e `categoria_destino` da `TransferenciaVeiculo` deixam de ser gravadas (ficam só nas antigas).
 
 ## Km
 
@@ -669,7 +673,7 @@ Telas `Veiculo-Precos-Desktop` (`/veiculos/[id]/precos`) e o componente "Preços
 
 ```json
 {
-  "veiculo": { "id": 900, "placa": "TBC5H21", "marca": "Honda", "modelo": "Pop 110i", "status": "disponivel" },
+  "veiculo": { "id": 900, "placa": "TBC5H21", "marca": "Honda", "modelo": "Pop 110i", "status": "disponivel", "tipo_veiculo": "moto" },
   "valor_venda_centavos": 1590000,
   "aluguel_ligado": true,
   "aviso_aluguel": null,
@@ -737,7 +741,8 @@ Telas `Veiculo-Precos-Desktop` (`/veiculos/[id]/precos`) e o componente "Preços
 - `plano_compra` `null` enquanto o veículo não tem um; `resultado` `null` sem valor de venda ou com entrada maior ou igual a ele. O "recebe pela moto" usa a parcela arredondada × `n` + entrada (padrão A: Pop R$ 17.768,96). A parcela nas 4 periodicidades usa o mesmo prazo em meses; a parcela da moto e o adicional se arredondam cada um.
 - `alertas`: `{ "codigo": "venda_abaixo_do_pago", "mensagem": "Valor de venda abaixo do que foi pago: o lucro vem só dos juros." }` e, com juros acima de 1% ao mês, `{ "codigo": "VEI-16", "mensagem": "Locadora não é financeira: juros acima de 1% ao mês (12% ao ano) pedem confirmação. Valide o contrato com seu advogado." }`.
 - `aviso_preco`: o mesmo da representação do veículo, calculado sobre o documento mostrado.
-- `aluguel_ligado` e `aviso_aluguel` (`VEI-21`): com o aluguel desligado, `aviso_aluguel` traz "O aluguel desta moto está desativado. O administrador ativa em Planos e preços." ("deste carro" no carro, pelo tipo da categoria); ligado, `null`. A Nova locação mostra esse texto no lugar dos planos de aluguel.
+- `veiculo.tipo_veiculo` (`VEI-11`, T-522): `moto` ou `carro`. A tela escolhe por ele o "desta moto" ou "deste carro" dos textos fixos (títulos, rótulos, diálogos).
+- `aluguel_ligado` e `aviso_aluguel` (`VEI-21`): com o aluguel desligado, `aviso_aluguel` traz "O aluguel desta moto está desativado. O administrador ativa em Planos e preços." ("deste carro" no carro, pelo tipo do veículo); ligado, `null`. A Nova locação mostra esse texto no lugar dos planos de aluguel.
 - `pode_editar`: `true` só para o administrador; `false` para o suporte Giro, nos dois modos.
 
 ### PUT /api/veiculos/{id}/precos/
@@ -823,7 +828,7 @@ Um por plano. Quem lê o preço pergunta pelo dia: o agendado vale a partir de `
 
 ### Veículo novo e migração
 
-- O veículo cadastrado (tela, CRLV, importação, troca) nasce com `diaria`, `semanal` e `mensal` pelo preço vigente da categoria (`veiculos.services.aplicar_modelo_de_preco`), ligados quando há valor e caução; o primeiro preço futuro da categoria vira o agendado; regras com dia de atraso e multa mínima iguais à diária e 5% sem aprovação.
+- O veículo cadastrado (tela, CRLV, importação, troca) nasce com `diaria`, `semanal` e `mensal` em R$ 0,00, desligados, sem caução, com o "como paga" padrão do período e as quatro formas (`veiculos.services.aplicar_modelo_de_preco`, ADR 0043, item 5); regras com dia de atraso, multa mínima e km excedente em R$ 0,00, 5% sem aprovação e prazo da caução vazio; custos vazios; histórico com a origem `cadastro` ou `importacao`. Não lê categoria. O cadastro e a importação nascem `indisponivel` "sem preço" (`VEI-15`); a troca na venda, `indisponivel`.
 - A migration `veiculos 0010` faz o mesmo para os veículos que já existem (origem `migracao`), uma vez por veículo (sem `RegrasVeiculo`); um segundo preço futuro da categoria não cabe e sai listado no `migrate`.
 
 ### Interface interna
@@ -840,46 +845,18 @@ Um por plano. Quem lê o preço pergunta pelo dia: o agendado vale a partir de `
 
 ---
 
-## Categorias e preços (Precos)
+## Categorias e preços (saíram na T-522)
 
-### GET /api/categorias/
-Perfis: todos (para escolher na locação e no cadastro). Query: `?filial=<id>` (categorias da empresa + as dessa filial), `?tipo_veiculo=`, `?ativo=`.
-200:
-```json
-{ "resultados": [
-  { "id": 2, "nome": "Street 150–160", "tipo_veiculo": "moto", "filial": null, "ativo": true,
-    "modelos_resumo": "CG 160, Factor 150", "veiculos": 32,
-    "preco_vigente": { "vigente_desde": "2026-10-01", "diaria_centavos": 5490, "semanal_centavos": 32900, "mensal_centavos": 119000, "caucao_centavos": 30000 },
-    "proximo_preco": null }
-] }
-```
-`modelos_resumo` e `veiculos` contam só veículos fora de `vendido` e `baixado`. `proximo_preco` mostra um preço já agendado para o futuro.
-
-### POST /api/categorias/ · PATCH /api/categorias/{id}/
-Perfil: administrador. Corpo: `{ nome, tipo_veiculo, filial_id? }` e, no `POST`, o primeiro preço em `preco: { diaria_centavos, semanal_centavos, mensal_centavos, caucao_centavos }`.
-409 `{ "codigo": "categoria_nome_em_uso" }` (único por nome e filial).
-`tipo_veiculo` não muda se a categoria já tem veículos (422 `{ "codigo": "categoria_com_veiculos" }`), porque ele define a CNH exigida (`CLI-02`). Pelo mesmo código, `filial_id` também não muda com veículos na categoria, para nenhum veículo ficar com categoria de outra filial.
-`POST /api/categorias/{id}/desativar/` e `/reativar/`: desativada some da escolha em cadastros novos; 422 `categoria_com_veiculos` se ainda houver veículos ativos nela.
-
-### GET /api/categorias/{id}/precos/
-Perfis: todos menos o vistoriador (403). Histórico (`LOC-15`), do mais novo ao mais velho: `{ "resultados": [ { "vigente_desde": "2026-10-01", "diaria_centavos": 5490, "semanal_centavos": 32900, "mensal_centavos": 119000, "caucao_centavos": 30000, "alterado_por": "Mariana Costa", "alterado_em": "..." } ] }`.
-
-### POST /api/categorias/{id}/precos/
-Perfil: administrador. Corpo: `{ vigente_desde, diaria_centavos, semanal_centavos, mensal_centavos, caucao_centavos }`.
-- `vigente_desde` ≥ hoje (o passado não se reescreve). Padrão: hoje.
-- Preço novo vale só para contratos novos; contrato assinado mantém o preço da assinatura (`LOC-15`). A resposta traz `"locacoes_em_andamento_mantidas": 12` para a tela avisar.
-- 409 `{ "codigo": "preco_ja_definido", "mensagem": "Já existe preço a partir desta data" }` quando a data já tem preço vigente; preço agendado para o futuro pode ser trocado com `PUT /api/categorias/{id}/precos/{vigente_desde}/` até a data chegar. O `PUT` tem o mesmo corpo e responde 200 como o `POST` (com `locacoes_em_andamento_mantidas`); se a data já chegou, 409 `{ "codigo": "preco_ja_vigente" }`.
-Caso do seed: Street semanal 29940 até 30 set e 32900 a partir de 01 out; LOC-2841, assinada em 23 set, continua com 29940 (`LOC-15`).
-
-### GET /api/precos/historico/
-Perfil: administrador. Todas as mudanças de preço da empresa, para "Histórico de preços": `{ "resultados": [ { "categoria", "vigente_desde", "campo", "antes_centavos", "depois_centavos", "alterado_por", "alterado_em" } ] }`.
+Saíram na T-522 B2 (ADR 0043, item 4): `GET`, `POST` e `PATCH` de `/api/categorias/` e as rotas filhas (`desativar`, `reativar`, `precos`, `precos/{vigente_desde}`) e `GET /api/precos/historico/`, com os serviços `criar_categoria`, `editar_categoria`, `desativar_categoria`, `reativar_categoria`, `criar_preco` e `trocar_preco_futuro`. Respondem 404, sem 410: o frontend sobe junto e não há cliente de fora. O preço é de cada veículo ("Preços", acima), e o moto ou carro é `tipo_veiculo` do veículo (`VEI-11`).
+- `veiculos.Categoria` e `veiculos.PrecoCategoria` ficam guardados (nada de negócio se apaga): as locações e os planos de compra de antes da ADR 0041 apontam para eles. `veiculos.selectors.preco_vigente(categoria, data)` continua, só para essas leituras.
+- Os textos da auditoria dos eventos `categoria.definir_preco` e `categoria.trocar_preco_agendado` continuam, para os eventos antigos se lerem.
 
 ## Extras (LOC-02)
 
 `GET /api/extras/` (todos os perfis menos o vistoriador, 403; só os ativos, e `?ativo=false` mostra os desativados) → `{ "resultados": [ { "id", "nome": "Capacete extra", "valor_centavos": 1500, "cobranca": "por_periodo" | "unica", "ativo": true } ] }`.
 `POST /api/extras/`, `PATCH /api/extras/{id}/`, `POST /api/extras/{id}/desativar/` · administrador. Mudar o valor vale para locações novas.
 
-Planos especiais (`Entregador`, `Mensal fidelidade`) aparecem na tela `Precos`, mas são do app `locacoes` e ficam no contrato de locações (T-015). As "Regras de cobrança" da mesma tela vêm de `ConfiguracaoEmpresa` (contrato de empresas).
+Os extras ficam na tela "Extras" da Administração, que substitui a `Precos` (T-522 · 2, `LOC-02`); os planos especiais antigos ficam guardados no app `locacoes`, sem rota (`locacoes.md`). As "Regras de cobrança" da mesma tela vêm de `ConfiguracaoEmpresa` (contrato de empresas).
 
 ---
 
@@ -916,17 +893,18 @@ Perfis: administrador e gerente (quem cadastra veículo, `pode.veiculos = editar
   "quantidade": 9,
   "rotulo": "CRLV-e lido · 9 campos preenchidos",
   "exercicio": 2026,
-  "dicas": { "marca_modelo": null, "candidatos": [] },
+  "dicas": { "marca_modelo": null, "candidatos": [], "escolhido": null },
   "leitura": "<comprovante assinado>" }
 ```
 - `campos` traz só os 9 da `VEI-08`. Campo não lido vem `null` e fica fora de `lidos`. `quantidade` é o tamanho de `lidos`, e a tela usa o `rotulo` como vem ("1 campo preenchido", no singular). Nunca vêm o nome, o CPF ou o CNPJ do proprietário, nem campo fora da lista (CA-247-02).
-- `marca` e `modelo` só vêm juntos quando o texto acha um modelo único no catálogo do cadastro (ADR 0026, item 7). Senão, `modelo` vem `null` e fica fora de `lidos`, e `dicas.marca_modelo` traz o texto lido ("HONDA/POP 110I ES") para a tela mostrar como dica (CA-247-05: 7 campos).
-- **Várias versões batem (T-415, decisão do dono em 29 out 2026):** `dicas.candidatos` traz as versões do catálogo que batem com o texto, no formato da lista de modelos (`{ "marca", "modelo", "tipo" }`, em ordem de marca e modelo), para a pessoa escolher uma. Quando todas são da mesma marca, `campos.marca` vem preenchida e entra em `lidos` (o Cruze: 8 campos). Palavras do documento que não existem em nenhuma versão do catálogo são ignoradas: "CHEVROLET/CRUZE LT NB" (CRLV-e real do Detran-CE) traz a marca "GM - Chevrolet" e as 3 versões "CRUZE LT 1.4 16V Turbo Flex 4p Aut.", "CRUZE LT 1.8 16V FlexPower 4p Aut." e "CRUZE LT 1.8 16V FlexPower 4p Mec.". Acima de 20 versões, `candidatos` vem `[]`, e a pessoa busca na lista com a marca já escolhida. Nenhuma versão (CA-247-05, "SUZUKI/YES 125"): `candidatos` vem `[]` e a marca não vem. Um modelo só: `marca` e `modelo` preenchidos, `dicas` com `marca_modelo` `null` e `candidatos` `[]`.
+- **Marca e modelo sempre preenchidos (T-521, decisão do dono em 26 nov 2026; antes, sem um modelo único, os dois vinham `null`):** quando o documento traz o texto de marca e modelo, `campos.marca` e `campos.modelo` sempre vêm preenchidos e entram em `lidos` e na `quantidade`. Quem escolhe é a API; a tela só mostra.
+- **Uma versão do catálogo bate:** marca e modelo dela; `dicas` vem `{ "marca_modelo": null, "candidatos": [], "escolhido": null }`.
+- **Várias versões batem (T-415, T-521):** `campos.marca` e `campos.modelo` vêm da versão mais parecida com o texto lido (semelhança entre o modelo do texto e o do catálogo; no empate, a primeira em ordem de marca e modelo), e ela vem também em `dicas.escolhido`. `dicas.marca_modelo` traz o texto lido, e `dicas.candidatos` traz as versões que batem, no formato da lista de modelos (`{ "marca", "modelo", "tipo" }`), da mais parecida à menos parecida, com a escolhida na frente, para a pessoa trocar; trocar não muda a `quantidade`. Palavras do documento que não existem em nenhuma versão são ignoradas: "CHEVROLET/CRUZE LT NB" (CRLV-e real do Detran-CE) preenche "GM - Chevrolet" e "CRUZE LT 1.4 16V Turbo Flex 4p Aut.", com "CRUZE LT 1.8 16V FlexPower 4p Aut." e "CRUZE LT 1.8 16V FlexPower 4p Mec." depois (CA-521-01: 16 campos). Para trocar, no máximo 5 (decisão do dono em 26 nov 2026, CA-521-06): `candidatos` traz a preenchida e as 5 seguintes mais parecidas, até 6 itens, e a pessoa busca as outras na lista de modelos.
+- **Nenhuma versão bate (CA-247-05, CA-521-02):** marca e modelo saem do texto, separados pela barra (o "I/" do importado sai); a marca usa o nome do catálogo quando ela está nele, pelo nome ou pelo apelido do Detran. "SUZUKI/YES 125" preenche marca "Suzuki" e modelo "YES 125"; uma marca fora do catálogo fica como lida. `dicas` vem com `marca_modelo` (o texto), `candidatos` `[]` e `escolhido` `null`.
 - `campos` traz só os campos da `VEI-08` (os 9 abaixo e, desde a T-421, os 9 da `VEI-09`, mais abaixo). Campo não lido vem `null` e fica fora de `lidos`. `quantidade` é o tamanho de `lidos`, e a tela usa o `rotulo` como vem ("1 campo preenchido", no singular). Nunca vêm o nome, o CPF ou o CNPJ do proprietário, nem campo fora da lista (CA-247-02).
-- `marca` e `modelo` só vêm quando o texto acha um modelo único no catálogo do cadastro (ADR 0026, item 7). Senão, os dois vêm `null`, ficam fora de `lidos`, e `dicas.marca_modelo` traz o texto lido ("HONDA/POP 110I ES") para a tela mostrar como dica (CA-247-05: 7 campos).
 - `cor` vem no texto do cadastro, em minúsculas ("vermelha"). `combustivel` vem no enum: `ALCOOL/GASOLINA` vira `flex`, e um valor fora do enum fica fora de `lidos`.
 - `exercicio`: o ano do licenciamento, para o documento CRLV; não conta nos 9. A validade do CRLV não vem (`VEI-08`): a pessoa informa.
-- **Campos da `VEI-09`** (T-421; a `VEI-08` passa a ler até 18): `campos` ganha as chaves pontuadas `documento.potencia_cv`, `documento.cilindrada_cc`, `documento.especie`, `documento.tipo`, `documento.carroceria`, `documento.lotacao`, `documento.peso_bruto_kg`, `documento.numero_motor` e `documento.observacoes`, no formato do corpo do cadastro, e elas entram em `lidos` e na `quantidade` como as outras. Com o `crlv-tbc5h21.pdf` (CA-421-01): os 9 de antes mais potência 8, cilindrada 109, `passageiro`, "Motocicleta", lotação 2, peso 240 e motor `JC75E1S123456`, `quantidade` 16, `rotulo` "CRLV-e lido · 16 campos preenchidos"; carroceria e observações `null`, fora de `lidos`. A leitura nunca traz `rastreador` nem `anotacoes`, e a tela não mexe neles (CA-421-04). As chaves de `dicas` da T-415 (`dicas.candidatos`) não mudam.
+- **Campos da `VEI-09`** (T-421; a `VEI-08` passa a ler até 18): `campos` ganha as chaves pontuadas `documento.potencia_cv`, `documento.cilindrada_cc`, `documento.especie`, `documento.tipo`, `documento.carroceria`, `documento.lotacao`, `documento.peso_bruto_kg`, `documento.numero_motor` e `documento.observacoes`, no formato do corpo do cadastro, e elas entram em `lidos` e na `quantidade` como as outras. Com o `crlv-tbc5h21.pdf` (CA-421-01): os 9 de antes mais potência 8, cilindrada 109, `passageiro`, "Motocicleta", lotação 2, peso 240 e motor `JC75E1S123456`, `quantidade` 16, `rotulo` "CRLV-e lido · 16 campos preenchidos"; carroceria e observações `null`, fora de `lidos`. A leitura nunca traz `rastreador` nem `anotacoes`, e a tela não mexe neles (CA-421-04). As chaves de `dicas` da T-415 (`dicas.candidatos`) não mudam; a T-521 acrescenta `dicas.escolhido`.
 - **Do texto do CRLV-e ao campo** (`integracoes/leitura_documentos/crlv.py`, um validador por campo na lista `CAMPOS`, como os de hoje; o que não passa fica `null` e fora da conta, `VEI-09`):
 
   | Rótulo no CRLV-e | Campo | Conversão |
@@ -974,8 +952,8 @@ Padrão A do ponto em aberto "Ler o CRLV-e no editar do veículo" (regras, T-421
 
 ### GET /api/veiculos/modelos/ (catálogo, T-257)
 É a lista "Da lista FIPE" da tela, local e sem consulta externa. Perfis: todos (quem vê veículos, `pode.veiculos` ≠ `nao`); o suporte em "só ver" também. Query `?tipo=moto|carro`, `?marca=` (igual, sem diferenciar maiúsculas e acento), `?busca=` (cada palavra em marca e modelo) → `{ "resultados": [ { "marca": "Honda", "modelo": "Pop 110i ES", "tipo": "moto", "marca_id": null, "modelo_id": null } ] }` (os ids da Parallelum desde a T-422, "Referência FIPE", abaixo), até 50, em ordem de marca e modelo. `tipo` fora da lista: 400 `validacao`. A `marca` e cada palavra da `busca` valem também pelos apelidos do Detran (`catalogo.APELIDOS_DO_DETRAN`, T-415): `?marca=Chevrolet` traz "Chevrolet" e "GM - Chevrolet", `?marca=VW` traz "VW - VolksWagen" e "Volkswagen", e `?busca=chevrolet cruze` acha as versões de "GM - Chevrolet".
-O catálogo é o arquivo versionado `backend/apps/veiculos/dados/catalogo_modelos.csv`, igual para todas as empresas, atualizado por PR com `python manage.py atualizar_catalogo_modelos <arquivo>` (a tabela FIPE baixada pela equipe, em CSV com `marca`, `modelo` e `tipo`). A leitura do CRLV-e usa `veiculos.catalogo.candidatos(texto)`: os modelos cujo `marca + modelo` é igual ao texto normalizado, ou começa com ele (ou é o começo dele); sem nenhum, o começo mais longo do texto que ainda começa algum modelo, com as palavras que sobram filtrando as versões e as que não existem nelas ignoradas (T-415). Só a marca não basta. `achar_modelo(texto)` é o candidato quando ele é único.
-Catálogo completo (T-337): a fonte está em decisão do dono (backlog, "Levantada pelo arquiteto em T-337"). A rota, o formato do CSV e o comando não mudam. Com milhares de linhas, a tela busca pela rota (`tipo` e `busca`, até 50) e nunca carrega a lista inteira. Na FIPE, o carro tem uma linha por versão ("ARGO DRIVE 1.3 8V Flex" e "... Flex Aut."), então o texto do CRLV-e de carro ("FIAT/ARGO DRIVE 1.3") costuma achar mais de um modelo e vai para `dicas.marca_modelo`, como manda o CA-247-05.
+O catálogo é o arquivo versionado `backend/apps/veiculos/dados/catalogo_modelos.csv`, igual para todas as empresas, atualizado por PR com `python manage.py atualizar_catalogo_modelos <arquivo>` (a tabela FIPE baixada pela equipe, em CSV com `marca`, `modelo` e `tipo`). A leitura do CRLV-e usa `veiculos.catalogo.candidatos(texto)`: os modelos cujo `marca + modelo` é igual ao texto normalizado, ou começa com ele (ou é o começo dele); sem nenhum, o começo mais longo do texto que ainda começa algum modelo, com as palavras que sobram filtrando as versões e as que não existem nelas ignoradas (T-415). Só a marca não basta. `achar_modelo(texto)` é o candidato quando ele é único. Sem candidato, `separar(texto)` divide o texto em marca e modelo (T-521).
+Catálogo completo (T-337): a fonte está em decisão do dono (backlog, "Levantada pelo arquiteto em T-337"). A rota, o formato do CSV e o comando não mudam. Com milhares de linhas, a tela busca pela rota (`tipo` e `busca`, até 50) e nunca carrega a lista inteira. Na FIPE, o carro tem uma linha por versão ("ARGO DRIVE 1.3 8V Flex" e "... Flex Aut."), então o texto do CRLV-e de carro ("FIAT/ARGO DRIVE 1.3") costuma achar mais de um modelo: a leitura preenche o mais parecido (`catalogo.por_semelhanca`) e manda os outros em `dicas.candidatos` (T-521).
 
 ### O que muda para as tarefas (T-247)
 - **Backend (sem número):**

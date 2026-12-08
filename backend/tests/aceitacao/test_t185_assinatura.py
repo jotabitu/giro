@@ -34,12 +34,12 @@ from apps.plataforma.models import (
     TipoFatura,
     UsoEmpresa,
 )
-from apps.plataforma.services import abrir_acesso_suporte
 from comum.autenticacao import AMR_SENHA_E_CODIGO, emitir_tokens
 from comum.classificacao import classificacao
 from config import urls
 from integracoes.pagamentos import falso as pagamentos
 from seed.moto_rapida import CENTRO
+from tests.suporte import abrir_e_entrar_como_suporte
 
 from .conftest import CNPJ_MOTO_RAPIDA
 from .conftest import cliente as cliente_http
@@ -124,7 +124,7 @@ class MotoRapida:
                     nome="Diego Santos",
                     funcao_plataforma="suporte",
                 )
-            _, token = abrir_acesso_suporte(
+            _, token = abrir_e_entrar_como_suporte(
                 Empresa.objects.get(pk=self.empresa.pk),
                 diego,
                 motivo="Chamado #1042",

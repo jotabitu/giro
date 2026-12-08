@@ -3,7 +3,7 @@
 // O "hoje" da tela vem da API (ADR 0021), nunca só do relógio do navegador: com a data simulada ligada, o dia é o
 // de referência e a hora é a real, como no backend (comum.relogio). Sem resposta da API, vale o relógio do navegador.
 import { useSyncExternalStore } from "react";
-import type { Ambiente, EscopoDoAmbiente } from "@/lib/api";
+import type { Ambiente } from "@/lib/api";
 
 let atual: Ambiente | null = null;
 const ouvintes = new Set<() => void>();
@@ -25,11 +25,6 @@ const assinar = (o: () => void) => {
 
 export function useAmbiente(): Ambiente | null {
   return useSyncExternalStore(assinar, ambienteAtual, () => null);
-}
-
-/** Rotas do painel da plataforma leem o ambiente do urlconf público; as demais, o da empresa. */
-export function escopoDaRota(caminho: string): EscopoDoAmbiente {
-  return caminho === "/plataforma" || caminho.startsWith("/plataforma/") ? "plataforma" : "empresa";
 }
 
 /** O instante `real` com o dia trocado por `hoje` (AAAA-MM-DD), mantendo a hora de Brasília (UTC-3, sem horário de verão). */

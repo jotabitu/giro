@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { contas, implantacao, importacao, type Eu, type Importacao } from "@/lib/api";
-import { atualDoTipo, emAndamento, modelosComCategoria, nomeDoModelo, plural, resumoDoArquivo } from "@/lib/importacao";
+import { atualDoTipo, emAndamento, nomeDoModelo, plural, resumoDoArquivo } from "@/lib/importacao";
 import { rotaPermitida } from "@/lib/menu";
 import { reiniciarImportacaoFalso } from "@/testes/falsos/falso-importacao";
 
@@ -26,13 +26,13 @@ async function entrar(email: string) {
   sessao.eu = await contas.eu();
 }
 
-// IMP-08: a categoria de cada modelo do seed (Pop e Biz na Urbana, CG e Factor na Street, NMax na Scooter, Kwid e Mobi no Carro compacto).
-const ESCOLHA: Record<string, number> = { "Pop 110i": 1, "Biz 125": 1, "CG 160 Fan": 2, "Factor 150": 2, "NMax 160": 3, Kwid: 4, Mobi: 4 };
+// IMP-08 (T-522): o Veículo de cada modelo do seed; Kwid e Mobi são carros, o resto fica em Moto.
+const CARROS = ["Kwid", "Mobi"];
 
-async function escolherTodas(imp: Importacao, escolha: Record<string, number> = ESCOLHA) {
+async function escolherTodas(imp: Importacao) {
   const atual = await importacao.obter(imp.id);
-  const modelos = (atual.categorias?.modelos ?? []).filter((m) => m.categoria_id === null).map((m) => ({ marca: m.marca, modelo: m.modelo, categoria_id: escolha[m.modelo] ?? 2 }));
-  return modelos.length ? importacao.escolherCategorias(imp.id, modelos) : atual;
+  const modelos = (atual.tipos ?? []).filter((m) => CARROS.includes(m.modelo)).map((m) => ({ marca: m.marca, modelo: m.modelo, tipo_veiculo: "carro" as const }));
+  return modelos.length ? importacao.escolherTipos(imp.id, modelos) : atual;
 }
 
 async function pagina(): Promise<string> {
@@ -55,7 +55,7 @@ describe("passo Importar dados (Onboarding-Importar)", () => {
   it("sem nada enviado: duas caixas com área de envio, planilha modelo e os botões do passo", async () => {
     await entrar("mariana@motorapida.com.br");
     const t = texto(await pagina());
-    for (const trecho of ["Moto Rápida", "Configuração inicial", "Salvar e sair", "Passo 7 de 8", "Importar dados", "Convidar equipe", "Traga sua frota e seus clientes", "Baixe a planilha modelo, preencha e envie. Conferimos linha por linha antes de importar.", "Veículos", "Clientes", "Nome, CPF, CNH, telefone e endereço", "Arraste a planilha aqui", "ou clique para escolher (.xlsx ou .csv)", "Baixar planilha modelo de veículos", "Baixar planilha modelo de clientes", "Contratos em andamento você cadastra pela tela de nova locação", "Voltar", "Cadastrar um por um depois", "Continuar"]) {
+    for (const trecho of ["Moto Rápida", "Configuração inicial", "Salvar e sair", "Passo 6 de 7", "Importar dados", "Convidar equipe", "Traga sua frota e seus clientes", "Baixe a planilha modelo, preencha e envie. Conferimos linha por linha antes de importar.", "Veículos", "Clientes", "Nome, CPF, CNH, telefone e endereço", "Arraste a planilha aqui", "ou clique para escolher (.xlsx ou .csv)", "Baixar planilha modelo de veículos", "Baixar planilha modelo de clientes", "Contratos em andamento você cadastra pela tela de nova locação", "Voltar", "Cadastrar um por um depois", "Continuar"]) {
       expect(t, trecho).toContain(trecho);
     }
   });
@@ -151,7 +151,7 @@ describe("fluxo na API falsa (importacao.md)", () => {
   });
 });
 
-describe("T-440: sem filial e sem categoria na planilha (IMP-08)", () => {
+describe("T-440 e T-522: sem filial e sem veículo na planilha (IMP-08)", () => {
   const planilha = () => new File(["x"], "frota-moto-rapida.xlsx");
 
   it("test_imp_08_uma_filial_sem_pergunta (CA-440-03): a tela diz em que filial os veículos entram", async () => {
@@ -175,34 +175,26 @@ describe("T-440: sem filial e sem categoria na planilha (IMP-08)", () => {
     expect(imp.filial_padrao).toEqual({ id: 2, nome: "Filial Messejana" });
   });
 
-  it("test_imp_08_categoria_de_cada_modelo (CA-440-05): 7 modelos, 4 categorias e Importar travado até escolher", async () => {
+  it("test_imp_08_veiculo_de_cada_modelo (CA-440-05): 7 modelos, todos começando em Moto, e Importar liberado", async () => {
     reiniciarImportacaoFalso({ veiculosEnviados: true });
     await entrar("mariana@motorapida.com.br");
     const h = await pagina();
     const t = texto(h);
-    expect(t).toContain("Tipo de plano de cada modelo");
+    expect(t).toContain("Veículo de cada modelo");
     expect(t).toContain("7 modelos · 83 veículos prontos");
-    expect(t).toContain("Todos os veículos do mesmo modelo entram no tipo de plano que você escolher.");
     for (const m of ["Honda Pop 110i|20 veículos", "Honda Biz 125|20 veículos", "Honda CG 160 Fan|15 veículos", "Yamaha Factor 150|16 veículos", "Yamaha NMax 160|6 veículos", "Renault Kwid|3 veículos", "Fiat Mobi|3 veículos"]) expect(t, m).toContain(m);
-    expect(h).toContain(">Tipo de plano de Honda Pop 110i</label>");
-    expect(t).toContain("0 de 7 modelos com tipo de plano");
-    expect(t).toContain("Escolha o tipo de plano de cada modelo.");
-    expect(h).toMatch(/<button[^>]*disabled=""[^>]*>Importar os 83<\/button>/);
-    const [imp] = await importacao.listar();
-    await expect(importacao.importar(imp!.id)).rejects.toMatchObject({ codigo: "categoria_do_modelo" });
+    expect(h).toContain(">Veículo de Honda Pop 110i</label>");
+    expect(h).toMatch(/<option value="moto" selected="">Moto<\/option>/);
+    expect(h).not.toContain("Tipo de plano");
+    expect(h).toMatch(/<button(?![^>]*disabled)[^>]*>Importar os 83<\/button>/);
   });
 
-  it("test_imp_08_importar_com_a_categoria_do_modelo (CA-440-06): escolhidas todas, o botão libera", async () => {
+  it("test_imp_08_importar_com_o_veiculo_do_modelo (CA-440-06): Kwid e Mobi em Carro", async () => {
     reiniciarImportacaoFalso({ veiculosEnviados: true });
     const [imp] = await importacao.listar();
     const escolhida = await escolherTodas(imp!);
-    expect(escolhida.categorias?.falta_escolher).toBe(false);
-    expect(modelosComCategoria(escolhida.categorias!)).toBe(7);
-    await entrar("mariana@motorapida.com.br");
-    const h = await pagina();
-    expect(texto(h)).toContain("7 de 7 modelos com tipo de plano");
-    expect(h).not.toContain("Escolha o tipo de plano de cada modelo.");
-    expect(h).toMatch(/<button(?![^>]*disabled)[^>]*>Importar os 83<\/button>/);
+    expect(escolhida.tipos?.find((m) => m.modelo === "Kwid")?.tipo_veiculo).toBe("carro");
+    expect(escolhida.tipos?.find((m) => m.modelo === "Pop 110i")?.tipo_veiculo).toBe("moto");
     expect((await importacao.importar(imp!.id)).contagens.importadas).toBe(83);
   });
 
@@ -210,29 +202,25 @@ describe("T-440: sem filial e sem categoria na planilha (IMP-08)", () => {
     reiniciarImportacaoFalso({ veiculosEnviados: true });
     const [imp] = await importacao.listar();
     await escolherTodas(imp!);
-    // A linha 14 (Pop 110i) corrigida segue a categoria do modelo.
-    expect((await importacao.corrigir(imp!.id, 14, { placa: "QXA4B21" })).categoria_id).toBe(1);
-    // Exceção: a linha 37 (Biz 125) vai para a Street, só ela.
-    const excecao = await importacao.corrigir(imp!.id, 37, { chassi: "9C2KC2210PR004499" }, { categoria_id: 2 });
-    expect(excecao).toMatchObject({ categoria_id: 2, categoria_propria: true });
-    // Modelo novo na correção pede a categoria.
+    // A linha 14 (Pop 110i) corrigida segue o Veículo do modelo.
+    expect((await importacao.corrigir(imp!.id, 14, { placa: "QXA4B21" })).tipo_veiculo).toBe("moto");
+    // Exceção: a linha 37 (Biz 125) vai como Carro, só ela.
+    const excecao = await importacao.corrigir(imp!.id, 37, { chassi: "9C2KC2210PR004499" }, { tipo_veiculo: "carro" });
+    expect(excecao).toMatchObject({ tipo_veiculo: "carro", tipo_proprio: true });
+    // Modelo novo na correção entra na lista, começando em Moto.
     await importacao.corrigir(imp!.id, 52, { ano_modelo: "2024", modelo: "Elite 125" });
     const depois = await importacao.obter(imp!.id);
-    expect(depois.categorias?.modelos.find((m) => m.modelo === "Elite 125")).toMatchObject({ veiculos: 1, categoria_id: null });
-    expect(depois.categorias?.falta_escolher).toBe(true);
+    expect(depois.tipos?.find((m) => m.modelo === "Elite 125")).toMatchObject({ veiculos: 1, tipo_veiculo: "moto" });
   });
 
-  it("test_imp_08_sem_categoria_nao_comeca (CA-440-12): aviso com o atalho para os preços e sem área de envio de veículos", async () => {
-    reiniciarImportacaoFalso({ semCategoria: true });
+  it("test_imp_08_importa_sem_tabela_de_preco (CA-440-12): sem aviso de preços, com a área de envio de veículos", async () => {
     await entrar("mariana@motorapida.com.br");
     const h = await pagina();
     const t = texto(h);
-    expect(t).toContain("Cadastre os preços antes de importar veículos.");
-    expect(h).toContain('href="/implantacao/precos"');
-    expect(t).toContain("Ir para a tabela de preços");
-    expect(t).toContain("A importação de clientes continua disponível.");
-    expect(h.match(/Arraste a planilha aqui/g)).toHaveLength(1); // só a de clientes
-    await expect(importacao.enviar({ tipo: "veiculos", arquivo: planilha() })).rejects.toMatchObject({ status: 422, codigo: "sem_categoria" });
+    expect(t).not.toContain("Cadastre os preços antes de importar veículos.");
+    expect(t).not.toContain("Ir para a tabela de preços");
+    expect(h.match(/Arraste a planilha aqui/g)).toHaveLength(2);
+    await expect(importacao.enviar({ tipo: "veiculos", arquivo: planilha() })).resolves.toMatchObject({ tipo: "veiculos" });
   });
 
   it("nome do modelo", () => {

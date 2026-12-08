@@ -205,11 +205,13 @@ def test_usr_08_vendedor_so_os_proprios_numeros(cenario, com_carteira):  # noqa:
     assert parcelas == [("LOC-2790", 134700, 25), ("LOC-2841", 29940, 7)]
     assert {x["codigo"] for x in corpo["precisam_acao"]} == {"LOC-2790", "LOC-2841"}
     # VEN-08, VEN-09, VEN-16 (T-502, fase 1c): a meta, o funil e as propostas da vendedora vêm
-    # do resumo das vendas; a comissão prevista segue nula (tela Comissões).
+    # do resumo das vendas; a comissão prevista também (FIN-09, T-503), paga no dia 5 seguinte.
     assert corpo["meta"]["texto"] == "Sem meta em outubro."
     assert corpo["funil"]["interessados"] == 0
     assert corpo["propostas"]["vazio"] == "Você não tem propostas abertas."
-    assert corpo["comissao_prevista"] is None
+    prevista = corpo["comissao_prevista"]
+    assert (prevista["paga_em"], prevista["texto"]) == ("2026-11-05", "paga em 05 nov")
+    assert isinstance(prevista["valor_centavos"], int)
 
     # As locações passam a ser de outro vendedor: Bruna fica sem números.
     Locacao.objects.update(vendedor=cenario.pessoas["Rodrigo"])

@@ -6,20 +6,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BarraDeAcoes, CampoDeDinheiro, Aviso, Button, Escolha, Icone, StatusBadge, TextField, Valores, useBlocoVisivel } from "@/design-system";
+import { LinkCopiado, useCopiarLink } from "@/components/comum/LinkParaCopiar";
 import { EscolherCliente, EscolherVeiculo } from "@/components/locacoes/SeletoresDaLocacao";
 import { vendas, veiculos, type FormaDaVenda, type PropostaDaVenda, type Veiculo, type VendaDetalhe } from "@/lib/api";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
 import { celular, dinheiro, km, mascaraCelular, placa, soDigitos } from "@/lib/formatos";
 import { centavosDoCampo } from "@/lib/precos-veiculo";
 import { atualizarVendas, campoDoPct, comPorcento, dataDaProposta, FORMAS, linhasDoResumo, linkDoWhatsApp, pctDoCampo, pctTexto, tomDaVenda } from "@/lib/vendas";
+import { ApagarDadosDoInteressado, type AvisoDosDados } from "./ApagarDados";
 import { AssinaturaDaVenda, DocumentosDaVenda, Painel, TransferenciaDaVenda } from "./AssinaturaDaVenda";
-import { PerderVenda, RespostaDoCliente } from "./DialogosDaVenda";
+import { TrocarVendedor } from "./TrocarVendedor";
+import { DetalheDaVendaDaLocacao } from "./VendaDaLocacao";
+import { AvisoDeAssumir, useAssumirVenda } from "./AssumirVenda";
+import { PerderVenda, RespostaDoCliente, SAI_DAS_ABERTAS } from "./DialogosDaVenda";
 
 // Referência: docs/telas/html/Venda-Desktop.dc.html e Venda-Mobile.dc.html (T-503; VEN-01 a VEN-04, VEN-10, VEN-13 a VEN-19).
 // Fase 1a da T-502: o passo 1 · Negócio (simular, criar, editar, enviar, pedir aprovação, registrar resposta, marcar como
 // perdida). Preço final, desconto em reais, saldo, parcelas, comissão e "precisa do gerente" vêm do `simular`; o que a
 // pessoa pode fazer vem em `acoes`. Fase 1b: os passos 2 · Documentos e 3 · Assinatura, a conclusão e a transferência
-// (AssinaturaDaVenda). O e-mail, o PDF e o "Copiar link" da proposta entram com a 1c. A troca (VEN-05) é da fase 2.
+// (AssinaturaDaVenda). Fase 1c: o texto do envio (com e sem e-mail, VEN-19) e o "Copiar link" da proposta (VEN-15, S-15).
+// A troca (VEN-05) é da fase 2.
 
 /** VEN-15: o que acontece depois da assinatura, como a tela de referência diz. */
 const NOTA_DA_CONCLUSAO = "Depois de assinada e com a entrada paga, a venda gera as parcelas em Contas a receber, lança a comissão e tira o veículo da frota de locação.";
@@ -50,6 +56,32 @@ export function formularioDaVenda(v?: VendaDetalhe): Formulario {
     parcelas: forma === "entrada_parcelas" && c?.num_parcelas ? String(c.num_parcelas) : "",
   };
 }
+
+/**
+ * VEN-29: a seção "Modalidade" da Nova venda, como a API manda (some com a LOC-18 desligada). A opção com `destino` abre a
+ * Nova locação levando só o cliente; nada é gravado na escolha.
+ */
+function Modalidade({ clienteId }: { clienteId: number | null }) {
+  const router = useRouter();
+  const consulta = useQuery({ queryKey: ["vendas-modalidades"], queryFn: () => vendas.modalidades(), retry: false });
+  const m = consulta.data;
+  if (!m?.mostrar) return null;
+  return (
+    <Painel titulo={m.titulo}>
+      <Escolha
+        rotulo={m.titulo}
+        opcoes={m.opcoes.map((o) => ({ valor: o.valor, titulo: o.rotulo, apoio: o.ajuda }))}
+        valor={m.padrao}
+        aoMudar={(valor) => {
+          const destino = m.opcoes.find((o) => o.valor === valor)?.destino;
+          if (destino) router.push(destinoDaModalidade(destino, clienteId));
+        }}
+      />
+    </Painel>
+  );
+}
+
+export const destinoDaModalidade = (destino: string, clienteId: number | null) => (clienteId ? `${destino}${destino.includes("?") ? "&" : "?"}cliente=${clienteId}` : destino);
 
 /** O que se digitou, no formato da API. Nenhuma conta: entrada em centavos e desconto com 2 casas. */
 export function propostaDoFormulario(f: Formulario): PropostaDaVenda {
@@ -102,6 +134,8 @@ function Passos({ atual }: { atual: number }) {
 
 /** A venda: `id` abre a que existe; sem `id`, a Nova venda. */
 export function TelaDaVenda({ id, veiculoInicial }: { id?: number; veiculoInicial?: number }) {
+  // O aviso de "Apagar dados do interessado" e o texto do envio da proposta ficam aqui: a venda recarrega e o formulário remonta.
+  const [aviso, setAviso] = useState<(AvisoDosDados & { vendaId: number }) | null>(null);
   const venda = useQuery({ queryKey: ["venda", id], queryFn: () => vendas.obter(id ?? 0), enabled: !!id, retry: false });
   if (id) {
     if (venda.isPending)
@@ -117,18 +151,27 @@ export function TelaDaVenda({ id, veiculoInicial }: { id?: number; veiculoInicia
         </p>
       );
     const v = venda.data;
-    return <FormularioDaVenda key={`${v.id}-${v.status}-${v.ultimo_contato_em ?? ""}`} venda={v} />;
+    // VEN-29: a venda da locação com compra segue a locação; não tem etapas nem ações.
+    if (v.tipo_contrato === "locacao_compra") return <DetalheDaVendaDaLocacao venda={v} />;
+    return (
+      <FormularioDaVenda
+        key={`${v.id}-${v.status}-${v.ultimo_contato_em ?? ""}-${v.interessado?.celular ?? ""}`}
+        venda={v}
+        avisoDosDados={aviso?.vendaId === v.id ? aviso : null}
+        aoAvisarDosDados={(a) => setAviso({ ...a, vendaId: v.id })}
+      />
+    );
   }
   return <FormularioDaVenda veiculoInicial={veiculoInicial} />;
 }
 
-export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDetalhe; veiculoInicial?: number }) {
+export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvisarDosDados }: { venda?: VendaDetalhe; veiculoInicial?: number; avisoDosDados?: AvisoDosDados | null; aoAvisarDosDados?: (a: AvisoDosDados) => void }) {
   const router = useRouter();
   const cliente = useQueryClient();
   const blocos = useBlocoVisivel();
   const nova = !venda;
+  const assumir = useAssumirVenda();
   const editavel = nova || venda.acoes.editar;
-  const quitacao = venda?.origem === "quitacao_locacao";
 
   const [veiculo, setVeiculo] = useState<Veiculo | null>(null);
   const [comprador, setComprador] = useState<Cliente | null>(venda?.cliente ? { id: venda.cliente.id, nome: venda.cliente.nome } : null);
@@ -136,7 +179,12 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
   const [interessado, setInteressado] = useState({ nome: venda?.interessado?.nome ?? "", celular: venda?.interessado?.celular ? celular(venda.interessado.celular) : "" });
   const [form, setForm] = useState<Formulario>(() => formularioDaVenda(venda));
   const [escolhendo, setEscolhendo] = useState<"veiculo" | "cliente" | null>(null);
-  const [dialogo, setDialogo] = useState<"resposta" | "perder" | null>(null);
+  const [dialogo, setDialogo] = useState<"resposta" | "perder" | "apagar" | "trocar" | null>(null);
+  // VEN-28, AUD-06: sem cadastro e sem celular, os dados do interessado foram apagados.
+  const anonimizada = !!venda && !venda.cliente && !!venda.interessado && !venda.interessado.celular;
+  const janelaDosDados = venda?.acoes.apagar_dados_interessado.permitido ? venda.acoes.apagar_dados_interessado.janela : null;
+  // VEN-28: "Trocar vendedor" só com `acoes.trocar_vendedor.permitido`; a janela vem no detalhe.
+  const janelaDaTroca = venda?.acoes.trocar_vendedor.permitido ? venda.acoes.trocar_vendedor.janela : null;
 
   // `?veiculo=`: a venda começa com o veículo da ficha.
   const inicial = useQuery({ queryKey: ["veiculo", veiculoInicial], queryFn: () => veiculos.obter(veiculoInicial ?? 0), enabled: nova && !!veiculoInicial, retry: false });
@@ -146,7 +194,7 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
 
   const veiculoId = venda?.veiculo.id ?? veiculo?.id;
   const proposta = useMemo(() => propostaDoFormulario(form), [form]);
-  const corpo = editavel && !quitacao && veiculoId ? JSON.stringify({ ...proposta, ...(venda ? { venda_id: venda.id } : { veiculo_id: veiculoId }) }) : null;
+  const corpo = editavel && veiculoId ? JSON.stringify({ ...proposta, ...(venda ? { venda_id: venda.id } : { veiculo_id: veiculoId }) }) : null;
   const corpoAtrasado = useAtraso(corpo);
   const simulacao = useQuery({
     queryKey: ["venda-simulacao", corpoAtrasado],
@@ -155,30 +203,39 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
     placeholderData: (a) => a,
     retry: false,
   });
-  const calculo = editavel && !quitacao ? (simulacao.data ?? venda?.calculo ?? null) : (venda?.calculo ?? null);
+  const calculo = editavel ? (simulacao.data ?? venda?.calculo ?? null) : (venda?.calculo ?? null);
   const precisaGerente = !!calculo?.precisa_aprovacao;
   const dicaDoDesconto = `Acima de ${pctTexto(calculo?.limite_desconto_pct ?? "5")} precisa do gerente`;
 
   const quem = semCadastro ? { interessado: { nome: interessado.nome.trim(), celular: soDigitos(interessado.celular) } } : { cliente_id: comprador?.id ?? null };
   const executar = useMutation({
-    mutationFn: async (acao: Acao): Promise<VendaDetalhe> => {
-      if (nova) return vendas.criar({ veiculo_id: veiculoId ?? 0, ...quem, ...proposta, acao: acao === "salvar" ? "interessado" : acao });
+    mutationFn: async (acao: Acao): Promise<{ venda: VendaDetalhe; texto?: string | null }> => {
+      if (nova) {
+        // VEN-19: com `enviar`, a criação devolve o mesmo texto do envio; nas outras ações, nulo.
+        const criada = await vendas.criar({ veiculo_id: veiculoId ?? 0, ...quem, ...proposta, acao: acao === "salvar" ? "interessado" : acao });
+        return { venda: criada, texto: criada.texto };
+      }
       const id = venda.id;
       if (acao === "pedir_aprovacao") {
         // O desconto acima do limite vai só pelo pedido; o resto da proposta grava antes.
         const { desconto_pct, ...resto } = proposta;
         await vendas.editar(id, { ...quem, ...resto });
-        return vendas.pedirAprovacao(id, desconto_pct ?? "0");
+        return { venda: await vendas.pedirAprovacao(id, desconto_pct ?? "0") };
       }
       const salva = await vendas.editar(id, { ...quem, ...proposta });
-      if (acao === "enviar") return (await vendas.enviar(id)).venda;
-      return salva;
+      if (acao === "enviar") return await vendas.enviar(id);
+      return { venda: salva };
     },
-    onSuccess: async (v) => {
+    onSuccess: async ({ venda: v, texto }) => {
+      // VEN-19: o texto do envio vem pronto da API (com e-mail, ou "Copie o link e envie para ele"). O envio muda o último
+      // contato e remonta o formulário, então o texto sobe para a tela da venda, como o aviso dos dados.
+      if (texto) aoAvisarDosDados?.({ tom: "info", texto });
       await atualizarVendas(cliente);
       if (nova) router.replace(`/vendas/${v.id}`);
     },
   });
+
+  const link = useCopiarLink(() => vendas.copiarLinkDaProposta(venda?.id ?? 0));
 
   const erroSim = (campo: string) => simulacao.data?.erros?.[campo]?.[0];
   const erro = (campo: string) => campoDoErro(executar.error, campo) ?? erroSim(campo);
@@ -186,6 +243,7 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
   const ocupado = executar.isPending;
   const definir = (parte: Partial<Formulario>) => {
     executar.reset();
+    link.limpar();
     setForm((f) => ({ ...f, ...parte }));
   };
 
@@ -209,24 +267,18 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
             {venda && <StatusBadge tom={tomDaVenda(venda.status)}>{venda.situacao_texto}</StatusBadge>}
           </div>
         </div>
-        {!quitacao && <Passos atual={passoDaVenda(venda)} />}
+        <Passos atual={passoDaVenda(venda)} />
       </header>
 
-      {quitacao && venda && (
-        <Aviso tom="info">
-          {venda.descricao}.{" "}
-          {venda.locacao && (
-            <Link href={`/locacoes/${venda.locacao.id}`} className="underline">
-              Abrir locação
-            </Link>
-          )}
-        </Aviso>
-      )}
       {aprovacao?.texto && <Aviso tom={aprovacao.situacao === "recusado" ? "critico" : "info"}>{aprovacao.texto}</Aviso>}
+      {avisoDosDados && <Aviso tom={avisoDosDados.tom}>{avisoDosDados.texto}</Aviso>}
+      {/* VEN-19: o texto do envio fica na tela ao recarregar; logo depois de enviar, o aviso acima já traz o mesmo texto. */}
+      {!avisoDosDados && venda?.envio_texto && <Aviso tom="info">{venda.envio_texto}</Aviso>}
       {venda?.status === "perdida" && venda.motivo_perda && <Aviso tom="info">Motivo da perda: {venda.motivo_perda}</Aviso>}
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-col gap-6 lg:flex-[999_1_560px]">
+          {nova && <Modalidade clienteId={semCadastro ? null : (comprador?.id ?? null)} />}
           <Painel titulo="Veículo e cliente">
             {nova ? (
               <Cartao
@@ -244,7 +296,9 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
             )}
             {erro("veiculo_id") && <p className="m-0 text-caption text-critical-ink">{erro("veiculo_id")}</p>}
 
-            {semCadastro ? (
+            {anonimizada ? (
+              <Valores linhas={[{ rotulo: "Cliente", valor: venda.comprador_nome }]} />
+            ) : semCadastro ? (
               <div className="flex flex-col gap-3 rounded-lg bg-surface-sunken p-3">
                 <div className="grid gap-3 md:grid-cols-2">
                   <TextField cheio rotulo="Nome" value={interessado.nome} disabled={!editavel} onChange={(e) => setInteressado((i) => ({ ...i, nome: e.target.value }))} erro={erro("interessado")} />
@@ -295,37 +349,61 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
               </>
             )}
             {erro("cliente_id") && <p className="m-0 text-caption text-critical-ink">{erro("cliente_id")}</p>}
+            {venda?.origem_site && (
+              <Valores
+                linhas={[
+                  ...(venda.nome_no_site ? [{ rotulo: "Nome no site", valor: venda.nome_no_site }] : []),
+                  { rotulo: "Origem", valor: `Site · ${venda.origem_site.texto}` },
+                  { rotulo: "Vendedor", valor: venda.vendedor?.nome ?? "Sem vendedor" },
+                ]}
+              />
+            )}
+            {venda && !venda.origem_site && janelaDaTroca && <Valores linhas={[{ rotulo: "Vendedor", valor: venda.vendedor?.nome ?? "Sem vendedor" }]} />}
+            {janelaDaTroca && (
+              <div>
+                <Button compacto variante="quieto" disabled={ocupado} onClick={() => setDialogo("trocar")}>
+                  Trocar vendedor
+                </Button>
+              </div>
+            )}
+            {/* VEN-28: a venda do site sem vendedor. A API manda `acoes.assumir.permitido`; no 409 a tela mostra a mensagem e recarrega. */}
+            <AvisoDeAssumir erro={assumir.erro} />
+            {venda?.acoes.assumir.permitido && (
+              <div>
+                <Button variante="solido" disabled={assumir.ocupado} onClick={() => assumir.assumir(venda.id)}>
+                  Assumir
+                </Button>
+              </div>
+            )}
           </Painel>
 
-          {!quitacao && (
-            <Painel titulo="Pagamento">
-              <Escolha rotulo="Forma de pagamento" opcoes={FORMAS} valor={form.forma} aoMudar={(f) => definir({ forma: f as FormaDaVenda })} desabilitado={!editavel} />
-              {erro("forma") && <p className="m-0 text-caption text-critical-ink">{erro("forma")}</p>}
-              <div className="grid gap-3 md:grid-cols-2">
-                <TextField cheio rotulo="Preço de tabela" value={calculo ? dinheiro(calculo.preco_tabela_centavos) : ""} readOnly disabled />
-                <TextField
-                  cheio
-                  rotulo="Desconto"
-                  inputMode="decimal"
-                  value={form.desconto}
-                  disabled={!editavel}
-                  onChange={(e) => definir({ desconto: e.target.value })}
-                  onFocus={() => definir({ desconto: form.desconto.replace("%", "") })}
-                  onBlur={() => definir({ desconto: comPorcento(form.desconto) })}
-                  dica={editavel ? dicaDoDesconto : undefined}
-                  // Acima do limite (a API diz em `precisa_aprovacao`), a dica fica crítica, como na referência.
-                  erro={erro("desconto_pct") ?? (editavel && precisaGerente ? dicaDoDesconto : undefined)}
-                />
-                {form.forma === "entrada_parcelas" && (
-                  <>
-                    <CampoDeDinheiro prefixo cheio rotulo="Entrada" placeholder="R$ 0,00" value={form.entrada} disabled={!editavel} onChange={(e) => definir({ entrada: e.target.value })} erro={erro("entrada_centavos")} />
-                    <TextField cheio rotulo="Parcelas" inputMode="numeric" value={form.parcelas} disabled={!editavel} onChange={(e) => definir({ parcelas: soDigitos(e.target.value).slice(0, 2) })} dica="De 2 a 24" erro={erro("num_parcelas")} />
-                  </>
-                )}
-              </div>
-            </Painel>
-          )}
-          {venda && !quitacao && (
+          <Painel titulo="Pagamento">
+            <Escolha rotulo="Forma de pagamento" opcoes={FORMAS} valor={form.forma} aoMudar={(f) => definir({ forma: f as FormaDaVenda })} desabilitado={!editavel} />
+            {erro("forma") && <p className="m-0 text-caption text-critical-ink">{erro("forma")}</p>}
+            <div className="grid gap-3 md:grid-cols-2">
+              <TextField cheio rotulo="Preço de tabela" value={calculo ? dinheiro(calculo.preco_tabela_centavos) : ""} readOnly disabled />
+              <TextField
+                cheio
+                rotulo="Desconto"
+                inputMode="decimal"
+                value={form.desconto}
+                disabled={!editavel}
+                onChange={(e) => definir({ desconto: e.target.value })}
+                onFocus={() => definir({ desconto: form.desconto.replace("%", "") })}
+                onBlur={() => definir({ desconto: comPorcento(form.desconto) })}
+                dica={editavel ? dicaDoDesconto : undefined}
+                // Acima do limite (a API diz em `precisa_aprovacao`), a dica fica crítica, como na referência.
+                erro={erro("desconto_pct") ?? (editavel && precisaGerente ? dicaDoDesconto : undefined)}
+              />
+              {form.forma === "entrada_parcelas" && (
+                <>
+                  <CampoDeDinheiro prefixo cheio rotulo="Entrada" placeholder="R$ 0,00" value={form.entrada} disabled={!editavel} onChange={(e) => definir({ entrada: e.target.value })} erro={erro("entrada_centavos")} />
+                  <TextField cheio rotulo="Parcelas" inputMode="numeric" value={form.parcelas} disabled={!editavel} onChange={(e) => definir({ parcelas: soDigitos(e.target.value).slice(0, 2) })} dica="De 2 a 24" erro={erro("num_parcelas")} />
+                </>
+              )}
+            </div>
+          </Painel>
+          {venda && (
             <>
               <DocumentosDaVenda venda={venda} />
               <AssinaturaDaVenda venda={venda} />
@@ -336,7 +414,7 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
 
         <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-6 lg:flex-[1_1_340px]">
           <Painel titulo="Resumo">
-            {calculo ? <Valores linhas={linhasDoResumo(calculo)} /> : <p className="m-0 text-body text-ink-muted">{quitacao ? "Venda de R$ 0,00 da quitação da locação." : "Escolha o veículo para ver o preço."}</p>}
+            {calculo ? <Valores linhas={linhasDoResumo(calculo)} /> : <p className="m-0 text-body text-ink-muted">Escolha o veículo para ver o preço.</p>}
             {venda && (enviadaEm || venceEm) && (
               <Valores
                 linhas={[
@@ -347,6 +425,8 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
             )}
             {editavel && precisaGerente && <Aviso tom="atencao">Desconto acima de {pctTexto(calculo?.limite_desconto_pct ?? "5")}. O gerente aprova pelo celular.</Aviso>}
             {erroGeral && <Aviso tom="critico">{mensagemDoErro(erroGeral)}</Aviso>}
+            {link.erro && <Aviso tom="critico">{link.erro}</Aviso>}
+            {link.resultado && <LinkCopiado resultado={link.resultado} copiado={!link.falhouACopia} aviso="Mande o link só ao cliente." aoFechar={link.limpar} />}
             {simulacao.isError && <Aviso tom="critico">{mensagemDoErro(simulacao.error)}</Aviso>}
 
             <BotoesDaVenda
@@ -356,12 +436,14 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
               ocupado={ocupado}
               blocoRef={nova ? blocos.ref() : undefined}
               aoExecutar={(a) => executar.mutate(a)}
+              aoCopiarLink={link.copiar}
               aoResponder={() => setDialogo("resposta")}
               aoPerder={() => setDialogo("perder")}
+              aoApagarDados={janelaDosDados ? () => setDialogo("apagar") : undefined}
             />
             {/* VEN-19: o vendedor não marca como perdida a venda com a entrada paga; a API manda o porquê. */}
-            {venda && !venda.acoes.perder && venda.perder_texto && <p className="m-0 text-caption text-ink-muted">{venda.perder_texto}</p>}
-            {!quitacao && passoDaVenda(venda) < 2 && venda?.status !== "perdida" && <p className="m-0 text-caption text-ink-muted">{NOTA_DA_CONCLUSAO}</p>}
+            {venda && !venda.acoes.perder && venda.perder_texto && venda.perder_texto !== SAI_DAS_ABERTAS && <p className="m-0 text-caption text-ink-muted">{venda.perder_texto}</p>}
+            {passoDaVenda(venda) < 2 && venda?.status !== "perdida" && <p className="m-0 text-caption text-ink-muted">{NOTA_DA_CONCLUSAO}</p>}
           </Painel>
         </aside>
       </div>
@@ -406,12 +488,16 @@ export function FormularioDaVenda({ venda, veiculoInicial }: { venda?: VendaDeta
       )}
       {venda && dialogo === "resposta" && <RespostaDoCliente venda={venda} aoFechar={() => setDialogo(null)} />}
       {venda && dialogo === "perder" && <PerderVenda venda={venda} aoFechar={() => setDialogo(null)} />}
+      {venda && dialogo === "trocar" && janelaDaTroca && <TrocarVendedor vendaId={venda.id} janela={janelaDaTroca} aoFechar={() => setDialogo(null)} aoAvisar={(a) => aoAvisarDosDados?.(a)} />}
+      {venda && dialogo === "apagar" && janelaDosDados && (
+        <ApagarDadosDoInteressado vendaId={venda.id} janela={janelaDosDados} aoFechar={() => setDialogo(null)} aoAvisar={(a) => aoAvisarDosDados?.(a)} />
+      )}
     </div>
   );
 }
 
 /** Os botões vêm de `acoes` (a API diz o que a pessoa pode fazer agora) e do `precisa_aprovacao` do simular (VEN-02). */
-function BotoesDaVenda({ venda, semCadastro, precisaGerente, ocupado, blocoRef, aoExecutar, aoResponder, aoPerder }: { venda?: VendaDetalhe; semCadastro: boolean; precisaGerente: boolean; ocupado: boolean; blocoRef?: (el: Element | null) => void; aoExecutar: (a: Acao) => void; aoResponder: () => void; aoPerder: () => void }) {
+function BotoesDaVenda({ venda, semCadastro, precisaGerente, ocupado, blocoRef, aoExecutar, aoCopiarLink, aoResponder, aoPerder, aoApagarDados }: { venda?: VendaDetalhe; semCadastro: boolean; precisaGerente: boolean; ocupado: boolean; blocoRef?: (el: Element | null) => void; aoExecutar: (a: Acao) => void; aoCopiarLink: () => void; aoResponder: () => void; aoPerder: () => void; aoApagarDados?: () => void }) {
   const principal = (rotulo: string, a: Acao) => (
     <Button variante="solido" disabled={ocupado} onClick={() => aoExecutar(a)}>
       {rotulo}
@@ -448,6 +534,13 @@ function BotoesDaVenda({ venda, semCadastro, precisaGerente, ocupado, blocoRef, 
     const rotulo = venda.status === "interessado" ? "Salvar proposta e enviar ao cliente" : "Reenviar proposta";
     botoes.push(<span key="enviar">{respostaPrincipal ? secundario(rotulo, "enviar") : principal(rotulo, "enviar")}</span>);
   }
+  // VEN-15: o link existe só para a proposta enviada e aberta (`proposta` ou `negociacao`); a API recusa o resto.
+  if (a.enviar && venda.status !== "interessado")
+    botoes.push(
+      <Button key="link" variante="quieto" disabled={ocupado} onClick={aoCopiarLink}>
+        Copiar link
+      </Button>,
+    );
   if (a.editar) botoes.push(<span key="salvar">{secundario("Salvar alterações", "salvar")}</span>);
   if (a.registrar_resposta)
     botoes.unshift(
@@ -459,6 +552,12 @@ function BotoesDaVenda({ venda, semCadastro, precisaGerente, ocupado, blocoRef, 
     botoes.push(
       <Button key="perder" variante="quieto" disabled={ocupado} onClick={aoPerder}>
         Marcar como perdida
+      </Button>,
+    );
+  if (aoApagarDados)
+    botoes.push(
+      <Button key="apagar" variante="quieto" disabled={ocupado} onClick={aoApagarDados}>
+        Apagar dados do interessado
       </Button>,
     );
   if (venda.status === "aguardando_aprovacao" && venda.aprovacao?.pedido_id)

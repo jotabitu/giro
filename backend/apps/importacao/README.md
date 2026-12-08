@@ -26,4 +26,4 @@ importacao/
 - Importar trava o `UsoEmpresa` (`plataforma.services.vagas_no_plano`) numa transação só e grava cada linha num savepoint, pelo `cadastrar` do app dono, com o ator de quem pediu. O que passa do limite fica `acima_do_limite` e a importação termina com o `aviso` `IMP-03`. Ao concluir: auditoria `importacao.concluir`, passo `importar` da implantação (`IMP-05`) e aviso no sino.
 - Arquivo e linhas saem 30 dias depois do envio (`apagar_em`).
 
-Testes: `tests/aceitacao/test_t027_importacao.py` e `test_t440_importacao_sem_filial.py` (IMP-08: sem filial e categoria na planilha, categoria por modelo guardada nas linhas).
+Testes: `tests/aceitacao/test_t027_importacao.py` e `test_t440_importacao_sem_filial.py` (IMP-08: sem filial e veículo na planilha; o Veículo, moto ou carro, por modelo, começando em Moto, guardado nas linhas em `_tipo_veiculo` e `_tipo_proprio`; T-522).

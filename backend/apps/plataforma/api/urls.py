@@ -2,17 +2,83 @@
 
 from django.urls import URLPattern, path
 
-from . import assinatura, auditoria, recebimentos, suporte
-from .views import AssinaturaView, EmpresaDetalheView, EmpresasView, PlanosView
+from . import acoes, assinatura, auditoria, cancelamentos, faturas, recebimentos, suporte
+from .views import (
+    AssinaturaView,
+    ContadoresView,
+    EmpresaDetalheView,
+    EmpresasView,
+    PlanosView,
+    VisaoGeralView,
+)
 
 urls_plataforma: list[URLPattern] = [
+    path("visao-geral/", VisaoGeralView.as_view(), name="plataforma-visao-geral"),
+    path("contadores/", ContadoresView.as_view(), name="plataforma-contadores"),
     path("planos/", PlanosView.as_view(), name="plataforma-planos"),
     path("empresas/", EmpresasView.as_view(), name="plataforma-empresas"),
+    path(
+        "empresas/checar-cnpj/",
+        acoes.ChecarCnpjView.as_view(),
+        name="plataforma-empresas-checar-cnpj",
+    ),
+    path(
+        "empresas/checar-subdominio/",
+        acoes.ChecarSubdominioView.as_view(),
+        name="plataforma-empresas-checar-subdominio",
+    ),
+    path(
+        "empresas/pedidos/<str:chave>/",
+        acoes.PedidoDoPainelView.as_view(),
+        name="plataforma-empresas-pedido",
+    ),
     path("empresas/<int:pk>/", EmpresaDetalheView.as_view(), name="plataforma-empresa"),
+    path(
+        "empresas/<int:pk>/estender-teste/",
+        acoes.EstenderTesteView.as_view(),
+        name="plataforma-empresa-estender-teste",
+    ),
+    path(
+        "empresas/<int:pk>/suspender/",
+        acoes.SuspenderView.as_view(),
+        name="plataforma-empresa-suspender",
+    ),
+    path(
+        "empresas/<int:pk>/reativar/",
+        acoes.ReativarView.as_view(),
+        name="plataforma-empresa-reativar",
+    ),
+    path(
+        "empresas/<int:pk>/mudar-plano/",
+        acoes.MudarPlanoView.as_view(),
+        name="plataforma-empresa-mudar-plano",
+    ),
+    path(
+        "empresas/<int:pk>/mudar-plano/simular/",
+        acoes.SimularMudarPlanoView.as_view(),
+        name="plataforma-empresa-mudar-plano-simular",
+    ),
     path(
         "empresas/<int:pk>/acessos-suporte/",
         suporte.AbrirAcessoSuporteView.as_view(),
         name="plataforma-empresa-acessos-suporte",
+    ),
+    path("faturas/", faturas.FaturasView.as_view(), name="plataforma-faturas"),
+    path(
+        "faturas/cobrar-atrasadas/",
+        faturas.CobrarAtrasadasView.as_view(),
+        name="plataforma-faturas-cobrar-atrasadas",
+    ),
+    path("faturas/<int:pk>/", faturas.FaturaView.as_view(), name="plataforma-fatura"),
+    path(
+        "faturas/<int:pk>/cobrar/",
+        faturas.CobrarView.as_view(),
+        name="plataforma-fatura-cobrar",
+    ),
+    path(
+        "cancelamentos/",
+        cancelamentos.CancelamentosView.as_view(),
+        name="plataforma-cancelamentos",
     ),
     path(
         "auditoria/eventos/",

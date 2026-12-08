@@ -86,8 +86,8 @@ INSTRUCOES = {
         "Obrigatórias (em negrito): placa, chassi, marca, modelo, ano_fabricacao, ano_modelo, "
         "cor e km.",
         "Placa no padrão antigo (ABC1234) ou Mercosul (ABC1D23). Chassi com 17 letras e números.",
-        "Filial e categoria não vão na planilha: a filial é escolhida no envio, e a categoria "
-        "de cada modelo, na tela, depois da conferência.",
+        "Filial e veículo (moto ou carro) não vão na planilha: a filial é escolhida no envio, "
+        "e o veículo de cada modelo, na tela, depois da conferência.",
         "Valores em reais: 13900, 13.900,00 ou 13900.00. Datas: dd/mm/aaaa ou aaaa-mm-dd.",
         "Veículo já cadastrado (mesma placa ou chassi) não é importado de novo.",
         "Até 5.000 linhas e 5 MB.",

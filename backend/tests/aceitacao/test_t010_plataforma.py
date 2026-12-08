@@ -17,7 +17,7 @@ from django_tenants.utils import tenant_context
 from apps.auditoria.models import EventoAuditoria
 from apps.contas.models import Autenticador, Convite, Usuario
 from apps.plataforma import selectors
-from apps.plataforma.models import Empresa, Plano, UsoEmpresa
+from apps.plataforma.models import Empresa, FaturaAssinatura, Plano, UsoEmpresa
 from apps.plataforma.services import (
     Administrador,
     atualizar_uso,
@@ -169,6 +169,7 @@ def test_plt_01_ca_010_03_vencimento_da_primeira_fatura(criar_empresa):
     # T-184: a 1ª fatura nasce com a empresa (plataforma.md, exemplo do detalhe).
     assert detalhe["faturas_recentes"] == [
         {
+            "id": FaturaAssinatura.objects.get(empresa=empresa, codigo="FAT-0001").pk,
             "codigo": "FAT-0001",
             "vencimento": date(2026, 10, 22),
             "valor_centavos": 16000,
@@ -633,7 +634,6 @@ def test_imp_05_ca_010_16_moto_rapida_na_lista_e_no_detalhe(criar_empresa, equip
         "marca",
         "filial",
         "ramo",
-        "precos",
         "contrato",
         "recebimentos",
         "importar",

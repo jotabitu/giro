@@ -11,11 +11,10 @@ import type {
   ListaLocacoes,
   LocacaoCompleta,
   PedidoDeCancelamento,
-  PlanoDeCompra,
-  PlanoEspecial,
   SimulacaoDaLocacao,
   SimulacaoDaRenovacao,
   SimulacaoDoCancelamento,
+  TiposDaNovaLocacao,
   TrocaCancelada,
   TrocaPedida,
 } from "./tipos-locacoes";
@@ -27,13 +26,9 @@ export const locacoesApi = {
     return http.get("/api/extras/", { ativo: true });
   },
 
-  planosEspeciais(): Promise<{ resultados: PlanoEspecial[] }> {
-    return http.get("/api/planos-especiais/", { ativo: true });
-  },
-
-  /** LOC-16: os planos de compra ativos, para a Nova locação escolher. */
-  planosDeCompra(f: { categoria?: number } = {}): Promise<{ resultados: PlanoDeCompra[] }> {
-    return http.get("/api/planos-compra/", { ativo: true, categoria: f.categoria });
+  /** LOC-18: os tipos que a Nova locação oferece. Só quem cria locação. */
+  tipos(): Promise<TiposDaNovaLocacao> {
+    return http.get("/api/locacoes/tipos/");
   },
 
   simular(e: EntradaDaLocacao): Promise<SimulacaoDaLocacao> {

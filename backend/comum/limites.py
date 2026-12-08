@@ -178,6 +178,13 @@ class CepPorUsuario(_PorUsuario):
     scope = "cep_usuario"
 
 
+class ChecarEmpresaPorUsuario(_PorUsuario):
+    """Criar empresa pelo painel: `checar-cnpj/` (serviço de fora, ADR 0039) e
+    `checar-subdominio/`, 30 por minuto por usuário, somando as duas (S2, T-525 leva 2)."""
+
+    scope = "checar_empresa_usuario"
+
+
 class AssinaturaPorIP(_PorIP):
     """Link de assinatura de contrato: 10 por minuto por IP (S-15)."""
 
@@ -301,6 +308,20 @@ class LinkPropostaPorUsuario(_PorUsuario):
 LIMITES_DO_LINK_PROPOSTA = [LinkPropostaPorVenda, LinkPropostaPorUsuario]
 
 
+class PdfDoMostruarioPorUsuario(_PorUsuario):
+    """PDF do mostruário: 10 por minuto por pessoa (VEN-21). Síncrono, com até 24 veículos e 4
+    fotos reduzidas na hora por veículo: sem limite, uma pessoa prende os workers (T-418 S)."""
+
+    scope = "pdf_mostruario_usuario"
+
+
+class SelecaoDaVitrinePorUsuario(_PorUsuario):
+    """Link de vários veículos da vitrine: 60 por hora por pessoa (VEN-21). Cada um grava uma
+    `SelecaoVitrine` sem prazo (T-418 S)."""
+
+    scope = "selecao_vitrine_usuario"
+
+
 class PropostaPublicaPorIP(_PorIP):
     """Página pública da proposta: 10 por minuto por IP, com escopo próprio (como o recibo)."""
 
@@ -314,3 +335,75 @@ class PropostaPublicaPorToken(_PorToken):
 
 
 LIMITES_DA_PROPOSTA_PUBLICA = [PropostaPublicaPorIP, PropostaPublicaPorToken]
+
+
+# --- Site público da vitrine (T-483, ADR 0045, item 9; números combinados com a Segurança) ---
+
+
+class VitrinePaginaPorIP(_PorIP):
+    """As páginas da vitrine (vitrine, veículo, seleção): 120 por minuto por IP."""
+
+    scope = "vitrine_pagina_ip"
+
+
+class VitrineCabecalhoPorIP(_PorIP):
+    """O cabeçalho da vitrine (a marca da "não encontrada" do Next, que o Next pede a mais em toda
+    visita): 120 por minuto por IP, num limite próprio para não gastar o das páginas."""
+
+    scope = "vitrine_cabecalho_ip"
+
+
+class VitrineFotoPorIP(_PorIP):
+    """A rota de foto da vitrine: 600 por minuto por IP (uma página puxa várias)."""
+
+    scope = "vitrine_foto_ip"
+
+
+class VitrineContatoPorIPHora(_PorIP):
+    """O formulário de contato: 5 tentativas por hora por IP (recusa e repetido também contam)."""
+
+    scope = "vitrine_contato_ip_hora"
+
+
+class VitrineContatoPorIPDia(_PorIP):
+    scope = "vitrine_contato_ip_dia"
+
+
+class VitrineContatoPorWhatsappDia(SimpleRateThrottle):
+    """O formulário de contato: 3 tentativas por dia por número de WhatsApp na empresa. A chave é
+    `sha256(schema + número)`: o número nunca fica em claro no Redis."""
+
+    scope = "vitrine_contato_whatsapp_dia"
+
+    def get_cache_key(self, request: Request, view: Any) -> str | None:
+        from .conexao import schema_atual
+        from .documentos import so_digitos
+
+        bruto = request.data.get("whatsapp") if hasattr(request.data, "get") else None
+        numero = so_digitos(str(bruto or ""))
+        if not numero:
+            return None
+        ident = hashlib.sha256(f"{schema_atual()}:{numero}".encode()).hexdigest()
+        return self.cache_format % {"scope": self.scope, "ident": ident}
+
+
+LIMITES_DO_CONTATO_DA_VITRINE = [
+    VitrineContatoPorIPHora,
+    VitrineContatoPorIPDia,
+    VitrineContatoPorWhatsappDia,
+]
+
+
+class VitrineContatoPorEmpresa(SimpleRateThrottle):
+    """100 envios por hora por empresa, contados pelo serviço só depois da verificação contra
+    robôs (senão um robô de muitos IPs calaria o formulário da locadora). Não é `throttle` da
+    view: `permite_contato_da_empresa()` conta e responde. A chave já leva o schema."""
+
+    scope = "vitrine_contato_empresa_hora"
+
+    def get_cache_key(self, request: Any, view: Any) -> str | None:
+        return self.cache_format % {"scope": self.scope, "ident": "empresa"}
+
+
+def permite_contato_da_empresa() -> bool:
+    return bool(VitrineContatoPorEmpresa().allow_request(None, None))  # type: ignore[arg-type]

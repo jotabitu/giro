@@ -1,18 +1,19 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bike, Car, ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { useDeferredValue, useEffect, useRef, useState, type SelectHTMLAttributes } from "react";
+import { useEffect, useRef, useState, type SelectHTMLAttributes } from "react";
 import { useForm, type FieldPath } from "react-hook-form";
 import { BarraDeAcoes, CampoDeDinheiro, Icone, Panel, SelectField, TextField, useBlocoVisivel } from "@/design-system";
-import { ErroApi, veiculos, type CategoriaVeiculo, type ModeloDoCatalogo, type TipoVeiculo } from "@/lib/api";
+import { ErroApi, veiculos, type ModeloDoCatalogo, type TipoVeiculo } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { dinheiro, km, placa as placaComHifen } from "@/lib/formatos";
 import { useSessao } from "@/lib/sessao";
-import { categoriaAoTrocarTipo, esquemaVeiculo, NOME_DO_CAMPO_DA_API, OPCOES_DE_TIPO, paraCorpoVeiculo, semCategoriaDoTipo, valoresDaLeitura, VALORES_INICIAIS_VEICULO, type CampoLido, type CategoriasPorTipo, type ValoresVeiculo } from "@/lib/veiculos";
+import { esquemaVeiculo, NOME_DO_CAMPO_DA_API, OPCOES_DE_TIPO, paraCorpoVeiculo, valoresDaLeitura, VALORES_INICIAIS_VEICULO, type CampoLido, type ValoresVeiculo } from "@/lib/veiculos";
 import { useAvisoDeSaida } from "./AvisoDeSaida";
+import { CampoDoModelo } from "./CampoDoModelo";
 import { CamposDoDocumento } from "./CamposDoDocumento";
 import { capaDaLista, EnvioDasFotos, cadastrarComFotos, envioTerminouBem, enviarEmSequencia, escolherFotos, fotosQueFaltam, FotosEscolhidas, itensDoEnvio, soltarMiniatura, type FotoEscolhida, type ItemDoEnvio } from "./FotosDoCadastro";
 import type { RecusaDeFoto } from "./PecasDaGaleria";
@@ -54,6 +55,10 @@ export function Preco({ rotulo, centavos }: { rotulo: string; centavos: number }
 }
 
 /** Cadastrar veículo (Veiculo-Novo-Desktop|Mobile): POST /api/veiculos/ (VEI-01, PLT-03). A API valida; o erro volta no campo. */
+/** VEI-12: o rodapé do cadastro, antes de salvar. */
+export const RODAPE_DO_CADASTRO =
+  "O veículo entra na frota como Indisponível, sem preço. Ele passa a Disponível quando tiver um plano ligado em Planos e preços. Placa e chassi não podem repetir, nem de veículo vendido ou baixado.";
+
 export function NovoVeiculoForm() {
   const cliente = useQueryClient();
   const blocos = useBlocoVisivel();
@@ -89,38 +94,13 @@ export function NovoVeiculoForm() {
     formState: { errors },
   } = useForm<ValoresVeiculo>({ resolver: zodResolver(esquemaVeiculo), defaultValues: valoresIniciais });
   const v = watch();
-  const marcaAdiada = useDeferredValue(v.marca);
-  const modeloAdiado = useDeferredValue(v.modelo);
 
-  const categorias = useQuery({
-    queryKey: ["categorias", { filial: v.filial_id, tipo: v.tipo }],
-    queryFn: () => veiculos.categorias({ filial: v.filial_id ? Number(v.filial_id) : undefined, tipo_veiculo: v.tipo }),
-  });
-  const lista: CategoriaVeiculo[] = categorias.data ?? [];
-  const categoria = lista.find((c) => String(c.id) === v.categoria_id);
-  const semCategoria = categorias.data?.length === 0 ? semCategoriaDoTipo(v.tipo) : undefined;
-
-  // Trocar a filial pode tirar a categoria escolhida da lista.
-  useEffect(() => {
-    if (categorias.data && v.categoria_id && !categorias.data.some((c) => String(c.id) === v.categoria_id)) setValue("categoria_id", "");
-  }, [categorias.data, v.categoria_id, setValue]);
-
-  // VEI-11: trocar o tipo esvazia a categoria; voltar ao tipo anterior devolve a que estava.
-  const guardadas = useRef<CategoriasPorTipo>({});
+  // VEI-11 (ADR 0043): moto ou carro é do próprio veículo; o veículo nasce "sem preço" (VEI-15).
   function trocarTipo(para: TipoVeiculo) {
-    const troca = categoriaAoTrocarTipo(guardadas.current, v.tipo, v.categoria_id, para);
-    guardadas.current = troca.guardadas;
     setValue("tipo", para, { shouldDirty: true });
-    setValue("categoria_id", troca.categoria, { shouldDirty: true });
-    clearErrors("categoria_id");
+    clearErrors("tipo");
   }
 
-  const modelos = useQuery({
-    queryKey: ["modelos", { tipo: v.tipo, marca: marcaAdiada.trim(), busca: modeloAdiado.trim() }],
-    queryFn: () => veiculos.modelos({ tipo: v.tipo, marca: marcaAdiada.trim(), busca: modeloAdiado.trim() }),
-    placeholderData: (anterior) => anterior,
-  });
-  const daLista = (modelos.data ?? []).some((m) => m.modelo.toLowerCase() === v.modelo.trim().toLowerCase());
 
   const salvar = useMutation({
     mutationFn: (valores: ValoresVeiculo) => {
@@ -136,11 +116,14 @@ export function NovoVeiculoForm() {
     setLidos(valores);
     setCrlv(lido);
   }
-  /** Versão escolhida entre as que a API achou: preenche marca e modelo como a escolha da lista (VEI-08). */
+  /** Versão escolhida entre as que a API achou, ou da lista FIPE: preenche marca e modelo (VEI-08). */
   function escolherVersao(m: ModeloDoCatalogo) {
     setValue("marca", m.marca, { shouldDirty: true });
     setValue("modelo", m.modelo, { shouldDirty: true, shouldValidate: true });
     clearErrors(["marca", "modelo"]);
+    // T-521: trocar por outra versão que bate com o documento continua "Lido do documento"; uma da lista FIPE, não.
+    const doDocumento = crlv?.leitura.dicas.candidatos.some((c) => c.marca === m.marca && c.modelo === m.modelo);
+    setLidos((l) => (doDocumento ? { ...l, marca: m.marca, modelo: m.modelo } : l));
   }
   function tirarCrlv() {
     setCrlv(null);
@@ -220,7 +203,6 @@ export function NovoVeiculoForm() {
           void cliente.invalidateQueries({ queryKey: ["veiculos"] });
           if (outro) {
             reset({ ...valoresIniciais, tipo: valores.tipo, filial_id: valores.filial_id });
-            guardadas.current = {};
             tirarCrlv();
           }
           const descricao = `${criado.marca} ${criado.modelo}, placa ${placaComHifen(criado.placa)}, entrou na frota.`;
@@ -321,22 +303,13 @@ export function NovoVeiculoForm() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
-          <PreencherPeloCrlv lido={crlv} aoLer={preencherPelaLeitura} aoRemover={tirarCrlv} aoEscolherVersao={escolherVersao} />
+          <PreencherPeloCrlv lido={crlv} aoLer={preencherPelaLeitura} aoRemover={tirarCrlv} />
 
           <Panel titulo="Identificação">
             <div className="grid gap-4 md:grid-cols-2">
               <TextField cheio mono rotulo="Placa" autoComplete="off" autoCapitalize="characters" maxLength={8} dica={dicaDe("placa", "Padrão antigo ou Mercosul")} erro={erro("placa")} {...register("placa")} />
               <TextField cheio rotulo="Marca" autoComplete="off" dica={dicaDe("marca")} erro={erro("marca")} {...register("marca")} />
-              <div>
-                <TextField cheio rotulo="Modelo" autoComplete="off" list="modelos-do-catalogo" dica={dicaDe("modelo", daLista ? "Da lista FIPE" : "Escolha da lista ou digite")} erro={erro("modelo")} {...register("modelo")} />
-                <datalist id="modelos-do-catalogo">
-                  {(modelos.data ?? []).map((m) => (
-                    <option key={`${m.marca}|${m.modelo}`} value={m.modelo}>
-                      {m.marca}
-                    </option>
-                  ))}
-                </datalist>
-              </div>
+              <CampoDoModelo tipo={v.tipo} marca={v.marca} modelo={v.modelo} registro={register("modelo")} dica={(padrao) => dicaDe("modelo", padrao)} erro={erro("modelo")} versoes={crlv?.leitura.dicas.candidatos ?? []} aoEscolher={escolherVersao} />
               <div className="grid grid-cols-2 gap-3">
                 <TextField cheio mono rotulo="Ano de fabricação" inputMode="numeric" maxLength={4} dica={dicaDe("ano_fabricacao")} erro={erro("ano_fabricacao")} {...register("ano_fabricacao")} />
                 <TextField cheio mono rotulo="Ano do modelo" inputMode="numeric" maxLength={4} dica={dicaDe("ano_modelo")} erro={erro("ano_modelo")} {...register("ano_modelo")} />
@@ -354,31 +327,8 @@ export function NovoVeiculoForm() {
           <Panel titulo="Uso na frota">
             <div className="grid gap-4 md:grid-cols-2">
               <Selecao id="filial" rotulo="Filial" vazio="Escolha" opcoes={filiais} erro={erro("filial_id")} {...register("filial_id")} />
-              <SelectField cheio rotulo="Moto ou carro" opcoes={OPCOES_DE_TIPO} value={v.tipo} onChange={(e) => trocarTipo(e.target.value as TipoVeiculo)} />
-              <Selecao
-                id="categoria"
-                rotulo="Tipo de plano"
-                vazio={categorias.isPending ? "Carregando…" : "Escolha"}
-                opcoes={lista.map((c) => ({ valor: String(c.id), rotulo: c.nome }))}
-                dica={semCategoria ?? "Modelo de preço dos planos deste veículo; depois você ajusta em Planos e preços"}
-                erro={erro("categoria_id")}
-                {...register("categoria_id")}
-                value={v.categoria_id}
-              />
+              <SelectField cheio rotulo="Veículo" opcoes={OPCOES_DE_TIPO} value={v.tipo} erro={erro("tipo")} onChange={(e) => trocarTipo(e.target.value as TipoVeiculo)} />
             </div>
-            {categoria && (
-              <>
-                <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-                  <Preco rotulo="Diária" centavos={categoria.preco_vigente.diaria_centavos} />
-                  <Preco rotulo="Semanal" centavos={categoria.preco_vigente.semanal_centavos} />
-                  <Preco rotulo="Mensal" centavos={categoria.preco_vigente.mensal_centavos} />
-                  <Preco rotulo="Caução" centavos={categoria.preco_vigente.caucao_centavos} />
-                </div>
-                <p className="mt-3 text-body text-ink-muted">
-                  Preços da categoria {categoria.nome}. Para mudar, edite a tabela de preços.
-                </p>
-              </>
-            )}
           </Panel>
 
           <Panel titulo="Compra e valores">
@@ -426,14 +376,14 @@ export function NovoVeiculoForm() {
               <div className="text-heading font-semibold">{titulo}</div>
               {resumo && <div className="wl-mono text-ink-muted">{resumo}</div>}
               <div className="mt-3 flex flex-wrap gap-2">
-                {categoria && <span className="wl-badge wl-badge--sm">{categoria.nome}</span>}
                 {nomeDaFilial && <span className="wl-badge wl-badge--sm">{nomeDaFilial}</span>}
               </div>
             </div>
           </section>
 
           <section className="wl-panel">
-            <p className="text-body text-ink-muted">O veículo entra na frota como Disponível. Placa e chassi não podem repetir, nem de veículo vendido ou baixado.</p>
+            {/* VEI-12 (T-522): o veículo novo nasce indisponível, "sem preço" (VEI-15). */}
+            <p className="text-body text-ink-muted">{RODAPE_DO_CADASTRO}</p>
           </section>
 
           <section ref={blocos.ref()} className="wl-panel flex flex-col gap-3">

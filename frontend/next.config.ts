@@ -27,6 +27,19 @@ const config: NextConfig = {
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
+      // Página pública da proposta (T-503, VEN-15, S-15): como o recibo, nunca em cache e fora dos buscadores.
+      {
+        source: "/proposta",
+        headers: [
+          { key: "Cache-Control", value: "no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+      // Site público da vitrine (T-483, ADR 0045, item 6): nada guarda cópia da página, em lugar nenhum. "No site", preço e
+      // plano valem no próximo acesso. `/vitrine/:path*` cobre também `/vitrine`.
+      { source: "/vitrine/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
+      // A seleção é link enviado a uma pessoa: fora dos buscadores, também no cabeçalho (segurança, ponto 8).
+      { source: "/vitrine/selecao/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       {
         source: "/:path*",
         headers: [

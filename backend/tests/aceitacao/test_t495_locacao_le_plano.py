@@ -37,7 +37,7 @@ from apps.veiculos.models import (
 from comum import relogio as relogio_do_giro
 from comum.erros import Conflito
 
-from .frota import criar_veiculo
+from .frota import com_planos_do_grupo, criar_categorias, criar_veiculo
 from .test_t015_locacoes import INICIO, LISTA, SIMULAR, Cenario, _assinar, _vistoriar
 from .test_t015_locacoes import cenario as cenario
 
@@ -343,13 +343,13 @@ def pop(cenario: Cenario) -> Veiculo:
     locação com compra ligada (dados-de-teste.md), com o modelo da compra publicado."""
     veiculo = criar_veiculo(
         900,
-        cenario.frota.categorias[URBANA],
+        URBANA,
         cenario.frota.centro,
         placa="TBC5H21",
         chassi="9C2JC7110RR000900",
         valor_compra_centavos=1349000,
     )
-    veiculos_services.aplicar_modelo_de_preco([veiculo], "cadastro")
+    com_planos_do_grupo(veiculo, URBANA)
     Despesa.objects.create(
         filial=cenario.frota.centro,
         data=date(2026, 8, 12),
@@ -440,6 +440,25 @@ def test_loc_16_entrada_entra_no_primeiro_pagamento(cenario: Cenario, pop: Veicu
     assert Locacao.objects.get(pk=criada["id"]).status == "ativa"
 
 
+def test_loc_16_entrada_paga_no_historico_e_nos_pagamentos(cenario: Cenario, pop: Veiculo) -> None:
+    """T-524: a entrada de R$ 1.000,00 paga na retirada sai como "Entrada", o rótulo do tipo
+    da conta, e não "Parcela None", no histórico e na seção Pagamentos."""
+    api = cenario.moto.api("Bruna")
+    criada = api.post(LISTA, _corpo_da_compra(cenario, pop), format="json").json()
+    assert cenario.confirmar(criada["id"]).status_code == 200
+    _retirar(criada["id"])
+    historico = api.get(f"{LISTA}{criada['id']}/historico/").json()["resultados"]
+    pagamentos = [item["rotulo"] for item in historico if " paga · " in item["rotulo"]]
+    assert sorted(pagamentos) == [
+        "Caução paga · R$ 300,00",
+        "Entrada paga · R$ 1.000,00",
+        "Parcela 1 paga · R$ 191,01",
+    ]
+    rotulos = [linha["rotulo"] for linha in cenario.detalhe(criada["id"])["parcelas"]]
+    assert "Entrada" in rotulos
+    assert not [rotulo for rotulo in rotulos if "None" in rotulo]
+
+
 def test_loc_16_quinzenal_a_cada_14_dias(cenario: Cenario, pop: Veiculo) -> None:
     """VEI-16: a quinzenal vence a cada 14 dias, e 52 quinzenais são 728 dias."""
     veiculos_services.salvar_precos(
@@ -467,14 +486,14 @@ def test_loc_16_compra_desligada_vei_15(cenario: Cenario, pop: Veiculo) -> None:
     assert (resposta.status_code, resposta.json()["codigo"]) == (409, "VEI-15")
 
 
-# --- Cadastro antigo: 410 (ADR 0041, item 2) ---
+# --- Rotas antigas: fora desde a T-522 (ADR 0043); os planos ficam guardados ---
 
 
-def test_vei_16_cadastro_antigo_de_plano_de_compra_responde_410(cenario: Cenario) -> None:
+def test_vei_16_rotas_antigas_de_plano_de_compra_sairam(cenario: Cenario) -> None:
     antigo = services.criar_plano_compra(
         {
             "nome": "Compra Street 24 meses",
-            "categoria_id": cenario.frota.categorias[STREET].pk,
+            "categoria_id": criar_categorias(None)[STREET].pk,  # dado antigo (ADR 0043)
             "periodicidade": "mensal",
             "parcelas": 24,
             "valor_parcela_centavos": 119000,
@@ -483,24 +502,19 @@ def test_vei_16_cadastro_antigo_de_plano_de_compra_responde_410(cenario: Cenario
     api = cenario.moto.api("Mariana")
     corpo = {"nome": "Outro", "periodicidade": "mensal", "parcelas": 24}
     for resposta in (
+        api.get("/api/planos-compra/"),
         api.post("/api/planos-compra/", corpo, format="json"),
         api.patch(f"/api/planos-compra/{antigo.pk}/", {"parcelas": 12}, format="json"),
     ):
-        assert resposta.status_code == 410, resposta.json()
-        assert resposta.json()["codigo"] == "VEI-16"
-        assert resposta.json()["mensagem"] == (
-            "O plano de compra agora é de cada veículo. Use Planos e preços do veículo."
-        )
-    assert api.get("/api/planos-compra/").status_code == 200
+        assert resposta.status_code == 404
     assert PlanoCompra.objects.get(pk=antigo.pk).parcelas == 24
 
 
-def test_vei_12_cadastro_antigo_de_plano_especial_responde_410(cenario: Cenario) -> None:
+def test_vei_12_rotas_antigas_de_plano_especial_sairam(cenario: Cenario) -> None:
     api = cenario.moto.api("Mariana")
     corpo = {"nome": "Entregador", "periodicidade": "semanal", "regra": "preco_fixo"}
-    resposta = api.post("/api/planos-especiais/", corpo, format="json")
-    assert (resposta.status_code, resposta.json()["codigo"]) == (410, "VEI-12")
-    assert api.get("/api/planos-especiais/").status_code == 200
+    assert api.post("/api/planos-especiais/", corpo, format="json").status_code == 404
+    assert api.get("/api/planos-especiais/").status_code == 404
 
 
 # --- Migração do plano de compra (ADR 0041, item 3, passo 4) ---
@@ -513,7 +527,10 @@ def _migracao() -> Any:
 def test_loc_16_migracao_copia_o_plano_de_compra_da_categoria(cenario: Cenario) -> None:
     """O plano ativo mais recente da Street vai, desligado e no modo digitar, para cada Street
     sem plano de compra, com a caução da categoria; rodar de novo não duplica nem sobrescreve."""
-    street = cenario.frota.categorias[STREET]
+    street = criar_categorias(None)[STREET]  # dado antigo (ADR 0043): as Street da categoria
+    Veiculo.objects.filter(
+        pk__in=[pk for pk, grupo in cenario.frota.grupos.items() if grupo == STREET]
+    ).update(categoria=street)
     for nome, parcela in (("Compra antiga", 99000), ("Compra Street 24 meses", 119000)):
         services.criar_plano_compra(
             {

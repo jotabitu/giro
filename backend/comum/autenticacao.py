@@ -242,8 +242,9 @@ def suporte_so_ver(usuario: Any) -> bool:
 
 
 class ConferenciaDeSuporte(Protocol):
-    def __call__(self, acesso_suporte_id: int, empresa_id: int) -> AtorSuporte:
-        """`AcessoSuporte` ativo, no prazo, da empresa e sem bloqueio; senão 401 `PLT-07`."""
+    def __call__(self, acesso_suporte_id: int, empresa_id: int, jti: str) -> AtorSuporte:
+        """`AcessoSuporte` ativo, no prazo, da empresa, sem bloqueio e com o `jti` gravado na troca
+        do código (ADR 0013, adendo de 06 dez 2026); senão 401 `PLT-07`."""
         ...
 
 
@@ -257,7 +258,13 @@ def registrar_suporte(funcao: ConferenciaDeSuporte) -> None:
 
 
 def emitir_token_suporte(
-    *, acesso_suporte_id: int, permissao: str, fim: datetime, schema: str, empresa_id: int
+    *,
+    acesso_suporte_id: int,
+    permissao: str,
+    fim: datetime,
+    schema: str,
+    empresa_id: int,
+    jti: str,
 ) -> TokenSuporte:
     """Emitido no `public` para a empresa do acesso: o token vence no `fim`.
 
@@ -271,6 +278,7 @@ def emitir_token_suporte(
     token[CLAIM_EMPRESA] = empresa_id
     token[CLAIM_ACESSO_SUPORTE] = acesso_suporte_id
     token[CLAIM_PERMISSAO] = permissao
+    token[api_settings.JTI_CLAIM] = jti  # o gravado em `AcessoSuporte.token_jti` na troca
     return token
 
 
@@ -299,7 +307,9 @@ def conferir_rota_do_suporte(request: Request, ator: AtorSuporte) -> None:
 
     - `suporte_proibido = True` (ou o conjunto de métodos proibidos): 403 `PLT-07` sempre, com a
       mensagem de `mensagem_suporte_proibido` quando a view tem a dela (assinatura, CA-ASS-19);
-    - "só ver": só métodos de leitura em views com `suporte_somente_leitura = True`;
+    - "só ver": só métodos de leitura em views com `suporte_somente_leitura = True`. A view cujo
+      `POST` não grava nada (o PDF do mostruário, `VEN-21`) o declara em
+      `suporte_metodos_de_leitura`, e ele conta como leitura;
     - `so_suporte = True`: rota do próprio suporte (`auth/suporte/sair/`), vale nos dois modos.
     """
     view = (getattr(request, "parser_context", None) or {}).get("view")
@@ -308,8 +318,11 @@ def conferir_rota_do_suporte(request: Request, ator: AtorSuporte) -> None:
     proibido = getattr(view, "suporte_proibido", False)
     if proibido is True or (isinstance(proibido, frozenset) and request.method in proibido):
         raise SemPermissao(*getattr(view, "mensagem_suporte_proibido", SUPORTE_PROIBIDO))
+    leitura = request.method in SAFE_METHODS or request.method in getattr(
+        view, "suporte_metodos_de_leitura", frozenset()
+    )
     if ator.permissao == SUPORTE_SO_VER and (
-        request.method not in SAFE_METHODS or not getattr(view, "suporte_somente_leitura", False)
+        not leitura or not getattr(view, "suporte_somente_leitura", False)
     ):
         raise SemPermissao(*SUPORTE_SO_LEITURA)
 
@@ -326,9 +339,10 @@ def _autenticar_suporte(request: Request, bruto: bytes) -> tuple[AtorSuporte, To
     except AuthenticationFailed as erro:
         raise NaoAutenticado(*SUPORTE_TERMINOU) from erro
     acesso_id = token.get(CLAIM_ACESSO_SUPORTE)
-    if _conferir_suporte is None or not isinstance(acesso_id, int):
+    jti = token.get(api_settings.JTI_CLAIM)
+    if _conferir_suporte is None or not isinstance(acesso_id, int) or not isinstance(jti, str):
         raise NaoAutenticado(*SUPORTE_TERMINOU)
-    ator = _conferir_suporte(acesso_id, int(token[CLAIM_EMPRESA]))
+    ator = _conferir_suporte(acesso_id, int(token[CLAIM_EMPRESA]), jti)
     conferir_rota_do_suporte(request, ator)
     return ator, token
 

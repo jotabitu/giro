@@ -4,13 +4,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { Aviso, Button, Dialogo, LigaDesliga, Panel, StatusBadge } from "@/design-system";
-import { ErroApi, veiculos, type PlanoCompraEntrada, type PlanoDoVeiculo, type PrecosDoVeiculo } from "@/lib/api";
+import { ErroApi, veiculos, type PlanoCompraEntrada, type PlanoDoVeiculo, type PrecosDoVeiculo, type TipoVeiculo } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { dinheiro, placa } from "@/lib/formatos";
+import { useCompraDesligada } from "@/lib/tipos-de-locacao";
 import {
-  DICA_SEM_CUSTO_COMPRA,
   MARCA_SEM_CUSTO_COMPRA,
+  dicaSemCustoCompra,
+  palavrasDoTipo,
   textosDaConfirmacao,
+  tituloDosPrecos,
   chaveDoPlano,
   ehOUltimoLigado,
   porPeriodo,
@@ -26,7 +29,8 @@ import {
 } from "@/lib/precos-veiculo";
 
 // Referência: docs/telas/html/Veiculo-Componente-PrecosDaMoto.dc.html. Só leitura mais o liga e desliga confirmado; quem edita
-// é a tela de preços. Todo número (margem, lucro, parcela, recebe pela moto) vem da API.
+// é a tela de preços. Todo número (margem, lucro, parcela, recebe pela moto) vem da API. "Moto" ou "carro" nos textos segue o
+// tipo que a ficha recebe da API (VEI-11, T-522).
 
 function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
@@ -41,7 +45,7 @@ const CARTAO = "flex flex-col gap-1 rounded-lg p-[18px]";
 const LIGADO = `${CARTAO} bg-surface-sunken`;
 const DESLIGADO = `${CARTAO} border-[1.5px] border-dashed border-line bg-surface`;
 
-function Desligado({ nome, ligado, desabilitado, aoLigar, erro }: { nome: string; ligado: boolean; desabilitado: boolean; aoLigar: (l: boolean) => void; erro?: string }) {
+function Desligado({ nome, ligado, desabilitado, aoLigar, erro, tipo }: { nome: string; ligado: boolean; desabilitado: boolean; aoLigar: (l: boolean) => void; erro?: string; tipo: TipoVeiculo }) {
   return (
     <div className={DESLIGADO}>
       <div className="flex items-center justify-between font-semibold">
@@ -49,7 +53,7 @@ function Desligado({ nome, ligado, desabilitado, aoLigar, erro }: { nome: string
         <LigaDesliga ligado={ligado} rotulo={`Oferecer plano ${nome.toLowerCase()}`} desabilitado={desabilitado} aoMudar={aoLigar} />
       </div>
       <div className="mb-1 text-[28px] font-semibold leading-[34px] tracking-[-0.02em] text-ink-muted">Desligado</div>
-      <p className="text-[14px] leading-5 text-ink-muted">Não aparece na nova locação. Ligue e defina valor, caução e franquia só para esta moto.</p>
+      <p className="text-[14px] leading-5 text-ink-muted">Não aparece na nova locação. Ligue e defina valor, caução e franquia só para {palavrasDoTipo(tipo).esta}.</p>
       {erro && (
         <p role="alert" className="mt-1 text-[13px] text-critical-ink">
           {erro}
@@ -59,7 +63,7 @@ function Desligado({ nome, ligado, desabilitado, aoLigar, erro }: { nome: string
   );
 }
 
-function CartaoDoPlano({ p, desabilitado, aoLigar, erro }: { p: PlanoDoVeiculo; desabilitado: boolean; aoLigar: (l: boolean) => void; erro?: string }) {
+function CartaoDoPlano({ p, desabilitado, aoLigar, erro, tipo }: { p: PlanoDoVeiculo; desabilitado: boolean; aoLigar: (l: boolean) => void; erro?: string; tipo: TipoVeiculo }) {
   const periodo = p.periodo ?? "semana";
   const caucao = p.caucao_centavos == null ? "—" : `${dinheiro(p.caucao_centavos)} ${p.caucao_parcelas <= 1 ? "à vista" : `em ${p.caucao_parcelas}x`}`;
   return (
@@ -85,7 +89,7 @@ function CartaoDoPlano({ p, desabilitado, aoLigar, erro }: { p: PlanoDoVeiculo; 
       <Linha rotulo="Franquia">{textoDaFranquia(p.franquia_km, periodo)}</Linha>
       {p.margem && (
         <div className="mt-[6px] flex items-center justify-between gap-2 rounded-md bg-surface px-3 py-2 text-[13px]">
-          <span className="text-ink-muted" title={p.margem.sem_custo_compra ? DICA_SEM_CUSTO_COMPRA : undefined}>
+          <span className="text-ink-muted" title={p.margem.sem_custo_compra ? dicaSemCustoCompra(tipo) : undefined}>
             Lucro {dinheiro(p.margem.lucro_mes_centavos)} por mês{p.margem.sem_custo_compra ? ` · ${MARCA_SEM_CUSTO_COMPRA}` : ""}
           </span>
           {p.margem.margem_pct != null && (
@@ -104,8 +108,11 @@ function CartaoDoPlano({ p, desabilitado, aoLigar, erro }: { p: PlanoDoVeiculo; 
   );
 }
 
-function CartaoDaCompra({ d, desabilitado, aoLigar, erro }: { d: PrecosDoVeiculo; desabilitado: boolean; aoLigar: (l: boolean) => void; erro?: string }) {
+function CartaoDaCompra({ d, desabilitado, aoLigar, erro, tipo }: { d: PrecosDoVeiculo; desabilitado: boolean; aoLigar: (l: boolean) => void; erro?: string; tipo: TipoVeiculo }) {
   const c = d.plano_compra;
+  const w = palavrasDoTipo(tipo);
+  // LOC-18: desligada, o "Recebe pela moto" não aparece.
+  const compraDesligada = useCompraDesligada();
   if (!c) return null;
   const r = c.resultado;
   return (
@@ -114,7 +121,7 @@ function CartaoDaCompra({ d, desabilitado, aoLigar, erro }: { d: PrecosDoVeiculo
         <span>
           Locação com compra{" "}
           <span className="ml-[6px]">
-            <StatusBadge compacto>a moto vira do cliente</StatusBadge>
+            <StatusBadge compacto>{w.a} vira do cliente</StatusBadge>
           </span>
         </span>
         <LigaDesliga ligado={c.ligado} rotulo="Oferecer locação com compra" desabilitado={desabilitado} aoMudar={aoLigar} />
@@ -136,14 +143,16 @@ function CartaoDaCompra({ d, desabilitado, aoLigar, erro }: { d: PrecosDoVeiculo
             )}
             {d.pago_na_moto?.total_centavos != null && (
               <div className="flex flex-col gap-[2px] border-b border-line py-[7px] text-[14px]">
-                <span className="text-ink-muted">Pago na moto</span>
+                <span className="text-ink-muted">{w.pagoNo}</span>
                 <span className="font-medium">{dinheiro(d.pago_na_moto.total_centavos)}</span>
               </div>
             )}
-            <div className="flex flex-col gap-[2px] border-b border-line py-[7px] text-[14px]">
-              <span className="text-ink-muted">Recebe pela moto</span>
-              <span className="font-medium">{dinheiro(r.recebe_pela_moto_centavos)}</span>
-            </div>
+            {!compraDesligada && (
+              <div className="flex flex-col gap-[2px] border-b border-line py-[7px] text-[14px]">
+                <span className="text-ink-muted">{w.recebePelo}</span>
+                <span className="font-medium">{dinheiro(r.recebe_pela_moto_centavos)}</span>
+              </div>
+            )}
             {r.lucro_centavos != null && (
               <div className="flex flex-col gap-[2px] border-b border-line py-[7px] text-[14px]">
                 <span className="text-ink-muted">Lucro</span>
@@ -184,8 +193,8 @@ type Confirmar = { quem: "compra" | PlanoDoVeiculo; ligar: boolean; ultimo: bool
 /** VEI-21: o texto da ficha com o aluguel desligado (produto, T-507). */
 export const AVISO_ALUGUEL_NA_FICHA = "Aluguel desativado. Os planos ficam guardados em Planos e preços.";
 
-/** Painel "Preços desta moto" da ficha: os planos como cartões, as regras e a locação com compra. Só o administrador liga e desliga. */
-export function PrecosNaFicha({ id }: { id: number }) {
+/** Painel "Preços desta moto" ou "Preços deste carro" da ficha (VEI-11): os planos como cartões, as regras e a locação com compra. Só o administrador liga e desliga. */
+export function PrecosNaFicha({ id, tipo }: { id: number; tipo: TipoVeiculo }) {
   const cliente = useQueryClient();
   const consulta = useQuery({ queryKey: ["veiculo-precos", id], queryFn: () => veiculos.precos(id), retry: false });
   const [confirmar, setConfirmar] = useState<Confirmar | null>(null);
@@ -217,7 +226,7 @@ export function PrecosNaFicha({ id }: { id: number }) {
   if (consulta.error instanceof ErroApi && consulta.error.status === 403) return null;
   if (consulta.isError)
     return (
-      <Panel titulo="Preços desta moto">
+      <Panel titulo={tituloDosPrecos(tipo)}>
         <p role="alert" className="text-body">
           {mensagemDoErro(consulta.error)}
         </p>
@@ -226,7 +235,7 @@ export function PrecosNaFicha({ id }: { id: number }) {
   const d = consulta.data;
   if (!d)
     return (
-      <Panel titulo="Preços desta moto">
+      <Panel titulo={tituloDosPrecos(tipo)}>
         <p className="text-body text-ink-muted" aria-busy="true">
           Carregando os preços…
         </p>
@@ -257,16 +266,16 @@ export function PrecosNaFicha({ id }: { id: number }) {
 
   const ligados = d.planos.filter((p) => p.ligado);
   const desligados = d.planos.filter((p) => !p.ligado);
-  const textos = (c: Confirmar) => textosDaConfirmacao({ alvo: c.quem === "compra" ? "compra" : "plano", nome: c.quem === "compra" ? "" : c.quem.rotulo, ligar: c.ligar, ultimo: c.ultimo });
+  const textos = (c: Confirmar) => textosDaConfirmacao({ alvo: c.quem === "compra" ? "compra" : "plano", nome: c.quem === "compra" ? "" : c.quem.rotulo, ligar: c.ligar, ultimo: c.ultimo, tipo });
   const custoMes = d.custos?.custo_mes_centavos;
 
   return (
     <Panel
-      titulo="Preços desta moto"
+      titulo={tituloDosPrecos(tipo)}
       subtitulo={
         <>
           Você escolhe os planos, o valor, como o cliente paga e a caução. Vale só para a {placa(d.veiculo.placa)}.
-          {custoMes != null && d.custos?.ocupacao_esperada_pct != null && ` Margem calculada sobre o custo desta moto: ${dinheiro(custoMes)} por mês, com ocupação de ${textoDaOcupacao(d.custos.ocupacao_esperada_pct)}.`}
+          {custoMes != null && d.custos?.ocupacao_esperada_pct != null && ` Margem calculada sobre o custo ${palavrasDoTipo(tipo).desta}: ${dinheiro(custoMes)} por mês, com ocupação de ${textoDaOcupacao(d.custos.ocupacao_esperada_pct)}.`}
         </>
       }
       acao={
@@ -291,12 +300,12 @@ export function PrecosNaFicha({ id }: { id: number }) {
       <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(230px,1fr))]">
         {d.aluguel_ligado &&
           ligados.map((p) => (
-            <CartaoDoPlano key={chaveDoPlano(p)} p={p} desabilitado={somenteLeitura || gravar.isPending} aoLigar={(l) => pedir(p, l)} erro={erros[chaveDoPlano(p)]} />
+            <CartaoDoPlano key={chaveDoPlano(p)} p={p} tipo={tipo} desabilitado={somenteLeitura || gravar.isPending} aoLigar={(l) => pedir(p, l)} erro={erros[chaveDoPlano(p)]} />
           ))}
-        <CartaoDaCompra d={d} desabilitado={somenteLeitura || gravar.isPending} aoLigar={(l) => pedir("compra", l)} erro={erros["compra"]} />
+        <CartaoDaCompra d={d} tipo={tipo} desabilitado={somenteLeitura || gravar.isPending} aoLigar={(l) => pedir("compra", l)} erro={erros["compra"]} />
         {d.aluguel_ligado &&
           desligados.map((p) => (
-            <Desligado key={chaveDoPlano(p)} nome={p.rotulo} ligado={false} desabilitado={somenteLeitura || gravar.isPending || p.id == null} aoLigar={(l) => pedir(p, l)} erro={erros[chaveDoPlano(p)]} />
+            <Desligado key={chaveDoPlano(p)} nome={p.rotulo} tipo={tipo} ligado={false} desabilitado={somenteLeitura || gravar.isPending || p.id == null} aoLigar={(l) => pedir(p, l)} erro={erros[chaveDoPlano(p)]} />
           ))}
       </div>
       <div className="mt-3 grid gap-x-6 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">

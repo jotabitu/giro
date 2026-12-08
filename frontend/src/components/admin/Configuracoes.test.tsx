@@ -36,7 +36,7 @@ describe("Configurações", () => {
     await entrar("mariana@motorapida.com.br");
     const h = await tela();
     expect(h.match(/<li/g)).toHaveLength(9);
-    const ordem = ["Empresa e marca", "O que a empresa faz", "Filiais", "Usuários e perfis", "Tabelas de preço", "Modelos de contrato", "Assinatura", "Auditoria", "Exportar dados"].map((t) => h.indexOf(t));
+    const ordem = ["Empresa e marca", "O que a empresa faz", "Filiais", "Usuários e perfis", "Extras", "Modelos de contrato", "Assinatura", "Auditoria", "Exportar dados"].map((t) => h.indexOf(t));
     expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
     expect(h).toContain("5 de 10 usuários");
     expect(h).toContain("1 filial · Centro, Fortaleza");
@@ -55,10 +55,10 @@ describe("Configurações", () => {
     expect(h).not.toContain("Quem fez o quê");
   });
 
-  it("faixa com 6 de 10 passos, só no desktop e sem botão quando acao é null", async () => {
+  it("faixa com 5 de 9 passos, só no desktop e sem botão quando acao é null", async () => {
     await entrar("mariana@motorapida.com.br");
     const h = await tela({ ...(await configuracoes.resumo()), implantacao: IMPLANTANDO });
-    expect(h).toContain("Implantação concluída em 6 de 10 passos");
+    expect(h).toContain("Implantação concluída em 5 de 9 passos");
     expect(h).toContain("Faltam contrato, recebimentos, importar dados e a 1ª locação.");
     expect(h).toMatch(/<section[^>]*class="[^"]*\bhidden\b[^"]*\bmd:flex\b/);
     expect(h).not.toContain("Continuar implantação");
@@ -68,7 +68,7 @@ describe("Configurações", () => {
   it("acao nova_locacao mostra o botão e leva a /locacoes/nova", async () => {
     await entrar("mariana@motorapida.com.br");
     const acao = { rotulo: "Fazer uma locação de teste", destino: "nova_locacao" } as const;
-    const h = await tela({ ...(await configuracoes.resumo()), implantacao: { ...IMPLANTANDO, concluidos: 9, titulo: "Implantação concluída em 9 de 10 passos", faltam: "Falta a 1ª locação.", acao } });
+    const h = await tela({ ...(await configuracoes.resumo()), implantacao: { ...IMPLANTANDO, concluidos: 8, titulo: "Implantação concluída em 8 de 9 passos", faltam: "Falta a 1ª locação.", acao } });
     expect(h).toContain("Fazer uma locação de teste");
     expect(h).toContain('href="/locacoes/nova"');
     expect(destinoDaAcao(acao)).toBe("/locacoes/nova");

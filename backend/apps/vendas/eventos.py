@@ -8,6 +8,33 @@ from comum.eventos import assinante
 from . import services
 
 
+@assinante("locacoes.compra_retirada")
+def compra_retirada(
+    *,
+    locacao_id: int,
+    codigo: str,
+    filial_id: int,
+    cliente_id: int,
+    veiculo_id: int,
+    vendedor_id: int | None,
+    valor_venda_centavos: int | None,
+    retirada_em: datetime,
+    **_: Any,
+) -> None:
+    """VEN-29 (T-523): a retirada da locação com intenção de compra cria a venda dela, já
+    `vendida`, na mesma transação; erro aqui desfaz a retirada."""
+    services.criar_venda_da_locacao(
+        locacao_id=locacao_id,
+        codigo=codigo,
+        filial_id=filial_id,
+        cliente_id=cliente_id,
+        veiculo_id=veiculo_id,
+        vendedor_id=vendedor_id,
+        valor_venda_centavos=valor_venda_centavos,
+        retirada_em=retirada_em,
+    )
+
+
 @assinante("locacoes.locacao_quitada")
 def locacao_quitada(
     *,
@@ -18,11 +45,13 @@ def locacao_quitada(
     veiculo_id: int,
     vendedor_id: int | None,
     quitada_em: datetime,
+    valor_venda_centavos: int | None = None,
+    retirada_em: datetime | None = None,
     **_: Any,
 ) -> None:
-    """VEN-11 (T-420, ADR 0037, item 4): a quitação cria a venda de R$ 0,00 e passa o veículo a
-    `vendido`, na mesma transação; erro aqui desfaz a quitação."""
-    services.criar_venda_da_quitacao(
+    """VEN-29 e o resto da VEN-11 (T-420, ADR 0037, item 4): a quitação não cria venda nova; a
+    venda da locação recebe a quitação, e o veículo passa a `vendido`, na mesma transação."""
+    services.registrar_quitacao_da_locacao(
         locacao_id=locacao_id,
         codigo=codigo,
         filial_id=filial_id,
@@ -30,7 +59,15 @@ def locacao_quitada(
         veiculo_id=veiculo_id,
         vendedor_id=vendedor_id,
         quitada_em=quitada_em,
+        valor_venda_centavos=valor_venda_centavos,
+        retirada_em=retirada_em,
     )
+
+
+@assinante("locacoes.compra_encerrada_antes_do_fim")
+def compra_encerrada_antes_do_fim(*, locacao_id: int, codigo: str, **_: Any) -> None:
+    """VEN-29: a locação com intenção de compra encerrada antes do fim cancela a venda dela."""
+    services.cancelar_venda_da_locacao(locacao_id, codigo)
 
 
 @assinante("contratos.contrato_assinado")
@@ -78,3 +115,21 @@ def decisao_do_pedido(
     estado de antes do pedido (`VEN-13`), na transação da decisão."""
     if origem_tipo == services.ORIGEM and tipo == "APR-01":
         services.aplicar_decisao_desconto(origem_id, status, motivo, decidido_por_id)
+
+
+@assinante("veiculos.saiu_da_venda")
+def saiu_da_venda(*, veiculo_id: int, para: str, **_: Any) -> None:
+    """VEN-22 (ADR 0044, item 4): o veículo que sai de `a_venda` sai do site e perde o destaque,
+    em nome do Sistema, na transação de quem mudou o status."""
+    from . import vitrine
+
+    vitrine.tirar_da_vitrine_ao_sair(veiculo_id, para)
+
+
+@assinante("veiculos.foto_apagada")
+def foto_apagada(*, veiculo_id: int, restantes: int, **_: Any) -> None:
+    """VEN-25 (ADR 0045, item 8; ponto T-483 · 6): a última foto do veículo no site não se apaga.
+    A exceção desfaz a transação de quem apagou. A troca não publica este evento."""
+    from . import vitrine_publica
+
+    vitrine_publica.recusar_apagar_ultima_foto(veiculo_id, restantes)

@@ -2,8 +2,9 @@
 propostas para retornar (`VEN-08`, `VEN-09`, `VEN-12`, `VEN-16`, `VEN-19`; ADR 0042, item 13;
 T-502, fase 1c).
 
-Sempre a venda de balcão (`origem = "balcao"`: a da quitação, `VEN-11`, fica fora), nas filiais
-do escopo (todas, para quem vê todas, `USR-07`), com as datas no fuso `America/Sao_Paulo`. O
+A venda de balcão e a da locação com intenção de compra (`VEN-29`, que nasce `vendida` na
+retirada e conta em vendido, Interessados, meta e ticket, ponto T-523 · 6), nas filiais do
+escopo (todas, para quem vê todas, `USR-07`), com as datas no fuso `America/Sao_Paulo`. O
 vendedor vê só os números dele (`USR-08`). A API calcula; a tela só mostra.
 """
 
@@ -16,12 +17,12 @@ from zoneinfo import ZoneInfo
 from django.db.models import Count, Q, QuerySet, Sum
 
 from apps.veiculos.models import StatusVeiculo, Veiculo
-from comum import relogio
+from comum import aprovacoes, relogio
 from comum.classificacao import mascarar_telefone
 from comum.dinheiro import formatar_reais
 from comum.documentos import placa_com_hifen
 
-from . import metas, services
+from . import calculo, metas, services
 from .models import EM_ANDAMENTO, OrigemVenda, StatusVenda, Venda
 
 FUSO = ZoneInfo("America/Sao_Paulo")
@@ -49,11 +50,26 @@ def vendedor_id(usuario: Any) -> int | None:
     return usuario.pk if getattr(usuario, "perfil", "") == "vendedor" else None
 
 
-def do_balcao(filiais: Any, vendedor: int | None = None) -> QuerySet[Venda]:
-    qs = Venda.objects.filter(filial_id__in=list(filiais), origem=OrigemVenda.BALCAO)
+def que_contam(filiais: Any, vendedor: int | None = None) -> QuerySet[Venda]:
+    """As vendas dos números: as duas origens (`VEN-29`). A da locação nunca está aberta, então
+    só pesa em Interessados, vendido, meta e ticket."""
+    qs = Venda.objects.filter(filial_id__in=list(filiais))
     if vendedor is not None:
         qs = qs.filter(vendedor_id=vendedor)
     return qs
+
+
+def q_criadas(inicio: datetime, fim: datetime | None = None) -> Q:
+    """`VEN-08`, Interessados = vendas criadas no período. A venda da locação com intenção de
+    compra conta pela data em que nasce, a retirada (`vendida_em`): a migrada da T-523 tem o
+    `criado_em` do dia da migração (ponto T-523 · 6, opção A, decidido pelo dono em 03 dez
+    2026). Isolada aqui para a regra mudar num lugar só."""
+    balcao = Q(origem=OrigemVenda.BALCAO, criado_em__gte=inicio)
+    locacao = Q(origem=OrigemVenda.LOCACAO_COMPRA, vendida_em__gte=inicio)
+    if fim is not None:
+        balcao &= Q(criado_em__lt=fim)
+        locacao &= Q(vendida_em__lt=fim)
+    return balcao | locacao
 
 
 def limites_do_mes(mes: date) -> tuple[datetime, datetime]:
@@ -75,6 +91,41 @@ def vendidas_do_mes(filiais: Any, mes: date, vendedor: int | None = None) -> dic
     }
 
 
+DIA_DO_PAGAMENTO = 5  # FIN-09: a comissão confirmada é paga no dia 5 do mês seguinte
+
+
+def comissao_prevista(vendedor: int | None, mes: date) -> dict[str, Any] | None:
+    """`FIN-09`, `FIN-10` (T-503): a "Comissão prevista · paga em 05 nov" de "Minhas comissões"
+    do vendedor. As comissões dele confirmadas no mês (vendas e locações), ainda não pagas, que
+    saem no dia 5 do mês seguinte; a pendente (a venda esperando o gerente) fica fora. Outubro da
+    Bruna: R$ 936,00 das vendas + R$ 32,00 das locações = R$ 968,00, sem os R$ 632,04 pendentes
+    da CB 300F. Só para o vendedor (`USR-08`); nulo para os outros perfis."""
+    from apps.financeiro.selectors import comissoes_confirmadas_centavos
+
+    if vendedor is None:
+        return None
+    seguinte = mes_seguinte(mes)
+    paga_em = seguinte.replace(day=DIA_DO_PAGAMENTO)
+    return {
+        "valor_centavos": comissoes_confirmadas_centavos(vendedor, mes),
+        "paga_em": paga_em,
+        "texto": f"paga em {aprovacoes.dia_curto(paga_em)}",
+    }
+
+
+def mes_seguinte(mes: date) -> date:
+    return date(mes.year + 1, 1, 1) if mes.month == 12 else date(mes.year, mes.month + 1, 1)
+
+
+def comissao_do_mes(filiais: Any, mes: date, vendedor: int | None = None) -> int:
+    """`FIN-09`: a comissão não estornada das vendidas do mês de `vendidas_do_mes` (outubro:
+    R$ 936,00; a da locação com compra não tem comissão de venda, `VEN-29`). O vendedor vê só
+    a das vendas dele (`USR-08`), como na lista."""
+    from .selectors import comissao_das_vendidas_entre
+
+    return comissao_das_vendidas_entre(filiais, *limites_do_mes(mes), vendedor_id=vendedor)
+
+
 def ticket(quantidade: int, soma: int) -> int | None:
     """`VEN-12`: soma ÷ número, arredondado para o centavo (`ROUND_HALF_UP`); nulo sem venda."""
     if not quantidade:
@@ -88,8 +139,8 @@ def funil(filiais: Any, mes: date, vendedor: int | None = None) -> dict[str, int
     negociação = primeira entrada em `negociacao` ou `aguardando_aprovacao` no mês; vendido =
     `vendida` no mês e ainda `vendida`."""
     inicio, fim = limites_do_mes(mes)
-    totais = do_balcao(filiais, vendedor).aggregate(
-        interessados=Count("id", filter=Q(criado_em__gte=inicio, criado_em__lt=fim)),
+    totais = que_contam(filiais, vendedor).aggregate(
+        interessados=Count("id", filter=q_criadas(inicio, fim)),
         proposta=Count("id", filter=Q(entrou_proposta_em__gte=inicio, entrou_proposta_em__lt=fim)),
         negociacao=Count(
             "id", filter=Q(entrou_negociacao_em__gte=inicio, entrou_negociacao_em__lt=fim)
@@ -106,8 +157,8 @@ def conversao(filiais: Any, vendedor: int | None = None) -> dict[str, Any]:
     """`VEN-08`: vendidas ÷ criadas nos últimos 30 dias, inteiro para baixo (4 ÷ 12 = 33%).
     Sem venda criada na janela, `pct` nulo."""
     desde = relogio.agora() - JANELA_DA_CONVERSAO
-    totais = do_balcao(filiais, vendedor).aggregate(
-        criadas=Count("id", filter=Q(criado_em__gte=desde)),
+    totais = que_contam(filiais, vendedor).aggregate(
+        criadas=Count("id", filter=q_criadas(desde)),
         vendidas=Count("id", filter=Q(status=StatusVenda.VENDIDA, vendida_em__gte=desde)),
     )
     criadas, vendidas = int(totais["criadas"] or 0), int(totais["vendidas"] or 0)
@@ -118,11 +169,12 @@ def conversao(filiais: Any, vendedor: int | None = None) -> dict[str, Any]:
     }
 
 
-def em_negociacao(filiais: Any, vendedor: int | None = None) -> dict[str, int]:
+def em_negociacao(filiais: Any, vendedor: int | None = None) -> dict[str, Any]:
     """Soma do preço final e número das vendas `proposta`, `negociacao` e
-    `aguardando_aprovacao` (`VEN-19`: R$ 56.068,00 em 3 propostas abertas)."""
+    `aguardando_aprovacao` (`VEN-19`: R$ 56.068,00 em 3 propostas abertas). `aguardando_texto`
+    é a linha do cartão "Aguardando aprovação", com o limite fixo da venda (`VEN-02`)."""
     totais = (
-        do_balcao(filiais, vendedor)
+        que_contam(filiais, vendedor)
         .filter(status__in=ABERTAS)
         .aggregate(
             quantidade=Count("id"),
@@ -134,7 +186,15 @@ def em_negociacao(filiais: Any, vendedor: int | None = None) -> dict[str, int]:
         "quantidade": int(totais["quantidade"] or 0),
         "soma_centavos": int(totais["soma"] or 0),
         "aguardando_aprovacao": int(totais["aguardando"] or 0),
+        "aguardando_texto": aguardando_texto(),
     }
+
+
+def aguardando_texto() -> str:
+    """`VEN-02`: "desconto acima de 5%". O limite da venda é fixo (decisão do dono de 18 nov
+    2026); o "desconto sem aprovação" da empresa e do veículo vale só para a locação."""
+    limite = f"{calculo.LIMITE_DESCONTO_PCT.normalize():f}".replace(".", ",")
+    return f"desconto acima de {limite}%"
 
 
 def meta(filiais: Any, mes: date, vendido: int, vendedor: int | None = None) -> dict[str, Any]:
@@ -182,7 +242,7 @@ def para_retornar(
 ) -> list[dict[str, Any]]:
     """`VEN-16`: as vendas abertas da mais antiga para a mais recente pelo último contato."""
     abertas = (
-        do_balcao(filiais, vendedor)
+        que_contam(filiais, vendedor)
         .filter(status__in=EM_ANDAMENTO)
         .select_related("filial", "cliente", "veiculo")
         .order_by("ultimo_contato_em", "id")[:PARA_RETORNAR]
@@ -201,6 +261,8 @@ def para_retornar(
                     f"{placa_com_hifen(venda.veiculo.placa)}"
                 ),
                 "valor_centavos": venda.preco_final_centavos,
+                "status": venda.status,
+                "forma_texto": services.forma_texto(venda),
                 "situacao_texto": services.situacao_texto(venda),
                 "ultimo_contato_em": venda.ultimo_contato_em,
             }
@@ -211,7 +273,7 @@ def para_retornar(
 def transferencias_pendentes(filiais: Any) -> int:
     """`VEN-11`, `VEN-17`: vendidas sem a transferência no Detran registrada (as duas origens)."""
     return Venda.objects.filter(
-        filial_id__in=list(filiais), status=StatusVenda.VENDIDA, transferencia_feita_em__isnull=True
+        services.q_transferencia_pendente(), filial_id__in=list(filiais)
     ).count()
 
 
@@ -229,6 +291,7 @@ def resumo(usuario: Any, filiais: Any, mes: date, onde: str) -> dict[str, Any]:
     suporte = bool(getattr(usuario, "e_suporte", False))
     mes = mes.replace(day=1)
     vendidas = vendidas_do_mes(filiais, mes, vendedor)
+    comissao = comissao_do_mes(filiais, mes, vendedor)
     anterior = vendidas_do_mes(filiais, mes_anterior(mes), vendedor)
     nome_do_mes = MESES[mes.month - 1]
     propostas = para_retornar(filiais, vendedor, suporte)
@@ -239,6 +302,7 @@ def resumo(usuario: Any, filiais: Any, mes: date, onde: str) -> dict[str, Any]:
         "conversao": conversao(filiais, vendedor),
         "vendido": {
             **vendidas,
+            "comissao_centavos": comissao,
             "vazio": None if vendidas["quantidade"] else f"Sem vendas em {nome_do_mes}.",
             "mes_anterior": anterior,
         },
@@ -250,4 +314,5 @@ def resumo(usuario: Any, filiais: Any, mes: date, onde: str) -> dict[str, Any]:
         "propostas_vazio": (
             None if propostas else "Você não tem propostas abertas." if vendedor else None
         ),
+        "comissao_prevista": comissao_prevista(vendedor, mes),
     }

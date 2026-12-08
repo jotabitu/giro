@@ -7,16 +7,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
-import { BarraDeAcoes, Button, Icone, Panel, TextField, useBlocoVisivel } from "@/design-system";
+import { Aviso, BarraDeAcoes, Button, Icone, Panel, TextField, useBlocoVisivel } from "@/design-system";
 import { CampoSelecao } from "@/components/lista/CampoSelecao";
-import { clientes, ErroApi, locacoes, veiculos, type EntradaDaLocacao, type Periodicidade } from "@/lib/api";
+import { clientes, ErroApi, locacoes, veiculos, type EntradaDaLocacao, type Periodicidade, type TipoVeiculo } from "@/lib/api";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
+import { useTiposDeLocacao } from "@/lib/tipos-de-locacao";
 import { dataCompleta, dinheiro, diaDe, instanteDeLocal, localDeInstante } from "@/lib/formatos";
 import { agoraNoDia, useAgora, useAmbiente } from "@/lib/ambiente";
 import { useFilial } from "@/lib/filial-escolhida";
 import { corpoDaLocacao, descontoValido, esquemaLocacao, formasDoPlano, linhasDoPlano, periodicidadeDoPlano, retiradaPadrao, valoresDoRascunho, valoresIniciais, valorDoPlano, type ValoresLocacao } from "@/lib/locacao-form";
 import { textoDoPeriodo } from "@/lib/locacoes";
-import { porPeriodoDaCompra, textoDaCaucaoParcelada, textoDoPagamento } from "@/lib/precos-veiculo";
+import { palavrasDoTipo, porPeriodoDaCompra, textoDaCaucaoParcelada, textoDoPagamento } from "@/lib/precos-veiculo";
 import { CartaoDoCliente, CartaoDoVeiculo, EscolherCliente, EscolherVeiculo } from "./SeletoresDaLocacao";
 
 // Referência: docs/telas/html/Locacao-Desktop.dc.html e Locacao-Mobile.dc.html.
@@ -52,16 +53,17 @@ function Etapas() {
   );
 }
 
-/** VEI-15: o texto da regra, para o veículo que a API não mandou com aviso. */
-const AVISO_SEM_PLANO = "A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda.";
+/** VEI-15: o texto da regra, para o veículo que a API não mandou com aviso, com moto ou carro (VEI-11). */
+const avisoSemPlano = (tipo: TipoVeiculo) => `A tabela de preços ${palavrasDoTipo(tipo).desta} não está preenchida. Preencha para alugar ou colocar à venda.`;
 
-function Plano({ ativo, nome, detalhe, linhas, onClick }: { ativo: boolean; nome: string; detalhe?: string; linhas?: string[]; onClick: () => void }) {
+function Plano({ ativo, nome, detalhe, linhas, travado, onClick }: { ativo: boolean; nome: string; detalhe?: string; linhas?: string[]; travado?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       aria-pressed={ativo}
+      disabled={travado}
       onClick={onClick}
-      className={`flex min-h-[64px] flex-col items-start justify-center gap-0.5 rounded-lg px-4 py-3 text-left ${ativo ? "bg-solid text-on-solid" : "bg-surface-sunken text-ink"}`}
+      className={`flex min-h-[64px] flex-col items-start justify-center gap-0.5 rounded-lg px-4 py-3 text-left disabled:cursor-not-allowed ${ativo ? "bg-solid text-on-solid" : "bg-surface-sunken text-ink"}`}
     >
       <span className="text-body font-medium">{nome}</span>
       {detalhe && <small className={`text-caption ${ativo ? "opacity-80" : "text-ink-muted"}`}>{detalhe}</small>}
@@ -103,6 +105,14 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
 
   const extras = useQuery({ queryKey: ["extras"], queryFn: () => locacoes.extras() });
   const compra = v.tipo === "intencao_compra";
+  // LOC-18: os tipos e os rótulos vêm da API; sem a resposta (erro), os dois, e a API recusa o que não vale.
+  const tipos = useTiposDeLocacao();
+  const opcoesDeTipo = tipos.data?.tipos ?? (tipos.isError ? ([{ valor: "comum", rotulo: "Comum" }, { valor: "intencao_compra", rotulo: "Com intenção de compra" }] as const) : []);
+  // Chave desligada e `?tipo=intencao_compra` no endereço: a nova começa comum. O rascunho segue como está (409 `LOC-18` ao confirmar).
+  const compraDesligada = tipos.data?.compra_ligada === false;
+  useEffect(() => {
+    if (compraDesligada && compra && !rascunhoInicial) setValue("tipo", "comum");
+  }, [compraDesligada, compra, rascunhoInicial, setValue]);
   const cliente = useQuery({ queryKey: ["cliente", v.cliente_id], queryFn: () => clientes.obter(v.cliente_id ?? 0), enabled: !!v.cliente_id, retry: false });
   const veiculo = useQuery({ queryKey: ["veiculo", v.veiculo_id], queryFn: () => veiculos.obter(v.veiculo_id ?? 0), enabled: !!v.veiculo_id, retry: false });
   // Os planos ligados do veículo (e o plano de compra dele) vêm da API; plano desligado não aparece (VEI-12).
@@ -111,11 +121,15 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
   const ligados = useMemo(() => (precos.data?.aluguel_ligado === false ? [] : (precos.data?.planos ?? []).filter((p) => p.ligado)), [precos.data]);
   const plano = ligados.find((p) => p.id === v.plano_veiculo_id);
   const planoDeCompra = precos.data?.plano_compra?.ligado ? precos.data.plano_compra : null;
-  const avisoDoVeiculo = precos.data && ligados.length === 0 ? (precos.data.aviso_aluguel ?? precos.data.aviso_preco ?? AVISO_SEM_PLANO) : null;
+  const avisoDoVeiculo = precos.data && ligados.length === 0 ? (precos.data.aviso_aluguel ?? precos.data.aviso_preco ?? avisoSemPlano(precos.data.veiculo.tipo_veiculo)) : null;
 
   // Retomar um rascunho: o formulário volta do detalhe da locação.
   const rascunho = useQuery({ queryKey: ["locacao", rascunhoInicial], queryFn: () => locacoes.obter(rascunhoInicial ?? 0), enabled: !!rascunhoInicial, retry: false });
   const carregado = useRef(false);
+  // LOC-18 (ponto T-523 · 7): o rascunho com compra de antes da chave desligada abre com o tipo travado, o aviso da API e o
+  // Confirmar travado. Mudar para o tipo que a API manda (Comum) limpa o veículo e o plano de compra; o cliente fica.
+  const [mudouDeTipo, setMudouDeTipo] = useState(false);
+  const travaDaCompra = mudouDeTipo ? null : (rascunho.data?.compra_desligada ?? null);
   useEffect(() => {
     if (carregado.current || !rascunho.data || !extras.data) return;
     carregado.current = true;
@@ -164,7 +178,7 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
 
   const descontoErro = !descontoValido(v.desconto) ? "Informe um percentual, como 5 ou 2,5" : erroSim("desconto_pct");
   const escolhido = compra ? !!planoDeCompra : !!plano;
-  const pronto = escolhido && !todasAsFiliais && !!sim && !simulacao.isError && impedimentos.length === 0 && !salvar.isPending && !descontoErro;
+  const pronto = !travaDaCompra && escolhido && !todasAsFiliais && !!sim && !simulacao.isError && impedimentos.length === 0 && !salvar.isPending && !descontoErro;
   const erroDoEnvio = salvar.error instanceof ErroApi ? salvar.error : null;
   const linkDoErro = typeof erroDoEnvio?.detalhes?.link === "string" ? erroDoEnvio.detalhes.link : null;
   // LOC-16: sem modelo publicado de locação com intenção de compra, o atalho leva a publicar o modelo.
@@ -208,6 +222,15 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
     salvar.reset();
   };
 
+  const mudarDeTipo = (tipo: "comum" | "intencao_compra") => () => {
+    setMudouDeTipo(true);
+    setValue("tipo", tipo);
+    setValue("veiculo_id", null);
+    setValue("plano_veiculo_id", null);
+    setValue("fim", "");
+    salvar.reset();
+  };
+
   const escolherPlano = (id: number | null) => () => {
     setValue("plano_veiculo_id", id);
     setValue("fim", "");
@@ -230,12 +253,25 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
         </div>
       </header>
 
+      {travaDaCompra && <Aviso>{travaDaCompra.aviso}</Aviso>}
+
       <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-6">
           <Panel titulo="Tipo de locação">
             <div role="group" aria-label="Tipo de locação" className="grid grid-cols-2 gap-2">
-              <Plano ativo={!compra} nome="Comum" onClick={escolherTipo("comum")} />
-              <Plano ativo={compra} nome="Com intenção de compra" onClick={escolherTipo("intencao_compra")} />
+              {travaDaCompra ? (
+                <>
+                  <Plano ativo travado nome={rascunho.data?.tipo_rotulo ?? "Com intenção de compra"} onClick={() => undefined} />
+                  {travaDaCompra.mudar_para && <Plano ativo={false} nome={travaDaCompra.mudar_para.rotulo} onClick={mudarDeTipo(travaDaCompra.mudar_para.valor)} />}
+                </>
+              ) : (
+                <>
+                  {tipos.isPending && <p className="text-body text-ink-muted" aria-busy="true">Carregando os tipos…</p>}
+                  {opcoesDeTipo.map((t) => (
+                    <Plano key={t.valor} ativo={v.tipo === t.valor} nome={t.rotulo} onClick={escolherTipo(t.valor as ValoresLocacao["tipo"] & string)} />
+                  ))}
+                </>
+              )}
             </div>
           </Panel>
 
@@ -500,7 +536,7 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
       />
 
       {escolhendo === "cliente" && <EscolherCliente aoFechar={() => setEscolhendo(null)} aoEscolher={(c) => escolherCliente(c.id)} />}
-      {escolhendo === "veiculo" && <EscolherVeiculo aoFechar={() => setEscolhendo(null)} aoEscolher={(x) => escolherVeiculo(x.id)} />}
+      {escolhendo === "veiculo" && <EscolherVeiculo paraLocacao={v.tipo} aoFechar={() => setEscolhendo(null)} aoEscolher={(x) => escolherVeiculo(x.id)} />}
     </div>
   );
 }

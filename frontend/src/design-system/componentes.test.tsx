@@ -8,8 +8,8 @@ import { Aviso, Button, Dialogo, Escolha, Etapas, Gaveta, IconButton, KpiTile, L
 const dir = new URL("./", import.meta.url);
 
 describe("componentes", () => {
-  it("são os 12 do design system mais os componentes da T-042, T-046, T-054, T-440, T-496, T-503, T-509, T-510 e T-514, cada um com preview e README", () => {
-    expect(CATALOGO).toHaveLength(27);
+  it("são os 12 do design system mais os componentes da T-042, T-046, T-054, T-440, T-496, T-503, T-509, T-510, T-514, T-520 e T-521, cada um com preview e README", () => {
+    expect(CATALOGO).toHaveLength(29);
     for (const c of CATALOGO) {
       expect(existsSync(new URL(`components/${c.nome}/README.md`, dir)), `README de ${c.nome}`).toBe(true);
       expect(existsSync(new URL(`components/${c.nome}/${c.nome}.tsx`, dir)), `código de ${c.nome}`).toBe(true);
@@ -30,6 +30,11 @@ describe("componentes", () => {
     const html = renderToStaticMarkup(<Button variante="solido" compacto>Salvar</Button>);
     expect(html).toContain("wl-btn wl-btn--solid wl-btn--sm");
     expect(html).toContain('type="button"');
+  });
+
+  it("Button critico usa a classe wl-btn--critical", () => {
+    const html = renderToStaticMarkup(<Button variante="critico">Suspender empresa</Button>);
+    expect(html).toContain("wl-btn wl-btn--critical");
   });
 
   it("IconButton leva aria-label", () => {

@@ -15,6 +15,7 @@ from apps.auditoria.models import EventoAuditoria
 from apps.financeiro import services as financeiro
 from apps.locacoes import services
 from apps.locacoes.models import Locacao, PlanoCompra
+from apps.veiculos.models import Categoria
 from comum import relogio
 from comum.auditoria import Categoria as CategoriaAuditoria
 from comum.auditoria import registrar_evento
@@ -128,9 +129,13 @@ def test_aud_ven_11_venda_e_veiculo_vendido_em_portugues(
 ) -> None:
     """A venda da quitação e o veículo vendido, pelo caminho real (o Sistema), e a transferência
     registrada pelo Rodrigo."""
-    assert _texto("venda.criar_da_quitacao") == (
-        "Criou a venda VEN-0001 da quitação",
-        "Quitação da LOC-2856",
+    assert _texto("venda.criar_da_locacao") == (
+        "Criou a venda VEN-0001 da locação com compra",
+        "Locação com compra da LOC-2856",
+    )
+    assert _texto("venda.quitacao_da_locacao") == (
+        "Registrou a quitação na VEN-0001",
+        "Locação com compra da LOC-2856",
     )
     assert _texto("veiculo.vendido") == ("Vendeu o veículo SAK-1D39", "Quitação da LOC-2856")
     assert _registrar(cenario, quitada["id"]).status_code == 200
@@ -168,10 +173,11 @@ def test_aud_loc_16_quitar_e_encerrar_por_atraso_em_portugues(cenario: Cenario) 
 def test_aud_loc_16_plano_de_compra_em_portugues(compra: Cenario) -> None:
     """Os eventos do plano de compra da categoria (as locações de antes da T-495; o cadastro
     novo responde 410) continuam em português."""
+    street = Categoria.objects.create(nome="Street 150–160", tipo_veiculo="moto")
     antigo = services.criar_plano_compra(
         {
             "nome": "Compra Street 24 meses",
-            "categoria_id": compra.frota.categorias["Street 150–160"].pk,
+            "categoria_id": street.pk,
             "periodicidade": "mensal",
             "parcelas": 24,
             "valor_parcela_centavos": 119000,

@@ -50,6 +50,7 @@ class Recurso(models.TextChoices):
     RECEBIMENTO_PARCEIRO = "recebimento_parceiro", "Pix e boleto automáticos"
     COBRANCA_WHATSAPP = "cobranca_whatsapp", "Cobrança pelo WhatsApp"
     SUPORTE_PRIORITARIO = "suporte_prioritario", "Suporte prioritário"
+    VITRINE = "vitrine", "Vitrine de vendas"  # só o Completo (VEN-23, ADR 0044, item 2)
 
 
 RECURSO_FORA_DA_LISTA = "Use só os recursos da lista."
@@ -124,9 +125,20 @@ class MotivoCancelamento(models.TextChoices):
     OUTRO = "outro", "Outro motivo"
 
 
+class MotivoSuspensao(models.TextChoices):
+    """Por que a empresa está `suspensa` (PLT-17, T-525 leva 2). Os dois primeiros são da
+    suspensão automática; os dois últimos, da equipe. Com `uso_indevido`, pagar não reativa."""
+
+    ATRASO = "atraso", "Atraso de 15 dias"
+    TESTE_VENCIDO = "teste_vencido", "Teste vencido"
+    INADIMPLENCIA = "inadimplencia", "Inadimplência"
+    USO_INDEVIDO = "uso_indevido", "Uso indevido"
+
+
 class Origem(models.TextChoices):
     ADMIN = "admin", "Django Admin"
     COMPRA = "compra", "Compra pública"
+    PAINEL = "painel", "Painel da plataforma"  # T-525 leva 2, `POST empresas/`
 
 
 class EmpresaQuerySet(EstadosQuerySet):
@@ -155,12 +167,11 @@ class Empresa(TenantMixin, MaquinaDeEstados, ModeloBase):  # type: ignore[django
         ANUAL = "anual", "Anual"
 
     class EtapaImplantacao(models.TextChoices):
-        """Funil da IMP-05."""
+        """Funil da IMP-05 (sem Preços desde a T-522, migração 0017)."""
 
         CONTA = "conta", "Conta"
         MARCA = "marca", "Marca"
         FILIAL = "filial", "Filial"
-        PRECOS = "precos", "Preços"
         DADOS = "dados", "Dados"
         PRIMEIRA_LOCACAO = "primeira_locacao", "1ª locação"
         CONCLUIDA = "concluida", "Concluída"
@@ -170,11 +181,13 @@ class Empresa(TenantMixin, MaquinaDeEstados, ModeloBase):  # type: ignore[django
     # e cancelar (`cancelamento.md`, T-195): a pausa começa na `ativa` (ou na `inadimplente` pela
     # diferença do upgrade) e volta `inadimplente` se a diferença ainda estiver atrasada. A
     # `cancelada` volta a `ativa` só pela equipe, nos 90 dias (`reativar_empresa`, T-365).
+    # Suspender pela equipe (PLT-17, T-525 leva 2): a `ativa` também vai a `suspensa` (uso
+    # indevido), e a `suspensa` reativada com o teste ainda correndo volta a `em_teste`.
     TRANSICOES: ClassVar[dict[str, set[str]]] = {
         "em_teste": {"ativa", "inadimplente", "suspensa", "cancelada"},
-        "ativa": {"inadimplente", "pausada", "cancelada"},
+        "ativa": {"inadimplente", "suspensa", "pausada", "cancelada"},
         "inadimplente": {"ativa", "suspensa", "pausada", "cancelada"},
-        "suspensa": {"ativa", "cancelada"},
+        "suspensa": {"em_teste", "ativa", "cancelada"},
         "pausada": {"ativa", "inadimplente", "cancelada"},
         "cancelada": {"ativa"},
     }
@@ -235,6 +248,15 @@ class Empresa(TenantMixin, MaquinaDeEstados, ModeloBase):  # type: ignore[django
     aviso_apagamento_enviado_em = models.DateTimeField(null=True, blank=True)
     apagada_em = models.DateTimeField(null=True, blank=True)  # fim do apagamento (ADR 0025)
     suporte_bloqueado = models.BooleanField(default=False)  # PLT-07
+    # O aceite do responsável para o WhatsApp da régua e do Cobrar (PLT-02, PLT-19, T-387; T-525
+    # leva 2). Vem do `PedidoCompra`; o apagamento (AUD-08) volta a `False`.
+    aceita_whatsapp = models.BooleanField(default=False)
+    # Por que e desde quando está `suspensa` (PLT-17, T-525 leva 2). Vazios fora da `suspensa`:
+    # toda entrada grava os dois e toda saída os limpa (`services.transicionar_empresa`).
+    suspensao_motivo = models.CharField(
+        max_length=20, choices=MotivoSuspensao.choices, blank=True, default=""
+    )
+    suspensa_em = models.DateTimeField(null=True, blank=True)
     etapa_implantacao = models.CharField(
         max_length=20, choices=EtapaImplantacao.choices, default=EtapaImplantacao.CONTA
     )
@@ -390,6 +412,18 @@ class AcessoSuporte(MaquinaDeEstados, ModeloBase):
     status = models.CharField(
         max_length=10, choices=StatusAcessoSuporte.choices, default=StatusAcessoSuporte.ATIVO
     )
+    # Link de entrada de uso único (PLT-07; ADR 0013, adendo de 06 dez 2026): só o hash do
+    # código; a troca grava quando entrou e o `jti` do token que saiu dela. Nulos nos acessos de
+    # antes do adendo.
+    codigo_entrada_hash = models.CharField(max_length=64, null=True, blank=True)  # noqa: DJ001
+    entrada_usada_em = models.DateTimeField(null=True, blank=True)
+    token_jti = models.CharField(max_length=64, null=True, blank=True)  # noqa: DJ001
+
+    # O hash do código e o `jti` nunca vão para a auditoria (ADR 0013, adendo, item 4).
+    FORA_DO_RETRATO: ClassVar[tuple[str, ...]] = ("codigo_entrada_hash", "token_jti")
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {
+        "omitir": ["codigo_entrada_hash", "token_jti"]
+    }
 
     TRANSICOES: ClassVar[dict[str, set[str]]] = {
         "ativo": {"encerrado", "revogado"},
@@ -405,6 +439,11 @@ class AcessoSuporte(MaquinaDeEstados, ModeloBase):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(fim__gt=models.F("inicio")), name="acesso_suporte_fim_depois"
+            ),
+            models.UniqueConstraint(
+                fields=["codigo_entrada_hash"],
+                condition=models.Q(codigo_entrada_hash__isnull=False),
+                name="acesso_suporte_codigo_unico",
             ),
         ]
         indexes = [
@@ -543,6 +582,9 @@ class FaturaAssinatura(MaquinaDeEstados, ModeloBase):
     cobranca_emitida_em = models.DateTimeField(null=True, blank=True)
     pago_em = models.DateTimeField(null=True, blank=True)
     cobranca_externa_id = models.CharField(max_length=60, unique=True, null=True, blank=True)
+    # PLT-18: a cobrança que a extensão do teste mandou cancelar no parceiro. Até o cancelamento
+    # ser confirmado (`plataforma_reemitir_fatura`), um pagamento dela ainda dá baixa na fatura.
+    cobranca_anterior_id = models.CharField(max_length=60, null=True, blank=True)  # noqa: DJ001
     # A cobrança viva no parceiro, para o "Pagar" e o detalhe (T-185): uma por fatura.
     cobranca_tipo = models.CharField(
         max_length=12, blank=True, default=""
@@ -802,6 +844,9 @@ class PedidoCompra(MaquinaDeEstados, ModeloBase):
     solicitado_por_id = models.BigIntegerField(null=True, blank=True)
     # A sessão do Admin passou pelas 2 etapas quando pediu (gravado na hora, conferido na tarefa).
     solicitado_verificado_em = models.DateTimeField(null=True, blank=True)
+    # O momento do pedido pelo `comum.relogio`, o mesmo do `auth_time` (T-525 leva 2): o
+    # `criado_em` (`auto_now_add`) é o relógio real e, com `GIRO_DATA_REFERENCIA`, não se compara.
+    solicitado_em = models.DateTimeField(null=True, blank=True)
 
     TRANSICOES: ClassVar[dict[str, set[str]]] = {
         StatusPedidoCompra.AGUARDANDO_CONFIRMACAO: {
@@ -842,3 +887,21 @@ class PedidoCompra(MaquinaDeEstados, ModeloBase):
 
     def __str__(self) -> str:
         return f"Pedido de compra {self.chave}"
+
+
+class FotoMensalPlataforma(ModeloBase):
+    """ "Início do mês" da `PLT-10` (ADR 0046, item 4): pagantes e receita do dia em que a foto foi
+    tirada, pela mesma função da Visão geral. Uma por mês, nunca reescrita; `tirada_em` mostra o
+    atraso quando a tarefa não rodou no dia 1."""
+
+    mes = models.DateField(unique=True)  # dia 1
+    empresas_pagantes = models.PositiveIntegerField()
+    receita_recorrente_centavos = CentavosField()
+    tirada_em = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "foto mensal da plataforma"
+        ordering = ["-mes"]
+
+    def __str__(self) -> str:
+        return f"Foto de {self.mes:%m/%Y}"

@@ -7,7 +7,9 @@ Bloqueio de 15 minutos, com evento de segurança na auditoria do schema:
 - plataforma (`PLT-08`): 5 senhas ou 3 códigos errados seguidos;
 - empresa (`USR-06`): 5 tentativas erradas somando senhas e códigos, e os administradores
   recebem um aviso.
-A API e o Django Admin entram pelas mesmas funções.
+A API e o Django Admin entram pelas mesmas funções. Na plataforma, os eventos de login dizem o
+`canal` (`painel` ou `admin`), e cada bloqueio avisa o Dono por e-mail (ADR 0046, item 1, M1 e
+B3).
 
 Eventos de 2 etapas levam só o usuário como objeto: o autenticador e os códigos nunca vão para a
 auditoria (R-06 da T-050).
@@ -23,7 +25,7 @@ from django.http import HttpRequest
 from django_tenants.utils import get_public_schema_name
 
 from comum import relogio
-from comum.auditoria import Categoria, TipoAtor, registrar_evento, usar_ator
+from comum.auditoria import Categoria, TipoAtor, ator_atual, registrar_evento, usar_ator
 from comum.conexao import schema_atual
 from comum.erros import MuitasTentativas
 from comum.middleware import ator_da_requisicao
@@ -36,6 +38,8 @@ TENTATIVAS_ERRADAS_PARA_BLOQUEAR = 5  # USR-06: senhas e códigos somados
 TEMPO_DE_BLOQUEIO = timedelta(minutes=15)
 QUANTOS_CODIGOS_DE_RECUPERACAO = 8
 NOME_AUTENTICADOR = "autenticador"
+CANAL_PAINEL = "painel"  # ADR 0046, item 1 (B3)
+CANAL_ADMIN = "admin"
 
 
 def na_plataforma() -> bool:
@@ -46,16 +50,31 @@ def regra_de_acesso() -> str:
     return "PLT-08" if na_plataforma() else "USR-06"
 
 
+def _contexto(canal: str) -> dict[str, str] | None:
+    """O `canal` do login, só na plataforma (B3)."""
+    return {"canal": canal} if canal and na_plataforma() else None
+
+
 def auditar_entrada(
-    request: HttpRequest, acao: str, usuario: Usuario | None, motivo: str = ""
+    request: HttpRequest,
+    acao: str,
+    usuario: Usuario | None,
+    motivo: str = "",
+    canal: str = CANAL_PAINEL,
 ) -> None:
-    """`usuario.entrar` e `usuario.entrar_falhou`, com IP e aparelho (API e Django Admin)."""
+    """`usuario.entrar` e `usuario.entrar_falhou`, com IP, aparelho e, na plataforma, o canal
+    (API e Django Admin)."""
     ator = ator_da_requisicao(request)
     if usuario is not None and acao == "usuario.entrar":
         ator = replace(ator, tipo=TipoAtor.USUARIO, id=usuario.pk, nome=usuario.nome)
     with usar_ator(ator):
         registrar_evento(
-            acao, Categoria.SEGURANCA, objeto=usuario, motivo=motivo, regra=regra_de_acesso()
+            acao,
+            Categoria.SEGURANCA,
+            objeto=usuario,
+            motivo=motivo,
+            regra=regra_de_acesso(),
+            contexto=_contexto(canal),
         )
 
 
@@ -217,7 +236,17 @@ def _avisar_administradores(usuario: Usuario) -> None:
     transaction.on_commit(lambda: contas_avisar_bloqueio.delay(schema, usuario.pk))
 
 
-def _contar(atual: Usuario, falha: Falha | None) -> MuitasTentativas | None:
+def _avisar_o_dono(usuario: Usuario, canal: str) -> None:
+    """M1 (ADR 0046): os donos ativos sabem de cada bloqueio, no painel ou no Admin. Na fila,
+    o id, o canal e o IP já mascarado (/24)."""
+    from .sessoes import mascarar_ip
+    from .tasks import contas_avisar_bloqueio_da_equipe
+
+    usuario_id, ip = usuario.pk, mascarar_ip(ator_atual().ip)
+    transaction.on_commit(lambda: contas_avisar_bloqueio_da_equipe.delay(usuario_id, canal, ip))
+
+
+def _contar(atual: Usuario, falha: Falha | None, canal: str = "") -> MuitasTentativas | None:
     """Grava a contagem na linha travada. No limite, bloqueia e grava o evento de segurança."""
     if falha is None:
         atual.tentativas_erradas = 0
@@ -242,14 +271,22 @@ def _contar(atual: Usuario, falha: Falha | None) -> MuitasTentativas | None:
         depois={"bloqueado_ate": atual.bloqueado_ate},
         motivo=_motivo_do_bloqueio(atual),
         regra=regra_de_acesso(),
+        contexto=_contexto(canal),
     )
-    if not na_plataforma():
+    if na_plataforma():
+        _avisar_o_dono(atual, canal)
+    else:
         _avisar_administradores(atual)
     return _erro_de_bloqueio(atual)
 
 
 def tentar_entrar(
-    usuario: Usuario, *, senha: str, codigo: str = "", codigo_recuperacao: str = ""
+    usuario: Usuario,
+    *,
+    senha: str,
+    codigo: str = "",
+    codigo_recuperacao: str = "",
+    canal: str = CANAL_PAINEL,
 ) -> Tentativa:
     """Senha e código numa chamada só (login da plataforma e do Django Admin).
 
@@ -270,7 +307,7 @@ def tentar_entrar(
                 atual, codigo=codigo, codigo_recuperacao=codigo_recuperacao
             )
             falha = None if dispositivo is not None else Falha.CODIGO
-        bloqueio = _contar(atual, falha)
+        bloqueio = _contar(atual, falha, canal)
     return Tentativa(atual, dispositivo, falha, bloqueio)
 
 
@@ -289,7 +326,7 @@ def tentar_senha(usuario: Usuario, senha: str) -> Tentativa:
     return Tentativa(atual)
 
 
-def conferir_senha(usuario: Usuario, senha: str) -> Tentativa:
+def conferir_senha(usuario: Usuario, senha: str, canal: str = CANAL_PAINEL) -> Tentativa:
     """Senha de quem já está logado (desligar 2 etapas, novos códigos, trocar a senha).
 
     Errar conta como tentativa errada; acertar não zera, porque não é um login.
@@ -298,11 +335,16 @@ def conferir_senha(usuario: Usuario, senha: str) -> Tentativa:
         atual = _travar(usuario)
         if atual.check_password(senha):
             return Tentativa(atual)
-        return Tentativa(atual, falha=Falha.SENHA, bloqueio=_contar(atual, Falha.SENHA))
+        return Tentativa(atual, falha=Falha.SENHA, bloqueio=_contar(atual, Falha.SENHA, canal))
 
 
 def verificar_codigo(
-    usuario: Usuario, *, codigo: str = "", codigo_recuperacao: str = "", confirmando: bool = False
+    usuario: Usuario,
+    *,
+    codigo: str = "",
+    codigo_recuperacao: str = "",
+    confirmando: bool = False,
+    canal: str = CANAL_PAINEL,
 ) -> Tentativa:
     """Só o código (etapa `pre_2fa` ou ativação), com a mesma trava e a mesma contagem."""
     with transaction.atomic():
@@ -311,5 +353,30 @@ def verificar_codigo(
             atual, codigo=codigo, codigo_recuperacao=codigo_recuperacao, confirmando=confirmando
         )
         falha = None if dispositivo is not None else Falha.CODIGO
-        bloqueio = _contar(atual, falha)
+        bloqueio = _contar(atual, falha, canal)
     return Tentativa(atual, dispositivo, falha, bloqueio)
+
+
+def destravar(usuario: Usuario) -> bool:
+    """`destravar_login_plataforma` (ADR 0046, item 1, M2): zera as duas contagens e o bloqueio,
+    pelo servidor, e grava o evento de segurança. Devolve se havia o que destravar."""
+    with transaction.atomic():
+        atual: Usuario = Usuario.objects.select_for_update().get(pk=usuario.pk)
+        havia = bool(atual.bloqueado_ate or atual.senhas_erradas or atual.tentativas_erradas)
+        antes = {"bloqueado_ate": atual.bloqueado_ate}
+        atual.bloqueado_ate = None
+        atual.senhas_erradas = 0
+        atual.tentativas_erradas = 0
+        atual.save(
+            update_fields=["tentativas_erradas", "senhas_erradas", "bloqueado_ate", "atualizado_em"]
+        )
+        registrar_evento(
+            "usuario.destravar",
+            Categoria.SEGURANCA,
+            objeto=atual,
+            antes=antes,
+            depois={"bloqueado_ate": None},
+            motivo="Destravado pelo servidor",
+            regra=regra_de_acesso(),
+        )
+    return havia

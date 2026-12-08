@@ -287,7 +287,7 @@ def test_vei_08_le_os_16_campos(moto, frota, caplog) -> None:
     assert corpo["lidos"] == DEZESSEIS and corpo["quantidade"] == 16
     assert corpo["rotulo"] == "CRLV-e lido · 16 campos preenchidos"
     assert corpo["exercicio"] == 2026
-    assert corpo["dicas"] == {"marca_modelo": None, "candidatos": []}
+    assert corpo["dicas"] == {"marca_modelo": None, "candidatos": [], "escolhido": None}
     assert corpo["documento"] == "crlv" and corpo["leitura"]
     assert Veiculo.objects.count() == antes  # nada gravado
     # CA-247-02: nem na resposta nem no log; nem placa, nem o nome do arquivo.
@@ -303,13 +303,12 @@ def test_vei_08_salva_com_o_documento(moto, frota) -> None:
     """CA-247-03: a cor corrigida vale, e o evento diz o que veio do documento."""
     conteudo = pdfs.CRLV_TBC5H21.pdf()
     lido = _ler(moto, conteudo).json()
-    urbana = frota.categorias["Urbana 110–125"]
     antes = Veiculo.objects.count()
     corpo = {
         **{k: v for k, v in lido["campos"].items() if v is not None},
         "cor": "preta",
         "km_atual": 0,
-        "categoria_id": urbana.pk,
+        "tipo_veiculo": "moto",
         "filial_id": frota.centro.pk,
         "crlv_arquivo": _pdf(conteudo, "crlv-antonio-ficticio.pdf"),
         "crlv_validade": "2027-10-31",
@@ -349,7 +348,7 @@ def test_vei_08_comprovante_de_outra_pessoa_ou_de_outro_arquivo(moto, frota) -> 
             "ano_fabricacao": 2025,
             "ano_modelo": 2026,
             "cor": "vermelha",
-            "categoria_id": frota.categorias["Urbana 110–125"].pk,
+            "tipo_veiculo": "moto",
             "filial_id": frota.centro.pk,
             "crlv_arquivo": _pdf(arquivo),
             "crlv_validade": "2027-10-31",
@@ -388,7 +387,7 @@ def test_vei_08_validacoes_de_sempre(moto, frota) -> None:
     antes = (Veiculo.objects.count(), DocumentoVeiculo.objects.count())
     corpo = {
         **{k: v for k, v in lido["campos"].items() if v is not None},
-        "categoria_id": frota.categorias["Urbana 110–125"].pk,
+        "tipo_veiculo": "moto",
         "filial_id": frota.centro.pk,
         "crlv_arquivo": _pdf(conteudo),
         "crlv_validade": "2027-10-31",
@@ -409,7 +408,7 @@ def test_vei_08_salvar_sem_validade_ou_com_arquivo_que_nao_e_pdf(moto, frota) ->
         "ano_fabricacao": 2025,
         "ano_modelo": 2026,
         "cor": "vermelha",
-        "categoria_id": frota.categorias["Urbana 110–125"].pk,
+        "tipo_veiculo": "moto",
         "filial_id": frota.centro.pk,
     }
     sem_validade = {**base, "crlv_arquivo": _pdf(pdfs.CRLV_TBC5H21.pdf())}
@@ -424,12 +423,16 @@ def test_vei_08_salvar_sem_validade_ou_com_arquivo_que_nao_e_pdf(moto, frota) ->
 
 
 def test_vei_08_modelo_fora_da_lista(moto) -> None:
-    """CA-247-05."""
+    """CA-247-05, com a mudança da T-521: sem versão no catálogo, marca e modelo saem do texto."""
     corpo = _ler(moto, pdfs.CRLV_FORA_DA_LISTA.pdf()).json()
-    assert corpo["campos"]["marca"] is None and corpo["campos"]["modelo"] is None
-    assert corpo["quantidade"] == 14  # 7 da VEI-08 e 7 do documento (VEI-09, T-421)
-    assert corpo["rotulo"] == "CRLV-e lido · 14 campos preenchidos"
-    assert corpo["dicas"] == {"marca_modelo": "SUZUKI/YES 125", "candidatos": []}
+    assert (corpo["campos"]["marca"], corpo["campos"]["modelo"]) == ("Suzuki", "YES 125")
+    assert corpo["quantidade"] == 16  # os 9 da VEI-08 e 7 do documento (VEI-09, T-421)
+    assert corpo["rotulo"] == "CRLV-e lido · 16 campos preenchidos"
+    assert corpo["dicas"] == {
+        "marca_modelo": "SUZUKI/YES 125",
+        "candidatos": [],
+        "escolhido": None,
+    }
 
 
 def test_vei_08_um_campo_no_singular() -> None:

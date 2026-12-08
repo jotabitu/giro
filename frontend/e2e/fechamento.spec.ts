@@ -170,21 +170,6 @@ test("implantação do zero (Pedalada, Essencial): marca, filial, ramo, preços,
     await page.screenshot({ path: "test-results/impl-ramo.png" });
     await page.getByRole("button", { name: "Continuar" }).click();
   });
-  await test.step("Tabela de preços: sem categoria não segue; cria uma", async () => {
-    await expect(page).toHaveURL(/\/implantacao\/precos/);
-    await expect(page.getByText("Para continuar, crie ao menos uma categoria com preço.")).toBeVisible();
-    await page.getByRole("button", { name: "Nova categoria" }).click();
-    const d = page.getByRole("dialog");
-    await d.getByLabel("Nome da categoria").fill("Urbana 110");
-    await d.getByLabel("Diária").fill("44,90");
-    await d.getByLabel("Semanal").fill("299,40");
-    await d.getByLabel("Mensal").fill("1090");
-    await d.getByLabel("Caução").fill("300");
-    await d.getByRole("button", { name: "Salvar" }).click();
-    await expect(page.getByText("Urbana 110").first()).toBeVisible();
-    await expect(page.getByText("Para continuar, crie ao menos uma categoria com preço.")).toHaveCount(0);
-    await page.getByRole("button", { name: "Continuar" }).click();
-  });
   await test.step("Modelo de contrato", async () => {
     await expect(page).toHaveURL(/\/implantacao\/contrato/);
     await page.getByRole("button", { name: "Novo modelo" }).click();

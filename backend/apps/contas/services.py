@@ -340,7 +340,9 @@ def convidar_equipe_plataforma(email: str, funcao: str, nome: str) -> tuple[Usua
         elif usuario.status != StatusUsuario.CONVITE_PENDENTE:
             raise Conflito("transicao_usuario", "Esta pessoa já tem acesso.")
         _, token = criar_convite(usuario)
-    return usuario, link_do_convite(host_da_plataforma(), token)
+    # T-525, ADR 0046, item 3 e adendo de 07 dez 2026: no host admin, o painel fica na raiz, e
+    # `/convite` é a página do convite da equipe.
+    return usuario, enderecos.link(host_da_plataforma(), f"/convite#{token}")
 
 
 def aceitar_convite(token: str, senha: str, nome: str | None = None) -> Usuario:

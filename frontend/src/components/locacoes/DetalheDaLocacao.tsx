@@ -14,7 +14,7 @@ import { chaveDaParcela, dataEHora, rotuloDaParcela, rotuloDaVistoriaDaTroca, se
 import { tomDoStatus } from "@/lib/tom";
 import { LinkCopiado, useCopiarLink } from "@/components/comum/LinkParaCopiar";
 import { AcoesDaLocacao } from "./AcoesDaLocacao";
-import { AndamentoDaCompra, ResumoDaCompra, TransferenciaDaCompra } from "./CompraDaLocacao";
+import { AndamentoDaCompra, ResumoDaCompra, TransferenciaDaCompra, VendaAntesDaQuitacao } from "./CompraDaLocacao";
 import { idDosPagamentos, ParaRetirar, PendenciasDaRetirada, RegistrarPagamento, temPagamentoARegistrar } from "./RetiradaDaLocacao";
 import { TelaDeErro } from "./Comuns";
 
@@ -457,6 +457,7 @@ export function DetalheDaLocacao({ id }: { id: number }) {
             <ParaRetirar l={l} variante="desktop" aoConcluir={setAviso} />
             <PendenciasDaRetirada l={l} variante="desktop" aoConcluir={setAviso} />
             <Pagamentos l={l} variante="desktop" aoConcluir={setAviso} />
+            <VendaAntesDaQuitacao l={l} />
             <Contrato l={l} aoConcluir={setAviso} />
           </div>
           <div className="flex min-w-0 flex-col gap-6">
@@ -527,6 +528,7 @@ export function DetalheDaLocacao({ id }: { id: number }) {
           </section>
         )}
         {pagamentosNoCelular && !pagamentosNoTopo && <Pagamentos l={l} variante="celular" aoConcluir={setAviso} />}
+        <VendaAntesDaQuitacao l={l} />
         <Contrato l={l} aoConcluir={setAviso} />
         <Historico l={l} historico={historico.data} />
         <AcoesDaLocacao l={l} variante="celular" aoConcluir={setAviso} />
