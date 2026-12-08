@@ -4965,6 +4965,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/Quadro'
           description: ''
+  /api/notificacoes/:
+    get:
+      operationId: notificacoes_retrieve
+      description: 'O sino é da pessoa logada: o suporte Giro não tem sino (403 `PLT-07`,
+        também no GET).'
+      summary: Avisos do sino (AUT-22)
+      parameters:
+      - in: query
+        name: nao_lidas
+        schema:
+          type: boolean
+        description: Só as não lidas (aba Não lidas)
+      - in: query
+        name: pagina
+        schema:
+          type: integer
+        description: Página de 20, de 1 a 1000
+      tags:
+      - notificacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sino'
+          description: ''
+  /api/notificacoes/{id}/ler/:
+    post:
+      operationId: notificacoes_ler_create
+      description: 'O sino é da pessoa logada: o suporte Giro não tem sino (403 `PLT-07`,
+        também no GET).'
+      summary: Marcar um aviso como lido
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - notificacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/notificacoes/ler-todas/:
+    post:
+      operationId: notificacoes_ler_todas_create
+      description: 'O sino é da pessoa logada: o suporte Giro não tem sino (403 `PLT-07`,
+        também no GET).'
+      summary: Marcar todos como lidos
+      tags:
+      - notificacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/painel/contadores/:
     get:
       operationId: painel_contadores_retrieve
@@ -10617,6 +10677,35 @@ components:
       required:
       - codigo
       - mensagem
+    AvisoDoSino:
+      type: object
+      properties:
+        id:
+          type: integer
+        tipo:
+          type: string
+        titulo:
+          type: string
+        link:
+          type: string
+          description: Caminho interno da locadora (começa com /) ou vazio
+        urgente:
+          type: boolean
+        criado_em:
+          type: string
+          format: date-time
+        lida_em:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - criado_em
+      - id
+      - lida_em
+      - link
+      - tipo
+      - titulo
+      - urgente
     AvisosParaMim:
       type: object
       properties:
@@ -25370,6 +25459,22 @@ components:
       - cancelamento_pendente
       - devolve_hoje
       - pagamento_atrasado
+    Sino:
+      type: object
+      properties:
+        resultados:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvisoDoSino'
+        nao_lidas:
+          type: integer
+        proxima:
+          type: integer
+          nullable: true
+      required:
+      - nao_lidas
+      - proxima
+      - resultados
     Situacao:
       type: object
       properties:
