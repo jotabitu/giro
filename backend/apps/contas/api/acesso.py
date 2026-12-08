@@ -574,6 +574,17 @@ class Configurar2FAView(APIView):
 
 
 class Ativar2FAView(Logada):
+    # Aceita o `token_pre_2fa` só para responder como o `configurar`: de quem já tem autenticador,
+    # 409 `2fa_ja_configurado` (nit da Segurança no #866); de quem não tem, 401 como antes.
+    authentication_classes = [JWTPre2FAOuAcesso]
+
+    def check_permissions(self, request: Request) -> None:
+        if _com_token_pre_2fa(request):
+            if dois_fatores.tem_2fa(_usuario(request)):
+                raise Conflito("2fa_ja_configurado", "O autenticador já está configurado.")
+            raise NaoAutenticado("nao_autenticado", "Entre de novo para ativar.")
+        super().check_permissions(request)
+
     @extend_schema(
         request=CodigoDoAutenticadorSerializer,
         responses=AtivadoSerializer,
