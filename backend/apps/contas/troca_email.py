@@ -189,17 +189,27 @@ def confirmar(token: str) -> Usuario:
     from . import sessoes
 
     erro: ErroDeNegocio | None = None
+    token_hash = _hash(token)
     with transaction.atomic():
-        pedido = (
-            TrocaEmail.objects.select_for_update(of=("self",))
-            .select_related("usuario", "sessao")
-            .filter(token_hash=_hash(token))
+        # A pessoa é travada antes do pedido, na mesma ordem de `trocar_senha`, da desativação e
+        # do `pedir` (B1 da Segurança no #871): sem isso, uma corrida dava deadlock.
+        usuario_id = (
+            TrocaEmail.objects.filter(token_hash=token_hash)
+            .values_list("usuario_id", flat=True)
             .first()
         )
-        if pedido is None:
+        if usuario_id is None:
             raise LinkDaTrocaExpirado
-        _travar(pedido.usuario)
-        pedido.refresh_from_db()
+        travado = Usuario.objects.select_for_update().get(pk=usuario_id)
+        pedido = (
+            TrocaEmail.objects.select_for_update(of=("self",))
+            .select_related("sessao")
+            .filter(token_hash=token_hash, usuario_id=usuario_id)
+            .first()
+        )
+        if pedido is None:  # o token mudou entre as duas leituras
+            raise LinkDaTrocaExpirado
+        pedido.usuario = travado
         agora = relogio.agora()
         if not _pedido_vale(pedido, agora):
             erro = LinkDaTrocaExpirado()
