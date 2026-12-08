@@ -24,7 +24,7 @@ def preencher_senha_trocada_em(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("contas", "0007_sessao_teto_em_alter_sessao_tipo"),
+        ("contas", "0008_sessao_cidade"),
     ]
 
     operations = [

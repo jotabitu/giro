@@ -15,12 +15,14 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Max, Q
 
 from apps.empresas import selectors as empresas_selectors
 from apps.filiais import selectors as filiais_selectors
 from apps.filiais.models import Filial
+from apps.notificacoes.models import GrupoAviso
 from apps.notificacoes.services import avisar
 from apps.plataforma.services import atualizar_uso, exigir_limite
 from comum import aprovacoes, arquivos, comprovante_leitura, estados, leituras, relogio
@@ -1244,6 +1246,12 @@ def _gerentes(veiculo: Veiculo) -> list[int]:
     return [g["id"] for g in filiais_selectors.gerentes(veiculo.filial)]
 
 
+def _gerentes_e_administradores(veiculo: Veiculo) -> list[int]:
+    """USR-17, "Documento vencendo": administrador e gerente da filial do veículo."""
+    administradores = get_user_model().objects.filter(perfil="administrador", status="ativo")
+    return [*_gerentes(veiculo), *administradores.values_list("pk", flat=True)]
+
+
 def avisar_veiculos_parados(hoje: date) -> dict[str, int]:
     """AUT-18 (VEI-19), às 07:00: avisa os gerentes ativos da filial de cada veículo `a_venda`
     parado (dias em estoque acima do limite da empresa) uma vez por entrada no estoque (VEI-18).
@@ -1297,7 +1305,7 @@ def aplicar_vencimento_de_documentos(hoje: date) -> dict[str, int]:
         veiculo = documento.veiculo
         with transaction.atomic():
             contagem["alertas"] += avisar(
-                _gerentes(veiculo),
+                _gerentes_e_administradores(veiculo),
                 tipo="documento_vencendo",
                 titulo=(
                     f"{TipoDocumento(documento.tipo).label} da {placa_com_hifen(veiculo.placa)} "
@@ -1306,6 +1314,7 @@ def aplicar_vencimento_de_documentos(hoje: date) -> dict[str, int]:
                 ),
                 link=_link_do_veiculo(veiculo),
                 chave=f"aut06-alerta-{documento.pk}",
+                grupo=GrupoAviso.DOCUMENTO_VENCENDO,
             )
             documento.alerta_enviado_em = relogio.agora()
             documento.save(update_fields=["alerta_enviado_em", "atualizado_em"])
