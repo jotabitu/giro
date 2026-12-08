@@ -16,6 +16,7 @@ import {
   linhaDaSenha,
   linhaDasDuasEtapas,
   linhaDoAparelho,
+  MOSTRAR_CIDADE_DO_APARELHO,
   linkSeguro,
   nomeDoAparelho,
   nomeNoCelular,
@@ -154,7 +155,7 @@ describe("Meu perfil da Mariana em 07 out (CA-538-04, 11 a 14, 17, 18, 22)", () 
     como(MARIANA, "/perfil");
     vi.setSystemTime(new Date("2026-10-07T12:14:00Z"));
     const h = renderizar(<MeuPerfil />, completo);
-    for (const t of ["Segurança", "Senha", "trocada há 2 meses · 07 ago", "trocada em 07 ago", "Trocar senha", "Verificação em duas etapas", "aplicativo autenticador · obrigatória para administradores", "Ativa", "Gerenciar", "Aparelhos conectados", "Chrome no Windows", "Fortaleza, CE · agora", "Este aparelho", "Safari no iPhone", "Fortaleza, CE · ontem, 21:14", "Desconectar", "Sair de todos os outros aparelhos"]) expect(h).toContain(t);
+    for (const t of ["Segurança", "Senha", "trocada há 2 meses · 07 ago", "trocada em 07 ago", "Trocar senha", "Verificação em duas etapas", "aplicativo autenticador · obrigatória para administradores", "Ativa", "Gerenciar", "Aparelhos conectados", "Chrome no Windows", "Este aparelho", "Safari no iPhone", "ontem, 21:14", "Desconectar", "Sair de todos os outros aparelhos"]) expect(h).toContain(t);
     sem(h, /177\.12/);
     expect(h.indexOf("Chrome no Windows")).toBeLessThan(h.indexOf("Safari no iPhone"));
   });
@@ -256,9 +257,10 @@ describe("Textos formatados pelas faixas das regras (USR-13, USR-14)", () => {
     expect(nomeNoCelular(atual)).toBe("Este computador");
     expect(nomeNoCelular(outro)).toBe("Safari no iPhone");
     expect(nomeDoAparelho({ aparelho: " " })).toBe("Navegador desconhecido");
-    expect(linhaDoAparelho({ ...atual, ultimo_uso: "2026-10-07T14:58:00Z" }, HOJE)).toBe("Fortaleza, CE · agora");
-    expect(linhaDoAparelho({ ...atual, ultimo_uso: "2026-10-07T14:58:00Z" }, HOJE, true)).toBe("agora · Fortaleza");
-    expect(linhaDoAparelho({ ...atual, cidade: "", ultimo_uso: "2026-10-07T14:58:00Z" }, HOJE)).toBe("agora");
+    // A cidade fica escondida até a decisão do dono sobre a atribuição da base de IP (S2, ADR 0048).
+    expect(MOSTRAR_CIDADE_DO_APARELHO).toBe(false);
+    expect(linhaDoAparelho({ ...atual, ultimo_uso: "2026-10-07T14:58:00Z" }, HOJE)).toBe("agora");
+    expect(linhaDoAparelho({ ...atual, ultimo_uso: "2026-10-07T14:58:00Z" }, HOJE, true)).toBe("agora");
   });
 
   it("atividade recente: Hoje, Ontem e a data curta", () => {
@@ -274,8 +276,11 @@ describe("Sino (CA-538-26 e 27, AUT-22)", () => {
   });
 
   it("test_aut_22_sino_link_so_interno: caminho da locadora segue; link de fora não", () => {
-    for (const link of ["/financeiro/contas-a-receber", "/veiculos/501"]) expect(linkSeguro({ link })).toBe(link);
-    for (const link of ["https://mal.example/x", "//mal.example", "javascript:alert(1)", "\\\\mal", null]) expect(linkSeguro({ link })).toBeNull();
+    const origem = "https://motorapida.girolocadoras.com.br";
+    for (const link of ["/financeiro/contas-a-receber", "/veiculos/501", "/financeiro?aba=atrasadas#x"]) expect(linkSeguro({ link }, origem)).toBe(link);
+    // S1 da Segurança no #864: tab, nova linha e retorno entre as barras viram "//mal.example" no navegador.
+    const recusados = ["https://mal.example/x", "//mal.example", "javascript:alert(1)", "\\\\mal", "/\\mal.example", "/\t/mal.example", "/\n/mal.example", "/\r/mal.example", "/\u0000/mal.example", "/ok\u007f", "", null];
+    for (const link of recusados) expect(linkSeguro({ link }, origem)).toBeNull();
   });
 
   const lista = (props: Partial<Parameters<typeof ListaDoSino>[0]> = {}) =>
@@ -323,5 +328,33 @@ describe("Troca de e-mail pela API falsa (CA-538-08 a 10)", () => {
   it("confirmar: o link certo confirma; qualquer outro é 410 com a frase da regra", async () => {
     await expect(perfilFalso.confirmarEmail("link-valido")).resolves.toEqual({ mensagem: "Pronto. Seu e-mail de acesso mudou." });
     await expect(perfilFalso.confirmarEmail("vencido")).rejects.toMatchObject({ status: 410, message: "Este link venceu. Peça a troca de novo em Meu perfil." });
+  });
+});
+
+describe("Ativar o aparelho novo das 2 etapas (B1 da Segurança no #864)", () => {
+  it("test_usr_02_ativar_guarda_o_access_novo", async () => {
+    const http = await import("@/lib/api/http");
+    const { perfilApi } = await import("@/lib/api/perfil");
+    const antes = http.accessAtual();
+    const bruto = vi.spyOn(http.http, "post").mockResolvedValue({ codigos_recuperacao: ["A1B2-C3D4"], access: "header.payload.assinatura" });
+    const r = await perfilApi.ativarAutenticador("123456");
+    expect(r.codigos_recuperacao).toEqual(["A1B2-C3D4"]);
+    expect(http.accessAtual()).toBe("header.payload.assinatura");
+    bruto.mockRestore();
+    http.definirAccess(antes);
+  });
+});
+
+describe("Ativar o aparelho novo das 2 etapas (B1 da Segurança no #864)", () => {
+  it("test_usr_02_ativar_guarda_o_access_novo", async () => {
+    const http = await import("@/lib/api/http");
+    const { perfilApi } = await import("@/lib/api/perfil");
+    const antes = http.accessAtual();
+    const bruto = vi.spyOn(http.http, "post").mockResolvedValue({ codigos_recuperacao: ["A1B2-C3D4"], access: "header.payload.assinatura" });
+    const r = await perfilApi.ativarAutenticador("123456");
+    expect(r.codigos_recuperacao).toEqual(["A1B2-C3D4"]);
+    expect(http.accessAtual()).toBe("header.payload.assinatura");
+    bruto.mockRestore();
+    http.definirAccess(antes);
   });
 });

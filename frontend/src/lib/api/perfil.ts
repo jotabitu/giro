@@ -1,5 +1,5 @@
 // Meu perfil, avisos, atividade e sino na API real (docs/api/perfil.md, T-538). Tudo no host da empresa; o token de suporte recebe 403 `PLT-07`.
-import { http } from "./http";
+import { definirAccess, http } from "./http";
 import type {
   AtividadeRecente,
   AparelhoConectado,
@@ -54,8 +54,11 @@ export const perfilApi = {
   configurarAutenticador(): Promise<NovoAutenticador> {
     return http.post<NovoAutenticador>("/api/auth/2fa/configurar/");
   },
-  ativarAutenticador(codigo: string): Promise<{ codigos_recuperacao: string[]; access?: string }> {
-    return http.post<{ codigos_recuperacao: string[]; access?: string }>("/api/auth/2fa/ativar/", { codigo });
+  /** Na troca de aparelho a API devolve um `access` novo (as outras sessões saem): guarda-o, senão esta sessão cai no próximo pedido. */
+  async ativarAutenticador(codigo: string): Promise<{ codigos_recuperacao: string[]; access?: string }> {
+    const r = await http.post<{ codigos_recuperacao: string[]; access?: string }>("/api/auth/2fa/ativar/", { codigo });
+    if (r.access) definirAccess(r.access);
+    return r;
   },
   novosCodigosDeRecuperacao(senha: string): Promise<{ codigos_recuperacao: string[] }> {
     return http.post<{ codigos_recuperacao: string[] }>("/api/auth/2fa/codigos-recuperacao/", { senha });

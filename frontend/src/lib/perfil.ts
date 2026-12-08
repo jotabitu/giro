@@ -50,10 +50,13 @@ export function nomeNoCelular(a: AparelhoConectado): string {
   return ESTE_DO_CELULAR[a.sistema ?? ""] ?? "Este computador";
 }
 
+/** Mostrar a cidade só depois da decisão do dono sobre a atribuição da base de IP (S2 da Segurança no #864, ADR 0048). */
+export const MOSTRAR_CIDADE_DO_APARELHO = false;
+
 /** Embaixo do aparelho: "Fortaleza, CE · agora"; sem cidade, só o último uso. No celular, "agora · Fortaleza". */
 export function linhaDoAparelho(a: AparelhoConectado, agora: Date, celular = false): string {
   const uso = ultimoUso(a.ultimo_uso, agora);
-  const cidade = a.cidade?.trim();
+  const cidade = MOSTRAR_CIDADE_DO_APARELHO ? a.cidade?.trim() : "";
   if (!cidade) return uso;
   return celular ? `${uso} · ${cidade.split(",")[0]}` : `${cidade} · ${uso}`;
 }
@@ -134,7 +137,17 @@ export function quandoDaAtividade(iso: string, agora: Date): string {
 export const contadorDoSino = (naoLidas: number): string | null => (naoLidas <= 0 ? null : naoLidas > 9 ? "9+" : String(naoLidas));
 
 /** O `link` do aviso é um caminho interno da locadora; qualquer outra coisa não é seguida (`AUT-22`). */
-export const linkSeguro = (n: Pick<NotificacaoDoSino, "link">): string | null => (n.link && /^\/(?!\/)/.test(n.link) && !n.link.includes("\\") ? n.link : null);
+export function linkSeguro(n: Pick<NotificacaoDoSino, "link">, origem: string = typeof window === "undefined" ? "http://localhost" : window.location.origin): string | null {
+  const link = n.link;
+  // Controle (tab, nova linha, retorno...) e barra invertida: o navegador os tira ou os trata como "/", e "/<tab>/evil.com" vira "//evil.com".
+  if (!link || !/^\/(?!\/)/.test(link) || /[\u0000-\u001f\u007f\\]/.test(link)) return null;
+  try {
+    const url = new URL(link, origem);
+    return url.origin === new URL(origem).origin ? url.pathname + url.search + url.hash : null;
+  } catch {
+    return null;
+  }
+}
 
 /** "há 5 min", "há 2 h", "ontem" ou "07 out": a hora do aviso na lista do sino. */
 export function quandoDoAviso(iso: string, agora: Date): string {
