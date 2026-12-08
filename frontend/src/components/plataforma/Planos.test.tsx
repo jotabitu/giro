@@ -176,6 +176,14 @@ describe("Editar plano (CA-525-29, CA-525-31, CA-525-32)", () => {
     sem(h, /Este plano tem/, /O nome não muda/, /Preço novo vale só/);
   });
 
+  it("o nome do Essencial vem sempre travado, também com 0 empresas, com a dica própria (#847)", () => {
+    const essencial = { ...essencialFalso, empresas_no_plano: 0 };
+    const d = { ...detalheDoPlanoFalso(essencial), travas: { empresas: 0, mensagem: null, nome: true } };
+    const h = renderizar(<EditarPlano id={1} />, (c) => { lista(c); c.setQueryData(chaveDoPlano(1), d); });
+    expect(h).toContain("O nome do Essencial não muda.");
+    sem(h, /Este plano tem/, /O nome não muda com empresas/);
+  });
+
   it("o selo do plano à venda mostra a dica sem outro plano quando é ele quem tem o selo", () => {
     const h = renderizar(<EditarPlano id={2} />, (c) => doPlano(c));
     expect(h).toContain("Só um plano tem o selo.");

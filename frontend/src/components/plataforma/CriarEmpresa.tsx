@@ -213,6 +213,7 @@ export function CriarEmpresa() {
           ...(uf.trim() ? { uf: uf.trim().toUpperCase() } : {}),
           plano_id: plano.id,
           ciclo,
+          preco_centavos: precoDe(plano, ciclo),
           administrador: { nome: admNome.trim(), email: email.trim(), celular: soDigitos(celular), aceita_whatsapp: whatsapp },
         }),
       );
@@ -220,6 +221,8 @@ export function CriarEmpresa() {
     onSuccess: (r) => setChave(r.pedido.chave),
     onError: (erro) => {
       if (erro instanceof ReconfirmacaoCancelada) return;
+      // 409 `preco_mudou` (ADR 0047): a frase da API aparece embaixo e os preços da tela são lidos de novo; nenhum pedido foi criado.
+      if (erro instanceof ErroApi && erro.codigo === "preco_mudou") void planos.refetch();
       if (erro instanceof ErroApi && erro.campos) setErros({ ...erro.campos });
       else if (erro instanceof ErroApi && erro.codigo === "subdominio_em_uso") setErros({ subdominio: erro.message });
       else if (erro instanceof ErroApi && (erro.codigo === "cnpj_em_uso" || erro.codigo === "fatura_anterior_em_atraso")) setErros({ cnpj: erro.message });

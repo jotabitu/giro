@@ -62,13 +62,13 @@ export function MudarPlano({ id }: { id: number }) {
   const enviar = useMutation({
     mutationFn: () => {
       if (!sim) throw new Error("sem simulação");
-      return executarComReconfirmacao(() => plataforma.mudarPlano(id, { plano_id: planoEscolhido, ciclo: cicloEscolhido, motivo: motivo.trim(), confirmar_valor_centavos: sim.diferenca_centavos }));
+      return executarComReconfirmacao(() => plataforma.mudarPlano(id, { plano_id: planoEscolhido, ciclo: cicloEscolhido, motivo: motivo.trim(), confirmar_valor_centavos: sim.diferenca_centavos, confirmar_preco_centavos: sim.preco_novo_centavos }));
     },
     onSuccess: (r) => concluir(r.empresa, r.mensagem),
     onError: (erro) => {
       if (erro instanceof ErroApi && erro.codigo === "valor_mudou") {
-        const novo = Number(erro.detalhes?.diferenca_centavos);
-        setValorMudou(Number.isFinite(novo) ? `O valor mudou para ${dinheiro(novo)}. Confira e confirme de novo.` : "O valor mudou. Confira e confirme de novo.");
+        // A frase vem da API ("O valor mudou para R$ 180,00. Confira e confirme de novo."); a simulação é lida de novo logo abaixo.
+        setValorMudou(erro.message);
         void simulacao.refetch();
       }
     },

@@ -1,7 +1,7 @@
 // Planos e preços do painel (PLT-21, docs/api/plataforma.md, "Planos"). Só texto e conversão do formulário: valor, trava, frase do
 // preço, número de empresas e anual vêm da API. A validação final é a dela, e o erro volta no campo certo.
 import { mascaraDinheiro } from "@/design-system";
-import type { CorpoDoPlano, DetalheDoPlano, PlanoDoPainel } from "@/lib/api";
+import type { CorpoDoPlano, DetalheDoPlano, PlanoDoPainel, RecursoDoPlano } from "@/lib/api";
 
 /** Os três módulos que todo plano tem (`PLT-11`, `PLT-12`): ligados e travados no formulário. */
 export const RECURSOS_FIXOS = ["locacoes_vistoria", "contas_receber", "contrato_digital"] as const;
@@ -109,7 +109,7 @@ export function corpoDoFormulario(f: FormularioDePlano): CorpoDoPlano {
     limite_veiculos: limite(f.veiculos, f.semLimiteDeVeiculos),
     limite_filiais: limite(f.filiais, f.semLimiteDeFiliais),
     limite_usuarios: limite(f.usuarios, f.semLimiteDeUsuarios),
-    recursos: [...f.recursos],
+    recursos: [...f.recursos] as RecursoDoPlano[],
     descricao: f.descricao.trim(),
     inclui: linhas(f.inclui),
     a_mais: linhas(f.aMais),

@@ -120,7 +120,7 @@ export function FormularioDePlano({ titulo, apoio, valor: v, aoMudar, rotulos, t
             maxLength={40}
             disabled={nomeTravado}
             onChange={(ev) => aoMudar({ nome: ev.target.value })}
-            dica={nomeTravado ? "O nome não muda com empresas no plano." : undefined}
+            dica={nomeTravado ? (travas.empresas === 0 ? `O nome do ${v.nome} não muda.` : "O nome não muda com empresas no plano.") : undefined}
             erro={campo("nome")}
           />
           <CampoDeDinheiro cheio prefixo rotulo="Preço mensal" value={v.preco} onChange={(ev) => aoMudar({ preco: ev.target.value })} erro={campo("preco_mensal_centavos")} />
