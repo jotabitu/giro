@@ -13,6 +13,7 @@ Cada usuário tem 1 perfil e uma lista de filiais. O perfil define o menu e as a
 | Excluir veículo sem histórico (`VEI-22`) | sim | sim (sua filial) | — | — | — |
 | Cadastrar cliente | sim | sim | sim | — | — |
 | Excluir cliente sem histórico (`CLI-13`) | sim | sim | — | — | — |
+| Desativar, reativar e excluir filial nunca usada (`FIL-06`, `FIL-07`) | sim | — | — | — | — |
 | Criar locação | sim | sim | sim | — | — |
 | Fazer vistoria (saída e devolução) | sim | sim | sim | sim | — |
 | Cancelar locação | sim | sim, e aprova os pedidos | pede | — | — |
