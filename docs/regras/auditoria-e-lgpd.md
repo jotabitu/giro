@@ -127,6 +127,11 @@ O código da fatura vai sempre no começo do detalhe. Na fatura, o valor é o da
 | `usuario.pedir_redefinicao_senha` | Pediu para redefinir a senha | vazio |
 | `usuario.redefinir_senha` | Redefiniu a senha | vazio |
 | `usuario.editar_meus_dados` | Editou os próprios dados | os campos que mudaram, pelo nome da tela, sem o valor |
+| `usuario.pedir_troca_email` | Pediu para trocar o e-mail de acesso | vazio, sem os endereços (`USR-12`) |
+| `usuario.trocar_email` | Trocou o e-mail de acesso | vazio, sem os endereços (`USR-12`) |
+| `usuario.trocar_foto` | Trocou a foto | vazio (`USR-15`) |
+| `usuario.remover_foto` | Removeu a foto | vazio (`USR-15`) |
+| `usuario.trocar_autenticador` | Trocou o aparelho das 2 etapas | vazio (`USR-13`) |
 | `usuario.reenviar_convite` | Reenviou o convite | o nome de quem foi convidado, como no "Convidou" |
 | `usuario.cancelar_convite` | Cancelou o convite | o nome de quem foi convidado |
 | `usuario.reativar_convite` | Reativou o convite | o nome de quem foi convidado |
