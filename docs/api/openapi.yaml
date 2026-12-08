@@ -849,6 +849,87 @@ paths:
               schema:
                 $ref: '#/components/schemas/EuDaEmpresa'
           description: ''
+  /api/auth/eu/atividade/:
+    get:
+      operationId: auth_eu_atividade_retrieve
+      description: 'USR-17: os 3 eventos mais recentes da própria pessoa, com a frase
+        curta.'
+      summary: Atividade recente (USR-17)
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Atividade'
+          description: ''
+  /api/auth/eu/foto/:
+    put:
+      operationId: auth_eu_foto_update
+      description: |-
+        USR-15: JPG, PNG ou WebP até 5 MB, regravada em 256 px sem metadados. 10 envios por hora
+        por pessoa.
+      summary: Trocar a foto (USR-15)
+      tags:
+      - auth
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FotoDePerfil'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EuDaEmpresa'
+          description: ''
+    delete:
+      operationId: auth_eu_foto_destroy
+      description: |-
+        USR-15: JPG, PNG ou WebP até 5 MB, regravada em 256 px sem metadados. 10 envios por hora
+        por pessoa.
+      summary: Remover a foto (USR-15)
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/auth/eu/tema/:
+    patch:
+      operationId: auth_eu_tema_partial_update
+      description: 'USR-16: muda na hora, sem "Salvar" e sem evento de auditoria.'
+      summary: Tema (USR-16)
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTema'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTema'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTema'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tema'
+          description: ''
   /api/auth/renovar/:
     post:
       operationId: auth_renovar_create
@@ -10373,6 +10454,18 @@ components:
       required:
       - access
       - codigos_recuperacao
+    Atividade:
+      type: object
+      properties:
+        resultados:
+          type: array
+          items:
+            $ref: '#/components/schemas/AtividadeItem'
+        ver_tudo:
+          type: boolean
+      required:
+      - resultados
+      - ver_tudo
     AtividadeDoRamo:
       type: object
       properties:
@@ -10408,6 +10501,21 @@ components:
         * `aluga` - Locação
         * `vende` - Venda
         * `ambos` - Locação e venda
+    AtividadeItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        ocorrido_em:
+          type: string
+          format: date-time
+        frase:
+          type: string
+          description: Frase curta, sem valores (USR-17).
+      required:
+      - frase
+      - id
+      - ocorrido_em
     AtividadesAceitasEnum:
       enum:
       - aluga
@@ -11203,6 +11311,24 @@ components:
         * `auditoria` - auditoria
         * `exportar` - exportar
         * `suporte` - suporte
+    CartaoDoPerfil:
+      type: object
+      properties:
+        nome:
+          type: string
+        iniciais:
+          type: string
+        foto_url:
+          type: string
+          nullable: true
+        linha:
+          type: string
+          description: Perfil e filiais, pronto (USR-10).
+      required:
+      - foto_url
+      - iniciais
+      - linha
+      - nome
     CartaoPrecisamDeVoce:
       type: object
       properties:
@@ -14328,6 +14454,16 @@ components:
           type: boolean
         obrigatorio:
           type: boolean
+        obrigatorio_por:
+          nullable: true
+          description: |-
+            USR-13
+
+            * `perfil` - perfil
+            * `empresa` - empresa
+          oneOf:
+          - $ref: '#/components/schemas/ObrigatorioPorEnum'
+          - $ref: '#/components/schemas/NullEnum'
         codigos_recuperacao_restantes:
           type: integer
       required:
@@ -15230,6 +15366,35 @@ components:
           nullable: true
         empresa:
           $ref: '#/components/schemas/EmpresaDoEu'
+        apelido:
+          type: string
+        como_chamar:
+          type: string
+        iniciais:
+          type: string
+        foto_url:
+          type: string
+          nullable: true
+        tema:
+          $ref: '#/components/schemas/TemaEnum'
+        forma_de_tratamento:
+          oneOf:
+          - $ref: '#/components/schemas/FormaDeTratamentoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        senha_trocada_em:
+          type: string
+          format: date-time
+          nullable: true
+        troca_email_pendente:
+          allOf:
+          - $ref: '#/components/schemas/TrocaEmailPendente'
+          nullable: true
+        rotulo_perfil:
+          type: string
+        rotulo_filiais:
+          type: string
+        cartao:
+          $ref: '#/components/schemas/CartaoDoPerfil'
       required:
       - celular
       - dois_fatores
@@ -16585,6 +16750,15 @@ components:
         * `cartao` - cartao
         * `pix_automatico` - pix_automatico
         * `boleto` - boleto
+    FormaDeTratamentoEnum:
+      enum:
+      - feminino
+      - masculino
+      type: string
+      description: |-
+        * `` - Sem escolha
+        * `feminino` - Feminino
+        * `masculino` - Masculino
     FormaDespesaEnum:
       enum:
       - pix
@@ -16860,6 +17034,15 @@ components:
       required:
       - cartao
       - grande
+    FotoDePerfil:
+      type: object
+      properties:
+        arquivo:
+          type: string
+          format: uri
+          description: JPG, PNG ou WebP de até 5 MB (USR-15).
+      required:
+      - arquivo
     FotoEntrada:
       type: object
       properties:
@@ -20663,6 +20846,14 @@ components:
       - filial
       - id
       - tipo
+    ObrigatorioPorEnum:
+      enum:
+      - perfil
+      - empresa
+      type: string
+      description: |-
+        * `perfil` - perfil
+        * `empresa` - empresa
     Ocupacao:
       type: object
       properties:
@@ -21607,13 +21798,19 @@ components:
           default: false
     PatchedEditarEu:
       type: object
+      description: 'USR-11: e-mail, perfil e filiais não mudam por aqui (400 no campo).'
       properties:
         nome:
           type: string
-          maxLength: 150
+        apelido:
+          type: string
         celular:
           type: string
           maxLength: 20
+        forma_de_tratamento:
+          oneOf:
+          - $ref: '#/components/schemas/FormaDeTratamentoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
     PatchedEditarItemAcerto:
       type: object
       properties:
@@ -21906,6 +22103,11 @@ components:
           type: string
         nome_exibicao:
           type: string
+    PatchedTema:
+      type: object
+      properties:
+        tema:
+          $ref: '#/components/schemas/TemaEnum'
     PatchedTrocarVendedor:
       type: object
       description: 'VEN-28: o vendedor novo, ativo e da filial da venda (validado
@@ -22548,7 +22750,12 @@ components:
           type: string
         online:
           type: boolean
+        foto_url:
+          type: string
+          nullable: true
+          description: Link assinado de 15 minutos, ou null (USR-15).
       required:
+      - foto_url
       - nome
       - online
       - perfil
@@ -24951,12 +25158,25 @@ components:
           format: date-time
         atual:
           type: boolean
+        sistema:
+          allOf:
+          - $ref: '#/components/schemas/SistemaEnum'
+          description: |-
+            Para 'Este iPhone', 'Este Android' ou 'Este computador' (USR-14).
+
+            * `ios` - ios
+            * `android` - android
+            * `windows` - windows
+            * `macos` - macos
+            * `linux` - linux
+            * `outro` - outro
       required:
       - aparelho
       - atual
       - criada_em
       - id
       - ip
+      - sistema
       - tipo
       - ultimo_uso
     Sessoes:
@@ -25281,6 +25501,22 @@ components:
       - cancelamento_pendente
       - devolve_hoje
       - pagamento_atrasado
+    SistemaEnum:
+      enum:
+      - ios
+      - android
+      - windows
+      - macos
+      - linux
+      - outro
+      type: string
+      description: |-
+        * `ios` - ios
+        * `android` - android
+        * `windows` - windows
+        * `macos` - macos
+        * `linux` - linux
+        * `outro` - outro
     Situacao:
       type: object
       properties:
@@ -25910,6 +26146,23 @@ components:
       - receita_que_sai
       - saindo
       - taxa
+    Tema:
+      type: object
+      properties:
+        tema:
+          $ref: '#/components/schemas/TemaEnum'
+      required:
+      - tema
+    TemaEnum:
+      enum:
+      - claro
+      - escuro
+      - sistema
+      type: string
+      description: |-
+        * `claro` - Claro
+        * `escuro` - Escuro
+        * `sistema` - Do sistema
     TendenciaEnum:
       enum:
       - sobe
@@ -26413,6 +26666,18 @@ components:
           $ref: '#/components/schemas/TrocaCancelada'
       required:
       - troca
+    TrocaEmailPendente:
+      type: object
+      properties:
+        email_novo:
+          type: string
+          format: email
+        expira_em:
+          type: string
+          format: date-time
+      required:
+      - email_novo
+      - expira_em
     TrocaPedida:
       type: object
       properties:
@@ -26625,6 +26890,10 @@ components:
           type: boolean
         acoes:
           $ref: '#/components/schemas/AcoesDoUsuario'
+        foto_url:
+          type: string
+          nullable: true
+          description: Link assinado de 15 minutos, ou null (USR-15).
         permissoes_extras:
           type: array
           items:
@@ -26642,6 +26911,7 @@ components:
       - entrou_em
       - eu
       - filiais
+      - foto_url
       - id
       - nome
       - perfil
@@ -26686,6 +26956,10 @@ components:
           type: boolean
         acoes:
           $ref: '#/components/schemas/AcoesDoUsuario'
+        foto_url:
+          type: string
+          nullable: true
+          description: Link assinado de 15 minutos, ou null (USR-15).
       required:
       - acoes
       - celular
@@ -26694,6 +26968,7 @@ components:
       - email
       - eu
       - filiais
+      - foto_url
       - id
       - nome
       - perfil

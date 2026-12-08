@@ -8,13 +8,14 @@ O texto sai do evento como foi gravado: `antes` e `depois` já vêm classificado
 nada aqui lê dado pessoal completo.
 """
 
+import re
 from typing import Any
 
 from django.db.models import Q
 from django_tenants.utils import get_public_schema_name
 
 from comum import auditoria
-from comum.auditoria import Texto
+from comum.auditoria import Categoria, Texto
 from comum.conexao import schema_atual
 from comum.dinheiro import formatar_reais
 
@@ -345,6 +346,82 @@ def texto(evento: EventoAuditoria, apoio: dict[str, Any]) -> Texto:
         if pronto is not None:
             return pronto
     return generico(evento)
+
+
+# --- Frase curta da Atividade recente (USR-17; A-3 da Segurança no #859) ---
+#
+# Lista fechada, um formatador por ação: verbo no passado, minúsculo, sem o nome de quem fez e
+# sem valor em dinheiro, custo, margem, preço, CPF, CNH nem nome de cliente. Pode levar o código
+# legível (LOC-2856) e o nome de funcionário. Ação fora da lista sai pela frase da categoria,
+# nunca pelo `resumo` da auditoria, que traz valores ("Fez sangria de R$ 500,00"). Os apps de
+# cima registram as suas em `comum.auditoria.registrar_frase_curta` (as de `contas`, com o
+# navegador do "entrou pelo Chrome").
+
+FRASES_DA_CATEGORIA: dict[str, str] = {
+    Categoria.FINANCEIRO: "fez uma alteração no financeiro",
+    Categoria.OPERACAO: "fez uma alteração na operação",
+    Categoria.CONFIGURACOES: "mudou as configurações",
+    Categoria.SEGURANCA: "fez uma ação de segurança",
+}
+FRASE_SEM_CATEGORIA = "fez uma alteração"
+
+
+def _com_codigo(frase: str, sem_codigo: str) -> auditoria.FraseCurta:
+    """`frase` com `{codigo}`; sem código legível no evento, `sem_codigo`."""
+
+    def montar(evento: EventoAuditoria, _: dict[str, Any]) -> str:
+        codigo = evento.objeto_codigo or ""
+        return frase.format(codigo=codigo) if _CODIGO_LEGIVEL.match(codigo) else sem_codigo
+
+    return montar
+
+
+def _frase(texto_fixo: str) -> auditoria.FraseCurta:
+    return lambda _evento, _apoio: texto_fixo
+
+
+def _frase_convidar(evento: EventoAuditoria, _: dict[str, Any]) -> str:
+    """Nome de funcionário pode aparecer (o convidado é da equipe)."""
+    nome = str(evento.depois.get("nome", "")).strip()
+    return f"convidou {nome}" if nome else "convidou uma pessoa"
+
+
+# Só o código legível de sempre (LOC-2856, VEN-0177, OS-118, FAT-2209): placa, nome ou documento
+# que algum evento guarde como código não entram na frase.
+_CODIGO_LEGIVEL = re.compile(r"^[A-Z]{2,4}-\d{2,6}$")
+
+FRASES_CURTAS: dict[str, auditoria.FraseCurta] = {
+    "usuario.convidar": _frase_convidar,
+    "locacao.criar": _com_codigo("criou a locação {codigo}", "criou uma locação"),
+    "locacao.confirmar": _com_codigo("confirmou a locação {codigo}", "confirmou uma locação"),
+    "locacao.retirada": _com_codigo("registrou a retirada da {codigo}", "registrou uma retirada"),
+    "locacao.renovar": _com_codigo("renovou a {codigo}", "renovou uma locação"),
+    "locacao.encerrar": _com_codigo("encerrou a {codigo}", "encerrou uma locação"),
+    "locacao.editar": _com_codigo("editou a {codigo}", "editou uma locação"),
+    "venda.criar": _com_codigo("criou a venda {codigo}", "criou uma venda"),
+    "venda.enviar_proposta": _com_codigo("enviou a proposta da {codigo}", "enviou uma proposta"),
+    "venda.concluir": _com_codigo("concluiu a venda {codigo}", "concluiu uma venda"),
+    "pedido_aprovacao.pedir": _frase("pediu uma aprovação"),
+    "pedido_aprovacao.aprovar": _frase("aprovou um pedido"),
+    "pedido_aprovacao.recusar": _frase("recusou um pedido"),
+    "caixa.abrir": _frase("abriu o caixa"),
+    "caixa.fechar": _frase("fechou o caixa"),
+    "caixa.fechar_com_diferenca": _frase("fechou o caixa"),
+    "caixa.fechar_sem_conferencia": _frase("fechou o caixa"),
+    "despesa.lancar": _frase("lançou uma despesa"),
+    "despesa.aprovar": _frase("aprovou uma despesa"),
+    "despesa.pagar": _frase("pagou uma despesa"),
+    "cliente.editar": _frase("editou um cliente"),
+    "movimentacao.iniciar": _frase("iniciou uma movimentação"),
+    "movimentacao.concluir": _frase("concluiu uma movimentação"),
+}
+
+
+def frase_curta(evento: EventoAuditoria, apoio: dict[str, Any]) -> str:
+    funcao = auditoria.frases_curtas().get(evento.acao) or FRASES_CURTAS.get(evento.acao)
+    if funcao is not None:
+        return funcao(evento, apoio)
+    return FRASES_DA_CATEGORIA.get(str(evento.categoria), FRASE_SEM_CATEGORIA)
 
 
 # --- Tom da linha (T-201, `auditoria.md`) ---

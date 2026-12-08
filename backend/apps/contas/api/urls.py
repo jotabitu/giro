@@ -24,6 +24,9 @@ urls_empresa: list[URLPattern] = [
     path("auth/renovar/", acesso.RenovarView.as_view(), name="renovar"),
     path("auth/sair/", acesso.SairView.as_view(), name="sair"),
     path("auth/eu/", acesso.EuView.as_view(), name="eu"),
+    path("auth/eu/tema/", acesso.TemaView.as_view(), name="eu-tema"),
+    path("auth/eu/foto/", acesso.FotoView.as_view(), name="eu-foto"),
+    path("auth/eu/atividade/", acesso.AtividadeView.as_view(), name="eu-atividade"),
     path("auth/sessoes/", acesso.SessoesView.as_view(), name="sessoes"),
     path(
         "auth/sessoes/encerrar-outras/",

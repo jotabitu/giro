@@ -730,6 +730,7 @@ def _equipe_hoje(usuario: Any, escopo: Escopo, fuso: ZoneInfo) -> list[dict[str,
             for pk, total in vistorias_selectors.concluidas_hoje_por_responsavel(filial).items():
                 vistorias_feitas[pk] = vistorias_feitas.get(pk, 0) + total
     agora = relogio.agora()
+    suporte = bool(getattr(usuario, "e_suporte", False))
     equipe = []
     for pessoa in pessoas:
         ultimo = pessoa.ultimo_uso  # type: ignore[attr-defined]
@@ -748,6 +749,8 @@ def _equipe_hoje(usuario: Any, escopo: Escopo, fuso: ZoneInfo) -> list[dict[str,
                 "perfil": pessoa.perfil,
                 "resumo": resumo,
                 "online": ultimo is not None and agora - ultimo <= ONLINE,
+                # USR-15; o suporte Giro vê as iniciais (PLT-07).
+                "foto_url": None if suporte else contas_selectors.foto_url(pessoa),
             }
         )
     return equipe

@@ -277,6 +277,9 @@ class PessoaDaEquipeSerializer(serializers.Serializer[Any]):
     perfil = serializers.CharField()
     resumo = serializers.CharField()
     online = serializers.BooleanField()
+    foto_url = serializers.CharField(
+        allow_null=True, help_text="Link assinado de 15 minutos, ou null (USR-15)."
+    )
 
 
 class SegmentoSimplesSerializer(serializers.Serializer[Any]):
