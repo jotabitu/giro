@@ -41,6 +41,7 @@ import type {
   UsuarioPlataforma,
   VisaoGeralPlataforma,
 } from "@/lib/api/tipos-plataforma";
+import type { DetalheDoPlano, ListaDePlanosDoPainel, PedidoDeCriarPlano, PedidoDeEditarPlano, PlanoDoPainel, PlanoSalvo } from "@/lib/api/tipos-planos-plataforma";
 
 const SENHA = "senhaforte123";
 const CODIGO = "123456";
@@ -410,6 +411,115 @@ export const cancelamentosComCasosFalsos: CancelamentosDoMes = {
   },
 };
 
+// Planos e preços em 07 out (docs/regras/dados-de-teste.md, "Planos e preços em 07 out"; CA-525-28): Essencial com a Pedalada e a Vento Sul,
+// Profissional com a Roda Vida, a Moto Rápida e a Estrada Fácil, Completo fora da venda e sem empresa. Os textos são os do catálogo da fase 1 (PLT-11).
+const RECURSOS_DO_ESSENCIAL = ["locacoes_vistoria", "contas_receber", "contrato_digital"];
+const RECURSOS_DO_PROFISSIONAL = [...RECURSOS_DO_ESSENCIAL, "manutencao_despesas", "recebimento_parceiro"];
+
+export const rotulosDeRecursosFalsos: Record<string, string> = {
+  locacoes_vistoria: "Locação e vistoria",
+  contas_receber: "Contas a receber",
+  contrato_digital: "Contrato digital",
+  vendas_comissoes: "Vendas e comissões",
+  manutencao_despesas: "Manutenção e despesas",
+  conciliacao: "Conciliação",
+  relatorios: "Relatórios",
+  recebimento_parceiro: "Pix e boleto automáticos",
+  cobranca_whatsapp: "Cobrança pelo WhatsApp",
+  vitrine: "Vitrine de vendas",
+  suporte_prioritario: "Suporte prioritário",
+};
+
+export const essencialFalso: PlanoDoPainel = {
+  id: 1,
+  nome: "Essencial",
+  ativo: true,
+  a_venda: true,
+  destaque: false,
+  ordem: 1,
+  preco_mensal_centavos: 13000,
+  meses_cobrados_no_anual: 10,
+  preco_anual_centavos: 130000,
+  limite_veiculos: 30,
+  limite_filiais: 1,
+  limite_usuarios: 3,
+  recursos: RECURSOS_DO_ESSENCIAL,
+  descricao: "Para quem está começando a frota.",
+  inclui: ["Locação, vistoria e contas a receber", "Contrato digital, assinado pelo cliente no celular", "Sua marca e seu endereço de acesso"],
+  a_mais: [],
+  empresas_no_plano: 2,
+  atualizado_em: "2026-10-07T12:00:00Z",
+};
+
+export const profissionalFalso: PlanoDoPainel = {
+  id: 2,
+  nome: "Profissional",
+  ativo: true,
+  a_venda: true,
+  destaque: true,
+  ordem: 2,
+  preco_mensal_centavos: 16000,
+  meses_cobrados_no_anual: 10,
+  preco_anual_centavos: 160000,
+  limite_veiculos: 150,
+  limite_filiais: 3,
+  limite_usuarios: 10,
+  recursos: RECURSOS_DO_PROFISSIONAL,
+  descricao: "Para locadoras com equipe e mais de uma loja.",
+  inclui: ["Tudo do Essencial, mais despesas", "Pix e boleto automáticos"],
+  a_mais: ["Despesas", "Pix e boleto automáticos", "Até 150 veículos, 3 filiais e 10 usuários"],
+  empresas_no_plano: 3,
+  atualizado_em: "2026-10-07T12:00:00Z",
+};
+
+export const completoFalso: PlanoDoPainel = {
+  id: 3,
+  nome: "Completo",
+  ativo: true,
+  a_venda: false,
+  destaque: false,
+  ordem: 3,
+  preco_mensal_centavos: 89900,
+  meses_cobrados_no_anual: 10,
+  preco_anual_centavos: 899000,
+  limite_veiculos: null,
+  limite_filiais: null,
+  limite_usuarios: null,
+  recursos: [...RECURSOS_DO_PROFISSIONAL, "suporte_prioritario", "vitrine"],
+  descricao: "Para redes e operações maiores.",
+  inclui: ["Tudo do Profissional", "Veículos, filiais e usuários sem limite", "Implantação acompanhada por chamada", "Suporte prioritário"],
+  a_mais: ["Veículos, filiais e usuários sem limite", "Implantação acompanhada por chamada", "Suporte prioritário"],
+  empresas_no_plano: 0,
+  atualizado_em: "2026-10-07T12:00:00Z",
+};
+
+export const planosFalsos: ListaDePlanosDoPainel = {
+  resultados: [essencialFalso, profissionalFalso, completoFalso],
+  rotulos_recursos: rotulosDeRecursosFalsos,
+  proximo: null,
+  anterior: null,
+};
+
+const PRECO_COM_EMPRESAS = "Preço novo vale só para novas assinaturas. As {N} empresas que já assinam continuam com o preço que contrataram.";
+
+/** `GET planos/{id}/`: as travas e a frase do preço, como a API monta (com 0 empresas, tudo livre e sem frase). */
+export const detalheDoPlanoFalso = (p: PlanoDoPainel): DetalheDoPlano => ({
+  ...p,
+  travas:
+    p.empresas_no_plano > 0
+      ? {
+          empresas: p.empresas_no_plano,
+          mensagem: `Este plano tem ${p.empresas_no_plano} ${p.empresas_no_plano === 1 ? "empresa" : "empresas"}. Para baixar limite ou tirar módulo, crie um plano novo e mude as empresas para ele.`,
+          nome: true,
+        }
+      : { empresas: 0, mensagem: null, nome: false },
+  mensagem_do_preco: p.empresas_no_plano > 0 ? PRECO_COM_EMPRESAS.replace("{N}", String(p.empresas_no_plano)) : null,
+});
+
+let ultimaGravacaoDePlano: { acao: "criar" | "editar"; id?: number; corpo: PedidoDeCriarPlano | PedidoDeEditarPlano } | null = null;
+/** O último `POST` ou `PATCH` de plano que a tela mandou (para o teste conferir o corpo). */
+export const ultimaGravacaoDePlanoFalsa = () => ultimaGravacaoDePlano;
+
 let ultimaCobranca: number | null = null;
 export const ultimaCobrancaFalsa = () => ultimaCobranca;
 let ultimaAcao: { acao: string; id?: number; corpo: unknown } | null = null;
@@ -516,6 +626,30 @@ export const plataformaFalso = {
 
   async planos(): Promise<PlanoDaPlataforma[]> {
     return [];
+  },
+
+  async listaDePlanos(): Promise<ListaDePlanosDoPainel> {
+    return planosFalsos;
+  },
+  async plano(id: number): Promise<DetalheDoPlano> {
+    const p = planosFalsos.resultados.find((x) => x.id === id);
+    if (!p) throw new ErroApi(404, "nao_encontrado", "Plano não encontrado");
+    return detalheDoPlanoFalso(p);
+  },
+  async criarPlano(corpo: PedidoDeCriarPlano): Promise<PlanoSalvo> {
+    ultimaGravacaoDePlano = { acao: "criar", corpo };
+    const campos: Partial<PedidoDeCriarPlano> = { ...corpo };
+    delete campos.duplicado_de;
+    return { mensagem: `Plano ${corpo.nome} criado.`, plano: detalheDoPlanoFalso({ ...completoFalso, ...campos, id: 4, ordem: 4, preco_anual_centavos: corpo.preco_mensal_centavos * corpo.meses_cobrados_no_anual, empresas_no_plano: 0 }) };
+  },
+  async editarPlano(id: number, corpo: PedidoDeEditarPlano): Promise<PlanoSalvo> {
+    ultimaGravacaoDePlano = { acao: "editar", id, corpo };
+    const atual = planosFalsos.resultados.find((x) => x.id === id);
+    if (!atual) throw new ErroApi(404, "nao_encontrado", "Plano não encontrado");
+    if (corpo.atualizado_em !== atual.atualizado_em) throw new ErroApi(409, "plano_mudou", "Este plano mudou depois que você abriu. Abra de novo para ver como ficou.");
+    const campos: Partial<PedidoDeEditarPlano> = { ...corpo };
+    delete campos.atualizado_em;
+    return { mensagem: `Plano ${campos.nome ?? atual.nome} salvo.`, plano: detalheDoPlanoFalso({ ...atual, ...campos }) };
   },
 
   async empresa(id: number): Promise<DetalheDaEmpresa> {
