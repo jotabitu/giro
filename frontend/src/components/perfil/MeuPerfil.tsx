@@ -316,6 +316,13 @@ export function MeuPerfil() {
                 />
               ))}
             </ListaDeLinhas>
+            {lista.some((a) => a.cidade) && (
+              <p className="m-0 text-caption text-ink-muted">
+                <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer" className="text-ink-muted">
+                  IP Geolocation by DB-IP
+                </a>
+              </p>
+            )}
             {outros && (
               <div>
                 <button type="button" className="wl-btn wl-btn--sm" style={{ background: "var(--critical-soft)", color: "var(--critical-ink)" }} onClick={() => sairDosOutros.mutate()}>

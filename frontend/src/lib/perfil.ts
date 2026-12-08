@@ -50,13 +50,10 @@ export function nomeNoCelular(a: AparelhoConectado): string {
   return ESTE_DO_CELULAR[a.sistema ?? ""] ?? "Este computador";
 }
 
-/** Mostrar a cidade só depois da decisão do dono sobre a atribuição da base de IP (S2 da Segurança no #864, ADR 0048). */
-export const MOSTRAR_CIDADE_DO_APARELHO = false;
-
 /** Embaixo do aparelho: "Fortaleza, CE · agora"; sem cidade, só o último uso. No celular, "agora · Fortaleza". */
 export function linhaDoAparelho(a: AparelhoConectado, agora: Date, celular = false): string {
   const uso = ultimoUso(a.ultimo_uso, agora);
-  const cidade = MOSTRAR_CIDADE_DO_APARELHO ? a.cidade?.trim() : "";
+  const cidade = a.cidade?.trim();
   if (!cidade) return uso;
   return celular ? `${uso} · ${cidade.split(",")[0]}` : `${cidade} · ${uso}`;
 }

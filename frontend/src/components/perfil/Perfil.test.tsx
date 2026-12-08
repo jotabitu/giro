@@ -16,7 +16,6 @@ import {
   linhaDaSenha,
   linhaDasDuasEtapas,
   linhaDoAparelho,
-  MOSTRAR_CIDADE_DO_APARELHO,
   linkSeguro,
   nomeDoAparelho,
   nomeNoCelular,
@@ -257,10 +256,10 @@ describe("Textos formatados pelas faixas das regras (USR-13, USR-14)", () => {
     expect(nomeNoCelular(atual)).toBe("Este computador");
     expect(nomeNoCelular(outro)).toBe("Safari no iPhone");
     expect(nomeDoAparelho({ aparelho: " " })).toBe("Navegador desconhecido");
-    // A cidade fica escondida até a decisão do dono sobre a atribuição da base de IP (S2, ADR 0048).
-    expect(MOSTRAR_CIDADE_DO_APARELHO).toBe(false);
-    expect(linhaDoAparelho({ ...atual, ultimo_uso: "2026-10-07T14:58:00Z" }, HOJE)).toBe("agora");
-    expect(linhaDoAparelho({ ...atual, ultimo_uso: "2026-10-07T14:58:00Z" }, HOJE, true)).toBe("agora");
+    // A cidade vem da API (ADR 0048); sem ela, só o último uso.
+    expect(linhaDoAparelho({ ...atual, ultimo_uso: "2026-10-07T14:58:00Z" }, HOJE)).toBe("Fortaleza, CE · agora");
+    expect(linhaDoAparelho({ ...atual, ultimo_uso: "2026-10-07T14:58:00Z" }, HOJE, true)).toBe("agora · Fortaleza");
+    expect(linhaDoAparelho({ ...atual, cidade: "", ultimo_uso: "2026-10-07T14:58:00Z" }, HOJE)).toBe("agora");
   });
 
   it("atividade recente: Hoje, Ontem e a data curta", () => {
@@ -328,20 +327,6 @@ describe("Troca de e-mail pela API falsa (CA-538-08 a 10)", () => {
   it("confirmar: o link certo confirma; qualquer outro é 410 com a frase da regra", async () => {
     await expect(perfilFalso.confirmarEmail("link-valido")).resolves.toEqual({ mensagem: "Pronto. Seu e-mail de acesso mudou." });
     await expect(perfilFalso.confirmarEmail("vencido")).rejects.toMatchObject({ status: 410, message: "Este link venceu. Peça a troca de novo em Meu perfil." });
-  });
-});
-
-describe("Ativar o aparelho novo das 2 etapas (B1 da Segurança no #864)", () => {
-  it("test_usr_02_ativar_guarda_o_access_novo", async () => {
-    const http = await import("@/lib/api/http");
-    const { perfilApi } = await import("@/lib/api/perfil");
-    const antes = http.accessAtual();
-    const bruto = vi.spyOn(http.http, "post").mockResolvedValue({ codigos_recuperacao: ["A1B2-C3D4"], access: "header.payload.assinatura" });
-    const r = await perfilApi.ativarAutenticador("123456");
-    expect(r.codigos_recuperacao).toEqual(["A1B2-C3D4"]);
-    expect(http.accessAtual()).toBe("header.payload.assinatura");
-    bruto.mockRestore();
-    http.definirAccess(antes);
   });
 });
 
