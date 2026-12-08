@@ -97,7 +97,15 @@ export function AcoesDaFilial({
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        // Na tela Filial a janela fica dentro do formulário: o Enter confirma aqui e não salva a filial.
+        <div
+          className="flex flex-col gap-3"
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            if (motivo.trim() !== "" && !confirmar.isPending) confirmar.mutate();
+          }}
+        >
           <TextField cheio data-autofocus rotulo="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} erro={campoDoErro(confirmar.error, "motivo")} />
           {confirmar.isError && !campoDoErro(confirmar.error, "motivo") && (
             <div role="alert" className="flex flex-col gap-2 rounded-md bg-critical-soft p-4 text-caption text-critical-ink">

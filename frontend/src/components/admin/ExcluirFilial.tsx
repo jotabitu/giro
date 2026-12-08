@@ -78,8 +78,15 @@ function JanelaDeExcluirFilial({ filialId, acao, aoRecusar, aoSair, textoDeInici
         </div>
       }
     >
-      {/* Sem <form>: a janela abre dentro do formulário da filial. */}
-      <div className="flex flex-col gap-3">
+      {/* Sem <form>: a janela abre dentro do formulário da filial, e o Enter não pode salvar a filial. */}
+      <div
+        className="flex flex-col gap-3"
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          if (liberado) excluir.mutate();
+        }}
+      >
         <strong>{nome}</strong>
         <TextField cheio data-autofocus autoComplete="off" rotulo={acao.rotulo_confirmacao ?? ""} value={texto} onChange={(e) => setTexto(e.target.value)} erro={campoDoErro(excluir.error, "nome_confirmacao")} />
       </div>

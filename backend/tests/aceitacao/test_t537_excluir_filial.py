@@ -176,7 +176,7 @@ def test_fil_07_auditoria_da_exclusao(moto, centro):
     messejana = _messejana(moto, nome_curto="Messejana", cnpj="11.222.333/0001-81")
     assert _excluir(moto, messejana).status_code == 200
 
-    evento = EventoAuditoria.objects.get(acao="filial.excluir")
+    evento = EventoAuditoria.objects.get(acao="filial.excluir", objeto_id=messejana.pk)
     assert evento.categoria == "configuracoes"
     assert evento.regra == "FIL-07"
     assert evento.ator_id == moto.pessoas["Mariana"].pk
@@ -450,7 +450,7 @@ def test_fil_07_vinculos_que_nao_contam(moto, centro):
     for nome in ("Mariana", "Lúcia", "Rodrigo"):
         ligadas = UsuarioFilial.ativos.filter(usuario=moto.pessoas[nome])
         assert list(ligadas.values_list("filial_id", flat=True)) == [centro.pk], nome
-    evento = EventoAuditoria.objects.get(acao="filial.excluir")
+    evento = EventoAuditoria.objects.get(acao="filial.excluir", objeto_id=messejana.pk)
     assert evento.depois["vinculos_encerrados"] == 3
     assert evento.depois["usuarios_dos_vinculos"] == sorted(
         moto.pessoas[n].pk for n in ("Mariana", "Lúcia", "Ex")
@@ -473,7 +473,12 @@ def test_fil_07_cadastro_feriados_e_vitrine(moto, centro):
     assert _excluir(moto, messejana).status_code == 200
     assert not FeriadoFilial.ativos.filter(filial_id=messejana.pk).exists()
     assert ConfiguracaoVitrine.objects.get(pk=1).filial_exibida_id == centro.pk
-    assert EventoAuditoria.objects.get(acao="filial.excluir").depois["feriados"] == 2
+    assert (
+        EventoAuditoria.objects.get(acao="filial.excluir", objeto_id=messejana.pk).depois[
+            "feriados"
+        ]
+        == 2
+    )
 
 
 # --- CA-537-11 ---
