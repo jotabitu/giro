@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button, Dialogo, TextField } from "@/design-system";
 import { filiais, ErroApi, type FilialDaLista, type ImpedimentosDaDesativacao } from "@/lib/api";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
+import { invalidarFiliais } from "@/lib/filial";
 
 type Modo = "menu" | "desativar" | "reativar";
 
@@ -36,7 +37,7 @@ export function AcoesDaFilial({ filial, aoFechar, aoConcluir }: { filial: Filial
   const [motivo, setMotivo] = useState("");
 
   const depois = async (mensagem: string) => {
-    await Promise.all([cliente.invalidateQueries({ queryKey: ["filiais-admin"] }), cliente.invalidateQueries({ queryKey: ["filiais-minhas"] })]);
+    await invalidarFiliais(cliente);
     aoConcluir(mensagem);
     aoFechar();
   };
