@@ -113,9 +113,10 @@ def empresas_nos_planos() -> dict[int, int]:
                 contagem[plano_id] = contagem.get(plano_id, 0) + int(quantas)
 
     with schema_context(get_public_schema_name()):
-        vivas = Empresa.objects.exclude(status=Empresa.Status.CANCELADA).exclude(
-            schema_name=get_public_schema_name()
-        )
+        # A reserva conta: é a empresa que está nascendo, e o pedido dela sai da conta abaixo.
+        vivas = Empresa.objects.exclude(  # inclui-reserva
+            status=Empresa.Status.CANCELADA
+        ).exclude(schema_name=get_public_schema_name())
         somar(vivas.values("plano_id").annotate(n=Count("id")).values_list("plano_id", "n"))
         somar(
             vivas.filter(plano_proximo__isnull=False)
