@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from datetime import date
 from email.headerregistry import Address
 from email.utils import parseaddr
+from typing import Any
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -14,11 +15,13 @@ from django.core.mail import send_mail
 from django.db import transaction
 from django_tenants.utils import tenant_context
 
-from comum import resumo_do_dia
+from comum import relogio, resumo_do_dia
 from comum.conexao import conexao
 from comum.empresa import nome_da_empresa
+from comum.erros import NaoEncontrado
 
 from .models import DESLIGADOS_POR_PADRAO, GrupoAviso, Notificacao, PreferenciaAviso
+from .selectors import link_interno
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +63,7 @@ def avisar(
     criados = 0
     novos: list[int] = []
     alvo = set(destinatarios)
+    link = link_interno(link)  # AUT-22: só caminho interno da locadora
     if grupo and not urgente:
         alvo = quem_recebe(alvo, grupo)
     with transaction.atomic():
@@ -92,6 +96,25 @@ def avisar(
 
             transaction.on_commit(_depois)
     return criados
+
+
+# --- Sino (AUT-22) ---
+
+
+def ler(usuario: Any, notificacao_id: int) -> None:
+    """Marca um aviso da própria pessoa como lido; de outra pessoa ou inexistente, 404. Ler de
+    novo não muda a hora da primeira leitura."""
+    if not Notificacao.objects.filter(pk=notificacao_id, destinatario=usuario).exists():
+        raise NaoEncontrado("notificacao", "Aviso não encontrado")
+    Notificacao.objects.filter(
+        pk=notificacao_id, destinatario=usuario, lida_em__isnull=True
+    ).update(lida_em=relogio.agora())
+
+
+def ler_todas(usuario: Any) -> int:
+    return Notificacao.objects.filter(destinatario=usuario, lida_em__isnull=True).update(
+        lida_em=relogio.agora()
+    )
 
 
 # --- Avisos para mim (USR-17) ---

@@ -1,8 +1,11 @@
-"""Leituras de `notificacoes`: as chaves de "Avisos para mim" que cada perfil recebe (USR-17)."""
+"""Leituras de `notificacoes`: as chaves de "Avisos para mim" que cada perfil recebe (USR-17) e
+o sino da pessoa (AUT-22)."""
 
 from typing import Any
 
-from .models import DESLIGADOS_POR_PADRAO, GrupoAviso, PreferenciaAviso
+from django.db.models import QuerySet
+
+from .models import DESLIGADOS_POR_PADRAO, GrupoAviso, Notificacao, PreferenciaAviso
 
 G = GrupoAviso
 
@@ -42,3 +45,49 @@ def avisos_da_pessoa(usuario: Any) -> list[dict[str, Any]]:
         {"grupo": grupo, "ligado": escolhas.get(grupo, grupo not in DESLIGADOS_POR_PADRAO)}
         for grupo in grupos_do_perfil(usuario)
     ]
+
+
+# --- Sino (AUT-22) ---
+
+POR_PAGINA = 20
+
+
+def link_interno(link: str) -> str:
+    r"""O `link` é sempre um caminho interno da locadora (começa com `/`, nunca `//` nem `/\`);
+    qualquer outro vira vazio, e a tela não segue link de fora."""
+    if link.startswith("/") and not link.startswith(("//", "/\\")):
+        return link
+    return ""
+
+
+def do_sino(usuario: Any, *, nao_lidas: bool = False) -> QuerySet[Notificacao]:
+    """Só os avisos da própria pessoa, mais recentes primeiro."""
+    qs = Notificacao.objects.filter(destinatario=usuario).order_by("-criado_em", "-id")
+    return qs.filter(lida_em__isnull=True) if nao_lidas else qs
+
+
+def contar_nao_lidas(usuario: Any) -> int:
+    return Notificacao.objects.filter(destinatario=usuario, lida_em__isnull=True).count()
+
+
+def pagina_do_sino(usuario: Any, *, nao_lidas: bool, pagina: int) -> dict[str, Any]:
+    """`GET /api/notificacoes/`: 20 por página; `proxima` é o número da próxima página ou
+    `None`. O contador vem sempre, com qualquer filtro (o número do sino)."""
+    inicio = (pagina - 1) * POR_PAGINA
+    itens = list(do_sino(usuario, nao_lidas=nao_lidas)[inicio : inicio + POR_PAGINA + 1])
+    return {
+        "resultados": [
+            {
+                "id": aviso.pk,
+                "tipo": aviso.tipo,
+                "titulo": aviso.titulo,
+                "link": link_interno(aviso.link),
+                "urgente": aviso.urgente,
+                "criado_em": aviso.criado_em,
+                "lida_em": aviso.lida_em,
+            }
+            for aviso in itens[:POR_PAGINA]
+        ],
+        "nao_lidas": contar_nao_lidas(usuario),
+        "proxima": pagina + 1 if len(itens) > POR_PAGINA else None,
+    }
