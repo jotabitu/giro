@@ -380,13 +380,20 @@ def _tirar_o_selo_dos_outros(plano: Plano) -> None:
         _auditar("plano.editar", outro, {"destaque": True}, {"destaque": False})
 
 
-def _travar_os_planos(plano_id: int | None, com_selo: bool) -> dict[int, Plano]:
+def _travar_os_planos(
+    plano_id: int | None, com_selo: bool, *, todos: bool = False
+) -> dict[int, Plano]:
     """Uma consulta só, por `id`: o plano editado e, se o selo vai ser ligado, quem tem o selo
-    hoje. Dois `PATCH` que ligam o selo em planos diferentes travam na mesma ordem."""
+    hoje. Dois `PATCH` que ligam o selo em planos diferentes travam na mesma ordem. `todos`:
+    criar, mudar o nome ou tirar da venda conferem os outros planos (nome equivalente, último à
+    venda), e travar todos, na mesma ordem, impede que duas gravações ao mesmo tempo passem
+    as duas (Segurança, #847)."""
     filtro = Q(pk=plano_id) if plano_id is not None else Q(pk__in=[])
     if com_selo:
         filtro |= Q(destaque=True)
-    return {p.pk: p for p in Plano.objects.select_for_update().filter(filtro).order_by("pk")}
+    planos = Plano.objects.select_for_update()
+    planos = planos.all() if todos else planos.filter(filtro)
+    return {p.pk: p for p in planos.order_by("pk")}
 
 
 @dataclass(frozen=True)
@@ -411,7 +418,7 @@ def criar_plano(corpo: Any) -> PlanoGravado:
             origem = _inteiro(duplicado_de)
             if origem is None or not Plano.objects.filter(pk=origem).exists():
                 raise ErroDeValidacao({"duplicado_de": ["Escolha um dos planos da lista."]})
-        _travar_os_planos(None, dados.get("destaque") is True)
+        _travar_os_planos(None, dados.get("destaque") is True, todos=True)
         plano = Plano(
             **{"a_venda": False, "destaque": False, **dados},
             ativo=True,
@@ -488,7 +495,11 @@ def editar_plano(plano_id: int, corpo: Any) -> PlanoGravado:
         raise ErroDeValidacao({"atualizado_em": [ATUALIZADO_EM_FALTANDO]})
     dados = _validar({k: v for k, v in corpo.items() if k != "duplicado_de"}, obrigatorios=False)
     with schema_context(get_public_schema_name()), transaction.atomic():
-        travados = _travar_os_planos(plano_id, dados.get("destaque") is True)
+        travados = _travar_os_planos(
+            plano_id,
+            dados.get("destaque") is True,
+            todos="nome" in dados or dados.get("a_venda") is False,
+        )
         plano = travados.get(plano_id)
         if plano is None:
             raise NaoEncontrado("nao_encontrado", "Plano não encontrado.")

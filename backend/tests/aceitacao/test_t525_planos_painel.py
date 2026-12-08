@@ -399,7 +399,17 @@ def test_plt_11_textos_do_plano_na_compra(dono):
 def test_plt_11_texto_do_plano_recusa_controle_e_bidi(dono):
     """B-1 (#836): C0, C1 (o NEL), U+2028, U+2029 e os controles bidi são recusados no nome e nos
     textos; espaços nas pontas saem, e o texto é gravado em NFC."""
-    for ruim in ("R$ 99‮", "a\u0085b", "a b", "a b", "a⁦b", "a\nb", "a\x00"):
+    for ruim in (
+        "R$ 99\u202e",
+        "a\u0085b",
+        "a\u2028b",
+        "a\u2029b",
+        "a\u2066b",
+        "a\u200fb",
+        "a\u061cb",
+        "a\nb",
+        "a\x00",
+    ):
         recusa = _patch(dono, "Completo", descricao=ruim, inclui=[ruim], nome=ruim)
         assert recusa.status_code == 400, repr(ruim)
         assert set(recusa.json()["campos"]) == {"descricao", "inclui", "nome"}, repr(ruim)

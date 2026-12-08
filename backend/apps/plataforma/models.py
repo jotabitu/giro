@@ -122,8 +122,11 @@ class Plano(ModeloBase, ModeloAtivavel):
 
 NOME_SEM_QUEBRA = "Use um nome sem quebra de linha."
 # Controles C0 e C1 (inclusive o NEL), os separadores de linha e de parágrafo do Unicode e os
-# controles bidi, que conseguem inverter na tela um texto como "R$ 99" (B-1 da Segurança, #836).
-_CONTROLE = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+# controles bidi (as marcas LRM, RLM e ALM também), que conseguem inverter na tela um texto
+# como "R$ 99" (B-1 da Segurança, #836 e #847).
+_CONTROLE = re.compile(
+    "[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
+)
 
 
 def limpar_texto_publico(valor: str) -> str:
