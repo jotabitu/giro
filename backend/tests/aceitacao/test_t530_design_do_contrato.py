@@ -57,8 +57,8 @@ def test_s_09_prontos_novos_so_com_tags_e_marcadores_da_lista(chave, texto, fina
     assert sanitizacao.limpar(texto) == texto, chave
     assert "class=" not in texto and "style" not in texto
     marcadores.conferir(texto, finalidade)
-    # FIN-03: os de locação; o aditivo segue o contrato, a compra e venda é o texto do dono.
-    assert marcadores.tem_clausula_juros(texto) or chave in ("aditivo", "compra_venda")
+    # FIN-03: todos os prontos; o aditivo segue o contrato.
+    assert marcadores.tem_clausula_juros(texto) or chave == "aditivo"
 
 
 def test_s_09_pdf_do_contrato_so_busca_logo_e_fontes_locais():

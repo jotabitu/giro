@@ -1,7 +1,7 @@
 """Modelos prontos (passo 9 da implantação e "Novo modelo") e o texto padrão do aditivo.
 
-Todos usam só marcadores da lista. Os de locação trazem a cláusula de multa e juros (`FIN-03`);
-o de compra e venda é o texto do dono (T-532), que não a tem.
+Todos usam só marcadores da lista e trazem a cláusula de multa e juros (`FIN-03`); no de compra e
+venda (o texto do dono, T-532), ela entra logo depois da forma de pagamento (ponto 5, #839).
 
 Estrutura (T-530 e T-532, layout da referência do dono), só com as tags da lista branca
 (`sanitizacao.TAGS`), sem atributos além de `colspan`; o `pdf.py` dá o desenho:
@@ -247,7 +247,9 @@ TEXTO_COMPRA_E_VENDA = (
     "</td></tr>\n"
     "</tbody></table>\n"
     "<p><strong>Forma de pagamento:</strong> O pagamento se dará da seguinte forma: "
-    "{{venda.forma_pagamento}}.</p>\n"
+    "{{venda.forma_pagamento}}.</p>\n" + _ATRASO_NO_PAGAMENTO + "\n"
+    # FIN-03 (ponto T-532 · 5, #839): a mesma frase dos prontos de locação; a venda parcelada
+    # cobra multa e juros. O resto é o texto da referência do dono.
     "<h3>Cláusula Terceira — Da Vistoria e Avaliação do Veículo</h3>\n"
     "<p>O COMPRADOR declara ter vistoriado e avaliado o estado em que se encontra o veículo ora "
     "negociado, estando o mesmo em perfeitas condições de funcionamento e estado de "

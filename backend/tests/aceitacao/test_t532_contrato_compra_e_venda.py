@@ -209,3 +209,17 @@ def test_ven_15_empresa_sem_dados_fiscais_assina_com_o_nome(cenario, modelo_de_v
     assert valores["empresa.cnpj"] == contrato_da_locacao._cpf_ou_cnpj(venda.filial.cnpj)
     texto = _contrato_da_venda(venda).versao_texto_html
     assert f"<strong>{nome_da_empresa()}</strong><br>CNPJ: {valores['empresa.cnpj']}" in texto
+
+
+def test_fin_03_pronto_compra_venda_tem_multa_e_juros(cenario, modelo_de_venda):
+    """Ponto T-532 · 5 (#839): a frase de multa e juros dos prontos de locação entra na Cláusula
+    Segunda, logo depois da forma de pagamento; a venda parcelada cobra multa e juros."""
+    texto = prontos.POR_CHAVE["compra_venda"].texto
+    assert marcadores.tem_clausula_juros(texto)
+    forma = texto.index("{{venda.forma_pagamento}}.</p>")
+    assert forma < texto.index(prontos._ATRASO_NO_PAGAMENTO) < texto.index("Cláusula Terceira")
+    contrato = _contrato_da_venda(_preparada(cenario))
+    assert contrato.clausula_juros is True
+    assert "multa de 2,00% e juros de 1,00% ao mês, calculados por dia" in (
+        contrato.versao_texto_html.replace("\n", " ")
+    )
