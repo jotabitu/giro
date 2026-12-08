@@ -459,3 +459,30 @@ def test_usr_14_atribuicao_cidade_so_com_cidade(equipe):
         }, rota
         assert corpo["atribuicao_cidade"] == ATRIBUICAO
         assert corpo["resultados"][0]["cidade"] == "Fortaleza, CE"
+
+
+def test_usr_12_confirmar_trava_a_pessoa_antes_do_pedido(
+    equipe, django_capture_on_commit_callbacks
+):
+    """B1 da Segurança no #871: a mesma ordem de `trocar_senha` e da desativação (pessoa, depois
+    pedido), para uma corrida não dar deadlock."""
+    from django.test.utils import CaptureQueriesContext
+
+    _pedir_troca(equipe, django_capture_on_commit_callbacks)
+    token = _token(NOVO)
+    with (
+        tenant_context(equipe.empresa),
+        CaptureQueriesContext(connection) as consultas,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        troca_email.confirmar(token)
+    connection.set_schema_to_public()
+    travas = [c["sql"] for c in consultas.captured_queries if "FOR UPDATE" in c["sql"]]
+    tabelas = [
+        "usuario" if '"contas_usuario"' in sql.split("FROM", 1)[1].split()[0] else "pedido"
+        for sql in travas
+        if '"contas_usuario"' in sql.split("FROM", 1)[1].split()[0]
+        or '"contas_trocaemail"' in sql.split("FROM", 1)[1].split()[0]
+    ]
+    assert tabelas[:2] == ["usuario", "pedido"], travas
+    assert equipe.ler("Mariana").email == NOVO
