@@ -1,6 +1,8 @@
 "use client";
 
-export type OpcaoSegmento<V extends string> = { valor: V; rotulo: string };
+import type { ReactNode } from "react";
+
+export type OpcaoSegmento<V extends string> = { valor: V; rotulo: ReactNode };
 
 /** Troca de visão entre duas a quatro opções curtas. Para mais de quatro, use um menu suspenso. */
 export function SegmentedControl<V extends string>({

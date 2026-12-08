@@ -65,8 +65,8 @@ export function ListaDoSino({
   const contador = contadorDoSino(naoLidas);
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-                <button type="button" className="wl-btn wl-btn--sm" onClick={aoMarcarTodas} disabled={naoLidas === 0}>
+      <div className="flex items-center justify-end gap-2">
+        <button type="button" className="wl-btn wl-btn--sm" onClick={aoMarcarTodas} disabled={naoLidas === 0}>
           Marcar todas como lidas
         </button>
       </div>

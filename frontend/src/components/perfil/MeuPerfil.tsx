@@ -1,8 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Laptop, LogOut, Smartphone, KeyRound, ShieldCheck, Camera } from "lucide-react";
+import { ChevronLeft, ChevronRight, Laptop, LogOut, Smartphone, KeyRound, ShieldCheck, Camera } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Avatar, Button, Icone, LigaDesliga, LinhaDeLista, ListaDeLinhas, SeletorDeTema, StatusBadge, TextField } from "@/design-system";
 import { useReconfirmar2fa } from "@/components/acesso/useReconfirmar2fa";
@@ -29,15 +30,22 @@ const Painel = ({ id, children }: { id?: string; children: React.ReactNode }) =>
 );
 const Titulo = ({ children }: { children: React.ReactNode }) => <h2 className="m-0 text-section">{children}</h2>;
 
+/** No celular a linha de Segurança abre pela seta (Perfil-Mobile); no desktop a ação é o botão. */
+const SetaDaLinha = ({ rotulo, aoAbrir }: { rotulo: string; aoAbrir: () => void }) => (
+  <button type="button" aria-label={rotulo} onClick={aoAbrir} className="wl-icon-btn wl-icon-btn--sm md:hidden">
+    <Icone de={ChevronRight} />
+  </button>
+);
+
 function Cabecalho({ eu, aoTrocarFoto, aoRemoverFoto, erroDaFoto, enviandoFoto }: { eu: Eu; aoTrocarFoto: (f: File) => void; aoRemoverFoto: () => void; erroDaFoto: string | null; enviandoFoto: boolean }) {
   const p = perfilDaTela(eu);
   const entrada = useRef<HTMLInputElement>(null);
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-5">
+    <div className="mb-2 flex flex-col items-center gap-2 text-center md:flex-row md:flex-wrap md:gap-5 md:text-left">
       <Avatar tamanho="lg" iniciais={p.iniciais} fotoUrl={p.foto_url} />
-      <div className="min-w-0 flex-1 basis-[220px]">
-        <div className="text-title">{eu.nome}</div>
-        <div className="mt-2 flex flex-wrap gap-2">
+      <div className="min-w-0 md:flex-1 md:basis-[220px]">
+        <div className="text-[22px] font-semibold leading-7 md:text-title">{eu.nome}</div>
+        <div className="mt-2 flex flex-wrap justify-center gap-2 md:justify-start">
           <StatusBadge tom="marca" compacto>
             {p.rotulo_perfil}
           </StatusBadge>
@@ -58,7 +66,7 @@ function Cabecalho({ eu, aoTrocarFoto, aoRemoverFoto, erroDaFoto, enviandoFoto }
           </p>
         )}
       </div>
-      <div className="flex gap-2">
+      <div className="mt-1 flex gap-2 md:mt-0">
         <input ref={entrada} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Escolher foto" tabIndex={-1} onChange={(ev) => { const f = ev.target.files?.[0]; if (f) aoTrocarFoto(f); ev.target.value = ""; }} />
         <Button variante="quieto" compacto disabled={enviandoFoto} onClick={() => entrada.current?.click()}>
           <Icone de={Camera} />
@@ -77,6 +85,7 @@ function Cabecalho({ eu, aoTrocarFoto, aoRemoverFoto, erroDaFoto, enviandoFoto }
 /** Meu perfil (`Perfil-Desktop`, `Perfil-Mobile`): dados pessoais, segurança, aparência, avisos e atividade. */
 export function MeuPerfil() {
   const { eu, sair } = useSessao();
+  const roteador = useRouter();
   const cliente = useQueryClient();
   const p = perfilDaTela(eu);
   const { executar, dialogo } = useReconfirmar2fa();
@@ -137,18 +146,22 @@ export function MeuPerfil() {
   const lista: AparelhoConectado[] = aparelhos.data?.resultados ?? [];
   const outros = lista.filter((a) => !a.atual).length > 0;
   const admin = eu.perfil === "administrador";
+  const todasAsFiliais = admin || eu.perfil === "financeiro";
   const linhaSenha = linhaDaSenha(p.senha_trocada_em, agora);
   const linhaSenhaCelular = linhaDaSenha(p.senha_trocada_em, agora, true);
   const grupos = avisos.data?.resultados ?? [];
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end gap-4">
+      <header className="flex items-center gap-3 md:flex-wrap md:items-end md:gap-4">
+        <button type="button" onClick={() => roteador.back()} aria-label="Voltar" className="wl-icon-btn md:hidden">
+          <Icone de={ChevronLeft} />
+        </button>
         <div>
           <div className="hidden text-caption text-ink-muted md:block">Sua conta</div>
           <h1 className="text-title md:text-display">Meu perfil</h1>
         </div>
-        <button type="button" onClick={() => void sair()} className="wl-btn ml-auto">
+        <button type="button" onClick={() => void sair()} className="wl-btn ml-auto hidden md:inline-flex">
           <Icone de={LogOut} />
           Sair da conta
         </button>
@@ -206,7 +219,8 @@ export function MeuPerfil() {
                 <TextField cheio mono rotulo="Celular" inputMode="tel" value={celular} onChange={(ev) => setCelular(mascaraCelular(ev.target.value))} dica="Para a equipe falar com você." erro={erros.celular || undefined} />
                 <label className="wl-field wl-field--cheio">
                   <span className="wl-field__label">Perfil de acesso</span>
-                  <input className="wl-input bg-surface-sunken text-ink-muted" value={p.rotulo_perfil} readOnly />
+                  <input className="wl-input hidden bg-surface-sunken text-ink-muted md:block" value={p.rotulo_perfil} readOnly aria-label="Perfil de acesso" />
+                  <input className="wl-input bg-surface-sunken text-ink-muted md:hidden" value={`${p.rotulo_perfil} · ${todasAsFiliais ? "todas as filiais" : p.rotulo_filiais}`} readOnly aria-label="Perfil de acesso e filiais" />
                   <span className="wl-field__hint">
                     {admin ? (
                       <>
@@ -227,13 +241,15 @@ export function MeuPerfil() {
                   {erros.geral}
                 </p>
               )}
-              <div className="flex justify-end gap-3">
-                <Link href="/" className="wl-btn wl-btn--quiet">
+              <div className="flex gap-3 md:justify-end">
+                <Link href="/" className="wl-btn wl-btn--quiet hidden md:inline-flex">
                   Cancelar
                 </Link>
-                <Button type="submit" variante="solido" disabled={!mudou || nome.trim() === "" || salvar.isPending}>
-                  {salvar.isPending ? "Salvando…" : "Salvar alterações"}
-                </Button>
+                <div className="flex-1 md:flex-none [&>button]:w-full [&>button]:min-h-[52px] md:[&>button]:w-auto md:[&>button]:min-h-0">
+                  <Button type="submit" variante="solido" disabled={!mudou || nome.trim() === "" || salvar.isPending}>
+                    {salvar.isPending ? "Salvando…" : "Salvar alterações"}
+                  </Button>
+                </div>
               </div>
             </form>
           </Painel>
@@ -243,7 +259,12 @@ export function MeuPerfil() {
             <ListaDeLinhas rotulo="Segurança">
               <LinhaDeLista
                 icone={<Icone de={KeyRound} />}
-                titulo="Senha"
+                titulo={
+                  <>
+                    <span className="hidden md:inline">Senha</span>
+                    <span className="md:hidden">Trocar senha</span>
+                  </>
+                }
                 apoio={
                   linhaSenha ? (
                     <>
@@ -253,9 +274,14 @@ export function MeuPerfil() {
                   ) : undefined
                 }
                 acao={
-                  <Button variante="quieto" compacto onClick={() => setJanela("senha")}>
-                    Trocar senha
-                  </Button>
+                  <>
+                    <span className="hidden md:inline-flex">
+                      <Button variante="quieto" compacto onClick={() => setJanela("senha")}>
+                        Trocar senha
+                      </Button>
+                    </span>
+                    <SetaDaLinha rotulo="Trocar senha" aoAbrir={() => setJanela("senha")} />
+                  </>
                 }
               />
               <LinhaDeLista
@@ -273,18 +299,21 @@ export function MeuPerfil() {
                   </>
                 }
                 acao={
-                  <span className="flex items-center gap-2">
-                    <StatusBadge tom={eu.dois_fatores.ativo ? "sucesso" : "neutro"} compacto>
-                      {eu.dois_fatores.ativo ? "Ativa" : "Desligada"}
-                    </StatusBadge>
-                    <Button variante="quieto" compacto onClick={() => setJanela("duas-etapas")}>
-                      Gerenciar
-                    </Button>
-                  </span>
+                  <>
+                    <span className="hidden items-center gap-2 md:flex">
+                      <StatusBadge tom={eu.dois_fatores.ativo ? "sucesso" : "neutro"} compacto>
+                        {eu.dois_fatores.ativo ? "Ativa" : "Desligada"}
+                      </StatusBadge>
+                      <Button variante="quieto" compacto onClick={() => setJanela("duas-etapas")}>
+                        Gerenciar
+                      </Button>
+                    </span>
+                    <SetaDaLinha rotulo="Gerenciar as duas etapas" aoAbrir={() => setJanela("duas-etapas")} />
+                  </>
                 }
               />
             </ListaDeLinhas>
-            <h3 className="m-0 text-body-strong">Aparelhos conectados</h3>
+            <h3 className="m-0 hidden text-body-strong md:block">Aparelhos conectados</h3>
             <ListaDeLinhas rotulo="Aparelhos conectados">
               {lista.map((a) => (
                 <LinhaDeLista
@@ -304,9 +333,11 @@ export function MeuPerfil() {
                   }
                   acao={
                     a.atual ? (
-                      <StatusBadge tom="neutro" compacto>
-                        Este aparelho
-                      </StatusBadge>
+                      <span className="hidden md:inline-flex">
+                        <StatusBadge tom="neutro" compacto>
+                          Este aparelho
+                        </StatusBadge>
+                      </span>
                     ) : (
                       <Button variante="quieto" compacto onClick={() => desconectar.mutate(a.id)}>
                         Desconectar
@@ -382,7 +413,7 @@ export function MeuPerfil() {
       </div>
 
       <div className="md:hidden">
-        <button type="button" onClick={() => void sair()} className="flex min-h-[56px] w-full items-center gap-3 rounded-xl bg-surface px-4 text-body">
+        <button type="button" onClick={() => void sair()} className="wl-btn min-h-[52px] w-full text-critical-ink">
           <Icone de={LogOut} />
           Sair da conta
         </button>
