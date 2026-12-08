@@ -1,5 +1,6 @@
 // Tipos do contrato docs/api/contas.md. TEMPORÁRIO: sai quando o cliente gerado do OpenAPI (T-011) existir.
 import type { components } from "./schema";
+import type { CamposDoPerfil } from "./tipos-perfil";
 
 export type Perfil = "administrador" | "gerente" | "vendedor" | "vistoriador" | "financeiro";
 export type Aparelho = "desktop" | "celular";
@@ -48,9 +49,11 @@ export type Eu = {
   perfil: Perfil;
   permissoes_extras: string[];
   filiais: { id: number; nome: string; nome_curto: string }[];
-  dois_fatores: { ativo: boolean; obrigatorio: boolean; codigos_recuperacao_restantes: number };
+  dois_fatores: { ativo: boolean; obrigatorio: boolean; codigos_recuperacao_restantes: number; obrigatorio_por?: "perfil" | "empresa" | null };
   pode: Pode;
   navegacao: Navegacao;
+  /** Meu perfil (T-538, docs/api/perfil.md). Chegam com o Backend 1; até lá a tela cai no que já existe (nome, perfil, filiais). */
+} & Partial<CamposDoPerfil> & {
   /** Só com o token de suporte (PLT-07). Os rótulos vêm prontos da API; a tela não calcula tempo. */
   suporte: {
     acesso_suporte_id: number;
