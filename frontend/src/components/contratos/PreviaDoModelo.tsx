@@ -22,6 +22,9 @@ const FOLHA = [
   "[&_th]:text-left [&_th]:align-top [&_th]:text-caption [&_th]:font-normal [&_th]:text-ink-muted [&_tbody_tr:last-child>*]:border-b-0",
   "[&_hr]:mt-8 [&_hr]:border-0 [&_hr+table]:table-fixed [&_hr+table]:border-spacing-x-8 [&_hr+table]:border-spacing-y-6 [&_hr+table]:bg-transparent [&_hr+table]:px-0 [&_hr+table_td]:border-b-0 [&_hr+table_td]:border-t [&_hr+table_td]:border-ink [&_hr+table_td]:pt-2",
   "[&_hr+table_td]:text-caption [&_hr+table_td]:text-ink-muted [&_hr+table_strong]:text-body [&_hr+table_strong]:font-semibold [&_hr+table_strong]:text-ink",
+  "[&_hr+table_td]:w-1/2 [&_hr+table_td]:align-top [&_hr+table_strong]:block [&_hr+table_br]:hidden",
+  // Abaixo de 480 px, uma assinatura por linha: o nome e o CPF ou CNPJ não quebram no meio.
+  "max-[480px]:[&_hr+table]:border-spacing-0 max-[480px]:[&_hr+table_tr]:flex max-[480px]:[&_hr+table_tr]:flex-col max-[480px]:[&_hr+table_tr]:gap-6 max-[480px]:[&_hr+table_tr]:pb-6 max-[480px]:[&_hr+table_td]:w-full",
 ].join(" ");
 
 /**

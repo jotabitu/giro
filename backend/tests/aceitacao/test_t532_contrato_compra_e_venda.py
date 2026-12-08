@@ -193,3 +193,19 @@ def test_s_09_rodape_da_referencia_escapado():
     )
     assert 'content: "MOTO | (85) 3333-1200 | a@b.com  body  x ";' in html
     assert "<b>CNPJ</b>" not in html
+
+
+def test_ven_15_empresa_sem_dados_fiscais_assina_com_o_nome(cenario, modelo_de_venda):
+    """Sem razão social, a assinatura e o bloco do vendedor levam o nome de exibição; sem CNPJ
+    da empresa, o da filial (o mesmo do cabeçalho do PDF). Pedido do Design System no #838."""
+    from django.db import connection
+
+    from comum.empresa import nome_da_empresa
+
+    assert not getattr(connection.tenant, "razao_social", "")  # a empresa do cenário
+    venda = _preparada(cenario)
+    valores = contrato_da_venda.valores(venda)
+    assert valores["empresa.razao_social"] == nome_da_empresa()
+    assert valores["empresa.cnpj"] == contrato_da_locacao._cpf_ou_cnpj(venda.filial.cnpj)
+    texto = _contrato_da_venda(venda).versao_texto_html
+    assert f"<strong>{nome_da_empresa()}</strong><br>CNPJ: {valores['empresa.cnpj']}" in texto

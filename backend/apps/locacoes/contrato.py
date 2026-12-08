@@ -183,10 +183,19 @@ def _cep(digitos: str) -> str:
 def valores_comuns(filial: Any, cliente: Any, veiculo: Any) -> dict[str, str]:
     """Os marcadores comuns que entraram com o modelo de compra e venda do dono (T-532): e-mail
     da filial, CEP do cliente, combustível e a data do contrato por extenso. A locação e a
-    venda preenchem os mesmos."""
+    venda preenchem os mesmos.
+
+    Também cobrem a empresa sem os dados fiscais, para a assinatura e o bloco da locadora não
+    ficarem sem nome: sem razão social, o nome de exibição; sem CNPJ da empresa, o da filial
+    (o mesmo do cabeçalho do PDF). Vêm no fim do dicionário de valores e valem sobre os de cima."""
     hoje = relogio.agora().astimezone(ZoneInfo(filial.fuso)).date()
     combustivel = getattr(veiculo, "combustivel", None)
+    empresa: Any = getattr(connection, "tenant", None)
+    razao_social = str(getattr(empresa, "razao_social", "") or "") or nome_da_empresa()
+    cnpj = str(getattr(empresa, "cnpj", "") or "") or filial.cnpj
     return {
+        "empresa.razao_social": razao_social,
+        "empresa.cnpj": _cpf_ou_cnpj(cnpj),
         "filial.email": filial.email,
         "cliente.cep": _cep(cliente.cep) if cliente is not None else "",
         # Veículo cadastrado antes da VEI-08 não tem combustível: o texto não fica com a lacuna.

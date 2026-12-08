@@ -124,7 +124,9 @@ body.referencia header.topo .data { margin: 1pt 0; font-size: 12pt; font-weight:
   color: #111114; }
 body.referencia main h1 { font-size: 22pt; margin-top: 20pt; }
 body.referencia main h3 { font-size: 10.5pt; margin: 16pt 0 4pt; }
-body.referencia main table { table-layout: auto; margin: 8pt 0; }
+body.referencia main table { table-layout: auto; margin: 8pt 0; break-inside: auto;
+  box-decoration-break: clone; }
+body.referencia main tr { break-inside: avoid; }
 body.referencia main tbody th { width: 26%%; }
 body.referencia main thead th[colspan] { padding: 4pt 0 0; border-bottom: 0; font-size: 7.5pt;
   font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
@@ -138,8 +140,10 @@ body.referencia main ul { margin: 2pt 0 6pt; padding-left: 14pt; }
 body.referencia main li { margin: 2pt 0; }
 body.referencia main ul + p { margin: 8pt 0; padding: 7pt 10pt; background: #f3f3f6;
   border-left: 3pt solid %(cor)s; border-radius: 0 8pt 8pt 0; }
-body.referencia main hr { margin: 6pt 0 0; }
-body.referencia main hr + table { border-spacing: 16pt 30pt; table-layout: fixed; }
+body.referencia main hr { margin: 6pt 0 0; break-after: avoid; }
+body.referencia main p:has(+ hr) { break-after: avoid; }
+body.referencia main hr + table { border-spacing: 16pt 30pt; table-layout: fixed;
+  break-inside: avoid; }
 body.referencia main hr + table td { font-family: "Geist Mono", "DejaVu Sans Mono", monospace;
   font-size: 8pt; }
 body.referencia main hr + table td strong { font-family: "Geist", "DejaVu Sans", sans-serif; }
