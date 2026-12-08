@@ -285,4 +285,14 @@ describe("Meu perfil no design system (T-538)", () => {
     expect(doc).toContain(".wl-profile__me");
     expect(doc).toContain("--space-22: 88px");
   });
+
+  it("test_usr_10_chaves_balanceadas: regra sem o fecha-chave engole as seguintes (avatar e perfil ficavam sem estilo)", () => {
+    const css = readFileSync(new URL("componentes.css", dir), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect((css.match(/\{/g) ?? []).length).toBe((css.match(/\}/g) ?? []).length);
+    // Linha com chave aberta e sem fechar só vale se termina na chave (bloco em várias linhas).
+    for (const linha of css.split(/\r?\n/)) {
+      const abertas = (linha.match(/\{/g) ?? []).length - (linha.match(/\}/g) ?? []).length;
+      if (abertas > 0 && !linha.trimEnd().endsWith("{")) throw new Error(`regra sem o fecha-chave: ${linha.slice(0, 70)}`);
+    }
+  });
 });
