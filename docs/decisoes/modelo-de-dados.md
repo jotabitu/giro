@@ -238,11 +238,18 @@ O mesmo model do item 7 (ADR 0008). No `public`: `funcao_plataforma` enum `dono`
 | `exige_2fa` | **propriedade**, não é coluna | derivada do schema, do perfil, de `exige_2fa_todos` e de dispositivo ativo (ADR 0013) |
 | `tentativas_erradas`, `bloqueado_ate` | int, momento nulo | `USR-06`, `PLT-08` |
 | `ultimo_acesso` | momento, nulo | |
+| `apelido` | texto(30), vazio | "Primeiro nome ou apelido" (T-538, `docs/api/perfil.md`) |
+| `forma_de_tratamento` | enum `feminino`, `masculino`, vazio | escolhida pela pessoa; ajusta o nome do perfil no menu (T-538 · 2, B) |
+| `foto` | arquivo privado, vazio | 256 × 256 JPG, link assinado de 15 min (T-538) |
+| `tema` | enum `claro`, `escuro`, `sistema`; padrão `claro` | aparência por pessoa (T-538) |
+| `senha_trocada_em` | momento, nulo | troca, redefinição e aceite do convite (T-538) |
 
 - `CHECK ((perfil IS NULL) <> (funcao_plataforma IS NULL))`.
 - 2FA: dispositivos do `django_otp` (TOTP e códigos de recuperação).
 - Contam no limite do plano: `status IN (convite_pendente, ativo)` (`USR-01`, `USR-04`).
-- Apoio `Sessao` (ADR 0014): `usuario` FK, `tipo` enum `desktop`, `celular`, `aparelho`, `ip`, `ultimo_uso`, `expira_em`, `revogada_em` nulo, `revogada_por` FK nulo, `motivo_revogacao`. Índice `(usuario, revogada_em)`. Claim `sid` nos tokens.
+- Apoio `Sessao` (ADR 0014): `usuario` FK, `tipo` enum `desktop`, `celular`, `aparelho`, `ip`, `ultimo_uso`, `expira_em`, `revogada_em` nulo, `revogada_por` FK nulo, `motivo_revogacao`, `cidade` texto(80) vazio (ADR 0048, T-538). Índice `(usuario, revogada_em)`. Claim `sid` nos tokens.
+- Apoio `TrocaEmail` (T-538, `docs/api/perfil.md`): `usuario` FK CASCADE, `email_novo`, `token_hash` único, `sessao` FK nulo SET_NULL, `expira_em` (+1 hora), `confirmada_em` e `cancelada_em` nulos; um pedido em aberto por usuário (único parcial).
+- `notificacoes.PreferenciaAviso` (T-538): `usuario` FK CASCADE, `grupo` enum `parcela_atrasada`, `aprovacao_pedida`, `manutencao_chegando`, `documento_vencendo`, `resumo_do_dia`, `ligado` bool; único `(usuario, grupo)`; sem linha vale o padrão.
 - Apoio `Convite`: `usuario` FK CASCADE, `token_hash` único, `enviado_whatsapp` bool (sempre sai por e-mail; WhatsApp quando há celular), `expira_em` (+7 dias), `aceito_em` nulo, `enviado_por` FK.
 
 ### 8. Categoria de veículo · `veiculos.Categoria` · ativável
