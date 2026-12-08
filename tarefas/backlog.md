@@ -732,3 +732,9 @@ Hoje o backend só tem a venda da quitação (`VEN-11`), a transferência e o ca
   2. O `GET faturas/{id}/cobrar/` mostra os e-mails completos dos administradores da locadora. O Produto decide se mascara (e como); se a regra não cobrir, leva ao dono com as opções.
   3. Os `POST` de cobrar não têm limite por usuário, só a trava de 60 s por fatura. Definir o limite com a Segurança.
 - **Pronto quando:** os três itens resolvidos (ou o 2 decidido como está), com teste com o código da regra no nome.
+
+#### T-533 · Avaliar cifrar o CPF e a CNH guardados no contrato
+- **Origem:** observação baixa B-1 da Segurança no hotfix #833 (T-531), em 07 dez 2026. Com o hotfix, o CPF (ou CNPJ) e a CNH saem inteiros no contrato, como o dono decidiu (ponto 1 da T-530, #832), e ficam em claro no `versao_texto_html` e no PDF, enquanto o resto do sistema guarda esses números cifrados (ADR 0014). Entrou no backlog com o aval do dono em 07 dez 2026; fase 2, sem urgência.
+- **Agente:** seguranca (com o arquiteto) · **Regras:** `AUD-04`, `AUD-06`, `LOC-15` · **ADR:** 0014.
+- **O que fazer:** avaliar se o texto do contrato e o PDF guardados devem ser cifrados no armazenamento, sem quebrar o hash do PDF assinado (a prova do contrato), e registrar a base legal da LGPD para guardar o documento com os números inteiros pelo prazo legal.
+- **Pronto quando:** parecer da Segurança com a decisão (cifrar ou manter, e por quê) e, se cifrar, uma ADR e a tarefa de implementação.
