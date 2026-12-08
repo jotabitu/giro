@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { Button, StatusBadge, TextField } from "@/design-system";
 import { CampoSelecao } from "@/components/lista/CampoSelecao";
 import { filiais } from "@/lib/api";
+import { invalidarFiliais } from "@/lib/filial";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
 import { corpoDaFilial, filialCompleta, mascaraTelefone, UFS, VALORES_INICIAIS_DA_FILIAL, type HorarioDoFormulario, type ValoresDaFilial } from "@/lib/filiais";
 import { mascaraCep, soDigitos } from "@/lib/formatos";
@@ -50,7 +51,7 @@ export function PassoFilial({ voltarPara, pularPara, aoContinuar }: { voltarPara
   const salvar = useMutation({
     mutationFn: () => filiais.criar(corpoDaFilial({ ...v, matriz: true, horario: HORARIOS.find((h) => h.chave === horario)!.valor })),
     onSuccess: async () => {
-      await Promise.all([cliente.invalidateQueries({ queryKey: ["filiais-admin"] }), cliente.invalidateQueries({ queryKey: ["filiais-minhas"] }), cliente.invalidateQueries({ queryKey: ["implantacao"] })]);
+      await Promise.all([invalidarFiliais(cliente), cliente.invalidateQueries({ queryKey: ["implantacao"] })]);
       aoContinuar();
     },
   });
