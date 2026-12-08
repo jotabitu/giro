@@ -189,10 +189,11 @@ def test_ven_15_ven_0177_assinatura_e_entrada_concluem_a_venda(cenario, relogio)
         "R$ 21.068,00",
         "12 parcelas mensais de R$ 1.339,00",
         "R$ 5.000,00",
-        venda.codigo,
         "um mês depois da conclusão da venda",
     ):
         assert trecho in contrato.versao_texto_html, trecho
+    # O pronto do dono (T-532) não imprime o código da venda; o registro da assinatura leva.
+    assert "Garantia específica desta venda" in contrato.versao_texto_html
     # Com o contrato vigente, a proposta não muda (VEN-06).
     editar = _api(cenario).patch(f"{VENDAS}{venda.pk}/", {"desconto_pct": "2.00"}, format="json")
     assert (editar.status_code, editar.json()["codigo"]) == (409, "VEN-06")
@@ -461,7 +462,9 @@ def test_ven_15_marcadores_da_venda_e_previa(cenario, modelo_de_venda):  # noqa:
         format="json",
     )
     assert previa.status_code == 200, previa.json()
-    assert "R$ 21.068,00" in previa.json()["html"] and venda.codigo in previa.json()["html"]
+    # O pronto do dono (T-532) não imprime o código da venda: o chassi mostra os dados dela.
+    html = previa.json()["html"]
+    assert "R$ 21.068,00" in html and venda.veiculo.chassi in html
     assert ModeloContrato.objects.get(pk=modelo_de_venda.pk).get_finalidade_display() == (
         "Compra e venda"
     )

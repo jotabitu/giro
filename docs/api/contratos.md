@@ -23,17 +23,18 @@ O texto do modelo só aceita marcadores desta lista, escritos como `{{grupo.camp
 | Grupo | Marcadores |
 | --- | --- |
 | `empresa` | `nome`, `razao_social`, `cnpj`, `endereco`, `cidade` |
-| `filial` | `nome`, `cnpj`, `endereco`, `telefone` |
-| `cliente` | `nome`, `cpf` (ou CNPJ), `nascimento`, `endereco`, `celular`, `email`, `cnh_numero`, `cnh_categoria`, `cnh_validade`, `responsavel_nome`, `responsavel_cpf` |
-| `veiculo` | `marca`, `modelo`, `placa`, `chassi`, `renavam`, `ano`, `cor`, `km_saida` |
+| `filial` | `nome`, `cnpj`, `endereco`, `telefone`, `email` |
+| `cliente` | `nome`, `cpf` (ou CNPJ), `nascimento`, `endereco`, `celular`, `email`, `cep`, `cnh_numero`, `cnh_categoria`, `cnh_validade`, `responsavel_nome`, `responsavel_cpf` |
+| `veiculo` | `marca`, `modelo`, `placa`, `chassi`, `renavam`, `ano`, `cor`, `combustivel`, `km_saida` |
 | `locacao` | `codigo`, `inicio`, `fim_previsto`, `periodicidade`, `plano`, `valor` (por período), `caucao`, `diaria_atraso`, `extras`, `forma_pagamento`, `parcelas` (tabela pronta de vencimentos), `tolerancia_atraso` |
 | `cobranca` | `multa_atraso_pct`, `juros_mes_pct` |
 | `compra` | `plano`, `parcelas` (número), `valor_parcela`, `ultima_parcela` (já com a caução abatida), `prazo` ("24 meses", "104 semanas"). Só no modelo de `finalidade = locacao_compra` (`LOC-16`, T-420); em outro modelo, 400 `marcador_invalido` |
-| `contrato` | `data`, `cidade_assinatura` |
+| `contrato` | `data`, `data_extenso`, `cidade_assinatura` |
 
 - Valores em dinheiro saem formatados ("R$ 329,00"); datas, no fuso da filial ("07/10/2026").
 - `FIN-03`: o contrato só permite cobrar juros e multa por atraso se o modelo usar `{{cobranca.multa_atraso_pct}}` e `{{cobranca.juros_mes_pct}}`. O contrato gerado grava `clausula_juros = true` nesse caso; sem os dois, `financeiro` não cobra juros daquela locação.
 - Marcadores de venda (`VEN-15`, T-502 fase 1b, ADR 0042, item 6): `venda.codigo`, `venda.preco_tabela`, `venda.desconto` ("R$ 1.832,00 (8,00%)"), `venda.preco_final`, `venda.forma`, `venda.entrada`, `venda.parcelas` ("12 parcelas mensais de R$ 1.339,00"), `venda.juros_mes` e `venda.primeiro_vencimento` ("um mês depois da conclusão da venda"). Só no modelo de `finalidade = venda`; em outro, 400 `marcador_invalido`. Os valores vêm de `vendas.contrato` (registrado em `contratos.origens`). `venda.troca` entra na fase 2.
+- T-532 (contrato de compra e venda do dono): marcadores comuns novos `filial.email`, `cliente.cep` ("60325-000"), `veiculo.combustivel` ("Flex"; "não informado" no veículo sem combustível) e `contrato.data_extenso` ("07 de outubro de 2026"); só na venda, `venda.km_veiculo` ("1.036"), `venda.forma_pagamento` ("à vista (R$ 21.068,00)" ou "entrada de R$ 5.000,00 e 12 parcelas mensais de R$ 1.339,00, a primeira um mês depois da conclusão da venda") e `venda.garantia_km` (o km do veículo na geração do contrato + 3.000, congelado no texto). A lista de `GET /api/contratos/marcadores/` traz os novos; nada mais muda na API.
 
 ### HTML permitido (S-09)
 

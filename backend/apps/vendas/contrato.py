@@ -73,16 +73,16 @@ def valores(venda: Venda) -> dict[str, str]:
     if cliente is not None:
         comprador = {
             "cliente.nome": cliente.nome,
-            "cliente.cpf": _cpf_ou_cnpj(cliente.documento or ""),
+            "cliente.cpf": _cpf_ou_cnpj(cliente.documento_claro()),
             "cliente.nascimento": _data(cliente.nascimento),
             "cliente.endereco": _endereco(cliente),
             "cliente.celular": _telefone(cliente.celular),
             "cliente.email": cliente.email,
-            "cliente.cnh_numero": cliente.cnh_numero or "",
+            "cliente.cnh_numero": cliente.cnh_numero_claro(),
             "cliente.cnh_categoria": cliente.cnh_categoria or "",
             "cliente.cnh_validade": _data(cliente.cnh_validade),
             "cliente.responsavel_nome": cliente.responsavel_nome,
-            "cliente.responsavel_cpf": _cpf_ou_cnpj(cliente.responsavel_cpf or ""),
+            "cliente.responsavel_cpf": _cpf_ou_cnpj(cliente.responsavel_cpf_claro()),
         }
     return {
         "empresa.nome": nome_da_empresa(),
@@ -118,7 +118,37 @@ def valores(venda: Venda) -> dict[str, str]:
         "cobranca.juros_mes_pct": _pct(config.juros_mes_pct),
         "contrato.data": relogio.agora().astimezone(ZoneInfo(filial.fuso)).strftime("%d/%m/%Y"),
         "contrato.cidade_assinatura": f"{filial.cidade}/{filial.uf}",
+        **contrato_da_locacao.valores_comuns(filial, cliente, veiculo),
+        # T-532: o modelo pronto do dono. O km fica congelado no texto do contrato (LOC-15).
+        "venda.km_veiculo": _km(veiculo.km_atual),
+        "venda.forma_pagamento": _forma_pagamento(venda, conta),
+        "venda.garantia_km": _km(veiculo.km_atual + GARANTIA_KM),
     }
+
+
+# O texto do dono: 90 dias da entrega ou 3.000 km rodados, o que vier primeiro (T-532).
+GARANTIA_KM = 3000
+
+
+def _km(valor: int) -> str:
+    return f"{valor:,}".replace(",", ".")
+
+
+def _forma_pagamento(venda: Venda, conta: calculo.Calculo) -> str:
+    """ "à vista (R$ 21.068,00)" ou "entrada de R$ 5.000,00 e 12 parcelas mensais de
+    R$ 1.339,00, a primeira um mês depois da conclusão da venda" (com os juros ao mês, se
+    houver). Os valores são os da venda; o meio (Pix, boleto) só se sabe no pagamento."""
+    if venda.forma == FormaVenda.ENTRADA_PARCELAS:
+        juros = Decimal(venda.juros_pct or 0)
+        com_juros = f", com juros de {_pct(juros)} ao mês" if juros else ""
+        return (
+            f"entrada de {formatar_reais(venda.entrada_centavos or 0)} e {_parcelas(conta)}"
+            f"{com_juros}, a primeira {PRIMEIRO_VENCIMENTO}"
+        )
+    if not venda.forma:
+        return ""
+    rotulo = str(FormaVenda(venda.forma).label).lower()
+    return f"{rotulo} ({formatar_reais(venda.preco_final_centavos)})"
 
 
 def _com_relacoes(venda_id: int) -> Venda | None:
