@@ -318,3 +318,23 @@ describe("CaixaDeMarcar (T-538)", () => {
     expect(renderToStaticMarkup(<GradeDeCaixas rotulo="x" colunas={1}><span /></GradeDeCaixas>)).not.toContain("wl-checks--2");
   });
 });
+
+describe("camada dos estilos (T-538)", () => {
+  it("test_usr_10_todo_o_css_fica_dentro_do_layer_components", () => {
+    const css = readFileSync(new URL("componentes.css", dir), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css.match(/@layer components \{/g)).toHaveLength(1);
+    // A chave que abre o layer só pode fechar no fim do arquivo: antes disso, o que vem depois fica fora da camada
+    // e a classe wl- vence o utilitário do Tailwind (hidden, md:hidden).
+    let fundo = 0;
+    let fechouEm = -1;
+    for (let i = 0; i < css.length; i++) {
+      if (css[i] === "{") fundo++;
+      if (css[i] === "}" && --fundo === 0) {
+        fechouEm = i;
+        break;
+      }
+    }
+    expect(fechouEm).toBeGreaterThan(0);
+    expect(css.slice(fechouEm + 1).trim()).toBe("");
+  });
+});

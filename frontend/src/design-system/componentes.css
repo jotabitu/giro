@@ -295,7 +295,6 @@ button.wl-pipe__col[aria-pressed="true"] .wl-pipe__bar { outline: 2px solid var(
 .wl-linha__titulo { font-weight: 500; overflow-wrap: anywhere; }
 .wl-linha__apoio { color: var(--ink-muted); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .wl-linha__acao { flex: none; }
-}
 
 
 /* Escolha: opções excludentes em cartões (forma de pagamento da venda); a escolhida ganha o anel de ink */
@@ -380,3 +379,4 @@ button.wl-pipe__col[aria-pressed="true"] .wl-pipe__bar { outline: 2px solid var(
 .wl-linhas--compacta .wl-linha__texto { flex: 1; }
 .wl-linhas--compacta .wl-linha__titulo { font-weight: 400; }
 .wl-linhas--compacta .wl-linha__apoio { font-size: 13px; line-height: 22px; }
+}
