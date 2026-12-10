@@ -6,8 +6,8 @@ do cliente) e Larissa (Suporte, desativada). Aqui, a do `conftest` (o Dono é "V
 """
 
 import io
-from datetime import date, timedelta
 import re
+from datetime import date, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -31,7 +31,7 @@ from apps.plataforma.models import (
 )
 from comum.auditoria import Ator, TipoAtor, usar_ator
 
-from .conftest import HOST_PLATAFORMA, SENHA, autenticador_confirmado, cliente, entrar
+from .conftest import HOST_PLATAFORMA, SENHA, cliente, entrar
 from .test_t186b_faturas_cobranca import (  # noqa: F401 - fixtures
     _ativa_com_cartao,
     _completo_a_venda,
@@ -81,15 +81,15 @@ def _da_equipe(usuario: Usuario) -> Ator:
     return Ator(tipo=TipoAtor.USUARIO, nome=usuario.nome, id=usuario.pk, equipe=True)
 
 
-def _larissa() -> Usuario:
+def _larissa(status: str = StatusUsuario.DESATIVADO, funcao: str = "suporte") -> Usuario:
     larissa: Usuario = Usuario.objects.create_user(
-        "larissa@girolocadoras.com.br",
+        f"larissa.{funcao}@girolocadoras.com.br",
         SENHA,
         nome="Larissa Melo",
-        funcao_plataforma="suporte",
-        status=StatusUsuario.DESATIVADO,
+        funcao_plataforma=funcao,
+        status=status,
     )
-    assert larissa.status == StatusUsuario.DESATIVADO
+    assert larissa.status == status
     return larissa
 
 
@@ -140,7 +140,10 @@ def test_plt_22_salvar_dados_grava_na_auditoria_da_plataforma_sem_valores(time):
     assert "Caio Ribeiro Lima" not in str(evento.depois)
 
     erros = caio.patch(EU, {"nome": " ", "celular": "859888812"}, format="json").json()
-    assert erros["campos"] == {"nome": ["Informe o nome."], "celular": ["Informe o celular com DDD."]}
+    assert erros["campos"] == {
+        "nome": ["Informe o nome."],
+        "celular": ["Informe o celular com DDD."],
+    }
 
 
 def test_plt_22_patch_recusa_apelido_email_e_funcao(time):
@@ -158,7 +161,7 @@ def test_plt_22_troca_de_email_contra_a_equipe_inteira(time, django_capture_on_c
     e-mail novo leva ao painel e a confirmação troca o e-mail."""
     _larissa()
     diego = _api(time, DIEGO)
-    for usado in ("paula@girolocadoras.com.br", "larissa@girolocadoras.com.br"):
+    for usado in ("paula@girolocadoras.com.br", "larissa.suporte@girolocadoras.com.br"):
         resposta = diego.post(EMAIL, {"email_novo": usado, "senha": SENHA}, format="json")
         assert resposta.status_code == 409
         assert resposta.json()["mensagem"] == (
@@ -206,7 +209,6 @@ def test_plt_22_sem_desligar_2_etapas_e_troca_de_aparelho(time):
     assert len(ativado.json()["codigos_recuperacao"]) == 8
     assert Autenticador.objects.filter(user=_pessoa(time, DONO)).count() == 1
     assert EventoAuditoria.objects.filter(acao="usuario.trocar_autenticador").exists()
-
 
     # Gerar códigos novos, com a senha e as 2 etapas do login (ainda recentes).
     codigos = dono.post("/api/plataforma/auth/2fa/codigos-recuperacao/", {"senha": SENHA})
@@ -309,6 +311,20 @@ def test_plt_22_avisos_para_mim_por_funcao(time):
 # --- Sino (PLT-23) ---
 
 
+def test_plt_23_so_quem_esta_ativo_recebe(time):
+    """PLT-23 (ajuste do Produto no #887): desativada ou com convite pendente não recebe, nem
+    o aviso urgente, que ignora só a chave."""
+    desativada = _larissa(StatusUsuario.DESATIVADO, "suporte")
+    pendente = _larissa(StatusUsuario.CONVITE_PENDENTE, "dono")
+    empresa = SimpleNamespace(pk=7, nome_exibicao="Locadora Brisa", suspensao_motivo="atraso")
+    avisos.empresa_suspensa(empresa, exceto=None)
+    avisos.compra_espera(SimpleNamespace(pk=31, nome_exibicao="Frota Norte"), falhou=False)
+    assert not _avisos_de(desativada)
+    assert not _avisos_de(pendente)
+    assert _avisos_de(_pessoa(time, DIEGO), "empresa_suspensa")
+    assert _avisos_de(_pessoa(time, DONO), "compra_espera")
+
+
 def test_plt_23_cada_um_ve_so_os_seus_e_desativado_nao_recebe(time):
     """CA-539-11 e 12: só os avisos da própria pessoa; o de outra pessoa dá 404; Larissa
     (desativada) não recebe."""
@@ -357,10 +373,15 @@ def test_plt_23_painel_e_locadora_nao_se_misturam(time, moto):  # noqa: F811
 def test_plt_23_empresa_nova_quem_criou_nao_recebe(time, criar_empresa):
     """CA-539-13: pelo painel, o Dono não é avisado do que fez; pela compra, Dono e Caio."""
     with usar_ator(_da_equipe(_pessoa(time, DONO))):
-        litoral = criar_empresa(subdominio="litoral", cnpj="11222333000181", nome_exibicao="Motos Litoral")
+        litoral = criar_empresa(
+            subdominio="litoral", cnpj="11222333000181", nome_exibicao="Motos Litoral"
+        )
     assert _quem_recebeu(time, "empresa_nova") == {CAIO}
     aviso = _avisos_de(_pessoa(time, CAIO), "empresa_nova")[0]
-    assert (aviso.titulo, aviso.link) == ("Motos Litoral criou a conta", f"/plataforma/empresas/{litoral.pk}")
+    assert (aviso.titulo, aviso.link) == (
+        "Motos Litoral criou a conta",
+        f"/plataforma/empresas/{litoral.pk}",
+    )
 
     criar_empresa()  # sem ator da equipe: a compra pública
     assert len(_avisos_de(_pessoa(time, DONO), "empresa_nova")) == 1
@@ -386,12 +407,14 @@ def test_plt_23_compra_que_espera_a_equipe_e_urgente(time):
 def test_plt_23_teste_acabando_uma_vez_por_empresa(time, criar_empresa, relogio):
     """CA-539-15: 3 dias antes do fim do teste, sem forma de pagamento, Caio e o Dono uma vez;
     no dia seguinte não repete; com forma de pagamento, nada."""
-    estrada = criar_empresa(subdominio="estrada", cnpj="11222333000181", nome_exibicao="Estrada Fácil")
+    estrada = criar_empresa(
+        subdominio="estrada", cnpj="11222333000181", nome_exibicao="Estrada Fácil"
+    )
     vento = criar_empresa(subdominio="vento", cnpj="45723174000110", nome_exibicao="Vento Sul")
     FormaPagamentoAssinatura.objects.filter(empresa=vento).update(forma="boleto")
     AvisoEquipe.objects.all().delete()  # os avisos de empresa nova
     fim = Empresa.objects.get(pk=estrada.pk).teste_fim
-
+    assert fim is not None
 
     assert avisos.avisar_testes_acabando(fim - timedelta(days=4)) == 0
     assert avisos.avisar_testes_acabando(fim - timedelta(days=3)) == 2
@@ -434,7 +457,12 @@ def test_plt_23_fatura_atrasada_do_teste_sem_forma_avisa_a_suspensao(time, moto,
     assert aviso.titulo == "Moto Rápida, pelo fim do teste"
 
 
-def test_plt_23_cartao_recusado_so_na_segunda(time, moto, relogio, django_capture_on_commit_callbacks):  # noqa: F811
+def test_plt_23_cartao_recusado_so_na_segunda(
+    time,
+    moto,  # noqa: F811
+    relogio,
+    django_capture_on_commit_callbacks,
+):
     """CA-539-16: a 1ª recusa não avisa; a 2ª, sem nova tentativa, avisa Paula e o Dono."""
     from integracoes.pagamentos import falso as pagamentos
 
@@ -494,7 +522,9 @@ def test_plt_23_cancelamento_marcado_e_desfeito_avisam(time, moto):  # noqa: F81
     assert titulos == ["Moto Rápida, para 21 out", "Moto Rápida desfez o cancelamento"]
 
 
-def test_plt_23_acesso_bloqueado_avisa_o_dono_e_o_email_continua(time, django_capture_on_commit_callbacks):
+def test_plt_23_acesso_bloqueado_avisa_o_dono_e_o_email_continua(
+    time, django_capture_on_commit_callbacks
+):
     """CA-539-20: cinco senhas erradas da Paula bloqueiam; o Dono recebe, urgente, e o e-mail do
     bloqueio sai como hoje."""
     paula = _pessoa(time, PAULA)
@@ -530,9 +560,9 @@ def test_plt_22_frase_curta_da_cobranca_sem_valor():
     """CA-539-10: depois de Paula cobrar a FAT-0003, a atividade diz o código, sem R$."""
     from apps.auditoria.textos import frase_curta
 
-    cobrar = SimpleNamespace(
+    cobrar: Any = SimpleNamespace(
         acao="fatura_assinatura.cobrar", objeto_codigo="FAT-0003", categoria="financeiro"
     )
     assert frase_curta(cobrar, {}) == "cobrou a fatura FAT-0003"
-    sem_codigo = SimpleNamespace(**{**vars(cobrar), "objeto_codigo": ""})
+    sem_codigo: Any = SimpleNamespace(**{**vars(cobrar), "objeto_codigo": ""})
     assert frase_curta(sem_codigo, {}) == "cobrou uma fatura"
