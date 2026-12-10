@@ -86,3 +86,4 @@ export * from "./tipos-recebimentos";
 export * from "./tipos-suporte";
 export * from "./tipos-plataforma";
 export * from "./tipos-perfil";
+export * from "./tipos-planos-plataforma";

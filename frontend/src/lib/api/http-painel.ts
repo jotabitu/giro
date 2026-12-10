@@ -105,4 +105,5 @@ export async function chamarPainel<T>(metodo: string, caminho: string, o: Opcoes
 export const httpPainel = {
   get: <T>(caminho: string, query?: OpcoesDoPainel["query"]) => chamarPainel<T>("GET", caminho, { query }),
   post: <T>(caminho: string, corpo?: unknown, o: Omit<OpcoesDoPainel, "corpo"> = {}) => chamarPainel<T>("POST", caminho, { ...o, corpo }),
+  patch: <T>(caminho: string, corpo?: unknown) => chamarPainel<T>("PATCH", caminho, { corpo }),
 };

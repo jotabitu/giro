@@ -46,6 +46,7 @@ export function Checkout({
   aoMudarPlano,
   aoMudarCiclo,
   aoCriar,
+  aoPrecoMudar,
 }: {
   catalogo: CatalogoDaCompra;
   plano: PlanoAVenda;
@@ -53,6 +54,8 @@ export function Checkout({
   aoMudarPlano: (plano: PlanoAVenda) => void;
   aoMudarCiclo: (ciclo: Ciclo) => void;
   aoCriar: (pedido: PedidoCriado) => void;
+  /** 409 `preco_mudou` (ADR 0047): quem usa recarrega o catálogo e troca o plano pelo de preço novo; o formulário fica como está. */
+  aoPrecoMudar?: () => void | Promise<void>;
 }) {
   const [trocando, setTrocando] = useState(false);
   const [nome, setNome] = useState("");
@@ -144,6 +147,7 @@ export function Checkout({
         administrador: { nome, email, celular: soDigitos(celular), aceita_whatsapp: false },
         empresa: { cnpj: digitos, razao_social: razao, nome_exibicao: nomeExibicao, cidade, uf, subdominio },
         aceite_termos: aceite,
+        preco_centavos: preco,
       });
       aoCriar(pedido);
     } catch (erro) {
@@ -154,6 +158,9 @@ export function Checkout({
         setErros({ "empresa.subdominio": erro.message });
       } else if (erro instanceof ErroApi && (erro.codigo === "cnpj_em_uso" || erro.codigo === "fatura_anterior_em_atraso")) {
         setErros({ "empresa.cnpj": erro.message });
+      } else if (erro instanceof ErroApi && erro.codigo === "preco_mudou") {
+        setErroGeral(erro.message);
+        await aoPrecoMudar?.();
       } else {
         setErroGeral(mensagemDoErro(erro));
       }
