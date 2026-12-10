@@ -19,9 +19,9 @@ from comum import relogio, resumo_do_dia
 from comum.conexao import conexao
 from comum.empresa import nome_da_empresa
 from comum.erros import NaoEncontrado
+from comum.links import link_interno
 
 from .models import DESLIGADOS_POR_PADRAO, GrupoAviso, Notificacao, PreferenciaAviso
-from .selectors import link_interno
 
 logger = logging.getLogger(__name__)
 

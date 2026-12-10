@@ -1,4 +1,5 @@
-"""Login da equipe da plataforma com 2 etapas e convite (PLT-08, PLT-09; ADR 0013).
+"""Login da equipe da plataforma com 2 etapas e convite (PLT-08, PLT-09; ADR 0013) e o Meu
+perfil do painel (PLT-22, T-539).
 
 Rotas em `admin.<dominio>/api/plataforma/` (schema public). As do lado da empresa (login,
 sessões, convite da locadora) são da T-011, e usam os mesmos blocos.
@@ -18,6 +19,7 @@ from apps.plataforma.permissoes import exige_permissao, pode
 from comum.autenticacao import (
     AMR_SENHA_E_CODIGO,
     JWTPre2FA,
+    JWTPre2FAOuAcesso,
     apagar_cookie_refresh,
     emitir_access_reconfirmado,
     emitir_pre_2fa,
@@ -26,19 +28,30 @@ from comum.autenticacao import (
     recusar_token_de_suporte,
     veio_do_frontend,
 )
-from comum.erros import Conflito, NaoAutenticado, SemPermissao
+from comum.erros import Conflito, ErroDeValidacao, NaoAutenticado, SemPermissao
 from comum.limites import LIMITES_DE_ENTRAR, AcessoPorIP
 
-from .. import dois_fatores, sessoes
-from ..models import StatusUsuario, TipoSessao, Usuario
+from .. import dois_fatores, selectors, sessoes
+from ..foto import MENSAGEM as MENSAGEM_DA_FOTO
+from ..models import (
+    FormaDeTratamento,
+    FuncaoPlataforma,
+    StatusUsuario,
+    Tema,
+    TipoSessao,
+    Usuario,
+)
 from ..services import (
     CONVITE_VENCIDO,
     aceitar_convite,
     ativar_depois_do_2fa,
     convite_aceito,
     convite_pelo_token,
+    editar_meus_dados,
     pode_configurar_2fa,
+    trocar_foto,
 )
+from . import acesso
 
 EMISSOR_DA_PLATAFORMA = "Giro"  # a equipe da plataforma usa a marca Giro
 
@@ -138,7 +151,7 @@ class NavegacaoDaPlataformaSerializer(serializers.Serializer[Any]):
     menu = GrupoDoMenuSerializer(many=True)
 
 
-class EuSerializer(UsuarioDaPlataformaSerializer):
+class EuDeAntesSerializer(UsuarioDaPlataformaSerializer):
     dois_fatores_ativo = serializers.BooleanField()
     codigos_recuperacao_restantes = serializers.IntegerField()
     navegacao = NavegacaoDaPlataformaSerializer()
@@ -228,23 +241,37 @@ class EntrarView(Publica):
 
 
 class Configurar2FAView(APIView):
-    authentication_classes = [JWTPre2FA]
+    """Com o `token_pre_2fa` (1º acesso) ou, para trocar de aparelho (PLT-22, USR-13, A-1 da
+    Segurança no #859), com o access e 2 etapas recentes. O antigo vale até o novo ser
+    confirmado no `ativar`."""
+
+    authentication_classes = [JWTPre2FAOuAcesso]
     permission_classes = [IsAuthenticated]
     throttle_classes = [AcessoPorIP]
 
     @extend_schema(
         request=None,
-        responses=inline_serializer("Configurar2FA", {"otpauth_uri": serializers.CharField()}),
+        responses=inline_serializer(
+            "Configurar2FA",
+            {"otpauth_uri": serializers.CharField(), "chave": serializers.CharField()},
+        ),
         summary="Novo autenticador (PLT-08)",
     )
     def post(self, request: Request) -> Response:
         usuario: Usuario = request.user  # type: ignore[assignment]
         if dois_fatores.tem_2fa(usuario):
-            raise Conflito("2fa_ja_configurado", "O autenticador já está configurado.")
+            if acesso._com_token_pre_2fa(request):
+                raise Conflito("2fa_ja_configurado", "O autenticador já está configurado.")
+            acesso._exigir_2fa_recente(request, acesso.PEDE_2FA_PARA_TROCAR_APARELHO)
         if not pode_configurar_2fa(usuario):  # P-05 da T-057
             raise SemPermissao("convite_expirado", CONVITE_VENCIDO)
         dispositivo = dois_fatores.novo_autenticador(usuario)
-        return Response({"otpauth_uri": dispositivo.config_url_para(EMISSOR_DA_PLATAFORMA)})
+        return Response(
+            {
+                "otpauth_uri": dispositivo.config_url_para(EMISSOR_DA_PLATAFORMA),
+                "chave": dispositivo.chave_legivel(),
+            }
+        )
 
 
 class Verificar2FAView(APIView):
@@ -296,22 +323,6 @@ class SairView(Publica):
         resposta = Response(status=status.HTTP_204_NO_CONTENT)
         apagar_cookie_refresh(resposta)
         return resposta
-
-
-class EuView(APIView):
-    permission_classes = [IsAuthenticated, exige_permissao("ver_empresas")]
-
-    @extend_schema(responses=EuSerializer, summary="Quem está na plataforma (PLT-09)")
-    def get(self, request: Request) -> Response:
-        usuario: Usuario = request.user  # type: ignore[assignment]
-        return Response(
-            {
-                **dados_do_usuario(usuario),
-                "dois_fatores_ativo": dois_fatores.tem_2fa(usuario),
-                "codigos_recuperacao_restantes": dois_fatores.codigos_restantes(usuario),
-                "navegacao": navegacao(usuario.funcao_plataforma),
-            }
-        )
 
 
 class Reconfirmar2FAView(APIView):
@@ -389,3 +400,221 @@ class AceitarConviteView(Publica):
         dados.is_valid(raise_exception=True)
         usuario = aceitar_convite(dados.validated_data["token"], dados.validated_data["senha"])
         return _configurar_2fa(usuario)
+
+
+# --- Meu perfil no painel (PLT-22, T-539; `docs/api/plataforma.md`, "Meu perfil e sino") ---
+#
+# As rotas da locadora (T-538, `acesso.py`) com a permissão da equipe Giro. O que muda: o `eu`
+# do painel, a função no lugar do perfil, sem apelido nem filiais, só as sessões do painel e
+# "Ver tudo na auditoria" só para o Dono.
+
+DA_EQUIPE: list[Any] = [IsAuthenticated, exige_permissao("ver_empresas")]
+
+# PLT-22 (ponto T-539 · 1, A): no feminino, só o Dono muda ("Dona").
+FUNCAO_NO_FEMININO = {FuncaoPlataforma.DONO.value: "Dona"}
+
+
+def rotulo_da_funcao(funcao: str, forma: str = "") -> str:
+    cadastro = str(FuncaoPlataforma(funcao).label) if funcao in FuncaoPlataforma.values else ""
+    if forma == FormaDeTratamento.FEMININO:
+        return FUNCAO_NO_FEMININO.get(funcao, cadastro)
+    return cadastro
+
+
+def perfil_da_equipe(usuario: Usuario) -> dict[str, Any]:
+    """`GET /api/plataforma/auth/eu/`: o de hoje mais o Meu perfil do painel."""
+    foto = selectors.foto_url(usuario)
+    iniciais = selectors.iniciais(usuario.nome)
+    rotulo = rotulo_da_funcao(usuario.funcao_plataforma, usuario.forma_de_tratamento)
+    tem_2fa = dois_fatores.tem_2fa(usuario)
+    restantes = dois_fatores.codigos_restantes(usuario)
+    return {
+        **dados_do_usuario(usuario),
+        "dois_fatores_ativo": tem_2fa,
+        "codigos_recuperacao_restantes": restantes,
+        "navegacao": navegacao(usuario.funcao_plataforma),
+        "celular": usuario.celular or None,
+        "iniciais": iniciais,
+        "foto_url": foto,
+        "tema": usuario.tema,
+        "forma_de_tratamento": usuario.forma_de_tratamento,
+        "rotulo_funcao": rotulo,
+        "rotulos_da_funcao": {
+            "feminino": rotulo_da_funcao(usuario.funcao_plataforma, FormaDeTratamento.FEMININO),
+            "masculino": rotulo_da_funcao(usuario.funcao_plataforma),
+        },
+        "senha_trocada_em": usuario.senha_trocada_em,
+        "troca_email_pendente": selectors.troca_email_pendente(usuario),
+        "dois_fatores": {
+            "ativo": tem_2fa,
+            "obrigatorio": True,  # PLT-08: sempre, para a equipe Giro
+            "obrigatorio_por": "plataforma",
+            "codigos_recuperacao_restantes": restantes,
+        },
+        "cartao": {"nome": usuario.nome, "iniciais": iniciais, "foto_url": foto, "linha": rotulo},
+    }
+
+
+class DoisFatoresDaEquipeSerializer(serializers.Serializer[Any]):
+    ativo = serializers.BooleanField()
+    obrigatorio = serializers.BooleanField()
+    obrigatorio_por = serializers.ChoiceField(choices=["plataforma"])
+    codigos_recuperacao_restantes = serializers.IntegerField()
+
+
+class RotulosDaFuncaoSerializer(serializers.Serializer[Any]):
+    feminino = serializers.CharField()
+    masculino = serializers.CharField()
+
+
+class CartaoDaEquipeSerializer(serializers.Serializer[Any]):
+    nome = serializers.CharField()
+    iniciais = serializers.CharField()
+    foto_url = serializers.CharField(allow_null=True)
+    linha = serializers.CharField(help_text="A função na forma escolhida (PLT-22).")
+
+
+class EuSerializer(EuDeAntesSerializer):
+    """O `eu` do painel com o Meu perfil (PLT-22); o componente continua `Eu`."""
+
+    celular = serializers.CharField(allow_null=True)
+    iniciais = serializers.CharField()
+    foto_url = serializers.CharField(allow_null=True)
+    tema = serializers.ChoiceField(choices=Tema.choices)
+    forma_de_tratamento = serializers.ChoiceField(
+        choices=[("", "Sem escolha"), *FormaDeTratamento.choices]
+    )
+    rotulo_funcao = serializers.CharField(help_text="A função na forma escolhida (PLT-22).")
+    rotulos_da_funcao = RotulosDaFuncaoSerializer()
+    senha_trocada_em = serializers.DateTimeField(allow_null=True)
+    troca_email_pendente = acesso.TrocaEmailPendenteSerializer(allow_null=True)
+    dois_fatores = DoisFatoresDaEquipeSerializer()
+    cartao = CartaoDaEquipeSerializer()
+
+
+class EditarPerfilDaEquipeSerializer(serializers.Serializer[dict[str, str]]):
+    """PLT-22: nome, celular e forma de tratamento. Sem apelido, e-mail, função nem filiais."""
+
+    FORA = ("email", "funcao", "funcao_plataforma", "apelido", "perfil", "filiais")
+
+    nome = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
+    celular = serializers.CharField(required=False, allow_blank=True, max_length=20)
+    forma_de_tratamento = serializers.ChoiceField(
+        choices=[("", "Sem escolha"), *FormaDeTratamento.choices], required=False
+    )
+
+    def validate(self, attrs: dict[str, str]) -> dict[str, str]:
+        fora = {
+            c: ["Este campo não muda em Meu perfil."] for c in self.FORA if c in self.initial_data
+        }
+        if fora:
+            raise serializers.ValidationError(fora)
+        return attrs
+
+
+def _da_equipe(request: Request) -> Usuario:
+    usuario: Usuario = request.user  # type: ignore[assignment]
+    return usuario
+
+
+class EuView(APIView):
+    """`GET` e `PATCH /api/plataforma/auth/eu/` (PLT-09, PLT-22)."""
+
+    permission_classes = DA_EQUIPE
+
+    @extend_schema(responses=EuSerializer, summary="Quem está na plataforma (PLT-09)")
+    def get(self, request: Request) -> Response:
+        return Response(perfil_da_equipe(_da_equipe(request)))
+
+    @extend_schema(
+        request=EditarPerfilDaEquipeSerializer,
+        responses=EuSerializer,
+        summary="Meus dados no painel (PLT-22)",
+    )
+    def patch(self, request: Request) -> Response:
+        dados = EditarPerfilDaEquipeSerializer(data=request.data)
+        dados.is_valid(raise_exception=True)
+        usuario = editar_meus_dados(
+            _da_equipe(request),
+            nome=dados.validated_data.get("nome"),
+            celular=dados.validated_data.get("celular"),
+            forma_de_tratamento=dados.validated_data.get("forma_de_tratamento"),
+        )
+        return Response(perfil_da_equipe(usuario))
+
+
+class TemaDaEquipeView(acesso.TemaView):
+    permission_classes = DA_EQUIPE
+
+
+class FotoDaEquipeView(acesso.FotoView):
+    permission_classes = DA_EQUIPE
+
+    @extend_schema(
+        request={"multipart/form-data": acesso.FotoDePerfilSerializer},
+        responses=EuSerializer,
+        summary="Trocar a foto no painel (PLT-22, USR-15)",
+    )
+    def put(self, request: Request) -> Response:
+        arquivo = request.FILES.get("arquivo")
+        if arquivo is None:
+            raise ErroDeValidacao({"arquivo": [MENSAGEM_DA_FOTO]})
+        usuario = trocar_foto(_da_equipe(request), arquivo)
+        return Response(perfil_da_equipe(usuario))
+
+
+class TrocaEmailDaEquipeView(acesso.TrocaEmailView):
+    permission_classes = DA_EQUIPE
+
+
+class AtividadeDaEquipeView(APIView):
+    """PLT-22: os 3 eventos da pessoa na auditoria da plataforma; "Ver tudo" só para o Dono."""
+
+    permission_classes = DA_EQUIPE
+    throttle_classes: list[Any] = [AcessoPorIP]
+
+    @extend_schema(responses=acesso.AtividadeSerializer, summary="Atividade recente (PLT-22)")
+    def get(self, request: Request) -> Response:
+        from apps.auditoria.selectors import atividade_de
+
+        usuario = _da_equipe(request)
+        return Response(
+            {
+                "resultados": atividade_de(usuario.pk),
+                "ver_tudo": usuario.funcao_plataforma == FuncaoPlataforma.DONO,
+            }
+        )
+
+
+class SessoesDaEquipeView(acesso.SessoesView):
+    """Só as sessões do painel: a entrada no Django Admin não é sessão da API (PLT-22)."""
+
+    permission_classes = DA_EQUIPE
+
+    @extend_schema(responses=acesso.SessoesSerializer, summary="Minhas sessões no painel")
+    def get(self, request: Request) -> Response:
+        atual = sessoes.sid_da_requisicao(request)
+        lista = sessoes.ativas(_da_equipe(request)).filter(tipo=TipoSessao.PAINEL)
+        return Response(acesso.resposta_de_sessoes(lista, atual))
+
+
+class EncerrarSessaoDaEquipeView(acesso.EncerrarSessaoView):
+    permission_classes = DA_EQUIPE
+
+
+class EncerrarOutrasSessoesDaEquipeView(acesso.EncerrarOutrasSessoesView):
+    permission_classes = DA_EQUIPE
+
+
+class TrocarSenhaDaEquipeView(acesso.TrocarSenhaView):
+    permission_classes = DA_EQUIPE
+
+
+class Ativar2FADaEquipeView(acesso.Ativar2FAView):
+    """Só a troca de aparelho: no painel, quem tem access já tem as 2 etapas (PLT-08)."""
+
+    permission_classes = DA_EQUIPE
+
+
+class CodigosRecuperacaoDaEquipeView(acesso.CodigosRecuperacaoView):
+    permission_classes = DA_EQUIPE

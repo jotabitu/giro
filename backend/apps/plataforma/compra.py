@@ -38,7 +38,7 @@ from comum.erros import Conflito, ErroDeNegocio, ErroDeValidacao, MuitasTentativ
 from comum.estados import transicionar
 from integracoes.cnpj import consultar_cnpj
 
-from . import catalogo
+from . import avisos, catalogo
 from .calendario import dia_e_mes
 from .models import (
     DADOS_PESSOAIS_DO_PEDIDO,
@@ -710,6 +710,7 @@ def confirmar_pedido_compra(chave: Any, codigo: Any) -> dict[str, Any]:
                 mais_campos=("codigo_hash",),
             )
             if criadas_hoje_pela_compra() >= int(settings.GIRO_COMPRA_TETO_DIARIO):
+                avisos.compra_espera(pedido, falhou=False)  # PLT-23, urgente; o e-mail continua
                 transaction.on_commit(
                     lambda: _avisar_equipe(
                         "Compra pública acima do teto do dia",
@@ -1283,6 +1284,8 @@ def _falhar(pedido_id: int, mensagem: str, *, avisar: bool) -> str:
             mais_campos=("mensagem_falha",),
         )
         chave = pedido.chave
+        if avisar:
+            avisos.compra_espera(pedido, falhou=True)  # PLT-23, urgente; o e-mail continua
     if avisar:
         _avisar_equipe(
             "Compra pública falhou",

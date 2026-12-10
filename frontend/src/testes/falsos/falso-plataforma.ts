@@ -63,10 +63,11 @@ export const donoFalso: UsuarioPlataforma = { id: 1, nome: "Você", email: "dono
 
 export const euFalso: EuPlataforma & CamposDoPerfilDoPainel = {
   ...donoFalso,
+  // Meu perfil do painel (PLT-22, T-539)
   celular: null,
   iniciais: "V",
   foto_url: null,
-  tema: "claro",
+  tema: "sistema",
   forma_de_tratamento: "",
   rotulo_funcao: "Dono",
   rotulos_da_funcao: { feminino: "Dona", masculino: "Dono" },

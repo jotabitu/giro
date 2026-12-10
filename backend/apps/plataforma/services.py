@@ -88,6 +88,7 @@ from integracoes.pagamentos.base import (
     aviso_sem_cartao,
 )
 
+from . import avisos
 from .calendario import (
     DIAS_ATE_APAGAR,
     DIAS_DO_AVISO_DO_APAGAMENTO,
@@ -361,6 +362,12 @@ def concluir_empresa(
             depois=depois,
             regra="PLT-16" if sem_teste else "PLT-01",
         )
+        # PLT-23: quem pediu pelo painel ou pelo Django Admin não recebe o aviso do que fez.
+        if pedido is not None and pedido.origem != Origem.COMPRA:
+            quem_pediu = pedido.solicitado_por_id
+        else:
+            quem_pediu = avisos.quem_fez_no_painel()
+        avisos.empresa_nova(empresa, exceto=quem_pediu)
         criar_primeira_fatura(empresa)
         passos["assinatura"] = relogio.agora().isoformat()
         with no_schema_da_empresa(empresa, com_tenant=True):
@@ -1023,6 +1030,8 @@ def definir_bloqueio_do_suporte(empresa: Empresa, *, bloquear: bool, motivo: str
                         motivo=motivo,
                         regra="PLT-07",
                     )
+            if bloquear:
+                avisos.suporte_bloqueado(empresa)  # PLT-23
         ativos = list(
             AcessoSuporte.objects.filter(empresa=empresa, status=StatusAcessoSuporte.ATIVO)
         )
@@ -2845,6 +2854,7 @@ def transicionar_empresa(
             motivo=motivo,
             mais_campos=mais_campos,
         )
+    exceto = avisos.quem_fez_no_painel()
     with no_schema_da_empresa(empresa):
         registrar_evento(
             f"empresa.{novo}",
@@ -2855,6 +2865,8 @@ def transicionar_empresa(
             motivo=motivo,
             regra=regra,
         )
+    if novo == Empresa.Status.SUSPENSA and antigo != Empresa.Status.SUSPENSA:
+        avisos.empresa_suspensa(empresa, exceto=exceto)  # PLT-23
 
 
 def _atrasada_mais_antiga(empresa: Empresa) -> FaturaAssinatura | None:
@@ -2893,6 +2905,11 @@ def marcar_faturas_atrasadas(hoje: date) -> int:
                 fatura, StatusFatura.ATRASADA, acao="fatura_assinatura.atrasar", regra="PLT-02"
             )
             marcadas += 1
+            # PLT-23: "Fatura atrasada" quando a empresa vira `inadimplente`. A do teste que
+            # acabou sem forma de pagamento vai para `suspensa`, e o aviso é o da suspensão.
+            empresa = fatura.empresa
+            if empresa.status != Empresa.Status.EM_TESTE or _tem_forma(empresa):
+                avisos.fatura_atrasada(fatura)
     return marcadas
 
 
@@ -3346,6 +3363,8 @@ def cobrar_cartao_da_fatura(fatura_id: int, hoje: date) -> str:
                 fatura.save(
                     update_fields=["tentativas_cartao", "cartao_recusado_em", "atualizado_em"]
                 )
+            if fatura.tentativas_cartao >= TENTATIVAS_DO_CARTAO:
+                avisos.cartao_recusado(fatura)  # PLT-23: só na 2ª recusa, sem nova tentativa
             return "recusado"
         fatura.cobranca_externa_id = cobranca.id
         fatura.cobranca_emitida_em = relogio.agora()
@@ -3630,6 +3649,7 @@ def _pedir_ligacao(fatura: FaturaAssinatura) -> Email:
         depois={"empresa": empresa.pk},
         regra="PLT-02",
     )
+    avisos.ligar_para_empresa(fatura)  # PLT-23: urgente; o e-mail abaixo continua
     equipe = list(
         get_user_model()
         .objects.filter(funcao_plataforma__in=FUNCOES_QUE_LIGAM, status="ativo")
@@ -3999,6 +4019,9 @@ def cancelar_assinatura(
             categoria_publica=Categoria.FINANCEIRO,
             regra="PLT-06",
         )
+        avisos.cancelamento_marcado(  # PLT-23
+            empresa, desfeito=False, exceto=avisos.quem_fez_no_painel()
+        )
     return empresa
 
 
@@ -4046,6 +4069,9 @@ def desfazer_cancelamento(empresa: Empresa, por: str = POR_ADMINISTRADOR) -> Emp
             depois={"faturas_novas": [f.codigo for f in novas], "por": por},
             categoria_publica=Categoria.FINANCEIRO,
             regra="PLT-06",
+        )
+        avisos.cancelamento_marcado(  # PLT-23: desfazer também avisa
+            empresa, desfeito=True, exceto=avisos.quem_fez_no_painel()
         )
     return empresa
 
