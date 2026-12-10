@@ -2,7 +2,7 @@
 
 import { Bell, CheckCheck, FileText, Wallet, Wrench } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as TeclaDoReact, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Icone } from "@/design-system";
 import type { NotificacaoDoSino } from "@/lib/api";
@@ -48,14 +48,14 @@ export function AvisosPorDia({ avisos, aba, aoMudarAba, naoLidas, agora, aoAbrir
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="m-0 text-section">Notificações</h2>
+        <h2 className="m-0 text-heading">Notificações</h2>
         <button type="button" className="text-caption font-medium disabled:text-ink-muted" onClick={aoMarcarTodas} disabled={naoLidas === 0}>
           Marcar todas como lidas
         </button>
       </div>
       <div role="group" aria-label="Filtro" className="flex gap-2">
         {filtros.map((f) => (
-          <button key={f.valor} type="button" aria-pressed={aba === f.valor} onClick={() => aoMudarAba(f.valor)} className={`wl-btn wl-btn--sm ${aba === f.valor ? "wl-btn--solid" : "wl-btn--quiet"}`}>
+          <button key={f.valor} type="button" aria-pressed={aba === f.valor} onClick={() => aoMudarAba(f.valor)} className={`wl-btn wl-btn--sm h-8 px-3.5 ${aba === f.valor ? "wl-btn--solid" : "wl-btn--quiet"}`}>
             {f.rotulo}
           </button>
         ))}
@@ -72,7 +72,7 @@ export function AvisosPorDia({ avisos, aba, aoMudarAba, naoLidas, agora, aoAbrir
         ) : avisos && avisos.length > 0 ? (
           avisosPorDia(avisos, agora).map((bloco) => (
             <section key={bloco.dia} aria-label={bloco.dia}>
-              <h3 className="m-0 py-1 text-caption font-semibold uppercase tracking-wide text-ink-muted">{bloco.dia}</h3>
+              <h3 className="m-0 py-1 text-overline uppercase text-ink-muted">{bloco.dia}</h3>
               <ul className="m-0 list-none p-0">
                 {bloco.avisos.map((n) => {
                   const linhas = linhasDoAviso(n);
@@ -85,7 +85,7 @@ export function AvisosPorDia({ avisos, aba, aoMudarAba, naoLidas, agora, aoAbrir
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="text-body font-medium">{linhas.titulo}</span>
                           {linhas.detalhe && <span className="text-caption">{linhas.detalhe}</span>}
-                          <span className="text-caption text-ink-muted">
+                          <span className="text-small text-ink-muted">
                             {horaNoSino(n.criado_em, agora)}
                             {n.urgente && <span className="font-medium text-critical-ink"> · Urgente</span>}
                           </span>
@@ -123,7 +123,7 @@ function lugar(sino: HTMLElement | null) {
 
 /**
  * Caixa flutuante, sem cortina. Vai por portal para o `body`, porque o menu lateral tem rolagem própria e cortaria o conteúdo.
- * O foco entra nela ao abrir; Esc fecha e devolve o foco ao sino; clique fora fecha (o clique no sino é dele, que alterna).
+ * O foco entra nela ao abrir; Esc e sair com Tab fecham e devolvem o foco ao sino; clique fora fecha (o clique no sino é dele, que alterna).
  */
 export function PopupDoSino({ sino, aoFechar, ...lista }: PropsDaLista & { sino: RefObject<HTMLButtonElement | null>; aoFechar: () => void }) {
   const caixa = useRef<HTMLDivElement>(null);
@@ -161,8 +161,21 @@ export function PopupDoSino({ sino, aoFechar, ...lista }: PropsDaLista & { sino:
     };
   }, [sino, aoFechar]);
 
+  // O portal fica no fim do `body`: sem isto o Tab sairia da página, e o Shift+Tab voltaria ao conteúdo com o pop-up aberto.
+  function aoTabular(e: TeclaDoReact<HTMLDivElement>) {
+    if (e.key !== "Tab" || !caixa.current) return;
+    const controles = caixa.current.querySelectorAll<HTMLElement>("button:not([disabled]), a[href]");
+    const saindo = e.shiftKey
+      ? document.activeElement === controles[0] || document.activeElement === caixa.current
+      : document.activeElement === controles[controles.length - 1];
+    if (!saindo) return;
+    e.preventDefault();
+    aoFechar();
+    sino.current?.focus();
+  }
+
   return createPortal(
-    <div ref={caixa} role="dialog" aria-label="Notificações" tabIndex={-1} style={posicao} className="fixed z-50 flex w-[420px] flex-col gap-3 rounded-lg border border-line bg-surface p-5 text-ink shadow-pop">
+    <div ref={caixa} role="dialog" aria-label="Notificações" tabIndex={-1} onKeyDown={aoTabular} style={posicao} className="fixed z-50 flex w-[420px] flex-col gap-3 rounded-lg border border-line bg-surface p-5 text-ink shadow-pop">
       <AvisosPorDia {...lista} aoSair={aoFechar} />
     </div>,
     document.body,

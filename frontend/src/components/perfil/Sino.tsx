@@ -122,7 +122,7 @@ export function Sino({ noMenu = false }: { noMenu?: boolean }) {
   useEffect(() => setAberto(false), [rota]);
 
   useEffect(() => {
-    const consulta = window.matchMedia("(max-width: 719px)");
+    const consulta = window.matchMedia("(max-width: 720px)");
     const ler = () => setCelular(consulta.matches);
     ler();
     consulta.addEventListener("change", ler);
