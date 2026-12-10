@@ -1,16 +1,19 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Car, Ellipsis, KeyRound, LayoutGrid, LogOut, Menu, Plus, X } from "lucide-react";
+import { Car, Ellipsis, KeyRound, LayoutGrid, Menu, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Icone, IconButton, SeletorDeFilial, Sidebar, type GrupoMenu } from "@/design-system";
+import { Icone, IconButton, SeletorDeFilial, Sidebar, TemaDaPessoa, type GrupoMenu } from "@/design-system";
 import { relatorios } from "@/lib/api";
 import { useFilial } from "@/lib/filial-escolhida";
 import { useMarcaDaEmpresa } from "@/lib/marca-empresa";
 import { destinosDaBarra, gruposDaRota, montarMenu, rotaPermitida } from "@/lib/menu";
+import { perfilDaTela } from "@/lib/perfil";
 import { useSessao } from "@/lib/sessao";
+import { PerfilDoMenu } from "@/components/perfil/PerfilDoMenu";
+import { Sino } from "@/components/perfil/Sino";
 
 /** Menu do usuário no formato do componente Sidebar: o que a API mandou em `eu.navegacao`, com os contadores (a cada 60 s). */
 export function useGruposDoMenu(): GrupoMenu[] {
@@ -23,7 +26,8 @@ export function useGruposDoMenu(): GrupoMenu[] {
   }));
 }
 
-export function SidebarDaEmpresa() {
+/** `comSino`: no desktop o sino fica ao lado do nome da empresa (AUT-22); no menu do celular não, porque já está no cabeçalho. */
+export function SidebarDaEmpresa({ comSino = false }: { comSino?: boolean }) {
   const marca = useMarcaDaEmpresa();
   const grupos = useGruposDoMenu();
   const filial = useFilial();
@@ -36,17 +40,7 @@ export function SidebarDaEmpresa() {
       permiteTodas={filial.podeEscolherTodas}
     />
   ) : undefined;
-  return <Sidebar componenteLink={Link} marca={{ nome: marca.nome, logoSrc: marca.logo?.url, iniciais: marca.iniciais }} seletorDeFilial={seletor} grupos={grupos} />;
-}
-
-function BotaoSair() {
-  const { sair } = useSessao();
-  return (
-    <button type="button" onClick={() => void sair()} className="flex h-[44px] items-center gap-3 rounded-pill px-4 text-body text-ink hover:bg-surface-sunken">
-      <Icone de={LogOut} />
-      Sair
-    </button>
-  );
+  return <Sidebar componenteLink={Link} marca={{ nome: marca.nome, logoSrc: marca.logo?.url, iniciais: marca.iniciais }} seletorDeFilial={seletor} grupos={grupos} perfil={<PerfilDoMenu />} acaoDaMarca={comSino ? <Sino noMenu /> : undefined} />;
 }
 
 function Gaveta({ aberta, aoFechar }: { aberta: boolean; aoFechar: () => void }) {
@@ -78,9 +72,6 @@ function Gaveta({ aberta, aoFechar }: { aberta: boolean; aoFechar: () => void })
           </button>
         </div>
         <SidebarDaEmpresa />
-        <div className="rounded-xl bg-surface p-2">
-          <BotaoSair />
-        </div>
       </div>
     </div>
   );
@@ -139,6 +130,7 @@ export function GuardaDeRota({ children }: { children: ReactNode }) {
 
 /** Casca do app: sidebar de 280px no desktop; no celular, cabeçalho com gaveta e barra inferior (Início, Veículos, +, Locações, Mais). */
 export function CascaDoApp({ children }: { children: ReactNode }) {
+  const { eu } = useSessao();
   const marca = useMarcaDaEmpresa();
   const rota = usePathname();
   const [gaveta, setGaveta] = useState(false);
@@ -146,11 +138,9 @@ export function CascaDoApp({ children }: { children: ReactNode }) {
   if (rota === "/implantacao" || rota.startsWith("/implantacao/")) return <GuardaDeRota>{children}</GuardaDeRota>;
   return (
     <div className="min-h-screen bg-canvas md:flex md:gap-6 md:p-6">
+      <TemaDaPessoa preferencia={perfilDaTela(eu).tema} />
       <aside className="sticky top-6 hidden h-[calc(100vh-48px)] shrink-0 flex-col gap-2 overflow-y-auto md:flex">
-        <SidebarDaEmpresa />
-        <div className="rounded-xl bg-surface p-2">
-          <BotaoSair />
-        </div>
+        <SidebarDaEmpresa comSino />
       </aside>
 
       <div className="flex items-center justify-between gap-3 p-4 pb-0 md:hidden">
@@ -165,11 +155,16 @@ export function CascaDoApp({ children }: { children: ReactNode }) {
           </div>
           <span className="text-heading">{marca.nome}</span>
         </div>
-        <IconButton aria-label="Abrir menu" icone={<Icone de={Menu} />} onClick={() => setGaveta(true)} />
+        <div className="flex items-center gap-2">
+          <Sino />
+          <IconButton aria-label="Abrir menu" icone={<Icone de={Menu} />} onClick={() => setGaveta(true)} />
+        </div>
       </div>
       <Gaveta aberta={gaveta} aoFechar={() => setGaveta(false)} />
 
-      <main className="min-w-0 flex-1 p-4 pb-[104px] md:p-0"><GuardaDeRota>{children}</GuardaDeRota></main>
+      <main className="min-w-0 flex-1 p-4 pb-[104px] md:p-0">
+        <GuardaDeRota>{children}</GuardaDeRota>
+      </main>
       <BarraInferior />
     </div>
   );

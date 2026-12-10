@@ -17,3 +17,4 @@ export type ConviteNovo = S["Convidar"];
 export type AlteracaoDeUsuario = S["PatchedAlterarUsuario"];
 export type LinkDoConvite = S["LinkDoConvite"];
 export type SessaoDoUsuario = S["Sessao"];
+export type SessoesDoUsuario = S["Sessoes"];

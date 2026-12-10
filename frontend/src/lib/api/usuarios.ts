@@ -1,6 +1,6 @@
 // Usuários da empresa na API real (docs/api/contas.md, "Usuários"). Só o administrador chama.
 import { http } from "./http";
-import type { AlteracaoDeUsuario, ConviteNovo, FiltroUsuarios, LinkDoConvite, ListaUsuarios, SessaoDoUsuario, UsuarioDetalhado } from "./tipos-usuarios";
+import type { AlteracaoDeUsuario, ConviteNovo, FiltroUsuarios, LinkDoConvite, ListaUsuarios, SessoesDoUsuario, UsuarioDetalhado } from "./tipos-usuarios";
 
 export const usuariosApi = {
   listar(f: FiltroUsuarios = {}): Promise<ListaUsuarios> {
@@ -44,8 +44,8 @@ export const usuariosApi = {
     return http.post(`/api/usuarios/${id}/redefinir-2fa/`, { motivo });
   },
 
-  async sessoes(id: number): Promise<SessaoDoUsuario[]> {
-    return (await http.get<{ resultados: SessaoDoUsuario[] }>(`/api/usuarios/${id}/sessoes/`)).resultados;
+  sessoes(id: number): Promise<SessoesDoUsuario> {
+    return http.get<SessoesDoUsuario>(`/api/usuarios/${id}/sessoes/`);
   },
 
   encerrarSessao(id: number, sessaoId: number): Promise<void> {

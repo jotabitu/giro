@@ -48,6 +48,9 @@
 .wl-brand-row { display: flex; align-items: center; gap: var(--space-3); padding: 4px 4px 16px; }
 .wl-logo-slot { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--solid); color: var(--on-solid); font-weight: 700; font-size: 16px; }
 .wl-brand-name { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.wl-brand-row--acao .wl-logo-slot { flex: none; }
+.wl-brand-row--acao .wl-brand-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-brand-row--acao .wl-icon-btn { flex: none; }
 .wl-switcher { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); padding: 10px 14px 10px 10px; border-radius: var(--radius-lg); background: var(--surface-sunken); }
 .wl-switcher__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); }
 .wl-switcher__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
@@ -81,7 +84,7 @@
 .wl-seg button { height: 40px; padding: 0 18px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; }
 .wl-seg button[aria-pressed="true"] { background: var(--solid); color: var(--on-solid); }
 .wl-seg--cheio { display: flex; }
-.wl-seg--cheio button { flex: 1; }
+.wl-seg--cheio button { flex: 1; white-space: nowrap; }
 
 /* LigaDesliga: interruptor de um plano ou de uma opção; ligado em solid, desligado em line */
 .wl-toggle { position: relative; display: inline-block; flex: none; width: 44px; height: 26px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--line); cursor: pointer; }
