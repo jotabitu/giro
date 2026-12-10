@@ -105,7 +105,7 @@ export function ListaDoSino({
 }
 
 /** O botão do sino com o número de não lidas; a lista abre numa gaveta (à direita no computador, de baixo no celular), com foco preso. */
-export function Sino() {
+export function Sino({ noMenu = false }: { noMenu?: boolean }) {
   const { eu } = useSessao();
   const router = useRouter();
   const cliente = useQueryClient();
@@ -144,7 +144,7 @@ export function Sino() {
 
   return (
     <>
-      <button type="button" className="wl-icon-btn" aria-label={contador ? `Notificações, ${naoLidas} não lidas` : "Notificações"} aria-haspopup="dialog" onClick={() => setAberto(true)}>
+      <button type="button" className={noMenu ? "wl-icon-btn wl-icon-btn--sunken size-11" : "wl-icon-btn"} aria-label={contador ? `Notificações, ${naoLidas} não lidas` : "Notificações"} aria-haspopup="dialog" onClick={() => setAberto(true)}>
         <Icone de={Bell} />
         {contador && (
           <span className="wl-count absolute -right-1 -top-1" aria-hidden="true">

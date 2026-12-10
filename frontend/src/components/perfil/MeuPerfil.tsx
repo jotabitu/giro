@@ -24,7 +24,7 @@ const CHAVE_ATIVIDADE = ["perfil", "atividade"] as const;
 const TAMANHO_MAXIMO_DA_FOTO = 5 * 1024 * 1024;
 
 const Painel = ({ id, children }: { id?: string; children: React.ReactNode }) => (
-  <section id={id} className="wl-panel flex flex-col gap-4">
+  <section id={id} className="wl-panel flex flex-col gap-4 rounded-lg p-4 md:rounded-xl md:p-6">
     {children}
   </section>
 );
@@ -41,7 +41,7 @@ function Cabecalho({ eu, aoTrocarFoto, aoRemoverFoto, erroDaFoto, enviandoFoto }
   const p = perfilDaTela(eu);
   const entrada = useRef<HTMLInputElement>(null);
   return (
-    <div className="mb-2 flex flex-col items-center gap-2 text-center md:flex-row md:flex-wrap md:gap-5 md:text-left">
+    <div className="flex flex-col items-center gap-2 rounded-lg bg-surface px-4 py-6 text-center md:mb-2 md:rounded-none md:bg-transparent md:p-0 md:flex-row md:flex-wrap md:gap-5 md:text-left">
       <Avatar tamanho="lg" iniciais={p.iniciais} fotoUrl={p.foto_url} />
       <div className="min-w-0 md:flex-1 md:basis-[220px]">
         <div className="text-[22px] font-semibold leading-7 md:text-title">{eu.nome}</div>
@@ -152,14 +152,14 @@ export function MeuPerfil() {
   const grupos = avisos.data?.resultados ?? [];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-3 md:gap-6">
       <header className="flex items-center gap-3 md:flex-wrap md:items-end md:gap-4">
-        <button type="button" onClick={() => roteador.back()} aria-label="Voltar" className="wl-icon-btn md:hidden">
+        <button type="button" onClick={() => roteador.back()} aria-label="Voltar" className="wl-icon-btn size-11 md:hidden">
           <Icone de={ChevronLeft} />
         </button>
         <div>
           <div className="hidden text-caption text-ink-muted md:block">Sua conta</div>
-          <h1 className="text-title md:text-display">Meu perfil</h1>
+          <h1 className="text-section md:text-display">Meu perfil</h1>
         </div>
         <button type="button" onClick={() => void sair()} className="wl-btn ml-auto hidden md:inline-flex">
           <Icone de={LogOut} />
@@ -169,10 +169,12 @@ export function MeuPerfil() {
 
       {feito && <Confirmacao>{feito}</Confirmacao>}
 
-      <div className="flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
-          <Painel>
+      <div className="flex flex-wrap items-start gap-3 md:gap-6">
+        <div className="flex w-full min-w-0 flex-[999_1_560px] flex-col gap-3 md:w-auto md:gap-6">
+          {/* No celular são dois cartões (identidade e Dados pessoais); no desktop, um painel só. */}
+          <section className="wl-panel flex flex-col gap-3 bg-transparent p-0 md:gap-4 md:bg-surface md:p-6">
             <Cabecalho eu={eu} aoTrocarFoto={(f) => (f.size > TAMANHO_MAXIMO_DA_FOTO ? setErroDaFoto("Envie uma foto JPG, PNG ou WebP de até 5 MB.") : foto.mutate(f))} aoRemoverFoto={() => removerFoto.mutate()} erroDaFoto={erroDaFoto} enviandoFoto={foto.isPending} />
+            <div className="flex flex-col gap-3 rounded-lg bg-surface p-4 md:gap-4 md:rounded-none md:bg-transparent md:p-0">
             <h2 className="m-0 text-section">Dados pessoais</h2>
             <form
               className="flex flex-col gap-6"
@@ -181,7 +183,7 @@ export function MeuPerfil() {
                 if (mudou && !salvar.isPending) salvar.mutate();
               }}
             >
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-x-5">
                 <TextField cheio rotulo="Nome" value={nome} maxLength={120} onChange={(ev) => setNome(ev.target.value)} erro={erros.nome || (nome.trim() === "" ? "Informe o nome." : undefined)} />
                 <TextField cheio rotulo={rotuloDoApelido(forma)} value={apelido} maxLength={30} onChange={(ev) => setApelido(ev.target.value)} dica="Aparece no “Bom dia” do início" erro={erros.apelido || undefined} />
                 <label className="wl-field wl-field--cheio">
@@ -252,7 +254,8 @@ export function MeuPerfil() {
                 </div>
               </div>
             </form>
-          </Painel>
+            </div>
+          </section>
 
           <Painel>
             <Titulo>Segurança</Titulo>
@@ -364,11 +367,11 @@ export function MeuPerfil() {
           </Painel>
         </div>
 
-        <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
+        <aside className="flex w-full min-w-0 flex-[1_1_320px] flex-col gap-3 md:w-auto md:gap-6">
           <Painel>
             <Titulo>Aparência</Titulo>
             <SeletorDeTema valor={p.tema} aoMudar={(t) => tema.mutate(t)} />
-            <p className="m-0 text-caption text-ink-muted">
+            <p className="m-0 hidden text-caption text-ink-muted md:block">
               Vale só para você. As cores da marca vêm de {admin ? <Link href="/admin/marca">Empresa e marca</Link> : "Empresa e marca"}.
             </p>
           </Painel>
@@ -377,7 +380,7 @@ export function MeuPerfil() {
             <Painel id="avisos">
               <div>
                 <Titulo>Avisos para mim</Titulo>
-                <p className="m-0 mt-1 text-caption text-ink-muted">No sino do sistema e no celular</p>
+                <p className="m-0 mt-1 hidden text-caption text-ink-muted md:block">No sino do sistema e no celular</p>
               </div>
               <ListaDeLinhas rotulo="Avisos para mim" compacta>
                 {grupos.map((g) => (

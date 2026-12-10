@@ -31,6 +31,7 @@ import { aparelhosFalsos, atividadeFalsa, avisosFalsos, muitasNotificacoesFalsas
 import { euFalsoDe } from "@/testes/falsos/falso";
 import { CartaoDoPerfilEmMais } from "./CartaoDoPerfilEmMais";
 import { ListaDoSino } from "./Sino";
+import { Sidebar } from "@/design-system";
 import { MeuPerfil } from "./MeuPerfil";
 import { PerfilDoMenu } from "./PerfilDoMenu";
 
@@ -341,5 +342,14 @@ describe("Ativar o aparelho novo das 2 etapas (B1 da Segurança no #864)", () =>
     expect(http.accessAtual()).toBe("header.payload.assinatura");
     bruto.mockRestore();
     http.definirAccess(antes);
+  });
+});
+
+describe("sino ao lado do nome da empresa", () => {
+  it("test_aut_22_o_sino_fica_na_linha_da_marca_no_topo_do_menu", () => {
+    const h = renderToStaticMarkup(<Sidebar marca={{ nome: "Moto Rápida" }} grupos={[]} acaoDaMarca={<button aria-label="Notificações" />} />);
+    expect(h).toContain("wl-brand-row wl-brand-row--acao");
+    expect(h.indexOf("Moto Rápida")).toBeLessThan(h.indexOf("Notificações"));
+    expect(renderToStaticMarkup(<Sidebar marca={{ nome: "Moto Rápida" }} grupos={[]} />)).not.toContain("wl-brand-row--acao");
   });
 });

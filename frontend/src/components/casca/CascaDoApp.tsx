@@ -26,7 +26,8 @@ export function useGruposDoMenu(): GrupoMenu[] {
   }));
 }
 
-export function SidebarDaEmpresa() {
+/** `comSino`: no desktop o sino fica ao lado do nome da empresa (AUT-22); no menu do celular não, porque já está no cabeçalho. */
+export function SidebarDaEmpresa({ comSino = false }: { comSino?: boolean }) {
   const marca = useMarcaDaEmpresa();
   const grupos = useGruposDoMenu();
   const filial = useFilial();
@@ -39,7 +40,7 @@ export function SidebarDaEmpresa() {
       permiteTodas={filial.podeEscolherTodas}
     />
   ) : undefined;
-  return <Sidebar componenteLink={Link} marca={{ nome: marca.nome, logoSrc: marca.logo?.url, iniciais: marca.iniciais }} seletorDeFilial={seletor} grupos={grupos} perfil={<PerfilDoMenu />} />;
+  return <Sidebar componenteLink={Link} marca={{ nome: marca.nome, logoSrc: marca.logo?.url, iniciais: marca.iniciais }} seletorDeFilial={seletor} grupos={grupos} perfil={<PerfilDoMenu />} acaoDaMarca={comSino ? <Sino noMenu /> : undefined} />;
 }
 
 function Gaveta({ aberta, aoFechar }: { aberta: boolean; aoFechar: () => void }) {
@@ -139,7 +140,7 @@ export function CascaDoApp({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-canvas md:flex md:gap-6 md:p-6">
       <TemaDaPessoa preferencia={perfilDaTela(eu).tema} />
       <aside className="sticky top-6 hidden h-[calc(100vh-48px)] shrink-0 flex-col gap-2 overflow-y-auto md:flex">
-        <SidebarDaEmpresa />
+        <SidebarDaEmpresa comSino />
       </aside>
 
       <div className="flex items-center justify-between gap-3 p-4 pb-0 md:hidden">
@@ -162,9 +163,6 @@ export function CascaDoApp({ children }: { children: ReactNode }) {
       <Gaveta aberta={gaveta} aoFechar={() => setGaveta(false)} />
 
       <main className="min-w-0 flex-1 p-4 pb-[104px] md:p-0">
-        <div className="mb-6 hidden justify-end md:flex">
-          <Sino />
-        </div>
         <GuardaDeRota>{children}</GuardaDeRota>
       </main>
       <BarraInferior />
