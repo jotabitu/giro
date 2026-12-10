@@ -41,6 +41,10 @@ body { margin: 0; font-family: var(--font-sans); font-size: 15px; line-height: 2
 .wl-sidebar { display: flex; flex-direction: column; gap: 2px; width: 280px; box-sizing: border-box; padding: var(--space-4); border-radius: var(--radius-xl); background: var(--surface); }
 .wl-brand-row { display: flex; align-items: center; gap: var(--space-3); padding: 4px 4px 16px; }
 .wl-logo-slot { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--solid); color: var(--on-solid); font-weight: 700; font-size: 16px; }
+/* Logotipo Giro nas telas Plat-*, Compra-* e Plataforma-* no tema escuro: o quadrado grafite some sobre a superfície escura.
+   Versão aprovada no guia (docs/marca/kit, giro-motos-app-icon-limao.svg): limão com tudo em grafite. Nunca sobre fundo claro. */
+[data-theme="dark"] .wl-logo-slot[aria-label="Giro"] { background: #C8F04A !important; color: #111114 !important; }
+[data-theme="dark"] .wl-logo-slot[aria-label="Giro"] path { fill: #111114 !important; }
 .wl-brand-name { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
 .wl-switcher { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); padding: 10px 14px 10px 10px; border-radius: var(--radius-lg); background: var(--surface-sunken); }
 .wl-switcher__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); }
