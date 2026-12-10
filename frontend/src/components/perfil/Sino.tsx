@@ -3,13 +3,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Gaveta, Icone, LinhaDeLista, ListaDeLinhas, SegmentedControl } from "@/design-system";
 import { perfil, type NotificacaoDoSino } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { contadorDoSino, linkSeguro, quandoDoAviso } from "@/lib/perfil";
 import { useSessao } from "@/lib/sessao";
+import { PopupDoSino } from "./PopupDoSino";
 
 // Sino no topo (AUT-22, USR-17), no computador e na versão celular. O número vem da API ("9+" acima de 9) e se atualiza a cada 60 s com a
 // aba visível, sem WebSocket. Abrir a lista não marca nada como lido; tocar num aviso marca aquele e segue o `link`, que só vale se for
@@ -104,7 +105,7 @@ export function ListaDoSino({
   );
 }
 
-/** O botão do sino com o número de não lidas; a lista abre numa gaveta (à direita no computador, de baixo no celular), com foco preso. */
+/** O botão do sino com o número de não lidas. No computador abre o pop-up ao lado do menu; no celular, a gaveta de baixo, com foco preso. */
 export function Sino({ noMenu = false }: { noMenu?: boolean }) {
   const { eu } = useSessao();
   const router = useRouter();
@@ -113,6 +114,12 @@ export function Sino({ noMenu = false }: { noMenu?: boolean }) {
   const [aba, setAba] = useState<Aba>("todas");
   const [celular, setCelular] = useState(false);
   const semSino = eu.suporte !== null;
+  const botao = useRef<HTMLButtonElement>(null);
+  const rota = usePathname();
+  const fechar = useCallback(() => setAberto(false), []);
+
+  // Navegou (por um aviso ou pelo menu): o sino fecha.
+  useEffect(() => setAberto(false), [rota]);
 
   useEffect(() => {
     const consulta = window.matchMedia("(max-width: 719px)");
@@ -142,9 +149,29 @@ export function Sino({ noMenu = false }: { noMenu?: boolean }) {
     if (destino) router.push(destino);
   }
 
+  const props = {
+    avisos: lista.data?.resultados,
+    aba,
+    aoMudarAba: setAba,
+    naoLidas,
+    agora: new Date(),
+    aoAbrir: abrirAviso,
+    aoMarcarTodas: () => lerTodas.mutate(),
+    erro: lista.isError ? lista.error : undefined,
+    carregando: lista.isPending,
+  };
+
   return (
     <>
-      <button type="button" className={noMenu ? "wl-icon-btn wl-icon-btn--sunken size-11" : "wl-icon-btn"} aria-label={contador ? `Notificações, ${naoLidas} não lidas` : "Notificações"} aria-haspopup="dialog" onClick={() => setAberto(true)}>
+      <button
+        ref={botao}
+        type="button"
+        className={noMenu ? "wl-icon-btn wl-icon-btn--sunken size-11" : "wl-icon-btn"}
+        aria-label={contador ? `Notificações, ${naoLidas} não lidas` : "Notificações"}
+        aria-haspopup="dialog"
+        aria-expanded={aberto}
+        onClick={() => setAberto((a) => !a)}
+      >
         <Icone de={Bell} />
         {contador && (
           <span className="wl-count absolute -right-1 -top-1" aria-hidden="true">
@@ -152,19 +179,13 @@ export function Sino({ noMenu = false }: { noMenu?: boolean }) {
           </span>
         )}
       </button>
-      <Gaveta aberto={aberto} aoFechar={() => setAberto(false)} titulo="Notificações" lado={celular ? "baixo" : "direita"}>
-        <ListaDoSino
-          avisos={lista.data?.resultados}
-          aba={aba}
-          aoMudarAba={setAba}
-          naoLidas={naoLidas}
-          agora={new Date()}
-          aoAbrir={abrirAviso}
-          aoMarcarTodas={() => lerTodas.mutate()}
-          erro={lista.isError ? lista.error : undefined}
-          carregando={lista.isPending}
-        />
-      </Gaveta>
+      {celular ? (
+        <Gaveta aberto={aberto} aoFechar={fechar} titulo="Notificações" lado="baixo">
+          <ListaDoSino {...props} />
+        </Gaveta>
+      ) : (
+        aberto && <PopupDoSino sino={botao} aoFechar={fechar} {...props} />
+      )}
     </>
   );
 }

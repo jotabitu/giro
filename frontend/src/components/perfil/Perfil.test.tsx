@@ -31,6 +31,8 @@ import { aparelhosFalsos, atribuicaoFalsa, atividadeFalsa, avisosFalsos, muitasN
 import { euFalsoDe } from "@/testes/falsos/falso";
 import { CartaoDoPerfilEmMais } from "./CartaoDoPerfilEmMais";
 import { ListaDoSino } from "./Sino";
+import { AvisosPorDia } from "./PopupDoSino";
+import { avisosPorDia, linhasDoAviso } from "@/lib/perfil";
 import { Sidebar } from "@/design-system";
 import { MeuPerfil } from "./MeuPerfil";
 import { PerfilDoMenu } from "./PerfilDoMenu";
@@ -372,5 +374,35 @@ describe("crédito da cidade (ADR 0048)", () => {
 
   it("test_usr_14_sem_atribuicao_nao_mostra_cidade", () => {
     sem(tela(null), /Fortaleza/, /db-ip/i);
+  });
+});
+
+describe("pop-up do sino, agrupado por dia", () => {
+  const aviso = (id: number, tipo: string, titulo: string, criado_em: string, urgente = false, lida_em: string | null = null) => ({ id, tipo, titulo, link: "", urgente, criado_em, lida_em });
+  const lista = [
+    aviso(3, "aprovacao_pedida", "Aprovação pedida: Despesa de R$ 1.200,00", "2026-10-07T14:28:00Z"),
+    aviso(2, "parcela_atrasada", "Parcela de Carlos Souza venceu em 06 out", "2026-10-07T13:00:00Z", true),
+    aviso(1, "veiculo_parado", "O veículo QXA-4B21 está parado há 30 dias", "2026-10-06T21:10:00Z", false, "2026-10-07T00:00:00Z"),
+  ];
+  const html = (naoLidas = 2) => renderizar(<AvisosPorDia avisos={lista} aba="todas" aoMudarAba={() => {}} naoLidas={naoLidas} agora={HOJE} aoAbrir={() => {}} aoMarcarTodas={() => {}} />);
+
+  it("test_aut_22_avisos_por_dia: Hoje e Ontem, na ordem da API", () => {
+    expect(avisosPorDia(lista, HOJE).map((b) => [b.dia, b.avisos.map((a) => a.id)])).toEqual([["Hoje", [3, 2]], ["Ontem", [1]]]);
+    expect(avisosPorDia([aviso(9, "x", "y", "2026-10-01T15:00:00Z")], HOJE)[0]?.dia).toBe("01 out");
+  });
+
+  it("test_aut_22_linhas_do_aviso: o nome do tipo em cima; sem nome, o próprio título", () => {
+    expect(linhasDoAviso(lista[0]!)).toEqual({ titulo: "Aprovação pedida", detalhe: "Despesa de R$ 1.200,00" });
+    expect(linhasDoAviso(lista[1]!)).toEqual({ titulo: "Parcela atrasada", detalhe: "Parcela de Carlos Souza venceu em 06 out" });
+    expect(linhasDoAviso(lista[2]!)).toEqual({ titulo: "O veículo QXA-4B21 está parado há 30 dias", detalhe: null });
+    expect(linhasDoAviso({ tipo: "despesa_recusada", titulo: "Despesa recusada: Pneu. Sem nota" })).toEqual({ titulo: "Despesa recusada", detalhe: "Pneu. Sem nota" });
+  });
+
+  it("test_aut_22_popup: filtro, urgente em vermelho, hora de ontem e o caminho para os avisos", () => {
+    const h = html();
+    for (const t of ["Notificações", "Marcar todas como lidas", "Todas", "Não lidas 2", "Hoje", "Ontem", "Urgente", "ontem, 18:10", "Escolher avisos em Meu perfil", 'href="/perfil#avisos"']) expect(h).toContain(t);
+    expect(h.match(/bg-critical-soft/g)).toHaveLength(1);
+    expect(h.match(/aria-label="Não lida"/g)).toHaveLength(2);
+    expect(html(0)).toMatch(/disabled=""[^>]*>Marcar todas como lidas/);
   });
 });

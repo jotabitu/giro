@@ -155,3 +155,35 @@ export function quandoDoAviso(iso: string, agora: Date): string {
   return diasAtras(iso, agora) === 1 ? "ontem" : dataCurta(iso);
 }
 
+/** Nome do tipo na primeira linha do pop-up do sino. Só os avisos que têm chave em "Avisos para mim"; o resto vem do próprio título. */
+const NOMES_NO_SINO: Record<string, string> = Object.fromEntries(
+  (["parcela_atrasada", "aprovacao_pedida", "manutencao_chegando", "documento_vencendo"] as const).map((g) => [g, TEXTO_DOS_AVISOS[g].titulo]),
+);
+
+/** As duas linhas de um aviso no pop-up. A API manda um texto só (`titulo`): quando ele vem como "Assunto: detalhe", divide ali. */
+export function linhasDoAviso(n: { tipo: string; titulo: string }): { titulo: string; detalhe: string | null } {
+  const nome = NOMES_NO_SINO[n.tipo];
+  if (nome) return { titulo: nome, detalhe: n.titulo.startsWith(`${nome}: `) ? n.titulo.slice(nome.length + 2) : n.titulo };
+  const corte = n.titulo.indexOf(": ");
+  return corte > 0 ? { titulo: n.titulo.slice(0, corte), detalhe: n.titulo.slice(corte + 2) } : { titulo: n.titulo, detalhe: null };
+}
+
+/** Avisos em blocos "Hoje", "Ontem" ou "07 out", na ordem em que a API mandou (mais recentes primeiro). */
+export function avisosPorDia<A extends { criado_em: string }>(avisos: readonly A[], agora: Date): { dia: string; avisos: A[] }[] {
+  const blocos: { dia: string; avisos: A[] }[] = [];
+  for (const a of avisos) {
+    const d = diasAtras(a.criado_em, agora);
+    const dia = d <= 0 ? "Hoje" : d === 1 ? "Ontem" : dataCurta(a.criado_em);
+    const ultimo = blocos.at(-1);
+    if (ultimo?.dia === dia) ultimo.avisos.push(a);
+    else blocos.push({ dia, avisos: [a] });
+  }
+  return blocos;
+}
+
+/** A hora no pop-up: "há 32 min" hoje; "ontem, 18:10" ontem; antes disso, só a hora (o dia está no título do bloco). */
+export function horaNoSino(iso: string, agora: Date): string {
+  const d = diasAtras(iso, agora);
+  if (d <= 0) return quandoDoAviso(iso, agora);
+  return d === 1 ? `ontem, ${horaCurta(iso)}` : horaCurta(iso);
+}
