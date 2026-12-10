@@ -3,7 +3,8 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { Button, CodigoVerificacao, Dialogo, TextField } from "@/design-system";
-import { ErroApi, perfil, type Eu, type NovoAutenticador } from "@/lib/api";
+import { ErroApi, type Eu, type NovoAutenticador } from "@/lib/api";
+import { useFonte } from "./fonte";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
 import { ReconfirmacaoCancelada } from "@/lib/reconfirmar-2fa";
 import { regrasDeSenha } from "@/lib/senha";
@@ -41,6 +42,7 @@ const Alerta = ({ texto }: { texto: string | null }) =>
 
 /** Trocar senha: senha atual, senha nova e as exigências de sempre. Termina em 204, e as outras sessões saem (`USR-13`). */
 export function TrocarSenha({ email, aoFechar, aoTrocar }: { email: string; aoFechar: () => void; aoTrocar: () => void }) {
+  const { api: perfil } = useFonte();
   const [atual, setAtual] = useState("");
   const [nova, setNova] = useState("");
   const [erros, setErros] = useState<Erros>({});
@@ -79,6 +81,7 @@ export function TrocarSenha({ email, aoFechar, aoTrocar }: { email: string; aoFe
 
 /** Trocar e-mail: e-mail novo e senha atual (2 etapas recentes para quem usa). O e-mail só muda ao confirmar no link (`USR-12`). */
 export function TrocarEmail({ executar, aoFechar, aoPedir }: { executar: Executar; aoFechar: () => void; aoPedir: (mensagem: string) => void }) {
+  const { api: perfil } = useFonte();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erros, setErros] = useState<Erros>({});
@@ -138,6 +141,7 @@ function CodigosNovos({ codigos, aoFechar }: { codigos: string[]; aoFechar: () =
  * Trocar, gerar e desligar pedem 2 etapas recentes; o aparelho antigo vale até o novo ser confirmado.
  */
 export function GerenciarDuasEtapas({ eu, executar, aoFechar, aoMudar }: { eu: Eu; executar: Executar; aoFechar: () => void; aoMudar: () => void }) {
+  const { api: perfil } = useFonte();
   const ativa = eu.dois_fatores.ativo;
   const obrigatoria = eu.dois_fatores.obrigatorio;
   const [passo, setPasso] = useState<"inicio" | "aparelho" | "senha-codigos" | "senha-desligar">("inicio");

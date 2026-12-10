@@ -63,6 +63,7 @@ type DoisFatores = Eu["dois_fatores"];
 /** A frase de obrigação da `USR-13`; `perfil` é o do cadastro. Vazio quando não é obrigatória. */
 export function obrigacaoDasDuasEtapas(d: DoisFatores, perfil: Eu["perfil"]): string {
   if (!d.obrigatorio) return "";
+  if (d.obrigatorio_por === ("plataforma" as string)) return "obrigatória para a equipe Giro";
   if (d.obrigatorio_por === "empresa") return "obrigatória na empresa";
   if (perfil === "financeiro") return "obrigatória para o financeiro";
   if (perfil === "administrador") return "obrigatória para administradores";
@@ -122,6 +123,17 @@ export const TEXTO_DOS_AVISOS: Record<GrupoDeAviso, { titulo: string; apoio: str
   resumo_do_dia: { titulo: "Resumo do dia por e-mail", apoio: "todo dia às 19h" },
 };
 
+/** Os avisos do painel da plataforma (`PLT-23`), com o texto de cada linha de "Avisos para mim" (Plat-Meu-perfil). */
+export const TEXTO_DOS_AVISOS_DO_PAINEL: Record<string, { titulo: string; apoio: string }> = {
+  empresa_nova: { titulo: "Empresa nova", apoio: "a compra ou a equipe cria uma empresa" },
+  teste_acabando: { titulo: "Teste acabando sem forma de pagamento", apoio: "3 dias antes do fim do teste" },
+  fatura_atrasada: { titulo: "Fatura atrasada", apoio: "quando a empresa vira inadimplente" },
+  cartao_recusado: { titulo: "Cartão recusado", apoio: "na 2ª recusa, sem nova tentativa" },
+  empresa_suspensa: { titulo: "Empresa suspensa", apoio: "pela falta de pagamento ou pela equipe" },
+  cancelamento_marcado: { titulo: "Cancelamento marcado", apoio: "quando o administrador marca ou desfaz" },
+  suporte_bloqueado: { titulo: "Suporte bloqueado pela empresa", apoio: "o administrador bloqueia o acesso do suporte" },
+};
+
 /** "Hoje, 09:12", "Ontem, 18:10" ou "06 out" (`USR-17`, atividade recente). */
 export function quandoDaAtividade(iso: string, agora: Date): string {
   const d = diasAtras(iso, agora);
@@ -156,9 +168,14 @@ export function quandoDoAviso(iso: string, agora: Date): string {
 }
 
 /** Nome do tipo na primeira linha do pop-up do sino. Só os avisos que têm chave em "Avisos para mim"; o resto vem do próprio título. */
-const NOMES_NO_SINO: Record<string, string> = Object.fromEntries(
-  (["parcela_atrasada", "aprovacao_pedida", "manutencao_chegando", "documento_vencendo"] as const).map((g) => [g, TEXTO_DOS_AVISOS[g].titulo]),
-);
+const NOMES_NO_SINO: Record<string, string> = {
+  ...Object.fromEntries((["parcela_atrasada", "aprovacao_pedida", "manutencao_chegando", "documento_vencendo"] as const).map((g) => [g, TEXTO_DOS_AVISOS[g].titulo])),
+  // Painel (PLT-23): `tipo` é o grupo, o nome vai em cima e `titulo` é a linha de baixo. Os urgentes não têm chave, mas têm nome.
+  ...Object.fromEntries(Object.entries(TEXTO_DOS_AVISOS_DO_PAINEL).map(([g, t]) => [g, t.titulo])),
+  compra_espera: "Compra que espera a equipe",
+  ligar_para_empresa: "Ligar para a empresa",
+  acesso_bloqueado: "Acesso da equipe bloqueado",
+};
 
 /** As duas linhas de um aviso no pop-up. A API manda um texto só (`titulo`): quando ele vem como "Assunto: detalhe", divide ali. */
 export function linhasDoAviso(n: { tipo: string; titulo: string }): { titulo: string; detalhe: string | null } {

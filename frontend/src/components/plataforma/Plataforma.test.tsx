@@ -130,8 +130,12 @@ describe("Moldura do painel", () => {
     expect(h).toContain(">148<");
     expect(h).toContain("Configurar");
     expect(h).toContain("Auditoria de acessos");
-    expect(h).toContain("Dono · acesso total");
+    // O pé do menu é o do Meu perfil do painel (PLT-22): nome e só a função, sem filial.
+    expect(h).toContain("Você");
+    expect(h).toContain("Dono");
+    expect(h).not.toContain("Dono ·");
     expect(h).toContain("Sair");
+    expect(h).toContain("Notificações");
     expect(h).toContain("conteúdo da tela");
     expect(h).toContain('href="/empresas"');
   });

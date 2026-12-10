@@ -6,10 +6,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Gaveta, Icone, LinhaDeLista, ListaDeLinhas, SegmentedControl } from "@/design-system";
-import { perfil, type NotificacaoDoSino } from "@/lib/api";
+import type { NotificacaoDoSino } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { contadorDoSino, linkSeguro, quandoDoAviso } from "@/lib/perfil";
-import { useSessao } from "@/lib/sessao";
+import { FonteDaEmpresa, FonteDoPainel, useFonte } from "./fonte";
 import { PopupDoSino } from "./PopupDoSino";
 
 // Sino no topo (AUT-22, USR-17), no computador e na versão celular. O número vem da API ("9+" acima de 9) e se atualiza a cada 60 s com a
@@ -107,7 +107,24 @@ export function ListaDoSino({
 
 /** O botão do sino com o número de não lidas. No computador abre o pop-up ao lado do menu; no celular, a gaveta de baixo, com foco preso. */
 export function Sino({ noMenu = false }: { noMenu?: boolean }) {
-  const { eu } = useSessao();
+  return (
+    <FonteDaEmpresa>
+      <SinoDaFonte noMenu={noMenu} />
+    </FonteDaEmpresa>
+  );
+}
+
+/** O sino do painel da plataforma (`PLT-23`): o mesmo, com os avisos da equipe Giro. */
+export function SinoDoPainel({ noMenu = false }: { noMenu?: boolean }) {
+  return (
+    <FonteDoPainel>
+      <SinoDaFonte noMenu={noMenu} />
+    </FonteDoPainel>
+  );
+}
+
+function SinoDaFonte({ noMenu }: { noMenu: boolean }) {
+  const { eu, api: perfil, rotaDoAviso } = useFonte();
   const router = useRouter();
   const cliente = useQueryClient();
   const [aberto, setAberto] = useState(false);
@@ -146,7 +163,7 @@ export function Sino({ noMenu = false }: { noMenu?: boolean }) {
     if (n.lida_em === null) ler.mutate(n.id);
     const destino = linkSeguro(n);
     setAberto(false);
-    if (destino) router.push(destino);
+    if (destino) router.push(rotaDoAviso(destino));
   }
 
   const props = {

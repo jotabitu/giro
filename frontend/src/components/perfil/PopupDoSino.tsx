@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CheckCheck, FileText, Wallet, Wrench } from "lucide-react";
+import { Ban, Bell, Building2, CheckCheck, CreditCard, FileText, Hourglass, Phone, ShieldAlert, Wallet, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as TeclaDoReact, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -21,6 +21,14 @@ function iconeDoTipo(tipo: string) {
   if (tipo === "parcela_atrasada") return Wallet;
   if (tipo.startsWith("documento_")) return FileText;
   if (tipo.startsWith("manutencao_")) return Wrench;
+  // Painel da plataforma (PLT-23)
+  if (tipo === "empresa_nova" || tipo === "compra_espera") return Building2;
+  if (tipo === "teste_acabando") return Hourglass;
+  if (tipo === "fatura_atrasada") return Wallet;
+  if (tipo === "cartao_recusado") return CreditCard;
+  if (tipo === "ligar_para_empresa") return Phone;
+  if (tipo === "empresa_suspensa" || tipo === "cancelamento_marcado") return Ban;
+  if (tipo === "acesso_bloqueado" || tipo === "suporte_bloqueado") return ShieldAlert;
   return Bell;
 }
 

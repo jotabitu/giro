@@ -1,13 +1,16 @@
 "use client";
 
-import { LogOut, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { IconButton, Icone, Sidebar, type GrupoMenu } from "@/design-system";
+import { IconButton, Icone, Sidebar, TemaDaPessoa, type GrupoMenu } from "@/design-system";
 import { rotaDoPainel } from "@/lib/host-plataforma";
-import { gruposDoEu, iniciaisDoNome, montarMenuDaPlataforma, rotuloDaFuncao, type ItemDaPlataforma } from "@/lib/menu-plataforma";
+import { gruposDoEu, montarMenuDaPlataforma, type ItemDaPlataforma } from "@/lib/menu-plataforma";
 import { useContadoresDoPainel, useSessaoDoPainel } from "@/lib/sessao-plataforma";
+import { CartaoDoPerfilDoPainel } from "@/components/perfil/CartaoDoPerfilEmMais";
+import { PerfilDoMenuDoPainel } from "@/components/perfil/PerfilDoMenu";
+import { SinoDoPainel } from "@/components/perfil/Sino";
 import { SeloGiro } from "./MarcaDaPlataforma";
 
 /** O menu que a API mandou em `eu.navegacao.menu` (PLT-09), com os contadores. A tela só liga cada chave à rota e ao ícone. */
@@ -18,34 +21,13 @@ function useMenuDoPainel() {
   return montarMenuDaPlataforma(gruposDoEu(eu.navegacao), rota, contadores);
 }
 
-function SidebarDaPlataforma() {
+/** `comSino`: no computador o sino fica ao lado do nome do painel (`PLT-23`, como na locadora); no menu do celular não, porque já está no cabeçalho. */
+function SidebarDaPlataforma({ comSino = false }: { comSino?: boolean }) {
   const grupos: GrupoMenu[] = useMenuDoPainel().map((g) => ({
     rotulo: g.rotulo,
     itens: g.itens.map((i) => ({ rotulo: i.rotulo, href: i.href, icone: <Icone de={i.icone} />, ativo: i.ativo, contador: i.total })),
   }));
-  return <Sidebar componenteLink={Link} marca={{ nome: "Painel da plataforma", logo: <SeloGiro /> }} grupos={grupos} />;
-}
-
-/** O "eu" no pé do menu: quem está no painel, a função e o Sair. */
-function MenuDoEu() {
-  const { eu, sair } = useSessaoDoPainel();
-  return (
-    <div className="flex flex-col gap-1 rounded-xl bg-surface p-2">
-      <div className="flex items-center gap-3 rounded-lg bg-surface-sunken p-3">
-        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-solid text-caption font-semibold text-on-solid" aria-hidden="true">
-          {iniciaisDoNome(eu.nome)}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-body font-medium">{eu.nome}</div>
-          <div className="truncate text-caption text-ink-muted">{rotuloDaFuncao(eu.funcao)}</div>
-        </div>
-      </div>
-      <button type="button" onClick={() => void sair()} className="flex h-[44px] items-center gap-3 rounded-pill px-4 text-body text-ink hover:bg-surface-sunken">
-        <Icone de={LogOut} />
-        Sair
-      </button>
-    </div>
-  );
+  return <Sidebar componenteLink={Link} marca={{ nome: "Painel da plataforma", logo: <SeloGiro /> }} grupos={grupos} perfil={<PerfilDoMenuDoPainel />} acaoDaMarca={comSino ? <SinoDoPainel noMenu /> : undefined} />;
 }
 
 function Gaveta({ aberta, aoFechar }: { aberta: boolean; aoFechar: () => void }) {
@@ -76,8 +58,8 @@ function Gaveta({ aberta, aoFechar }: { aberta: boolean; aoFechar: () => void })
             <Icone de={X} />
           </button>
         </div>
+        <CartaoDoPerfilDoPainel />
         <SidebarDaPlataforma />
-        <MenuDoEu />
       </div>
     </div>
   );
@@ -113,11 +95,12 @@ function BarraInferior() {
 /** Moldura do painel: sidebar de 280px no desktop; no celular, cabeçalho com a gaveta e a barra de baixo (Plataforma-Desktop|Mobile). */
 export function CascaDaPlataforma({ children }: { children: ReactNode }) {
   const [gaveta, setGaveta] = useState(false);
+  const { eu } = useSessaoDoPainel();
   return (
     <div className="min-h-screen bg-canvas md:flex md:gap-6 md:p-6">
+      <TemaDaPessoa preferencia={(eu as { tema?: "claro" | "escuro" | "sistema" }).tema ?? "claro"} />
       <aside className="sticky top-6 hidden h-[calc(100vh-48px)] shrink-0 flex-col gap-2 overflow-y-auto md:flex">
-        <SidebarDaPlataforma />
-        <MenuDoEu />
+        <SidebarDaPlataforma comSino />
       </aside>
 
       <div className="flex items-center justify-between gap-3 p-4 pb-0 md:hidden">
@@ -128,7 +111,10 @@ export function CascaDaPlataforma({ children }: { children: ReactNode }) {
             <span className="text-caption text-ink-muted">Painel da plataforma</span>
           </div>
         </div>
-        <IconButton aria-label="Abrir menu" icone={<Icone de={Menu} />} onClick={() => setGaveta(true)} />
+        <div className="flex items-center gap-2">
+          <SinoDoPainel />
+          <IconButton aria-label="Abrir menu" icone={<Icone de={Menu} />} onClick={() => setGaveta(true)} />
+        </div>
       </div>
       <Gaveta aberta={gaveta} aoFechar={() => setGaveta(false)} />
 

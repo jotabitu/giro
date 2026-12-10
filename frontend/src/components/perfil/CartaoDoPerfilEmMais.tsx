@@ -4,11 +4,28 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Avatar, Icone } from "@/design-system";
 import { perfilDaTela } from "@/lib/perfil";
-import { useSessao } from "@/lib/sessao";
+import { FonteDaEmpresa, FonteDoPainel, useFonte } from "./fonte";
 
 /** O mesmo cartão do pé do menu, no topo de Mais no celular, e abre Meu perfil (USR-10). No modo suporte não abre nada (PLT-07). */
 export function CartaoDoPerfilEmMais() {
-  const { eu } = useSessao();
+  return (
+    <FonteDaEmpresa>
+      <CartaoDaFonte />
+    </FonteDaEmpresa>
+  );
+}
+
+/** O mesmo cartão no menu do celular do painel (`PLT-22`). */
+export function CartaoDoPerfilDoPainel() {
+  return (
+    <FonteDoPainel>
+      <CartaoDaFonte />
+    </FonteDoPainel>
+  );
+}
+
+function CartaoDaFonte() {
+  const { eu } = useFonte();
   if (eu.suporte) {
     return (
       <div className="flex items-center gap-3 rounded-xl bg-surface p-4">
