@@ -129,3 +129,22 @@ Contrato: `docs/api/plataforma.md` ("Planos"); ADR 0047, itens 3 e 4; `PLT-21`; 
 - `api/planos.py`: `GET planos/` (com os campos novos e `rotulos_recursos`), `POST planos/`, `GET` e `PATCH planos/{id}/`. Só o Dono escreve, com 2 etapas recentes.
 - `navegacao.py`: o item `planos` ("Planos e preços", grupo "Configurar"), com `planos_e_precos` e a chave em `GIRO_TELAS_PLATAFORMA`.
 - `selectors.primeiro_plano_com` olha só os planos à venda.
+
+## Implementado (T-539: sino e avisos do painel, PLT-22 e PLT-23)
+
+Contrato: `docs/api/plataforma.md`, "Meu perfil e sino do painel".
+
+- `models.py`: `GrupoAvisoEquipe` (os 10 avisos da `PLT-23`, na ordem da tabela), `AvisoEquipe` (o aviso do sino, no `public`, com `chave` de idempotência por pessoa) e `PreferenciaAvisoEquipe` (só a linha da chave que a pessoa mudou; sem linha, ligada). Migração `0028`. Os avisos da equipe não usam o `notificacoes`, que é só das empresas e fica abaixo da `plataforma` (ADR 0011); a forma da API é a mesma do sino da locadora, e a regra do link interno mora em `comum.links`.
+- `avisos.py`: `QUEM_RECEBE` (a coluna "Quem recebe"), `URGENTES` (compra que espera a equipe, ligar para a empresa e acesso bloqueado, que ignoram a chave), `avisar_equipe` (só a equipe `ativo` da função, menos `exceto` e quem desligou a chave), `quem_fez_no_painel` (o ator da requisição com `Ator.equipe`; o `id` de um usuário da empresa nunca conta) e um serviço por aviso, chamado de:
+  - `concluir_empresa` (empresa nova; quem pediu pelo painel ou pelo Django Admin fica de fora);
+  - `compra.confirmar_pedido_compra` (acima do teto) e `compra._falhar` (falha que avisa a caixa da equipe);
+  - `marcar_faturas_atrasadas` (fatura atrasada, uma vez por fatura; a do teste sem forma de pagamento vira o aviso da suspensão);
+  - `cobrar_cartao_da_fatura` (só na 2ª recusa);
+  - `_pedir_ligacao` (D+7; o e-mail continua);
+  - `transicionar_empresa` (toda entrada em `suspensa`; quem suspendeu pelo painel fica de fora);
+  - `cancelar_assinatura` e `desfazer_cancelamento`;
+  - `definir_bloqueio_do_suporte` (só ao bloquear);
+  - `contas.dois_fatores._avisar_o_dono` (bloqueio da `PLT-08`, no painel e no Django Admin; o e-mail continua).
+- `avisar_testes_acabando` e a tarefa `plataforma_avisar_teste_acabando` (Beat, 09:00): a empresa `em_teste` sem forma de pagamento e sem cancelamento cujo teste acaba nos próximos 3 dias, uma vez por empresa.
+- `api/avisos.py`: `GET` e `PATCH auth/eu/avisos/`, `GET notificacoes/`, `POST notificacoes/{id}/ler/` e `POST notificacoes/ler-todas/`, para as quatro funções. Nenhum aviso manda e-mail.
+- `textos.py`: as frases curtas da atividade recente do painel (`FRASES_CURTAS`), sem valor em R$.

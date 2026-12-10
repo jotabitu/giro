@@ -79,3 +79,13 @@ Contrato da API: `docs/api/contas.md` (escrito pelo arquiteto antes da implement
 | Evento | O que faz |
 | --- | --- |
 | `plataforma.empresa_criada` | convida o administrador da empresa nova (`convite_pendente`, conta no plano) |
+
+## Implementado (T-539: Meu perfil no painel, PLT-22)
+
+Contrato: `docs/api/plataforma.md`, "Meu perfil e sino do painel". As rotas da T-538 no host admin, em `api/plataforma.py`, com a permissão da equipe (`ver_empresas`, as quatro funções):
+
+- `GET` e `PATCH auth/eu/`: o `eu` de antes mais `perfil_da_equipe` (função na forma escolhida em `rotulo_funcao`, só "Dona" muda; `rotulos_da_funcao` para as opções; `cartao.linha` só com a função; 2 etapas sempre `obrigatorio`, `obrigatorio_por = "plataforma"`). O `PATCH` aceita nome, celular e forma de tratamento; apelido, e-mail e função dão 400.
+- `auth/eu/tema/`, `auth/eu/foto/`, `auth/eu/email/` (e `confirmar/`), `auth/eu/atividade/` ("Ver tudo" só para o Dono), `auth/sessoes/` (só `tipo = painel`), `auth/senha/trocar/`, `auth/2fa/ativar/` e `auth/2fa/codigos-recuperacao/`. Não há `2fa/desativar/` no painel (`PLT-08`).
+- `auth/2fa/configurar/` passou a aceitar o access com 2 etapas recentes, para trocar de aparelho; com `token_pre_2fa` de quem já tem autenticador, 409 como antes.
+- Troca de e-mail no `public` (`troca_email.py`): "Este e-mail já é usado por outra pessoa da equipe Giro.", e as tarefas `contas_enviar_troca_email_da_equipe` e `contas_avisar_email_trocado_da_equipe`, com a marca Giro e o link `/plataforma/entrar/confirmar-email`. A limpeza diária dos pedidos antigos também roda no `public`.
+- `comum.auditoria.Ator.equipe`: o ator da requisição diz se a pessoa é da equipe Giro, para o aviso não ir a quem fez a ação (`PLT-23`).
