@@ -41,6 +41,10 @@
 
 /* Sidebar */
 .wl-sidebar { display: flex; flex-direction: column; gap: 2px; width: 280px; box-sizing: border-box; padding: var(--space-4); border-radius: var(--radius-xl); background: var(--surface); }
+/* O menu lateral rola dentro do contêiner da casca (aside no desktop, diálogo no celular): some só a barra visível.
+   Roda do mouse, toque e teclado continuam rolando, e o foco leva o item para dentro da área visível. */
+:is(aside, [role="dialog"]):has(> .wl-sidebar) { scrollbar-width: none; }
+:is(aside, [role="dialog"]):has(> .wl-sidebar)::-webkit-scrollbar { display: none; }
 .wl-brand-row { display: flex; align-items: center; gap: var(--space-3); padding: 4px 4px 16px; }
 .wl-logo-slot { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--solid); color: var(--on-solid); font-weight: 700; font-size: 16px; }
 .wl-brand-name { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
@@ -297,7 +301,6 @@ button.wl-pipe__col[aria-pressed="true"] .wl-pipe__bar { outline: 2px solid var(
 .wl-linha__titulo { font-weight: 500; overflow-wrap: anywhere; }
 .wl-linha__apoio { color: var(--ink-muted); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .wl-linha__acao { flex: none; }
-}
 
 
 /* Escolha: opções excludentes em cartões (forma de pagamento da venda); a escolhida ganha o anel de ink */
@@ -382,3 +385,4 @@ button.wl-pipe__col[aria-pressed="true"] .wl-pipe__bar { outline: 2px solid var(
 .wl-linhas--compacta .wl-linha__texto { flex: 1; }
 .wl-linhas--compacta .wl-linha__titulo { font-weight: 400; }
 .wl-linhas--compacta .wl-linha__apoio { font-size: 13px; line-height: 22px; }
+}
