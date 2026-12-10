@@ -133,8 +133,6 @@ export function FormularioDePlano({ titulo, apoio, valor: v, aoMudar, rotulos, t
         </>
       }
     >
-      {/* O corpo da gaveta não rola sozinho: o formulário rola dentro dele e o rodapé com os botões fica à vista. */}
-      <div className="h-full min-h-0 overflow-y-auto">
       <form id={idDoFormulario} aria-label={titulo} className="flex flex-col gap-5" onSubmit={enviar}>
         {topo}
 
@@ -232,7 +230,6 @@ export function FormularioDePlano({ titulo, apoio, valor: v, aoMudar, rotulos, t
         )}
 
       </form>
-      </div>
     </Gaveta>
   );
 }
