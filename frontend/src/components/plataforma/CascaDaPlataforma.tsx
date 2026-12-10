@@ -23,7 +23,7 @@ function SidebarDaPlataforma() {
     rotulo: g.rotulo,
     itens: g.itens.map((i) => ({ rotulo: i.rotulo, href: i.href, icone: <Icone de={i.icone} />, ativo: i.ativo, contador: i.total })),
   }));
-  return <Sidebar componenteLink={Link} marca={{ nome: "Painel da plataforma", logoSrc: "/marca/giro-motos-app-icon.svg" }} grupos={grupos} />;
+  return <Sidebar componenteLink={Link} marca={{ nome: "Painel da plataforma", logo: <SeloGiro /> }} grupos={grupos} />;
 }
 
 /** O "eu" no pé do menu: quem está no painel, a função e o Sair. */

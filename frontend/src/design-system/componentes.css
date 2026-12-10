@@ -388,4 +388,9 @@ button.wl-pipe__col[aria-pressed="true"] .wl-pipe__bar { outline: 2px solid var(
 .wl-linhas--compacta .wl-linha__texto { flex: 1; }
 .wl-linhas--compacta .wl-linha__titulo { font-weight: 400; }
 .wl-linhas--compacta .wl-linha__apoio { font-size: 13px; line-height: 22px; }
+
+/* Selo Giro do painel: grafite no tema claro; no escuro, o limão do guia (docs/marca/kit/giro-motos-app-icon-limao.svg), porque o grafite some na superfície escura. */
+.wl-selo-giro--escuro { display: none; }
+[data-theme="dark"] .wl-selo-giro--claro { display: none; }
+[data-theme="dark"] .wl-selo-giro--escuro { display: block; }
 }

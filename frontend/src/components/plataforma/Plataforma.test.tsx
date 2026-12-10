@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // Telas do painel da plataforma, leva 1 (T-525 L1-F1): login, convite e moldura. Renderização estática; a lógica está em lib/.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -49,6 +50,14 @@ describe("Entrar no painel", () => {
   it("a marca é o Giro por SVG, nunca a de uma locadora", () => {
     expect(h).toContain("/marca/giro-motos-horizontal.svg");
     expect(h).toContain("/marca/giro-motos-app-icon.svg");
+  });
+
+  it("test_plt_22_selo_giro_no_tema_escuro: o limão do guia vai junto e o CSS escolhe qual aparece", () => {
+    expect(h).toContain("/marca/giro-motos-app-icon-limao.svg");
+    const css = readFileSync(new URL("../../design-system/componentes.css", import.meta.url), "utf8");
+    expect(css).toContain('[data-theme="dark"] .wl-selo-giro--claro { display: none; }');
+    expect(css).toContain(".wl-selo-giro--escuro { display: none; }");
+    expect(readFileSync(new URL("../../../public/marca/giro-motos-app-icon-limao.svg", import.meta.url), "utf8")).toContain("#C8F04A");
   });
 });
 

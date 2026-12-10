@@ -23,6 +23,8 @@ export type MarcaDaSidebar = {
   nome: string;
   /** SVG ou imagem quadrada da empresa. Sem logo, o slot mostra as iniciais. */
   logoSrc?: string;
+  /** Logo pronto (por exemplo, o selo Giro com as duas versões de tema). Tem prioridade sobre `logoSrc`. */
+  logo?: ReactNode;
   iniciais?: string;
 };
 
@@ -63,7 +65,9 @@ export function Sidebar({
     <nav className="wl-sidebar" aria-label="Menu principal">
       <div className={acaoDaMarca ? "wl-brand-row wl-brand-row--acao" : "wl-brand-row"}>
         <div className="wl-logo-slot" aria-hidden="true">
-          {marca.logoSrc ? (
+          {marca.logo ? (
+            marca.logo
+          ) : marca.logoSrc ? (
             // eslint-disable-next-line @next/next/no-img-element -- logo da empresa vem de URL externa (S3)
             <img src={marca.logoSrc} alt="" width={40} height={40} style={{ borderRadius: "inherit", objectFit: "contain" }} />
           ) : (
