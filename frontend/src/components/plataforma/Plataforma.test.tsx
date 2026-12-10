@@ -136,6 +136,10 @@ describe("Moldura do painel", () => {
     expect(h).not.toContain("Dono ·");
     expect(h).toContain("Sair");
     expect(h).toContain("Notificações");
+    // O topo do menu é o logotipo Giro em SVG com a legenda embaixo, e o sino não corta o nome (PLT-23).
+    expect(h).toContain('aria-label="Giro"');
+    expect(h).toContain("Painel da plataforma");
+    expect(h).toContain("wl-brand-name--livre");
     expect(h).toContain("conteúdo da tela");
     expect(h).toContain('href="/empresas"');
   });

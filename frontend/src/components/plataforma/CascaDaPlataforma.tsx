@@ -11,7 +11,7 @@ import { useContadoresDoPainel, useSessaoDoPainel } from "@/lib/sessao-plataform
 import { CartaoDoPerfilDoPainel } from "@/components/perfil/CartaoDoPerfilEmMais";
 import { PerfilDoMenuDoPainel } from "@/components/perfil/PerfilDoMenu";
 import { SinoDoPainel } from "@/components/perfil/Sino";
-import { SeloGiro } from "./MarcaDaPlataforma";
+import { MarcaDoMenuDaPlataforma, SeloGiro } from "./MarcaDaPlataforma";
 
 /** O menu que a API mandou em `eu.navegacao.menu` (PLT-09), com os contadores. A tela só liga cada chave à rota e ao ícone. */
 function useMenuDoPainel() {
@@ -27,7 +27,7 @@ function SidebarDaPlataforma({ comSino = false, comPerfil = true }: { comSino?: 
     rotulo: g.rotulo,
     itens: g.itens.map((i) => ({ rotulo: i.rotulo, href: i.href, icone: <Icone de={i.icone} />, ativo: i.ativo, contador: i.total })),
   }));
-  return <Sidebar componenteLink={Link} marca={{ nome: "Painel da plataforma", logo: <SeloGiro /> }} grupos={grupos} perfil={comPerfil ? <PerfilDoMenuDoPainel /> : undefined} acaoDaMarca={comSino ? <SinoDoPainel noMenu /> : undefined} />;
+  return <Sidebar componenteLink={Link} marca={{ nome: "Painel da plataforma", nomeNaMarca: <MarcaDoMenuDaPlataforma />, logo: <SeloGiro /> }} grupos={grupos} perfil={comPerfil ? <PerfilDoMenuDoPainel /> : undefined} acaoDaMarca={comSino ? <SinoDoPainel noMenu /> : undefined} />;
 }
 
 function Gaveta({ aberta, aoFechar }: { aberta: boolean; aoFechar: () => void }) {

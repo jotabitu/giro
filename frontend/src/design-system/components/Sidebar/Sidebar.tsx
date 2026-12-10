@@ -21,6 +21,8 @@ export type GrupoMenu = {
 
 export type MarcaDaSidebar = {
   nome: string;
+  /** Texto ou logotipo no lugar do nome (por exemplo, o logotipo Giro com a legenda embaixo). O `nome` segue sendo o nome acessível. */
+  nomeNaMarca?: ReactNode;
   /** SVG ou imagem quadrada da empresa. Sem logo, o slot mostra as iniciais. */
   logoSrc?: string;
   /** Logo pronto (por exemplo, o selo Giro com as duas versões de tema). Tem prioridade sobre `logoSrc`. */
@@ -74,9 +76,15 @@ export function Sidebar({
             (marca.iniciais ?? iniciaisDe(marca.nome))
           )}
         </div>
-        <div className="wl-brand-name" title={marca.nome}>
-          {marca.nome}
-        </div>
+        {marca.nomeNaMarca ? (
+          <div className="wl-brand-name wl-brand-name--livre" title={marca.nome}>
+            {marca.nomeNaMarca}
+          </div>
+        ) : (
+          <div className="wl-brand-name" title={marca.nome}>
+            {marca.nome}
+          </div>
+        )}
         {acaoDaMarca}
       </div>
       {seletorDeFilial}
