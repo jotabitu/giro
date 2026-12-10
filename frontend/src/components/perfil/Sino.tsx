@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Gaveta, Icone, LinhaDeLista, ListaDeLinhas, SegmentedControl } from "@/design-system";
 import type { NotificacaoDoSino } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
-import { contadorDoSino, linkSeguro, quandoDoAviso } from "@/lib/perfil";
+import { contadorDoSino, linhasDoAviso, linkSeguro, quandoDoAviso } from "@/lib/perfil";
 import { FonteDaEmpresa, FonteDoPainel, useFonte } from "./fonte";
 import { PopupDoSino } from "./PopupDoSino";
 
@@ -21,13 +21,22 @@ const INTERVALO_MS = 60_000;
 
 type Aba = "todas" | "nao_lidas";
 
-function Aviso({ n, agora, aoAbrir }: { n: NotificacaoDoSino; agora: Date; aoAbrir: (n: NotificacaoDoSino) => void }) {
+function Aviso({ n, agora, aoAbrir, comNomeDoTipo }: { n: NotificacaoDoSino; agora: Date; aoAbrir: (n: NotificacaoDoSino) => void; comNomeDoTipo: boolean }) {
   const nova = n.lida_em === null;
+  // No painel (PLT-23) `titulo` é a linha de baixo: o nome do tipo vai em cima, como no pop-up.
+  const linhas = comNomeDoTipo ? linhasDoAviso(n) : null;
   return (
     <LinhaDeLista
       titulo={
         <button type="button" onClick={() => aoAbrir(n)} className="text-left">
-          {n.titulo}
+          {linhas ? (
+            <>
+              <span className="block">{linhas.titulo}</span>
+              {linhas.detalhe && <span className="block text-caption font-normal">{linhas.detalhe}</span>}
+            </>
+          ) : (
+            n.titulo
+          )}
           {nova && <span className="ml-2 inline-block size-2 rounded-full bg-ink align-[1px]" role="img" aria-label="Não lida" />}
         </button>
       }
@@ -52,6 +61,7 @@ export function ListaDoSino({
   aoMarcarTodas,
   erro,
   carregando,
+  comNomeDoTipo = false,
 }: {
   avisos: NotificacaoDoSino[] | undefined;
   aba: Aba;
@@ -62,6 +72,8 @@ export function ListaDoSino({
   aoMarcarTodas: () => void;
   erro?: unknown;
   carregando?: boolean;
+  /** Painel: mostra o nome do tipo em cima de cada aviso. */
+  comNomeDoTipo?: boolean;
 }) {
   const contador = contadorDoSino(naoLidas);
   return (
@@ -92,7 +104,7 @@ export function ListaDoSino({
       ) : avisos && avisos.length > 0 ? (
         <ListaDeLinhas rotulo="Avisos">
           {avisos.map((n) => (
-            <Aviso key={n.id} n={n} agora={agora} aoAbrir={aoAbrir} />
+            <Aviso key={n.id} n={n} agora={agora} aoAbrir={aoAbrir} comNomeDoTipo={comNomeDoTipo} />
           ))}
         </ListaDeLinhas>
       ) : (
@@ -124,7 +136,7 @@ export function SinoDoPainel({ noMenu = false }: { noMenu?: boolean }) {
 }
 
 function SinoDaFonte({ noMenu }: { noMenu: boolean }) {
-  const { eu, api: perfil, rotaDoAviso } = useFonte();
+  const { eu, api: perfil, rotaDoAviso, variante } = useFonte();
   const router = useRouter();
   const cliente = useQueryClient();
   const [aberto, setAberto] = useState(false);
@@ -198,7 +210,7 @@ function SinoDaFonte({ noMenu }: { noMenu: boolean }) {
       </button>
       {celular ? (
         <Gaveta aberto={aberto} aoFechar={fechar} titulo="Notificações" lado="baixo">
-          <ListaDoSino {...props} />
+          <ListaDoSino {...props} comNomeDoTipo={variante === "plataforma"} />
         </Gaveta>
       ) : (
         aberto && <PopupDoSino sino={botao} aoFechar={fechar} {...props} />

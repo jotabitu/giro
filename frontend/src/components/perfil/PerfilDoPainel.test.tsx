@@ -16,7 +16,7 @@ import { aparelhosFalsos, atividadeFalsa, atribuicaoFalsa } from "@/testes/falso
 import { CartaoDoPerfilDoPainel } from "./CartaoDoPerfilEmMais";
 import { MeuPerfilDoPainel } from "./MeuPerfil";
 import { PerfilDoMenuDoPainel } from "./PerfilDoMenu";
-import { SinoDoPainel } from "./Sino";
+import { ListaDoSino, SinoDoPainel } from "./Sino";
 import { AvisosPorDia } from "./PopupDoSino";
 import { linhasDoAviso, linhaDasDuasEtapas } from "@/lib/perfil";
 
@@ -135,6 +135,13 @@ describe("Sino do painel (PLT-23)", () => {
     const h = renderizar(<AvisosPorDia avisos={lista} aba="todas" aoMudarAba={() => {}} naoLidas={1} agora={HOJE} aoAbrir={() => {}} aoMarcarTodas={() => {}} />);
     for (const t of ["Ligar para a empresa", "Urgente", "Empresa suspensa", "Hoje", "Ontem", "Escolher avisos em Meu perfil"]) expect(h).toContain(t);
     expect(h.match(/bg-critical-soft/g)).toHaveLength(1);
+  });
+
+  it("test_plt_23_gaveta_do_celular: o nome do tipo em cima de cada aviso", () => {
+    const lista = [aviso(1, "compra_espera", "Frota Norte passou do teto do dia", "2026-10-07T14:00:00Z", true)];
+    const h = renderizar(<ListaDoSino avisos={lista} aba="todas" aoMudarAba={() => {}} naoLidas={1} agora={HOJE} aoAbrir={() => {}} aoMarcarTodas={() => {}} comNomeDoTipo />);
+    expect(h).toContain("Compra que espera a equipe");
+    expect(h).toContain("Frota Norte passou do teto do dia");
   });
 
   it("test_plt_23_sino_no_topo: o botão com o número; sem avisos, sem contador", () => {
