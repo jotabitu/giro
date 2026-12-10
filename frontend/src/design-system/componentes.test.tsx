@@ -3,13 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CATALOGO } from "@/app/design-system/catalogo";
 import { ExemploDe } from "@/app/design-system/exemplos";
-import { Avatar, Aviso, Button, Dialogo, Escolha, Etapas, Gaveta, IconButton, KpiTile, LigaDesliga, LinhaDeLista, ListaDeLinhas, PerfilNoMenu, ProgressBar, SegmentedControl, Sidebar, SelectField, StatusBadge, TextField, Valores, VehicleCard } from "./components";
+import { Avatar, Aviso, CaixaDeMarcar, GradeDeCaixas, Button, Dialogo, Escolha, Etapas, Gaveta, IconButton, KpiTile, LigaDesliga, LinhaDeLista, ListaDeLinhas, PerfilNoMenu, ProgressBar, SegmentedControl, Sidebar, SelectField, StatusBadge, TextField, Valores, VehicleCard } from "./components";
 
 const dir = new URL("./", import.meta.url);
 
 describe("componentes", () => {
   it("são os 12 do design system mais os componentes da T-042, T-046, T-054, T-440, T-496, T-503, T-509, T-510, T-514, T-520, T-521 e T-538, cada um com preview e README", () => {
-    expect(CATALOGO).toHaveLength(32);
+    expect(CATALOGO).toHaveLength(33);
     for (const c of CATALOGO) {
       expect(existsSync(new URL(`components/${c.nome}/README.md`, dir)), `README de ${c.nome}`).toBe(true);
       expect(existsSync(new URL(`components/${c.nome}/${c.nome}.tsx`, dir)), `código de ${c.nome}`).toBe(true);
@@ -294,5 +294,56 @@ describe("Meu perfil no design system (T-538)", () => {
       const abertas = (linha.match(/\{/g) ?? []).length - (linha.match(/\}/g) ?? []).length;
       if (abertas > 0 && !linha.trimEnd().endsWith("{")) throw new Error(`regra sem o fecha-chave: ${linha.slice(0, 70)}`);
     }
+  });
+});
+
+describe("CaixaDeMarcar (T-538)", () => {
+  it("é um checkbox de verdade, com rótulo, apoio e estado", () => {
+    const html = renderToStaticMarkup(<CaixaDeMarcar marcado rotulo="Vendas e comissões" apoio="Só no Profissional." aoMudar={() => {}} />);
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain("checked");
+    expect(html).toContain("wl-check__box");
+    expect(html).toContain("Vendas e comissões");
+    expect(html).toContain("<small>Só no Profissional.</small>");
+    const fora = renderToStaticMarkup(<CaixaDeMarcar marcado={false} desabilitado rotulo="Todo plano" aoMudar={() => {}} />);
+    expect(fora).toContain("disabled");
+    expect(fora).not.toContain("checked");
+  });
+
+  it("GradeDeCaixas nomeia o grupo e usa duas colunas por padrão", () => {
+    const html = renderToStaticMarkup(<GradeDeCaixas rotulo="Módulos"><span /></GradeDeCaixas>);
+    expect(html).toContain('role="group"');
+    expect(html).toContain('aria-label="Módulos"');
+    expect(html).toContain("wl-checks--2");
+    expect(renderToStaticMarkup(<GradeDeCaixas rotulo="x" colunas={1}><span /></GradeDeCaixas>)).not.toContain("wl-checks--2");
+  });
+});
+
+describe("camada dos estilos (T-538)", () => {
+  it("test_usr_10_todo_o_css_fica_dentro_do_layer_components", () => {
+    const css = readFileSync(new URL("componentes.css", dir), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css.match(/@layer components \{/g)).toHaveLength(1);
+    // A chave que abre o layer só pode fechar no fim do arquivo: antes disso, o que vem depois fica fora da camada
+    // e a classe wl- vence o utilitário do Tailwind (hidden, md:hidden).
+    let fundo = 0;
+    let fechouEm = -1;
+    for (let i = 0; i < css.length; i++) {
+      if (css[i] === "{") fundo++;
+      if (css[i] === "}" && --fundo === 0) {
+        fechouEm = i;
+        break;
+      }
+    }
+    expect(fechouEm).toBeGreaterThan(0);
+    expect(css.slice(fechouEm + 1).trim()).toBe("");
+  });
+});
+
+describe("menu lateral sem barra de rolagem (T-538)", () => {
+  it("esconde só a barra, sem travar a rolagem", () => {
+    const css = readFileSync(new URL("componentes.css", dir), "utf8");
+    expect(css).toContain(":is(aside, [role=\"dialog\"]):has(> .wl-sidebar) { scrollbar-width: none; }");
+    expect(css).toContain(":has(> .wl-sidebar)::-webkit-scrollbar { display: none; }");
+    expect(css).not.toMatch(/has(> .wl-sidebar)[^{]*{[^}]*overflow/);
   });
 });

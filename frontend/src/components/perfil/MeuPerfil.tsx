@@ -13,6 +13,7 @@ import { mascaraCelular, soDigitos } from "@/lib/formatos";
 import { linhaDaSenha, linhaDasDuasEtapas, linhaDoAparelho, nomeDoAparelho, nomeNoCelular, opcoesDaForma, perfilDaTela, quandoDaAtividade, rotuloDoApelido, TEXTO_DOS_AVISOS } from "@/lib/perfil";
 import { CHAVE_DO_EU, useSessao } from "@/lib/sessao";
 import { Confirmacao } from "@/components/financeiro/Comuns";
+import { CreditoDaCidade } from "./CreditoDaCidade";
 import { GerenciarDuasEtapas, TrocarEmail, TrocarSenha } from "./DialogosDoPerfil";
 
 // Referência: docs/telas/html/Perfil-Desktop.dc.html e Perfil-Mobile.dc.html. Regras: USR-10 a USR-17. Contrato: docs/api/perfil.md.
@@ -143,7 +144,9 @@ export function MeuPerfil() {
     if (window.location.hash === "#avisos") document.getElementById("avisos")?.scrollIntoView();
   }, []);
 
-  const lista: AparelhoConectado[] = aparelhos.data?.resultados ?? [];
+  // A cidade só aparece junto com o crédito da base (ADR 0048).
+  const atribuicao = aparelhos.data?.atribuicao_cidade;
+  const lista: AparelhoConectado[] = (aparelhos.data?.resultados ?? []).map((a) => (atribuicao ? a : { ...a, cidade: "" }));
   const outros = lista.filter((a) => !a.atual).length > 0;
   const admin = eu.perfil === "administrador";
   const todasAsFiliais = admin || eu.perfil === "financeiro";
@@ -350,13 +353,7 @@ export function MeuPerfil() {
                 />
               ))}
             </ListaDeLinhas>
-            {lista.some((a) => a.cidade) && (
-              <p className="m-0 text-caption text-ink-muted">
-                <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer" className="text-ink-muted">
-                  IP Geolocation by DB-IP
-                </a>
-              </p>
-            )}
+            <CreditoDaCidade atribuicao={atribuicao} />
             {outros && (
               <div>
                 <button type="button" className="wl-btn wl-btn--sm" style={{ background: "var(--critical-soft)", color: "var(--critical-ink)" }} onClick={() => sairDosOutros.mutate()}>

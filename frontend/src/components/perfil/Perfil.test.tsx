@@ -27,7 +27,7 @@ import {
   tempoDaSenha,
   ultimoUso,
 } from "@/lib/perfil";
-import { aparelhosFalsos, atividadeFalsa, avisosFalsos, muitasNotificacoesFalsas, notificacoesFalsas, perfilFalso, ultimaAcaoDePerfilFalsa } from "@/testes/falsos/falso-perfil";
+import { aparelhosFalsos, atribuicaoFalsa, atividadeFalsa, avisosFalsos, muitasNotificacoesFalsas, notificacoesFalsas, perfilFalso, ultimaAcaoDePerfilFalsa } from "@/testes/falsos/falso-perfil";
 import { euFalsoDe } from "@/testes/falsos/falso";
 import { CartaoDoPerfilEmMais } from "./CartaoDoPerfilEmMais";
 import { ListaDoSino } from "./Sino";
@@ -49,7 +49,7 @@ const como = (email: string, rota = "/inicio", extra: Partial<Eu> = {}) => {
 };
 const sem = (texto: string, ...proibidos: (string | RegExp)[]) => proibidos.forEach((p) => expect(texto).not.toMatch(p));
 const completo = (c: QueryClient) => {
-  c.setQueryData(["perfil", "aparelhos"], { resultados: aparelhosFalsos });
+  c.setQueryData(["perfil", "aparelhos"], { resultados: aparelhosFalsos, atribuicao_cidade: atribuicaoFalsa });
   c.setQueryData(["perfil", "avisos"], { resultados: avisosFalsos });
   c.setQueryData(["perfil", "atividade"], atividadeFalsa);
 };
@@ -164,7 +164,7 @@ describe("Meu perfil da Mariana em 07 out (CA-538-04, 11 a 14, 17, 18, 22)", () 
     como(MARIANA, "/perfil");
     const h = renderizar(<MeuPerfil />, (c) => {
       completo(c);
-      c.setQueryData(["perfil", "aparelhos"], { resultados: aparelhosFalsos.filter((a) => a.atual) });
+      c.setQueryData(["perfil", "aparelhos"], { resultados: aparelhosFalsos.filter((a) => a.atual), atribuicao_cidade: atribuicaoFalsa });
     });
     sem(h, />Desconectar</, /Sair de todos os outros aparelhos/);
   });
@@ -351,5 +351,26 @@ describe("sino ao lado do nome da empresa", () => {
     expect(h).toContain("wl-brand-row wl-brand-row--acao");
     expect(h.indexOf("Moto Rápida")).toBeLessThan(h.indexOf("Notificações"));
     expect(renderToStaticMarkup(<Sidebar marca={{ nome: "Moto Rápida" }} grupos={[]} />)).not.toContain("wl-brand-row--acao");
+  });
+});
+
+describe("crédito da cidade (ADR 0048)", () => {
+  const tela = (atribuicao: { texto: string; url: string } | null) => {
+    como("mariana@motorapida.com.br", "/perfil");
+    return renderizar(<MeuPerfil />, (c) => {
+      completo(c);
+      c.setQueryData(["perfil", "aparelhos"], { resultados: aparelhosFalsos, atribuicao_cidade: atribuicao });
+    });
+  };
+
+  it("test_usr_14_atribuicao_cidade: o texto e o link são os da API, em nova aba", () => {
+    const h = tela({ texto: "Cidade por Outra Base", url: "https://base.example/licenca" });
+    expect(h).toMatch(/<a href="https:\/\/base\.example\/licenca" target="_blank" rel="noopener noreferrer"[^>]*>Cidade por Outra Base<\/a>/);
+    expect(h).toContain("Fortaleza");
+    sem(h, /db-ip/i);
+  });
+
+  it("test_usr_14_sem_atribuicao_nao_mostra_cidade", () => {
+    sem(tela(null), /Fortaleza/, /db-ip/i);
   });
 });

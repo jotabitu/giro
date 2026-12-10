@@ -210,6 +210,10 @@ def revogar(sessao: Sessao, motivo: str, por: Usuario | None = None) -> None:
         )
         if sessao.refresh_jti:
             _bloquear_refresh(sessao.refresh_jti)
+        # USR-12, A-2: qualquer revogação da sessão que pediu a troca de e-mail a cancela.
+        from .troca_email import cancelar_da_sessao
+
+        cancelar_da_sessao(sessao)
         registrar_evento(
             "sessao.encerrar",
             Categoria.SEGURANCA,

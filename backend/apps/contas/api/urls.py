@@ -27,6 +27,12 @@ urls_empresa: list[URLPattern] = [
     path("auth/eu/tema/", acesso.TemaView.as_view(), name="eu-tema"),
     path("auth/eu/foto/", acesso.FotoView.as_view(), name="eu-foto"),
     path("auth/eu/atividade/", acesso.AtividadeView.as_view(), name="eu-atividade"),
+    path("auth/eu/email/", acesso.TrocaEmailView.as_view(), name="eu-email"),
+    path(
+        "auth/eu/email/confirmar/",
+        acesso.ConfirmarTrocaEmailView.as_view(),
+        name="eu-email-confirmar",
+    ),
     path("auth/sessoes/", acesso.SessoesView.as_view(), name="sessoes"),
     path(
         "auth/sessoes/encerrar-outras/",

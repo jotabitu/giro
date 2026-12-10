@@ -2,7 +2,7 @@
 import { definirAccess, http } from "./http";
 import type {
   AtividadeRecente,
-  AparelhoConectado,
+  ListaDeAparelhos,
   AvisoDoPerfil,
   CorpoDosDadosPessoais,
   GrupoDeAviso,
@@ -67,8 +67,8 @@ export const perfilApi = {
     return http.post<void>("/api/auth/2fa/desativar/", { senha });
   },
 
-  aparelhos(): Promise<{ resultados: AparelhoConectado[] }> {
-    return http.get<{ resultados: AparelhoConectado[] }>("/api/auth/sessoes/");
+  aparelhos(): Promise<ListaDeAparelhos> {
+    return http.get<ListaDeAparelhos>("/api/auth/sessoes/");
   },
   desconectar(id: number): Promise<void> {
     return http.post<void>(`/api/auth/sessoes/${id}/encerrar/`);

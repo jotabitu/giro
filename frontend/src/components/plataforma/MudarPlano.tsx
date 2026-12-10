@@ -20,7 +20,8 @@ function apoioDoCiclo(ciclo: CicloDoPainel, plano: PlanoParaMudarNoPainel | unde
   if (!plano) return atual ? "Ciclo atual" : "";
   const preco = precoNoCiclo(plano.preco_centavos[ciclo], ciclo, dinheiro);
   const meses = ciclo === "anual" && plano.meses_cobrados_no_anual ? `${plano.meses_cobrados_no_anual} mensalidades pagam 12 meses · ` : "";
-  return `${atual ? "Ciclo atual · " : ""}${meses}${preco}`;
+  // "Ciclo atual" descreve o contrato de hoje: só junto do preço do plano atual. Com outro plano escolhido, o preço é o do plano novo.
+  return `${atual && plano.atual ? "Ciclo atual · " : ""}${meses}${preco}`;
 }
 
 /** Botão principal conforme o `tipo` do `simular` (textos do CA da leva 2). */

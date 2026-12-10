@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, ListaComRolagem, TextField } from "@/design-system";
 import { CampoSelecao } from "@/components/lista/CampoSelecao";
+import { CreditoDaCidade } from "@/components/perfil/CreditoDaCidade";
 import { usuarios, type Eu, type LinkDoConvite, type Perfil, type PermissaoExtra, type UsuarioDetalhado } from "@/lib/api";
 import { copiarQuandoChegar } from "@/lib/area-de-transferencia";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
@@ -155,14 +156,17 @@ function Edicao({ u, eu, aoConcluir }: { u: UsuarioDetalhado; eu: Eu; aoConcluir
         <section aria-label="Sessões" className="flex flex-col gap-2 border-t border-line pt-4">
           <h3 className="text-body font-medium">Sessões abertas</h3>
           {sessoes.isPending && <p className="text-caption text-ink-muted">Carregando as sessões…</p>}
-          {sessoes.data?.length === 0 && <p className="text-caption text-ink-muted">Nenhuma sessão aberta.</p>}
-          {!!sessoes.data?.length && (
+          {sessoes.data?.resultados.length === 0 && <p className="text-caption text-ink-muted">Nenhuma sessão aberta.</p>}
+          {!!sessoes.data?.resultados.length && (
             <ListaComRolagem rotulo="Sessões abertas" className="flex flex-col gap-2">
-              {sessoes.data.map((s) => (
+              {sessoes.data.resultados.map((s) => (
                 <div key={s.id} className="flex items-center gap-3">
                   <span className="min-w-0 flex-1 text-caption">
                     {s.aparelho}
-                    <span className="block text-ink-muted">Último uso {dataHoraCurta(s.ultimo_uso)}</span>
+                    <span className="block text-ink-muted">
+                      {/* A cidade só aparece junto com o crédito da base (ADR 0048). */}
+                      {sessoes.data.atribuicao_cidade && s.cidade ? `${s.cidade} · ` : ""}Último uso {dataHoraCurta(s.ultimo_uso)}
+                    </span>
                   </span>
                   <Button compacto variante="quieto" disabled={encerrar.isPending} onClick={() => encerrar.mutate(s.id)}>
                     Encerrar
@@ -171,6 +175,7 @@ function Edicao({ u, eu, aoConcluir }: { u: UsuarioDetalhado; eu: Eu; aoConcluir
               ))}
             </ListaComRolagem>
           )}
+          <CreditoDaCidade atribuicao={sessoes.data?.atribuicao_cidade} />
           {u.dois_fatores_ativo && !u.eu && (
             <div>
               <Button compacto variante="quieto" disabled={ocupado} onClick={() => setConfirmar("redefinir")}>

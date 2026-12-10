@@ -28,19 +28,22 @@ export type CamposDoPerfil = {
 /** `PATCH /api/auth/eu/`: "Salvar alterações" (`USR-11`). E-mail, perfil e filiais ficam de fora. */
 export type CorpoDosDadosPessoais = Required<S["PatchedEditarEu"]> & { forma_de_tratamento: FormaDeTratamento };
 
-/** `GET /api/auth/sessoes/` com `sistema` (`USR-14`); a `cidade` (ADR 0048) ainda não vem e a tela a esconde. A atual vem primeiro. */
-export type AparelhoConectado = S["Sessao"] & { cidade?: string };
+/** `GET /api/auth/sessoes/` com `sistema` e `cidade` (`USR-14`, ADR 0048; `""` quando não se sabe). A atual vem primeiro. */
+export type AparelhoConectado = S["Sessao"];
+export type ListaDeAparelhos = S["Sessoes"];
+/** Crédito da base de IP, ao lado de `resultados`; `null` quando nenhuma sessão tem cidade. */
+export type AtribuicaoDaCidade = S["AtribuicaoDaCidade"];
 
 export type GrupoDeAviso = S["GrupoEnum"];
 export type AvisoDoPerfil = S["PreferenciaAviso"];
 
 export type AtividadeRecente = S["Atividade"];
 
-/** `POST /api/auth/eu/email/` (202). Backend 2, ainda sem OpenAPI. */
-export type TrocaDeEmailPedida = { mensagem: string; troca_email_pendente: S["TrocaEmailPendente"] };
+/** `POST /api/auth/eu/email/` (202). */
+export type TrocaDeEmailPedida = S["PedidoDeTroca"];
 
 /** `POST /api/auth/2fa/configurar/` para trocar de aparelho: o aparelho novo ainda não confirmado. */
-export type NovoAutenticador = { otpauth_uri: string; chave: string };
+export type NovoAutenticador = S["Configurar"];
 
 /** Sino (`AUT-22`). `link` é sempre um caminho interno (começa com `/`) ou vazio. */
 export type NotificacaoDoSino = S["AvisoDoSino"];

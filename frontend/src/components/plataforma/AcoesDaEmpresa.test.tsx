@@ -190,6 +190,14 @@ describe("Mudar plano ou ciclo (CA-525-14 a 17, PLT-04)", () => {
     expect(h).toContain("Ciclo atual · R$ 160,00 por mês");
   });
 
+  it("test_plt_04_ciclo_atual_nao_leva_o_preco_do_plano_escolhido", () => {
+    const outro = pagina((c) => {
+      c.setQueryData(["plataforma", "empresa", ID, "mudar-plano"], { ...opcoesDeMudarPlanoFalsas, atual: { ...opcoesDeMudarPlanoFalsas.atual, plano: { ...opcoesDeMudarPlanoFalsas.atual.plano, id: 1 } } });
+    });
+    // Sem plano escolhido igual ao atual, o cartão do ciclo atual não afirma o preço do plano escolhido como "Ciclo atual".
+    expect(outro).not.toContain("Ciclo atual · R$ 160,00");
+  });
+
   it("o aviso do estado vem da API", () => {
     expect(pagina()).toContain("A empresa está em teste: o plano muda agora, sem cobrança. A 1ª fatura já vem com o valor novo.");
   });

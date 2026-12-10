@@ -303,7 +303,7 @@ def test_usr_13_senha_trocada_em_na_troca_redefinicao_e_convite(equipe, relogio)
 
 
 def test_usr_13_migracao_preenche_pelo_convite_aceito(equipe, relogio):
-    migracao = importlib.import_module("apps.contas.migrations.0008_meu_perfil")
+    migracao = importlib.import_module("apps.contas.migrations.0009_meu_perfil")
     with tenant_context(equipe.empresa):
         bruna = equipe.recarregar("Bruna")
         convite, _ = services.criar_convite(bruna)
@@ -392,9 +392,10 @@ def test_usr_02_trocar_autenticador_recusa_token_pre_2fa(mariana_com_2fa):
     with tenant_context(equipe.empresa):
         pre = str(emitir_pre_2fa(equipe.pessoas["Mariana"]))
     connection.set_schema_to_public()
-    resposta = _pedir(cliente_http(HOST, pre), "post", CONFIGURAR)
-    assert resposta.status_code == 409
-    assert resposta.json()["codigo"] == "2fa_ja_configurado"
+    for rota, corpo in ((CONFIGURAR, None), (ATIVAR, {"codigo": "123456"})):
+        resposta = _pedir(cliente_http(HOST, pre), "post", rota, corpo)
+        assert resposta.status_code == 409, rota
+        assert resposta.json()["codigo"] == "2fa_ja_configurado"
     resposta = _pedir(equipe.api(recente=False), "post", CONFIGURAR)
     assert resposta.status_code == 403
     assert resposta.json()["codigo"] == "2fa_recente"

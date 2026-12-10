@@ -338,8 +338,7 @@ def dados_do_eu(usuario: Usuario, empresa: Any) -> dict[str, Any]:
         "tema": usuario.tema,
         "forma_de_tratamento": usuario.forma_de_tratamento,
         "senha_trocada_em": usuario.senha_trocada_em,
-        # A troca de e-mail entra no Backend 2 da T-538 (USR-12).
-        "troca_email_pendente": None,
+        "troca_email_pendente": troca_email_pendente(usuario),
         "rotulo_perfil": rotulo,
         "rotulo_filiais": rotulo_das_filiais(usuario, filiais),
         "cartao": {
@@ -351,7 +350,17 @@ def dados_do_eu(usuario: Usuario, empresa: Any) -> dict[str, Any]:
     }
 
 
-# --- Meu perfil (USR-10, USR-11, USR-13, USR-15) ---
+# --- Meu perfil (USR-10, USR-11, USR-12, USR-13, USR-15) ---
+
+
+def troca_email_pendente(usuario: Usuario) -> dict[str, Any] | None:
+    """USR-12: o pedido em aberto e no prazo, ou `None`."""
+    from .troca_email import aberta
+
+    pedido = aberta(usuario)
+    if pedido is None:
+        return None
+    return {"email_novo": pedido.email_novo, "expira_em": pedido.expira_em}
 
 
 def iniciais(nome: str) -> str:

@@ -5,6 +5,7 @@ import { ErroApi } from "@/lib/api/tipos";
 import type { Eu, Perfil } from "@/lib/api/tipos";
 import type {
   AparelhoConectado,
+  ListaDeAparelhos,
   AtividadeRecente,
   AvisoDoPerfil,
   CamposDoPerfil,
@@ -50,6 +51,9 @@ export const aparelhosFalsos: AparelhoConectado[] = [
   { id: 41, tipo: "desktop", aparelho: "Chrome no Windows", sistema: "windows", cidade: "Fortaleza, CE", ip: "177.12.34.0/24", criada_em: "2026-10-07T12:12:00Z", ultimo_uso: "2026-10-07T12:12:00Z", atual: true },
   { id: 42, tipo: "celular", aparelho: "Safari no iPhone", sistema: "ios", cidade: "Fortaleza, CE", ip: "177.12.34.0/24", criada_em: "2026-10-06T00:14:00Z", ultimo_uso: "2026-10-07T00:14:00Z", atual: false },
 ];
+
+/** O que a API manda ao lado de `resultados` quando há cidade (ADR 0048). */
+export const atribuicaoFalsa = { texto: "IP Geolocation by DB-IP", url: "https://db-ip.com" };
 
 export const avisosFalsos: AvisoDoPerfil[] = [
   { grupo: "parcela_atrasada", ligado: true },
@@ -147,8 +151,8 @@ export const perfilFalso = {
     registrar("desligar-2fa", senha);
   },
 
-  async aparelhos(): Promise<{ resultados: AparelhoConectado[] }> {
-    return { resultados: aparelhos };
+  async aparelhos(): Promise<ListaDeAparelhos> {
+    return { resultados: aparelhos, atribuicao_cidade: aparelhos.some((a) => a.cidade) ? atribuicaoFalsa : null };
   },
   async desconectar(id: number): Promise<void> {
     registrar("desconectar", id);

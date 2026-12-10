@@ -41,6 +41,15 @@ Contrato da API: `docs/api/contas.md` (escrito pelo arquiteto antes da implement
 - `RedefinicaoSenha`: link de 1 hora, uso único, 3 pedidos por hora; o token vai no fragmento (`/entrar/redefinir#<token>`).
 - T-071: navegação do `eu`.
 
+## Implementado (T-538, Backend 2: troca do e-mail de acesso)
+
+- `TrocaEmail` (migração 0010): um pedido em aberto por pessoa, só o hash do token, a `sessao` que pediu, `pedido_em` pelo relógio do Giro. `MotivoRevogacao.email_alterado`.
+- `troca_email.py`: `pedir` (3 por hora, e-mail igual dá 400, de outra pessoa da empresa em qualquer status dá 409), `cancelar`, `confirmar` (pedido e pessoa travados; vencido, usado, substituído, pessoa fora do `ativo` ou sessão do pedido revogada ou vencida: 410 `link_expirado`, uma resposta só; `IntegrityError` vira 409; encerra as outras sessões menos a do pedido; `usuario.trocar_email` com a própria pessoa como ator), `cancelar_aberta`, `cancelar_da_sessao` e `limpar_antigas` (30 dias, M-6).
+- Cancelam o pedido: `trocar_senha`, `redefinir_senha`, `desativar_usuario`, `dois_fatores.remover_2fa` (desligar e redefinir as 2 etapas), `trocar_autenticador` e `sessoes.revogar` da sessão do pedido.
+- Rotas: `POST`/`DELETE /api/auth/eu/email/` (senha, depois 2 etapas recentes) e a pública `POST /api/auth/eu/email/confirmar/` (token no corpo, ignora o `Authorization`, `no-store`, `no-referrer`). `eu.troca_email_pendente`.
+- Tarefas: `contas_enviar_troca_email` (link de 1 hora ao novo e aviso ao antigo, com o novo mascarado e sem link), `contas_avisar_email_trocado` e `contas_limpar_trocas_de_email_de_todas` no Beat, às 04:10.
+- Sessões: `atribuicao_cidade` (`comum.geoip.ATRIBUICAO`) ao lado de `resultados`, só quando alguma sessão tem cidade (ADR 0048, item 6), nas duas listas.
+
 ## Implementado (T-538, Backend 1: Meu perfil, dados e segurança da conta)
 
 - `Usuario` ganha `apelido`, `forma_de_tratamento` (só a própria pessoa muda; a rota de editar usuário recusa), `foto` (privada), `tema` e `senha_trocada_em` (gravado por `trocar_senha`, `redefinir_senha` e `aceitar_convite`; a migração 0008 preenche pelo convite aceito). `MotivoRevogacao.autenticador_trocado`.

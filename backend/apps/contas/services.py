@@ -307,6 +307,7 @@ def cancelar_convite(usuario: Usuario, por: Usuario) -> Usuario:
             usuario, StatusUsuario.DESATIVADO, acao="usuario.cancelar_convite", regra="USR-01"
         )
         _invalidar_convites(usuario)
+        _cancelar_troca_de_email(usuario)  # USR-12, A-2
         _sessoes().revogar_todas(usuario, MotivoRevogacao.USUARIO_DESATIVADO, por=por)
         atualizar_uso("usuarios", -1)
     return usuario
@@ -595,6 +596,7 @@ def trocar_autenticador(usuario: Usuario, novo: Any, *, sessao_atual: int | None
     with transaction.atomic():
         usuario = _travar(usuario)
         codigos = confirmar_autenticador(novo)
+        _cancelar_troca_de_email(usuario)  # USR-12, A-2
         registrar_evento(
             "usuario.trocar_autenticador", Categoria.SEGURANCA, objeto=usuario, regra="USR-13"
         )
@@ -622,6 +624,12 @@ def _sessoes() -> Any:
     return sessoes
 
 
+def _cancelar_troca_de_email(usuario: Usuario) -> None:
+    from .troca_email import cancelar_aberta
+
+    cancelar_aberta(usuario)
+
+
 def trocar_senha(usuario: Usuario, senha_nova: str, *, sessao_atual: int | None) -> None:
     """A senha atual já foi conferida. As outras sessões da pessoa são encerradas."""
     validar_senha(senha_nova, usuario, campo="senha_nova")
@@ -636,6 +644,7 @@ def trocar_senha(usuario: Usuario, senha_nova: str, *, sessao_atual: int | None)
             depois={"password": "alterada"},
             regra="USR-06",
         )
+        _cancelar_troca_de_email(usuario)  # USR-12, A-2: "troque sua senha: isso cancela a troca"
         _sessoes().revogar_todas(usuario, MotivoRevogacao.SENHA_ALTERADA, exceto=sessao_atual)
 
 
@@ -723,6 +732,7 @@ def redefinir_senha(token: str, senha_nova: str) -> Usuario:
             depois={"password": "alterada"},
             regra="USR-06",
         )
+        _cancelar_troca_de_email(usuario)  # USR-12, A-2
         _sessoes().revogar_todas(usuario, MotivoRevogacao.SENHA_ALTERADA)
     return usuario
 
