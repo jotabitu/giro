@@ -144,19 +144,17 @@ def contas_avisar_bloqueio_da_equipe(usuario_id: int, canal: str, ip_mascarado: 
 # --- Troca do e-mail de acesso (USR-12) ---
 
 
-def _remetente() -> str:
-    """O endereço de `DEFAULT_FROM_EMAIL` com o nome da locadora (o mesmo de
+def _remetente(marca: str) -> str:
+    """O endereço de `DEFAULT_FROM_EMAIL` com o nome da marca (o mesmo de
     `notificacoes.remetente`, que fica acima de `contas`, ADR 0011)."""
     from email.headerregistry import Address
     from email.utils import parseaddr
 
     _, endereco = parseaddr(settings.DEFAULT_FROM_EMAIL)
-    return str(Address(display_name=nome_da_empresa(), addr_spec=endereco))
+    return str(Address(display_name=marca, addr_spec=endereco))
 
 
-@shared_task(name="contas_enviar_troca_email")
-@tarefa_de_empresa
-def contas_enviar_troca_email(schema_name: str, pedido_id: int) -> None:
+def _enviar_troca_email(pedido_id: int, marca: str, host: str, caminho: str, quem: str) -> None:
     """O link de 1 hora ao e-mail novo e o aviso ao atual, sem link e com o novo mascarado (A-2).
     O token é gerado aqui, na hora do envio, e nunca passa pela fila."""
     from .models import TrocaEmail
@@ -171,15 +169,14 @@ def contas_enviar_troca_email(schema_name: str, pedido_id: int) -> None:
         or pedido.expira_em <= agora
     ):
         return
-    marca, host = _marca_e_host(schema_name)
     token = renovar_token(pedido)
     usuario = pedido.usuario
-    de = _remetente()
+    de = _remetente(marca)
     send_mail(
         subject=f"{marca}: confirme seu novo e-mail de acesso",
         message=(
-            f"Olá, {usuario.nome}. Para usar este e-mail no acesso à {marca}, confirme em:\n"
-            f"{enderecos.link(host, '/entrar/confirmar-email#' + token)}\n"
+            f"Olá, {usuario.nome}. Para usar este e-mail no acesso {quem}, confirme em:\n"
+            f"{enderecos.link(host, caminho + '#' + token)}\n"
             "O link vale por 1 hora e serve uma vez só. Se não foi você, ignore este e-mail."
         ),
         from_email=de,
@@ -198,22 +195,55 @@ def contas_enviar_troca_email(schema_name: str, pedido_id: int) -> None:
     )
 
 
-@shared_task(name="contas_avisar_email_trocado")
-@tarefa_de_empresa
-def contas_avisar_email_trocado(schema_name: str, email_antigo: str, email_novo: str) -> None:
-    """Depois da confirmação, o aviso ao e-mail antigo, com o novo mascarado."""
+def _avisar_email_trocado(marca: str, email_antigo: str, email_novo: str, falar_com: str) -> None:
     from .troca_email import mascarar
 
-    marca, _ = _marca_e_host(schema_name)
     send_mail(
         subject=f"{marca}: seu e-mail de acesso mudou",
         message=(
             f"Seu e-mail de acesso mudou. Agora você entra com {mascarar(email_novo)}.\n"
-            "Se não foi você, fale com o administrador."
+            f"Se não foi você, fale com {falar_com}."
         ),
-        from_email=_remetente(),
+        from_email=_remetente(marca),
         recipient_list=[email_antigo],
     )
+
+
+@shared_task(name="contas_enviar_troca_email")
+@tarefa_de_empresa
+def contas_enviar_troca_email(schema_name: str, pedido_id: int) -> None:
+    marca, host = _marca_e_host(schema_name)
+    _enviar_troca_email(pedido_id, marca, host, "/entrar/confirmar-email", f"à {marca}")
+
+
+@shared_task(name="contas_avisar_email_trocado")
+@tarefa_de_empresa
+def contas_avisar_email_trocado(schema_name: str, email_antigo: str, email_novo: str) -> None:
+    """Depois da confirmação, o aviso ao e-mail antigo, com o novo mascarado."""
+    marca, _ = _marca_e_host(schema_name)
+    _avisar_email_trocado(marca, email_antigo, email_novo, "o administrador")
+
+
+# PLT-22: a troca da equipe Giro roda no `public`, com a marca Giro e o link do painel.
+MARCA_DA_EQUIPE = "Giro"
+CONFIRMAR_NO_PAINEL = "/plataforma/entrar/confirmar-email"
+
+
+@shared_task(name="contas_enviar_troca_email_da_equipe")
+def contas_enviar_troca_email_da_equipe(pedido_id: int) -> None:
+    from django_tenants.utils import get_public_schema_name, schema_context
+
+    publico = get_public_schema_name()
+    with schema_context(publico):
+        host = host_da_empresa(publico)
+        _enviar_troca_email(
+            pedido_id, MARCA_DA_EQUIPE, host, CONFIRMAR_NO_PAINEL, "ao painel do Giro"
+        )
+
+
+@shared_task(name="contas_avisar_email_trocado_da_equipe")
+def contas_avisar_email_trocado_da_equipe(email_antigo: str, email_novo: str) -> None:
+    _avisar_email_trocado(MARCA_DA_EQUIPE, email_antigo, email_novo, "o Dono da plataforma")
 
 
 @shared_task(name="contas_limpar_trocas_de_email")
@@ -227,7 +257,14 @@ def contas_limpar_trocas_de_email(schema_name: str) -> int:
 
 @shared_task(name="contas_limpar_trocas_de_email_de_todas")
 def contas_limpar_trocas_de_email_de_todas(**_: object) -> int:
-    """Chamada pelo Beat, uma vez por dia: uma tarefa por empresa que opera."""
+    """Chamada pelo Beat, uma vez por dia: uma tarefa por empresa que opera, e a equipe Giro no
+    `public` (PLT-22), aqui mesmo."""
+    from django_tenants.utils import get_public_schema_name, schema_context
+
     from comum.tarefas import para_cada_empresa
 
+    from .troca_email import limpar_antigas
+
+    with schema_context(get_public_schema_name()):
+        limpar_antigas()
     return para_cada_empresa(contas_limpar_trocas_de_email)

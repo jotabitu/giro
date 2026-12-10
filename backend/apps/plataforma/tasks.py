@@ -451,3 +451,12 @@ def plataforma_cobrar_fatura(fatura_id: int, ator: dict[str, Any]) -> str:
         except Conflito:
             return "ignorada"
     return "repetida" if cobranca.repetida else "enviada"
+
+
+@shared_task(name="plataforma_avisar_teste_acabando")
+def plataforma_avisar_teste_acabando(**_: Any) -> int:
+    """PLT-23 (ponto T-539 · 2, A): "Teste acabando sem forma de pagamento", 3 dias antes do fim
+    do teste, uma vez por empresa, no sino do Sucesso do cliente e do Dono. Idempotente."""
+    from .avisos import avisar_testes_acabando
+
+    return avisar_testes_acabando()

@@ -6,6 +6,7 @@ from . import (
     acoes,
     assinatura,
     auditoria,
+    avisos,
     cancelamentos,
     faturas,
     planos,
@@ -98,6 +99,19 @@ urls_plataforma: list[URLPattern] = [
         "auditoria/eventos/<int:pk>/",
         auditoria.EventoDaPlataformaView.as_view(),
         name="plataforma-auditoria-evento",
+    ),
+    # Sino e "Avisos para mim" do painel (PLT-22, PLT-23; T-539)
+    path("auth/eu/avisos/", avisos.AvisosDaEquipeView.as_view(), name="plataforma-eu-avisos"),
+    path("notificacoes/", avisos.SinoDaEquipeView.as_view(), name="plataforma-notificacoes"),
+    path(
+        "notificacoes/ler-todas/",
+        avisos.LerTodosDaEquipeView.as_view(),
+        name="plataforma-notificacoes-ler-todas",
+    ),
+    path(
+        "notificacoes/<int:pk>/ler/",
+        avisos.LerAvisoDaEquipeView.as_view(),
+        name="plataforma-notificacao-ler",
     ),
 ]
 

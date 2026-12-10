@@ -952,3 +952,82 @@ class FotoMensalPlataforma(ModeloBase):
 
     def __str__(self) -> str:
         return f"Foto de {self.mes:%m/%Y}"
+
+
+class GrupoAvisoEquipe(models.TextChoices):
+    """Os 10 avisos do sino do painel (PLT-23), na ordem da tabela. Os de chave aparecem em
+    "Avisos para mim" (PLT-22); os urgentes chegam sempre."""
+
+    EMPRESA_NOVA = "empresa_nova", "Empresa nova"
+    COMPRA_ESPERA = "compra_espera", "Compra que espera a equipe"
+    TESTE_ACABANDO = "teste_acabando", "Teste acabando sem forma de pagamento"
+    FATURA_ATRASADA = "fatura_atrasada", "Fatura atrasada"
+    CARTAO_RECUSADO = "cartao_recusado", "Cartão recusado"
+    LIGAR_PARA_EMPRESA = "ligar_para_empresa", "Ligar para a empresa"
+    EMPRESA_SUSPENSA = "empresa_suspensa", "Empresa suspensa"
+    CANCELAMENTO_MARCADO = "cancelamento_marcado", "Cancelamento marcado"
+    ACESSO_BLOQUEADO = "acesso_bloqueado", "Acesso da equipe bloqueado"
+    SUPORTE_BLOQUEADO = "suporte_bloqueado", "Suporte bloqueado pela empresa"
+
+
+class AvisoEquipe(ModeloBase):
+    """Um aviso do sino do painel (PLT-23), no `public`. Nunca entra no sistema de uma locadora,
+    e os avisos da locadora (`notificacoes.Notificacao`, no schema dela) nunca entram aqui."""
+
+    destinatario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="avisos_da_equipe"
+    )
+    tipo = models.CharField(max_length=30, choices=GrupoAvisoEquipe.choices)
+    titulo = models.CharField(max_length=200)  # a linha de baixo; o nome do tipo é da tela
+    link = models.CharField(max_length=200, blank=True, default="")
+    urgente = models.BooleanField(default=False)
+    # Idempotência: o mesmo aviso, com a mesma chave, chega uma vez só a cada pessoa.
+    chave = models.CharField(max_length=80, blank=True, default="")
+    lida_em = models.DateTimeField(null=True, blank=True)
+
+    # "chave" aqui é a de idempotência (ex.: fatura_atrasada:12), não segredo.
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"inteiro": ["chave"]}
+
+    class Meta:
+        verbose_name = "aviso da equipe"
+        verbose_name_plural = "avisos da equipe"
+        ordering = ["-criado_em", "-id"]
+        indexes = [
+            models.Index(fields=["destinatario", "lida_em"], name="aviso_equipe_nao_lidos"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["destinatario", "chave"],
+                condition=~models.Q(chave=""),
+                name="aviso_equipe_um_por_chave",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.tipo} · {self.destinatario_id}"
+
+
+class PreferenciaAvisoEquipe(models.Model):
+    """A chave de um aviso de uma pessoa da equipe (PLT-22, "Avisos para mim"). Só existe a
+    linha do aviso que a pessoa mudou; sem linha, o aviso está ligado. Preferência pessoal, sem
+    auditoria (como o tema)."""
+
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="preferencias_de_aviso_da_equipe",
+    )
+    grupo = models.CharField(max_length=30, choices=GrupoAvisoEquipe.choices)
+    ligado = models.BooleanField()
+
+    class Meta:
+        verbose_name = "preferência de aviso da equipe"
+        verbose_name_plural = "preferências de aviso da equipe"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["usuario", "grupo"], name="preferencia_aviso_equipe_unica"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.usuario_id} · {self.grupo} · {self.ligado}"

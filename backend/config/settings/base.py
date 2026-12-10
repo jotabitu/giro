@@ -299,6 +299,12 @@ SPECTACULAR_SETTINGS = {
         "NivelDoTanqueEnum": "apps.vistorias.models.Combustivel",
         "NivelDeAprovacaoEnum": "apps.contas.api.acesso.NIVEL_DE_APROVACAO",
         "TipoSessaoEnum": "apps.contas.models.TipoSessao",
+        # T-539: os avisos do painel (PLT-23) com nome próprio; os da locadora e o
+        # `obrigatorio_por` mantêm o nome que já publicavam (T-538).
+        "GrupoEnum": "apps.notificacoes.models.GrupoAviso",
+        "GrupoAvisoEquipeEnum": "apps.plataforma.models.GrupoAvisoEquipe",
+        "ObrigatorioPorEnum": ["perfil", "empresa"],
+        "ObrigatorioPorDaEquipeEnum": ["plataforma"],
         "PermissaoExtraEnum": "apps.contas.models.PermissaoExtra",
         "PermissaoSuporteEnum": "apps.plataforma.models.PermissaoSuporte",
         # A fatura no detalhe da empresa e na Cobrança (T-525 leva 2): o nome que já publicava.
@@ -462,6 +468,11 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
     # AUT-13: régua da assinatura (PLT-02), às 09:00.
     "aut_13_regua_assinatura": {
         "task": "aut_13_regua_assinatura",
+        "schedule": crontab(hour=9, minute=0),
+    },
+    # PLT-23 (T-539): "Teste acabando sem forma de pagamento" no sino da equipe, às 09:00.
+    "plataforma_avisar_teste_acabando": {
+        "task": "plataforma_avisar_teste_acabando",
         "schedule": crontab(hour=9, minute=0),
     },
     # AUD-08 (ADR 0025): aviso 7 dias antes do apagamento, às 09:00, e o apagamento no 90º dia

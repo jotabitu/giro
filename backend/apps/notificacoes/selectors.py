@@ -1,11 +1,12 @@
 """Leituras de `notificacoes`: as chaves de "Avisos para mim" que cada perfil recebe (USR-17) e
 o sino da pessoa (AUT-22)."""
 
-import re
 from typing import Any
-from urllib.parse import urlsplit
 
 from django.db.models import QuerySet
+
+# A regra do link mora em `comum.links`: o sino do painel usa a mesma (T-539).
+from comum.links import link_interno
 
 from .models import DESLIGADOS_POR_PADRAO, GrupoAviso, Notificacao, PreferenciaAviso
 
@@ -52,25 +53,7 @@ def avisos_da_pessoa(usuario: Any) -> list[dict[str, Any]]:
 # --- Sino (AUT-22) ---
 
 POR_PAGINA = 20
-
-
-# M1 da Segurança no #868, a mesma regra do `linkSeguro` do frontend (S1 do #864): o navegador
-# tira tab, nova linha e retorno e trata a contrabarra como "/", então "/<tab>/mal.com" e
-# "/\mal.com" viram "//mal.com". Caractere de controle (com o DEL), espaço e contrabarra: fora.
-PROIBIDOS_NO_LINK = re.compile(r"[\x00-\x20\x7f\\]")
 PAGINA_MAXIMA = 1000  # B1 da Segurança no #868: sem teto, o OFFSET passava do bigint (500)
-
-
-def link_interno(link: str) -> str:
-    """O `link` é sempre um caminho interno da locadora: começa com `/` (nunca `//`), sem
-    caractere de controle, espaço nem contrabarra, e sem esquema nem host. Qualquer outro vira
-    vazio, na gravação (`avisar`) e na leitura, e a tela não segue link de fora."""
-    if not link.startswith("/") or link.startswith("//") or PROIBIDOS_NO_LINK.search(link):
-        return ""
-    partes = urlsplit(link)
-    if partes.scheme or partes.netloc:
-        return ""
-    return link
 
 
 def do_sino(usuario: Any, *, nao_lidas: bool = False) -> QuerySet[Notificacao]:
