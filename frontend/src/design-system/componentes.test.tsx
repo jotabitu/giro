@@ -338,3 +338,12 @@ describe("camada dos estilos (T-538)", () => {
     expect(css.slice(fechouEm + 1).trim()).toBe("");
   });
 });
+
+describe("menu lateral sem barra de rolagem (T-538)", () => {
+  it("esconde só a barra, sem travar a rolagem", () => {
+    const css = readFileSync(new URL("componentes.css", dir), "utf8");
+    expect(css).toContain(":is(aside, [role=\"dialog\"]):has(> .wl-sidebar) { scrollbar-width: none; }");
+    expect(css).toContain(":has(> .wl-sidebar)::-webkit-scrollbar { display: none; }");
+    expect(css).not.toMatch(/has(> .wl-sidebar)[^{]*{[^}]*overflow/);
+  });
+});

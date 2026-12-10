@@ -41,6 +41,10 @@
 
 /* Sidebar */
 .wl-sidebar { display: flex; flex-direction: column; gap: 2px; width: 280px; box-sizing: border-box; padding: var(--space-4); border-radius: var(--radius-xl); background: var(--surface); }
+/* O menu lateral rola dentro do contêiner da casca (aside no desktop, diálogo no celular): some só a barra visível.
+   Roda do mouse, toque e teclado continuam rolando, e o foco leva o item para dentro da área visível. */
+:is(aside, [role="dialog"]):has(> .wl-sidebar) { scrollbar-width: none; }
+:is(aside, [role="dialog"]):has(> .wl-sidebar)::-webkit-scrollbar { display: none; }
 .wl-brand-row { display: flex; align-items: center; gap: var(--space-3); padding: 4px 4px 16px; }
 .wl-logo-slot { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--solid); color: var(--on-solid); font-weight: 700; font-size: 16px; }
 .wl-brand-name { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }

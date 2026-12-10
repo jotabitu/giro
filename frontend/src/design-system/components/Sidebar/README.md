@@ -36,3 +36,7 @@ Passe `seletorDeFilial={<SeletorDeFilial ... />}` para trocar de filial pelo men
 ## Perfil no pé do menu
 
 Passe `perfil={<PerfilNoMenu ... />}` para pôr o perfil da pessoa no fim do menu (T-538, USR-10). Ele fica depois dos grupos, separado por um filete, e abre Meu perfil. Veja o README do `PerfilNoMenu`.
+
+## Rolagem
+
+Quando o menu passa da altura da janela, ele rola dentro do contêiner da casca (`aside` no desktop, diálogo no celular), sem barra visível. A regra está em `componentes.css` e vale para qualquer contêiner desses com `.wl-sidebar` como filho direto.
