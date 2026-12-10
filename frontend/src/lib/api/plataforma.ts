@@ -41,6 +41,7 @@ import type {
   SituacaoDoCnpjDoPainel,
   VisaoGeralPlataforma,
 } from "./tipos-plataforma";
+import type { DetalheDoPlano, ListaDePlanosDoPainel, PedidoDeCriarPlano, PedidoDeEditarPlano, PlanoSalvo } from "./tipos-planos-plataforma";
 
 /** O login pronto traz `access` e não traz `etapa` (só a configuração das 2 etapas traz); guarda o access de quem terminou o login (o refresh já foi para o cookie). */
 function guardar(r: RespostaEntrarPlataforma): RespostaEntrarPlataforma {
@@ -111,6 +112,21 @@ export const plataformaApi = {
 
   async planos(): Promise<PlanoDaPlataforma[]> {
     return (await httpPainel.get<{ resultados: PlanoDaPlataforma[] }>("/api/plataforma/planos/")).resultados;
+  },
+
+  // Planos e preços (PLT-21, ADR 0047). As páginas são do Dono (`pode.planos_e_precos`). Os dois envios pedem 2 etapas recentes:
+  // quem chama envolve em `executarComReconfirmacao`.
+  listaDePlanos(): Promise<ListaDePlanosDoPainel> {
+    return httpPainel.get<ListaDePlanosDoPainel>("/api/plataforma/planos/");
+  },
+  plano(id: number): Promise<DetalheDoPlano> {
+    return httpPainel.get<DetalheDoPlano>(`/api/plataforma/planos/${id}/`);
+  },
+  criarPlano(corpo: PedidoDeCriarPlano): Promise<PlanoSalvo> {
+    return httpPainel.post<PlanoSalvo>("/api/plataforma/planos/", corpo);
+  },
+  editarPlano(id: number, corpo: PedidoDeEditarPlano): Promise<PlanoSalvo> {
+    return httpPainel.patch<PlanoSalvo>(`/api/plataforma/planos/${id}/`, corpo);
   },
 
   empresa(id: number): Promise<DetalheDaEmpresa> {

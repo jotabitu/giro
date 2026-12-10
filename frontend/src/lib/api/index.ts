@@ -83,3 +83,4 @@ export * from "./tipos-precos-veiculo";
 export * from "./tipos-recebimentos";
 export * from "./tipos-suporte";
 export * from "./tipos-plataforma";
+export * from "./tipos-planos-plataforma";
