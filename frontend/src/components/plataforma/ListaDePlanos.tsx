@@ -58,7 +58,7 @@ function CartaoDoPlano({ plano: p }: { plano: PlanoDoPainel }) {
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
         {limites.map((l) => (
-          <div key={l.rotulo} className={`rounded-[14px] border bg-transparent px-1 py-2.5 ${escuro ? "border-on-solid-muted" : "border-line"}`}>
+          <div key={l.rotulo} className={`rounded-[14px] px-1 py-2.5 ${escuro ? "bg-[color-mix(in_srgb,var(--on-solid)_8%,transparent)]" : "bg-surface-sunken"}`}>
             <div className="font-semibold">{l.valor}</div>
             <div className={`text-caption ${apoio}`}>{l.rotulo}</div>
           </div>
@@ -72,11 +72,11 @@ function CartaoDoPlano({ plano: p }: { plano: PlanoDoPainel }) {
           </li>
         ))}
       </ul>
-      <div className="mt-auto flex gap-2 border-t border-line pt-3">
-        <Link href={`/planos/${p.id}/editar`} className={`wl-btn wl-btn--sm flex-1 justify-center ${escuro ? "bg-surface text-ink" : ""}`} aria-label={`Editar ${p.nome}`}>
+      <div className={`mt-auto flex gap-2 border-t pt-3 ${escuro ? "border-[color-mix(in_srgb,var(--on-solid)_12%,transparent)]" : "border-line"}`}>
+        <Link href={`/planos/${p.id}/editar`} className={`wl-btn wl-btn--sm flex-1 justify-center ${escuro ? "bg-[color-mix(in_srgb,var(--on-solid)_12%,transparent)] text-on-solid" : ""}`} aria-label={`Editar ${p.nome}`}>
           Editar
         </Link>
-        <Link href={`/planos/novo?de=${p.id}`} className="wl-btn wl-btn--quiet wl-btn--sm" aria-label={`Duplicar ${p.nome}`}>
+        <Link href={`/planos/novo?de=${p.id}`} className={`wl-btn wl-btn--sm ${escuro ? "bg-transparent text-on-solid" : "wl-btn--quiet"}`} aria-label={`Duplicar ${p.nome}`}>
           Duplicar
         </Link>
       </div>
