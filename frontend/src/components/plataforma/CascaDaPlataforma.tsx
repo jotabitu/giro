@@ -22,12 +22,12 @@ function useMenuDoPainel() {
 }
 
 /** `comSino`: no computador o sino fica ao lado do nome do painel (`PLT-23`, como na locadora); no menu do celular não, porque já está no cabeçalho. */
-function SidebarDaPlataforma({ comSino = false }: { comSino?: boolean }) {
+function SidebarDaPlataforma({ comSino = false, comPerfil = true }: { comSino?: boolean; comPerfil?: boolean }) {
   const grupos: GrupoMenu[] = useMenuDoPainel().map((g) => ({
     rotulo: g.rotulo,
     itens: g.itens.map((i) => ({ rotulo: i.rotulo, href: i.href, icone: <Icone de={i.icone} />, ativo: i.ativo, contador: i.total })),
   }));
-  return <Sidebar componenteLink={Link} marca={{ nome: "Painel da plataforma", logo: <SeloGiro /> }} grupos={grupos} perfil={<PerfilDoMenuDoPainel />} acaoDaMarca={comSino ? <SinoDoPainel noMenu /> : undefined} />;
+  return <Sidebar componenteLink={Link} marca={{ nome: "Painel da plataforma", logo: <SeloGiro /> }} grupos={grupos} perfil={comPerfil ? <PerfilDoMenuDoPainel /> : undefined} acaoDaMarca={comSino ? <SinoDoPainel noMenu /> : undefined} />;
 }
 
 function Gaveta({ aberta, aoFechar }: { aberta: boolean; aoFechar: () => void }) {
@@ -58,8 +58,9 @@ function Gaveta({ aberta, aoFechar }: { aberta: boolean; aoFechar: () => void })
             <Icone de={X} />
           </button>
         </div>
+        {/* No celular o perfil é o cartão do topo (PLT-22); o pé do menu fica só no computador. */}
         <CartaoDoPerfilDoPainel />
-        <SidebarDaPlataforma />
+        <SidebarDaPlataforma comPerfil={false} />
       </div>
     </div>
   );
