@@ -53,6 +53,19 @@ describe("Meu perfil do painel (PLT-22)", () => {
     expect(renderizar(<PerfilDoMenuDoPainel />)).toContain("Financeiro");
   });
 
+  it("test_plt_22_pe_do_menu_marca_a_pagina_atual: aria-current em /perfil, com ou sem barra e com o prefixo da página reescrita", () => {
+    como("dono");
+    for (const rota of ["/perfil", "/perfil/", "/plataforma/perfil", "/plataforma/perfil/"]) {
+      estado.rota = rota;
+      expect(renderizar(<PerfilDoMenuDoPainel />), rota).toMatch(/aria-current="page"[^>]*href="\/perfil"/);
+    }
+    for (const rota of ["/", "/empresas", "/perfilx"]) {
+      estado.rota = rota;
+      expect(renderizar(<PerfilDoMenuDoPainel />), rota).not.toContain("aria-current");
+    }
+    estado.rota = "/perfil";
+  });
+
   it("test_plt_22_cartao_no_menu_do_celular", () => {
     como("dono");
     const h = renderizar(<CartaoDoPerfilDoPainel />);

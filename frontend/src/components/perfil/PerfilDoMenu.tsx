@@ -48,5 +48,7 @@ function PerfilDoMenuDaFonte() {
   }
 
   const c = perfilDaTela(eu).cartao;
-  return <PerfilNoMenu nome={c.nome} iniciais={c.iniciais} linha={c.linha} fotoUrl={c.foto_url} href="/perfil" ativo={rotaDoPainel(rota) === "/perfil"} aoSair={() => void sair()} componenteLink={Link} />;
+  // A barra no fim (`/perfil/`) e o `/plataforma` da página reescrita não mudam a rota (aria-current, QA do PR 888).
+  const ativo = rotaDoPainel(rota).replace(/\/+$/, "") === "/perfil";
+  return <PerfilNoMenu nome={c.nome} iniciais={c.iniciais} linha={c.linha} fotoUrl={c.foto_url} href="/perfil" ativo={ativo} aoSair={() => void sair()} componenteLink={Link} />;
 }
