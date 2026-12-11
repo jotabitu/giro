@@ -6528,6 +6528,9 @@ paths:
   /api/plataforma/notificacoes/:
     get:
       operationId: plataforma_notificacoes_retrieve
+      description: |-
+        O limite é por pessoa, não por IP: a equipe no mesmo escritório (o mesmo IP do proxy) não
+        divide o limite (achado 5 do QA, T-539).
       summary: Avisos do sino do painel (PLT-23)
       parameters:
       - in: query
@@ -6554,6 +6557,9 @@ paths:
   /api/plataforma/notificacoes/{id}/ler/:
     post:
       operationId: plataforma_notificacoes_ler_create
+      description: |-
+        O limite é por pessoa, não por IP: a equipe no mesmo escritório (o mesmo IP do proxy) não
+        divide o limite (achado 5 do QA, T-539).
       summary: Marcar um aviso como lido
       parameters:
       - in: path
@@ -6571,6 +6577,9 @@ paths:
   /api/plataforma/notificacoes/ler-todas/:
     post:
       operationId: plataforma_notificacoes_ler_todas_create
+      description: |-
+        O limite é por pessoa, não por IP: a equipe no mesmo escritório (o mesmo IP do proxy) não
+        divide o limite (achado 5 do QA, T-539).
       summary: Marcar todos como lidos
       tags:
       - plataforma
