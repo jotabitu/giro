@@ -355,6 +355,12 @@ class CobrarAtrasadasView(APIView):
         ator = ator_atual()
         resultado = cobranca.cobrar_lote(
             dados.validated_data["faturas"],
-            {"tipo": ator.tipo, "nome": ator.nome, "id": ator.id, "ip": ator.ip},
+            {
+                "tipo": ator.tipo,
+                "nome": ator.nome,
+                "id": ator.id,
+                "ip": ator.ip,
+                "equipe": ator.equipe,
+            },
         )
         return Response(LoteEnviadoSerializer(resultado).data, status=status.HTTP_202_ACCEPTED)

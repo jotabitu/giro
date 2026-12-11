@@ -5332,14 +5332,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/EventoDetalheDaPlataforma'
           description: ''
+  /api/plataforma/auth/2fa/ativar/:
+    post:
+      operationId: plataforma_auth_2fa_ativar_create
+      description: 'Só a troca de aparelho: no painel, quem tem access já tem as 2
+        etapas (PLT-08).'
+      summary: Ativar as 2 etapas por conta própria (USR-02)
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodigoDoAutenticador'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CodigoDoAutenticador'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CodigoDoAutenticador'
+        required: true
+      security:
+      - jwtPre2faOuAccess: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ativado'
+          description: ''
+  /api/plataforma/auth/2fa/codigos-recuperacao/:
+    post:
+      operationId: plataforma_auth_2fa_codigos_recuperacao_create
+      description: 'Rotas da própria conta (sessões, senha, 2 etapas): o suporte não
+        usa (PLT-07).'
+      summary: Novos códigos de recuperação
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmarSenha'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmarSenha'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmarSenha'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Codigos'
+          description: ''
   /api/plataforma/auth/2fa/configurar/:
     post:
       operationId: plataforma_auth_2fa_configurar_create
+      description: |-
+        Com o `token_pre_2fa` (1º acesso) ou, para trocar de aparelho (PLT-22, USR-13, A-1 da
+        Segurança no #859), com o access e 2 etapas recentes. O antigo vale até o novo ser
+        confirmado no `ativar`.
       summary: Novo autenticador (PLT-08)
       tags:
       - plataforma
       security:
-      - jwtPre2fa: []
+      - jwtPre2faOuAccess: []
       responses:
         '200':
           content:
@@ -5434,6 +5496,7 @@ paths:
   /api/plataforma/auth/eu/:
     get:
       operationId: plataforma_auth_eu_retrieve
+      description: '`GET` e `PATCH /api/plataforma/auth/eu/` (PLT-09, PLT-22).'
       summary: Quem está na plataforma (PLT-09)
       tags:
       - plataforma
@@ -5445,6 +5508,228 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Eu'
+          description: ''
+    patch:
+      operationId: plataforma_auth_eu_partial_update
+      description: '`GET` e `PATCH /api/plataforma/auth/eu/` (PLT-09, PLT-22).'
+      summary: Meus dados no painel (PLT-22)
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarPerfilDaEquipe'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarPerfilDaEquipe'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarPerfilDaEquipe'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Eu'
+          description: ''
+  /api/plataforma/auth/eu/atividade/:
+    get:
+      operationId: plataforma_auth_eu_atividade_retrieve
+      description: 'PLT-22: os 3 eventos da pessoa na auditoria da plataforma; "Ver
+        tudo" só para o Dono.'
+      summary: Atividade recente (PLT-22)
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Atividade'
+          description: ''
+  /api/plataforma/auth/eu/avisos/:
+    get:
+      operationId: plataforma_auth_eu_avisos_retrieve
+      description: Uma chave por clique, na hora, sem evento de auditoria (preferência
+        pessoal).
+      summary: Avisos para mim no painel (PLT-22)
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvisosDaEquipe'
+          description: ''
+    patch:
+      operationId: plataforma_auth_eu_avisos_partial_update
+      description: Uma chave por clique, na hora, sem evento de auditoria (preferência
+        pessoal).
+      summary: Ligar ou desligar um aviso do painel
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenciaAvisoEquipe'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenciaAvisoEquipe'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenciaAvisoEquipe'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvisosDaEquipe'
+          description: ''
+  /api/plataforma/auth/eu/email/:
+    post:
+      operationId: plataforma_auth_eu_email_create
+      description: 'USR-12: pedir (senha e 2 etapas recentes) e cancelar a troca do
+        e-mail de acesso.'
+      summary: Pedir a troca do e-mail de acesso (USR-12)
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedirTrocaEmail'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PedirTrocaEmail'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PedirTrocaEmail'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoDeTroca'
+          description: ''
+    delete:
+      operationId: plataforma_auth_eu_email_destroy
+      description: 'USR-12: pedir (senha e 2 etapas recentes) e cancelar a troca do
+        e-mail de acesso.'
+      summary: Cancelar a troca (USR-12)
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/plataforma/auth/eu/email/confirmar/:
+    post:
+      operationId: plataforma_auth_eu_email_confirmar_create
+      description: |-
+        Pública: o link pode ser aberto em outro aparelho, sem sessão. O token vem no corpo,
+        nunca na URL, e o `Authorization` é ignorado (M-1 da Segurança no #859).
+      summary: Confirmar o e-mail novo (USR-12)
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenDaTroca'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenDaTroca'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenDaTroca'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mensagem'
+          description: ''
+  /api/plataforma/auth/eu/foto/:
+    put:
+      operationId: plataforma_auth_eu_foto_update
+      description: |-
+        USR-15: JPG, PNG ou WebP até 5 MB, regravada em 256 px sem metadados. 10 envios por hora
+        por pessoa.
+      summary: Trocar a foto no painel (PLT-22, USR-15)
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FotoDePerfil'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Eu'
+          description: ''
+    delete:
+      operationId: plataforma_auth_eu_foto_destroy
+      description: |-
+        USR-15: JPG, PNG ou WebP até 5 MB, regravada em 256 px sem metadados. 10 envios por hora
+        por pessoa.
+      summary: Remover a foto (USR-15)
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/plataforma/auth/eu/tema/:
+    patch:
+      operationId: plataforma_auth_eu_tema_partial_update
+      description: 'USR-16: muda na hora, sem "Salvar" e sem evento de auditoria.'
+      summary: Tema (USR-16)
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTema'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTema'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTema'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tema'
           description: ''
   /api/plataforma/auth/renovar/:
     post:
@@ -5469,6 +5754,81 @@ paths:
       - plataforma
       security:
       - {}
+      responses:
+        '204':
+          description: No response body
+  /api/plataforma/auth/senha/trocar/:
+    post:
+      operationId: plataforma_auth_senha_trocar_create
+      description: 'Rotas da própria conta (sessões, senha, 2 etapas): o suporte não
+        usa (PLT-07).'
+      summary: Trocar a senha
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrocarSenha'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TrocarSenha'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TrocarSenha'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/plataforma/auth/sessoes/:
+    get:
+      operationId: plataforma_auth_sessoes_retrieve
+      description: 'Só as sessões do painel: a entrada no Django Admin não é sessão
+        da API (PLT-22).'
+      summary: Minhas sessões no painel
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sessoes'
+          description: ''
+  /api/plataforma/auth/sessoes/{id}/encerrar/:
+    post:
+      operationId: plataforma_auth_sessoes_encerrar_create
+      description: |-
+        Só as sessões que a lista mostra (`tipo = painel`; B-2 da Segurança no #886). O
+        "Sair de todos os outros aparelhos" encerra todas, de propósito.
+      summary: Encerrar uma sessão minha
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/plataforma/auth/sessoes/encerrar-outras/:
+    post:
+      operationId: plataforma_auth_sessoes_encerrar_outras_create
+      description: 'Rotas da própria conta (sessões, senha, 2 etapas): o suporte não
+        usa (PLT-07).'
+      summary: Encerrar as outras sessões
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -6165,6 +6525,60 @@ paths:
               schema:
                 $ref: '#/components/schemas/LoteEnviado'
           description: ''
+  /api/plataforma/notificacoes/:
+    get:
+      operationId: plataforma_notificacoes_retrieve
+      summary: Avisos do sino do painel (PLT-23)
+      parameters:
+      - in: query
+        name: nao_lidas
+        schema:
+          type: boolean
+        description: Só as não lidas (aba Não lidas)
+      - in: query
+        name: pagina
+        schema:
+          type: integer
+        description: Página de 20, de 1 a 1000
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SinoDaEquipe'
+          description: ''
+  /api/plataforma/notificacoes/{id}/ler/:
+    post:
+      operationId: plataforma_notificacoes_ler_create
+      summary: Marcar um aviso como lido
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/plataforma/notificacoes/ler-todas/:
+    post:
+      operationId: plataforma_notificacoes_ler_todas_create
+      summary: Marcar todos como lidos
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/plataforma/planos/:
     get:
       operationId: plataforma_planos_list
@@ -10896,6 +11310,45 @@ components:
       - tipo
       - titulo
       - urgente
+    AvisoDoSinoDaEquipe:
+      type: object
+      properties:
+        id:
+          type: integer
+        tipo:
+          $ref: '#/components/schemas/GrupoAvisoEquipeEnum'
+        titulo:
+          type: string
+          description: A linha de baixo; o nome do tipo é da tela.
+        link:
+          type: string
+          description: Caminho interno do painel (começa com /) ou vazio
+        urgente:
+          type: boolean
+        criado_em:
+          type: string
+          format: date-time
+        lida_em:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - criado_em
+      - id
+      - lida_em
+      - link
+      - tipo
+      - titulo
+      - urgente
+    AvisosDaEquipe:
+      type: object
+      properties:
+        resultados:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreferenciaAvisoEquipe'
+      required:
+      - resultados
     AvisosParaMim:
       type: object
       properties:
@@ -11482,6 +11935,24 @@ components:
       - marca_modelo
       - placa
       - valor_venda_centavos
+    CartaoDaEquipe:
+      type: object
+      properties:
+        nome:
+          type: string
+        iniciais:
+          type: string
+        foto_url:
+          type: string
+          nullable: true
+        linha:
+          type: string
+          description: A função na forma escolhida (PLT-22).
+      required:
+      - foto_url
+      - iniciais
+      - linha
+      - nome
     CartaoDaForma:
       type: object
       description: 'Só a bandeira e o final: o token do cartão nunca sai da API (ADR
@@ -12682,7 +13153,10 @@ components:
       properties:
         otpauth_uri:
           type: string
+        chave:
+          type: string
       required:
+      - chave
       - otpauth_uri
     Confirmacao:
       type: object
@@ -14696,6 +15170,22 @@ components:
       - ativo
       - codigos_recuperacao_restantes
       - obrigatorio
+    DoisFatoresDaEquipe:
+      type: object
+      properties:
+        ativo:
+          type: boolean
+        obrigatorio:
+          type: boolean
+        obrigatorio_por:
+          $ref: '#/components/schemas/ObrigatorioPorDaEquipeEnum'
+        codigos_recuperacao_restantes:
+          type: integer
+      required:
+      - ativo
+      - codigos_recuperacao_restantes
+      - obrigatorio
+      - obrigatorio_por
     DuracaoMinutosEnum:
       enum:
       - 15
@@ -15528,6 +16018,8 @@ components:
       description: '* `configurar_2fa` - configurar_2fa'
     Eu:
       type: object
+      description: O `eu` do painel com o Meu perfil (PLT-22); o componente continua
+        `Eu`.
       properties:
         id:
           type: integer
@@ -15546,15 +16038,57 @@ components:
           type: integer
         navegacao:
           $ref: '#/components/schemas/NavegacaoDaPlataforma'
+        celular:
+          type: string
+          nullable: true
+        iniciais:
+          type: string
+        foto_url:
+          type: string
+          nullable: true
+        tema:
+          $ref: '#/components/schemas/TemaEnum'
+        forma_de_tratamento:
+          oneOf:
+          - $ref: '#/components/schemas/FormaDeTratamentoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        rotulo_funcao:
+          type: string
+          description: A função na forma escolhida (PLT-22).
+        rotulos_da_funcao:
+          $ref: '#/components/schemas/RotulosDaFuncao'
+        senha_trocada_em:
+          type: string
+          format: date-time
+          nullable: true
+        troca_email_pendente:
+          allOf:
+          - $ref: '#/components/schemas/TrocaEmailPendente'
+          nullable: true
+        dois_fatores:
+          $ref: '#/components/schemas/DoisFatoresDaEquipe'
+        cartao:
+          $ref: '#/components/schemas/CartaoDaEquipe'
       required:
+      - cartao
+      - celular
       - codigos_recuperacao_restantes
+      - dois_fatores
       - dois_fatores_ativo
       - email
+      - forma_de_tratamento
+      - foto_url
       - funcao
       - id
+      - iniciais
       - navegacao
       - nome
       - pode
+      - rotulo_funcao
+      - rotulos_da_funcao
+      - senha_trocada_em
+      - tema
+      - troca_email_pendente
     EuDaEmpresa:
       type: object
       properties:
@@ -17489,6 +18023,30 @@ components:
         * `critica` - critica
         * `alerta` - alerta
         * `info` - info
+    GrupoAvisoEquipeEnum:
+      enum:
+      - empresa_nova
+      - compra_espera
+      - teste_acabando
+      - fatura_atrasada
+      - cartao_recusado
+      - ligar_para_empresa
+      - empresa_suspensa
+      - cancelamento_marcado
+      - acesso_bloqueado
+      - suporte_bloqueado
+      type: string
+      description: |-
+        * `empresa_nova` - Empresa nova
+        * `compra_espera` - Compra que espera a equipe
+        * `teste_acabando` - Teste acabando sem forma de pagamento
+        * `fatura_atrasada` - Fatura atrasada
+        * `cartao_recusado` - Cartão recusado
+        * `ligar_para_empresa` - Ligar para a empresa
+        * `empresa_suspensa` - Empresa suspensa
+        * `cancelamento_marcado` - Cancelamento marcado
+        * `acesso_bloqueado` - Acesso da equipe bloqueado
+        * `suporte_bloqueado` - Suporte bloqueado pela empresa
     GrupoDoMenu:
       type: object
       properties:
@@ -21086,6 +21644,11 @@ components:
       - filial
       - id
       - tipo
+    ObrigatorioPorDaEquipeEnum:
+      enum:
+      - plataforma
+      type: string
+      description: '* `plataforma` - plataforma'
     ObrigatorioPorEnum:
       enum:
       - perfil
@@ -22060,6 +22623,20 @@ components:
         valor_centavos:
           type: integer
           minimum: 0
+    PatchedEditarPerfilDaEquipe:
+      type: object
+      description: 'PLT-22: nome, celular e forma de tratamento. Sem apelido, e-mail,
+        função nem filiais.'
+      properties:
+        nome:
+          type: string
+        celular:
+          type: string
+          maxLength: 20
+        forma_de_tratamento:
+          oneOf:
+          - $ref: '#/components/schemas/FormaDeTratamentoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
     PatchedEditarPlano:
       type: object
       description: Só os campos que mudam, mais o `atualizado_em` do `GET`.
@@ -22324,6 +22901,13 @@ components:
       properties:
         grupo:
           $ref: '#/components/schemas/GrupoEnum'
+        ligado:
+          type: boolean
+    PatchedPreferenciaAvisoEquipe:
+      type: object
+      properties:
+        grupo:
+          $ref: '#/components/schemas/GrupoAvisoEquipeEnum'
         ligado:
           type: boolean
     PatchedSalvarMarca:
@@ -24109,6 +24693,16 @@ components:
       required:
       - grupo
       - ligado
+    PreferenciaAvisoEquipe:
+      type: object
+      properties:
+        grupo:
+          $ref: '#/components/schemas/GrupoAvisoEquipeEnum'
+        ligado:
+          type: boolean
+      required:
+      - grupo
+      - ligado
     Preparo:
       type: object
       properties:
@@ -25309,6 +25903,16 @@ components:
       - inicio
       - km_livre
       - periodicidade
+    RotulosDaFuncao:
+      type: object
+      properties:
+        feminino:
+          type: string
+        masculino:
+          type: string
+      required:
+      - feminino
+      - masculino
     SaidaDaParada:
       type: object
       properties:
@@ -25795,6 +26399,22 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AvisoDoSino'
+        nao_lidas:
+          type: integer
+        proxima:
+          type: integer
+          nullable: true
+      required:
+      - nao_lidas
+      - proxima
+      - resultados
+    SinoDaEquipe:
+      type: object
+      properties:
+        resultados:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvisoDoSinoDaEquipe'
         nao_lidas:
           type: integer
         proxima:

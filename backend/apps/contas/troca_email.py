@@ -12,6 +12,7 @@ M-2, M-3 e M-6 da Segurança no #859).
 
 from dataclasses import replace
 from datetime import datetime, timedelta
+from typing import Any
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -35,6 +36,33 @@ from .models import (
 PEDIDOS_POR_HORA = 3
 GUARDAR_POR = timedelta(days=30)  # M-6: o e-mail novo pode ser de outra pessoa, digitado errado
 EMAIL_EM_USO = ("email_em_uso", "Este e-mail já é usado por outra pessoa desta empresa.")
+# PLT-22: no `public`, a checagem é contra a equipe Giro inteira.
+EMAIL_EM_USO_NA_EQUIPE = (
+    "email_em_uso",
+    "Este e-mail já é usado por outra pessoa da equipe Giro.",
+)
+
+
+def _na_equipe() -> bool:
+    from django_tenants.utils import get_public_schema_name
+
+    return bool(schema_atual() == get_public_schema_name())
+
+
+def _email_em_uso() -> Conflito:
+    return Conflito(*(EMAIL_EM_USO_NA_EQUIPE if _na_equipe() else EMAIL_EM_USO))
+
+
+def _agendar(tarefa_da_empresa: Any, tarefa_da_equipe: Any, *args: Any) -> None:
+    """Depois do commit, a tarefa do schema da empresa ou, no `public`, a da equipe Giro (que
+    roda no `public`, com a marca Giro e o link do painel)."""
+    if _na_equipe():
+        transaction.on_commit(lambda: tarefa_da_equipe.delay(*args))
+    else:
+        schema = schema_atual()
+        transaction.on_commit(lambda: tarefa_da_empresa.delay(schema, *args))
+
+
 MESMO_EMAIL = "Este já é o seu e-mail de acesso."
 MUITOS_PEDIDOS = (
     "muitas_requisicoes",
@@ -116,7 +144,7 @@ def pedir(usuario: Usuario, email_novo: str, *, sessao_id: int | None) -> TrocaE
     if email == usuario.email.lower():
         raise ErroDeValidacao({"email_novo": [MESMO_EMAIL]})
     if _de_outra_pessoa(usuario, email):
-        raise Conflito(*EMAIL_EM_USO)
+        raise _email_em_uso()
     agora = relogio.agora()
     with transaction.atomic():
         usuario = _travar(usuario)
@@ -137,10 +165,9 @@ def pedir(usuario: Usuario, email_novo: str, *, sessao_id: int | None) -> TrocaE
         registrar_evento(
             "usuario.pedir_troca_email", Categoria.SEGURANCA, objeto=usuario, regra="USR-12"
         )
-        from .tasks import contas_enviar_troca_email
+        from .tasks import contas_enviar_troca_email, contas_enviar_troca_email_da_equipe
 
-        schema = schema_atual()
-        transaction.on_commit(lambda: contas_enviar_troca_email.delay(schema, pedido.pk))
+        _agendar(contas_enviar_troca_email, contas_enviar_troca_email_da_equipe, pedido.pk)
     return pedido
 
 
@@ -214,7 +241,7 @@ def confirmar(token: str) -> Usuario:
         if not _pedido_vale(pedido, agora):
             erro = LinkDaTrocaExpirado()
         elif _de_outra_pessoa(pedido.usuario, pedido.email_novo):
-            erro = Conflito(*EMAIL_EM_USO)
+            erro = _email_em_uso()
         else:
             usuario = pedido.usuario
             antigo = usuario.email
@@ -223,7 +250,7 @@ def confirmar(token: str) -> Usuario:
                     usuario.email = pedido.email_novo
                     usuario.save(update_fields=["email", "atualizado_em"])
             except IntegrityError:  # M-3: corrida no `Lower(email)` único
-                erro = Conflito(*EMAIL_EM_USO)
+                erro = _email_em_uso()
             else:
                 pedido.confirmada_em = agora
                 pedido.save(update_fields=["confirmada_em", "atualizado_em"])
@@ -241,12 +268,16 @@ def confirmar(token: str) -> Usuario:
                         objeto=usuario,
                         regra="USR-12",
                     )
-                from .tasks import contas_avisar_email_trocado
+                from .tasks import (
+                    contas_avisar_email_trocado,
+                    contas_avisar_email_trocado_da_equipe,
+                )
 
-                schema = schema_atual()
-                novo = usuario.email
-                transaction.on_commit(
-                    lambda: contas_avisar_email_trocado.delay(schema, antigo, novo)
+                _agendar(
+                    contas_avisar_email_trocado,
+                    contas_avisar_email_trocado_da_equipe,
+                    antigo,
+                    usuario.email,
                 )
                 return usuario
         if pedido.confirmada_em is None and pedido.cancelada_em is None:

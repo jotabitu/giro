@@ -39,3 +39,9 @@ if settings.EXPOR_DOCUMENTACAO_DA_API:
         path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
         path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
     ]
+
+# Só no desenvolvimento (T-210): a foto do Meu perfil do painel (PLT-22) abre na mesma origem.
+if settings.GIRO_ARQUIVOS_FALSOS_BASE.startswith("/"):
+    from comum.arquivos_dev import servir as servir_arquivo_falso
+
+    urlpatterns += [path("api/arquivos-dev/<path:caminho>", servir_arquivo_falso)]

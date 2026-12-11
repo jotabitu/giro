@@ -60,6 +60,7 @@ def ator_da_requisicao(request: HttpRequest) -> Ator:
         nome=getattr(usuario, "nome", "") or str(usuario),
         ip=ip,
         aparelho=aparelho,
+        equipe=bool(getattr(usuario, "funcao_plataforma", "")),
     )
 
 

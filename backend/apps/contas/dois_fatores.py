@@ -66,7 +66,13 @@ def auditar_entrada(
     (API e Django Admin)."""
     ator = ator_da_requisicao(request)
     if usuario is not None and acao == "usuario.entrar":
-        ator = replace(ator, tipo=TipoAtor.USUARIO, id=usuario.pk, nome=usuario.nome)
+        ator = replace(
+            ator,
+            tipo=TipoAtor.USUARIO,
+            id=usuario.pk,
+            nome=usuario.nome,
+            equipe=bool(usuario.funcao_plataforma),  # M-1 da Segurança no #886
+        )
     with usar_ator(ator):
         registrar_evento(
             acao,
@@ -248,6 +254,10 @@ def _avisar_o_dono(usuario: Usuario, canal: str) -> None:
 
     usuario_id, ip = usuario.pk, mascarar_ip(ator_atual().ip)
     transaction.on_commit(lambda: contas_avisar_bloqueio_da_equipe.delay(usuario_id, canal, ip))
+    # PLT-23: "Acesso da equipe bloqueado", urgente, no sino do Dono; o e-mail acima continua.
+    from apps.plataforma import avisos
+
+    avisos.acesso_bloqueado(usuario_id)
 
 
 def _contar(atual: Usuario, falha: Falha | None, canal: str = "") -> MuitasTentativas | None:

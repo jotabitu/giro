@@ -44,6 +44,9 @@ class Ator:
     aparelho: str = ""
     acesso_suporte_id: int | None = None
     regra: str = ""
+    # Pessoa da equipe Giro (usuário do `public`, com função da PLT-09), no painel ou no Django
+    # Admin. Separa o `id` dela do de um usuário da empresa (PLT-23: quem fez não é avisado).
+    equipe: bool = False
 
 
 ATOR_SISTEMA = Ator(tipo=TipoAtor.SISTEMA, nome="Sistema")
@@ -157,6 +160,7 @@ def registrar_evento(
         ator_tipo=ator.tipo,
         ator_id=ator.id,
         ator_nome=ator.nome,
+        ator_equipe=ator.equipe,
         acesso_suporte_id=ator.acesso_suporte_id,
         acao=acao,
         categoria=categoria,

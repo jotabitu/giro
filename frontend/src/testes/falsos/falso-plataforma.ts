@@ -62,6 +62,18 @@ export const donoFalso: UsuarioPlataforma = { id: 1, nome: "Você", email: "dono
 
 export const euFalso: EuPlataforma = {
   ...donoFalso,
+  // Meu perfil do painel (PLT-22, T-539)
+  celular: null,
+  iniciais: "V",
+  foto_url: null,
+  tema: "sistema",
+  forma_de_tratamento: "",
+  rotulo_funcao: "Dono",
+  rotulos_da_funcao: { feminino: "Dona", masculino: "Dono" },
+  senha_trocada_em: null,
+  troca_email_pendente: null,
+  dois_fatores: { ativo: true, obrigatorio: true, obrigatorio_por: "plataforma", codigos_recuperacao_restantes: 8 },
+  cartao: { nome: "Você", iniciais: "V", foto_url: null, linha: "Dono" },
   dois_fatores_ativo: true,
   codigos_recuperacao_restantes: 8,
   navegacao: {
