@@ -8,9 +8,9 @@ Critérios: `docs/qa/criterios/T-539.md` (CA-539-01 a 23). Stack local da cópia
 
 | Situação | Critérios |
 | --- | --- |
-| Conferido e de acordo | 01 (menos "Sair da conta"), 02, 03, 04, 06, 09, 10, 11, 12 (isolamento), 13, 15, 17, 18, 19, 20, 21, 22, 23 |
+| Conferido e de acordo | 01, 02, 03, 04, 06, 09, 10, 11, 12 (isolamento), 13, 15, 17, 18, 19, 20, 21, 22, 23 |
 | Conferido em parte | 05, 07, 08, 14, 16 |
-| Não conferido | cartão recusado (16), compra pública acima do teto e que falha (14), bloqueio pelo Django Admin (20), "Sair da conta" na tela (01), pessoa desativada e Larissa (12), e-mails de cada caso |
+| Não conferido (1ª rodada; a 2ª rodada, no fim, cobre quase todos) | cartão recusado (16), compra pública acima do teto e que falha (14), bloqueio pelo Django Admin (20), "Sair da conta" na tela (01), pessoa desativada e Larissa (12), e-mails de cada caso |
 
 Nenhum defeito grave. Os achados estão abaixo; todos são baixos ou a confirmar.
 
@@ -62,3 +62,25 @@ Relógio em 23 out. Mudanças feitas: FAT-0003 da Roda Vida cobrada pela Paula; 
 ## Para repetir
 
 `frontend/e2e/t539qa/`: `lib.mjs` (cliente), `rodada1.mjs` e `rodada1b.mjs` (07 out), `dia.mjs <rótulo>` (lê os 4 sinos), `entrar.mjs`, `chave.mjs`, `mariana.mjs`, `bloqueio.mjs`, `ui.spec.ts`, `ui2.spec.ts` e `ui3.spec.ts` (tela), com `playwright.t539qa.config.ts`. O código de 2 etapas vem de `codigo-<pessoa>.txt` na pasta apontada por `QA_SP`.
+
+---
+
+## 2ª rodada: os casos que ficaram sem conferir (11 dez 2026)
+
+Base local recriada do zero pelo Orquestrador (seed novo, relógio em 07 out, `develop` `9c6d5da6`). Uns foram vistos na tela ou no log do ambiente; outros, **por teste de aceitação e não na tela**, porque no desenvolvimento local o circuito não fecha (motivo em cada linha). Os testes novos estão no PR #891 (`t-539-qa-aceitacao`, se mescla); este PR segue só de conferência.
+
+| Caso | Como foi conferido | Resultado |
+| --- | --- | --- |
+| **"Sair da conta"** (CA-539-01) | Na tela (Edge, 1440 px), Dono: tocar no ícone do pé do menu chama `POST /api/plataforma/auth/sair/` (204), sem confirmação, e volta ao login do painel; voltar a `/` sem login reabre o login. Captura `apos-sair-desktop.png` | de acordo |
+| **Bloqueio pelo Django Admin** (CA-539-20) | 5 senhas erradas de `caio@giro.example` em `http://localhost:8000/admin/login/`: a 5ª bloqueia ("bloqueado por 15 minutos depois de 5 senhas erradas"). O Dono vê no sino "Acesso da equipe bloqueado · Caio Ribeiro, por tentativas erradas · Urgente"; tocar abre `/auditoria` (a auditoria da plataforma). Capturas `sino-bloqueio-admin-desktop.png` e `auditoria-apos-aviso-desktop.png` | de acordo |
+| **E-mail do bloqueio** (CA-539-20, 22) | Log do worker: `Giro: acesso da equipe bloqueado por tentativas erradas`, para `dono@giro.example`, "Onde: Django Admin", IP mascarado (/24), "Bloqueado até" e como destravar. O e-mail continua saindo junto com o aviso | de acordo |
+| **Compra acima do teto** (CA-539-14) | **Por teste**, `test_plt_23_qa_compra_acima_do_teto_pelo_fluxo` (#891), com a compra confirmada pela API e `GIRO_COMPRA_TETO_DIARIO=0`: o Dono recebe o urgente "Moto Rápida passou do teto do dia" com todas as chaves desligadas, abre `/plataforma/empresas`, mais ninguém recebe, e o e-mail à caixa da equipe sai. Não montado na tela: pede mudar a variável do ambiente e recriar o backend | de acordo |
+| **Compra que falha ao criar a empresa** (CA-539-14) | **Por teste**, `test_plt_23_qa_compra_que_falha_ao_criar_pelo_fluxo` (#891): uma exceção no meio da criação desfaz a empresa, o Dono recebe "Moto Rápida: a compra falhou ao criar a empresa" (urgente, só ele) e o e-mail sai. Não montado na tela: só se provoca uma falha interna com código de teste | de acordo |
+| **Cartão recusado, 2ª recusa** (CA-539-16) | **Por teste**, `test_plt_23_cartao_recusado_so_na_segunda` (já no Backend), rodado em contêiner avulso e verde: a 1ª recusa não avisa; a 2ª avisa Paula e o Dono ("Moto Rápida, pela 2ª vez"). Não montado na tela: o parceiro de pagamento falso guarda os cartões e as cobranças na memória de cada processo (web, worker e beat), e o circuito (escolher o cartão, pagar a 1ª fatura, ser cobrado de novo) passa pelos três, então só fecha num processo só, como no teste. Com o parceiro de verdade (Asaas, ambiente de homologação) dá para fazer na tela | de acordo, por teste |
+| **Pessoa com convite pendente ou desativada** (CA-539-12) | **Por teste**, `test_plt_23_qa_pendente_e_desativada_nao_recebem` (#891, as duas situações): com a compra concluída, o Dono e o Caio recebem "Empresa nova" e uma pessoa do Sucesso e uma Dona, com convite pendente ou desativadas, não recebem nada. A troca de e-mail para `larissa@giro.example` recusada já tinha passado na 1ª rodada. Na tela não dá: quem tem convite pendente não entra, e o Dono não lê o sino dos outros | de acordo, por teste |
+| **"Ligar para a empresa" e o e-mail** (CA-539-17) | `test_plt_23_ligar_para_a_empresa_e_urgente_e_o_email_continua` rodado e verde (a tela e o aviso já tinham sido vistos em 08 out na 1ª rodada) | de acordo |
+| **E-mails que já existiam** (CA-539-22) | Vistos no log do worker: o do bloqueio (acima), o do convite da Moto Rápida e os do "limite do plano em 90%" saem como antes. O da compra à caixa da equipe e o da ligação do D+7 foram conferidos pelos testes (`mail.outbox`). Não li o e-mail da troca do e-mail de acesso nesta base | de acordo, em parte |
+
+**O que continua sem conferir:** o e-mail da troca do e-mail de acesso (link de 1 hora e aviso ao e-mail antigo) e o cartão recusado na tela com o parceiro de verdade.
+
+**Estado do ambiente ao terminar a 2ª rodada:** relógio em 07 out, base do seed; `caio@giro.example` bloqueado por 15 minutos pelo Admin (some sozinho ou por `destravar_login_plataforma`); nada mais mudou.
