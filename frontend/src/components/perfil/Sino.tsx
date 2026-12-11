@@ -31,13 +31,18 @@ function Aviso({ n, agora, aoAbrir, comNomeDoTipo }: { n: NotificacaoDoSino; ago
         <button type="button" onClick={() => aoAbrir(n)} className="text-left">
           {linhas ? (
             <>
-              <span className="block">{linhas.titulo}</span>
+              <span className="block">
+                {linhas.titulo}
+                {nova && <span className="ml-2 inline-block size-2 rounded-full bg-ink align-[1px]" role="img" aria-label="Não lida" />}
+              </span>
               {linhas.detalhe && <span className="block text-caption font-normal">{linhas.detalhe}</span>}
             </>
           ) : (
-            n.titulo
+            <>
+              {n.titulo}
+              {nova && <span className="ml-2 inline-block size-2 rounded-full bg-ink align-[1px]" role="img" aria-label="Não lida" />}
+            </>
           )}
-          {nova && <span className="ml-2 inline-block size-2 rounded-full bg-ink align-[1px]" role="img" aria-label="Não lida" />}
         </button>
       }
       apoio={
