@@ -16,3 +16,7 @@ import { Dialogo, LigaDesliga, Button } from "@/design-system";
 - Desligado e `desabilitado` ficam distintos: o `desabilitado` tem opacidade 50% e não aceita clique (ex.: o suporte Giro, que só vê os preços, `VEI-12`).
 
 HTML puro, sem JavaScript: `<button type="button" class="wl-toggle" role="switch" aria-checked="true" aria-label="Oferecer plano semanal"></button>`.
+
+## Compacto
+
+`compacto` dá a chave de 40 x 24 px (`space-10` x `space-6`, bolinha de 18 px) das telas de Meu perfil, nos avisos para mim. Sem `compacto`, a chave continua de 44 x 26 px. Classe: `wl-toggle--compacto`.

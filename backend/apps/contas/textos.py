@@ -28,7 +28,14 @@ FALHAS_DE_ENTRADA = {
 FALHA_SEM_TEXTO = "Não conseguiu entrar"
 
 # Nome do campo na tela "Meus dados" (sem o valor).
-CAMPOS_DOS_MEUS_DADOS = {"nome": "nome", "email": "e-mail", "celular": "celular"}
+# O apelido pelo rótulo neutro: a forma de tratamento não aparece para mais ninguém (USR-11).
+CAMPOS_DOS_MEUS_DADOS = {
+    "nome": "nome",
+    "forma_de_tratamento": "forma de tratamento",
+    "apelido": "primeiro nome ou apelido",
+    "email": "e-mail",
+    "celular": "celular",
+}
 
 
 def _juntar(*partes: str) -> str:
@@ -108,11 +115,72 @@ FORMATADORES: dict[str, Formatador] = {
     "usuario.reenviar_convite": _com_nome("Reenviou o convite"),
     "usuario.cancelar_convite": _com_nome("Cancelou o convite"),
     "usuario.reativar_convite": _com_nome("Reativou o convite"),
+    "usuario.trocar_foto": _fixo("Trocou a foto"),
+    "usuario.remover_foto": _fixo("Removeu a foto"),
+    "usuario.trocar_autenticador": _fixo("Trocou o aparelho das 2 etapas"),
+    "usuario.pedir_troca_email": _fixo("Pediu para trocar o e-mail de acesso"),
+    "usuario.cancelar_troca_email": _fixo("Cancelou a troca do e-mail de acesso"),
+    "usuario.trocar_email": _fixo("Trocou o e-mail de acesso"),
+}
+
+
+# --- Frase curta da Atividade recente (USR-17, A-3): só o que o próprio evento diz ---
+
+
+def _frase_entrar(evento: Any, _: dict[str, Any]) -> str:
+    from .sessoes import navegador_do_user_agent
+
+    navegador = navegador_do_user_agent(evento.aparelho or "")
+    return f"entrou pelo {navegador}" if navegador else "entrou"
+
+
+def _frase_fixa(frase: str) -> Callable[[Any, dict[str, Any]], str]:
+    return lambda _evento, _apoio: frase
+
+
+def _frase_com_nome(modelo: str, sem_nome: str) -> Callable[[Any, dict[str, Any]], str]:
+    """Nome de funcionário pode aparecer na frase (o objeto é alguém da equipe)."""
+
+    def montar(evento: Any, apoio: dict[str, Any]) -> str:
+        nome = _nome(evento, apoio).strip()
+        return modelo.format(nome=nome) if nome else sem_nome
+
+    return montar
+
+
+FRASES_CURTAS: dict[str, Callable[[Any, dict[str, Any]], str]] = {
+    "usuario.entrar": _frase_entrar,
+    "usuario.editar_meus_dados": _frase_fixa("editou os próprios dados"),
+    "usuario.trocar_senha": _frase_fixa("trocou a senha"),
+    "usuario.redefinir_senha": _frase_fixa("redefiniu a senha"),
+    "usuario.aceitar_convite": _frase_fixa("aceitou o convite"),
+    "usuario.ativar_2fa": _frase_fixa("ativou as 2 etapas"),
+    "usuario.desativar_2fa": _frase_fixa("desativou as 2 etapas"),
+    "usuario.novos_codigos_recuperacao": _frase_fixa("gerou novos códigos de recuperação"),
+    "usuario.usar_codigo_recuperacao": _frase_fixa("entrou com um código de recuperação"),
+    "usuario.reconfirmar_2fa": _frase_fixa("confirmou as 2 etapas"),
+    "usuario.trocar_foto": _frase_fixa("trocou a foto"),
+    "usuario.remover_foto": _frase_fixa("removeu a foto"),
+    "usuario.trocar_autenticador": _frase_fixa("trocou o aparelho das 2 etapas"),
+    "usuario.pedir_troca_email": _frase_fixa("pediu para trocar o e-mail de acesso"),
+    "usuario.cancelar_troca_email": _frase_fixa("cancelou a troca do e-mail de acesso"),
+    "usuario.trocar_email": _frase_fixa("trocou o e-mail de acesso"),
+    "sessao.encerrar": _frase_fixa("desconectou um aparelho"),
+    "usuario.desativar": _frase_com_nome("desativou {nome}", "desativou uma pessoa"),
+    "usuario.reativar": _frase_com_nome("reativou {nome}", "reativou uma pessoa"),
+    "usuario.alterar_perfil": _frase_com_nome(
+        "alterou o perfil de {nome}", "alterou o perfil de uma pessoa"
+    ),
+    "usuario.reenviar_convite": _frase_com_nome(
+        "reenviou o convite de {nome}", "reenviou um convite"
+    ),
 }
 
 
 def registrar() -> None:
-    from comum.auditoria import registrar_formatador
+    from comum.auditoria import registrar_formatador, registrar_frase_curta
 
     for acao, funcao in FORMATADORES.items():
         registrar_formatador(acao, funcao)
+    for acao, frase in FRASES_CURTAS.items():
+        registrar_frase_curta(acao, frase)

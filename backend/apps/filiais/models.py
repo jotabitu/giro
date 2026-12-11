@@ -1,4 +1,4 @@
-"""Filiais, feriados e o vínculo das pessoas com as filiais (FIL-01 a FIL-06, USR-07).
+"""Filiais, feriados e o vínculo das pessoas com as filiais (FIL-01 a FIL-07, USR-07).
 
 Modelo em `docs/decisoes/modelo-de-dados.md`, item 6. Muda só por `filiais.services`.
 """
@@ -9,10 +9,22 @@ from django.db import models
 from django.db.models.functions import Lower
 
 from comum.campos import CentavosField
-from comum.models import ModeloAtivavel, ModeloBase
+from comum.models import AtivosManager, ModeloAtivavel, ModeloBase
 
 FUSO_PADRAO = "America/Sao_Paulo"
 DIAS_DA_SEMANA = ("seg", "ter", "qua", "qui", "sex", "sab", "dom")
+
+
+class FiliaisManager(models.Manager["Filial"]):
+    """A filial excluída (FIL-07) some de tudo para a locadora."""
+
+    def get_queryset(self) -> models.QuerySet["Filial"]:
+        return super().get_queryset().filter(excluido_em__isnull=True)
+
+
+class FiliaisAtivasManager(AtivosManager):
+    def get_queryset(self) -> models.QuerySet["Filial"]:
+        return super().get_queryset().filter(excluido_em__isnull=True)
 
 
 class Filial(ModeloBase, ModeloAtivavel):
@@ -37,18 +49,50 @@ class Filial(ModeloBase, ModeloAtivavel):
     # {"seg": [{"abre": "08:00", "fecha": "18:00"}], ..., "dom": []} (LOC-11)
     horario = models.JSONField(default=dict)
     fuso = models.CharField(max_length=40, default=FUSO_PADRAO)
+    # FIL-07 (T-537): a filial nunca usada, excluída. Fica guardada e some de tudo.
+    excluido_em = models.DateTimeField(null=True, blank=True)
+    excluido_por = models.ForeignKey(
+        "contas.Usuario", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    # `objects` e `ativos` tiram a excluída; `todas` vê também as excluídas, só para a conferência
+    # da equipe Giro (B-1 da Segurança no #855).
+    objects: ClassVar[FiliaisManager] = FiliaisManager()
+    ativos: ClassVar[FiliaisAtivasManager] = FiliaisAtivasManager()
+    todas: ClassVar[models.Manager["Filial"]] = models.Manager()
 
     # Contato e endereço são da empresa, não de pessoa: vão inteiros (ADR 0014, item 3).
     CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {
-        "inteiro": ["nome", "nome_curto", "telefone", "whatsapp", "email", "logradouro"],
+        "inteiro": [
+            "nome",
+            "nome_curto",
+            "telefone",
+            "whatsapp",
+            "email",
+            "logradouro",
+            "excluido_em",
+            "excluido_por",
+        ],
     }
 
     class Meta:
         verbose_name = "filial"
         verbose_name_plural = "filiais"
         ordering = ["-matriz", "nome", "id"]
+        default_manager_name = "objects"
         constraints = [
-            models.UniqueConstraint(Lower("nome"), name="filial_nome_unico"),
+            # FIL-01: o nome da filial excluída fica livre (FIL-07).
+            models.UniqueConstraint(
+                Lower("nome"),
+                condition=models.Q(excluido_em__isnull=True),
+                name="filial_nome_unico",
+            ),
+            # FIL-07: só a filial inativa, e nunca a matriz, é excluída.
+            models.CheckConstraint(
+                condition=models.Q(excluido_em__isnull=True)
+                | (models.Q(ativo=False) & models.Q(matriz=False)),
+                name="filial_excluida_inativa",
+            ),
             # Só uma matriz (FIL-01); o serviço troca as duas na mesma transação.
             models.UniqueConstraint(
                 fields=["matriz"], condition=models.Q(matriz=True), name="filial_uma_matriz"

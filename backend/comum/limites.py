@@ -172,6 +172,19 @@ class MarcaSalvarPorUsuario(_PorUsuario):
     scope = "marca_salvar_usuario"
 
 
+class FotoDePerfilPorUsuario(_PorUsuario):
+    """Trocar a foto de Meu perfil: 10 envios por hora por pessoa (`perfil.md`, USR-15)."""
+
+    scope = "foto_perfil_usuario"
+
+
+class AvisosDaEquipePorUsuario(_PorUsuario):
+    """O sino e "Avisos para mim" do painel (PLT-22, PLT-23): por pessoa, não por IP, para a
+    equipe no mesmo escritório não dividir o limite (achado 5 do QA, T-539)."""
+
+    scope = "avisos_equipe_usuario"
+
+
 class CepPorUsuario(_PorUsuario):
     """Busca de CEP: cada CEP novo é uma chamada ao ViaCEP (F-05 da T-064)."""
 

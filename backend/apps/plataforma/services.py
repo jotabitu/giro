@@ -88,6 +88,7 @@ from integracoes.pagamentos.base import (
     aviso_sem_cartao,
 )
 
+from . import avisos
 from .calendario import (
     DIAS_ATE_APAGAR,
     DIAS_DO_AVISO_DO_APAGAMENTO,
@@ -257,11 +258,16 @@ def reservar_empresa(
     aceite_termos_versao: str = "",
     aceite_termos_em: datetime | None = None,
     pedido_id: int | None = None,
+    preco_centavos: int | None = None,
 ) -> Empresa:
     """Passo 1 da criação (ADR 0040, item 3): valida e grava a `Empresa` (com `schema_pronto_em`
     nulo, inalcançável) e o `Dominio`, numa transação do `public`. A `UNIQUE` de `schema_name` e
     `subdominio` resolve a corrida. Com `pedido_id`, o pedido passa a apontar para a reserva (a
-    tarefa a retoma e a compensação confere o vínculo)."""
+    tarefa a retoma e a compensação confere o vínculo).
+
+    `preco_centavos`: o preço fotografado no pedido (PLT-05, ADR 0047), que vira o preço
+    contratado mesmo se a tabela mudou depois. Sem ele (pedido antigo, seed), o preço de tabela,
+    lido com a linha do plano travada (B-3 da Segurança, #836)."""
     subdominio = subdominio.strip()
     cnpj = so_digitos(cnpj)
     try:
@@ -270,6 +276,9 @@ def reservar_empresa(
         raise ErroDeValidacao({"nome_exibicao": list(erro.messages)}) from erro
     with schema_context(get_public_schema_name()), transaction.atomic():
         situacao = validar_criacao(subdominio, cnpj, administrador)
+        plano = Plano.objects.select_for_update().get(pk=plano.pk)
+        if preco_centavos is None:
+            preco_centavos = preco_no_ciclo(plano, ciclo)
         sem_teste = situacao.situacao == SituacaoCnpj.JA_FOI_CLIENTE
         hoje = relogio.hoje()
         empresa = Empresa(
@@ -286,7 +295,7 @@ def reservar_empresa(
             email_cobranca=administrador.email.strip().lower(),
             plano=plano,
             ciclo=ciclo,
-            preco_contratado_centavos=preco_no_ciclo(plano, ciclo),
+            preco_contratado_centavos=preco_centavos,
             status=Empresa.Status.ATIVA if sem_teste else Empresa.Status.EM_TESTE,
             teste_inicio=None if sem_teste else hoje,
             teste_fim=None if sem_teste else hoje + timedelta(days=DIAS_DE_TESTE),
@@ -353,6 +362,12 @@ def concluir_empresa(
             depois=depois,
             regra="PLT-16" if sem_teste else "PLT-01",
         )
+        # PLT-23: quem pediu pelo painel ou pelo Django Admin não recebe o aviso do que fez.
+        if pedido is not None and pedido.origem != Origem.COMPRA:
+            quem_pediu = pedido.solicitado_por_id
+        else:
+            quem_pediu = avisos.quem_fez_no_painel()
+        avisos.empresa_nova(empresa, exceto=quem_pediu)
         criar_primeira_fatura(empresa)
         passos["assinatura"] = relogio.agora().isoformat()
         with no_schema_da_empresa(empresa, com_tenant=True):
@@ -382,6 +397,7 @@ def criar_empresa(
     andamento: dict[str, str] | None = None,
     pedido_id: int | None = None,
     reserva: Empresa | None = None,
+    preco_centavos: int | None = None,
 ) -> Empresa:
     """Empresa em teste, domínio, schema, uso, a 1ª fatura (PLT-01) e administrador
     convidado, em três passos (ADR 0040, item 3). Em produção, só a tarefa da fila `banco`
@@ -416,6 +432,7 @@ def criar_empresa(
         "origem": origem,
         "aceite_termos_versao": aceite_termos_versao,
         "aceite_termos_em": aceite_termos_em,
+        "preco_centavos": preco_centavos,
     }
     if pedido_id is None:
         if banco.alias_de_migracao() != "default":
@@ -1013,6 +1030,8 @@ def definir_bloqueio_do_suporte(empresa: Empresa, *, bloquear: bool, motivo: str
                         motivo=motivo,
                         regra="PLT-07",
                     )
+            if bloquear:
+                avisos.suporte_bloqueado(empresa)  # PLT-23
         ativos = list(
             AcessoSuporte.objects.filter(empresa=empresa, status=StatusAcessoSuporte.ATIVO)
         )
@@ -1167,6 +1186,34 @@ def preco_no_ciclo(plano: Plano, ciclo: str) -> int:
     if ciclo == Empresa.Ciclo.ANUAL:
         return plano.preco_anual_centavos
     return int(plano.preco_mensal_centavos)
+
+
+def plano_travado(plano: Plano) -> Plano:
+    """A linha do plano, travada e relida dentro da transação (ADR 0047; M-1 e B-3 da Segurança,
+    #836): o preço conferido e o gravado são os da mesma leitura, e uma edição do plano espera a
+    porta terminar."""
+    with no_publico():
+        travado: Plano = Plano.objects.select_for_update().get(pk=plano.pk)
+    return travado
+
+
+def conferir_preco_mostrado(plano: Plano, ciclo: str, mostrado: int | None) -> int:
+    """Lê o preço de tabela uma vez e o confere com o que a tela mostrou (`preco_centavos` da
+    compra e do criar empresa; ADR 0047, item 2). Devolve a mesma leitura, que é o que se grava
+    (M-1). Diferente: 409 `preco_mudou`, com o preço de agora nos dois ciclos. Sem o valor
+    (frontend antigo), vale o de agora."""
+    preco = preco_no_ciclo(plano, ciclo)
+    if mostrado is not None and mostrado != preco:
+        raise Conflito(
+            "preco_mudou",
+            f"O preço do plano {plano.nome} mudou para {formatar_reais(preco)}. "
+            "Confira antes de continuar.",
+            {
+                "mensal_centavos": preco_no_ciclo(plano, Empresa.Ciclo.MENSAL),
+                "anual_centavos": preco_no_ciclo(plano, Empresa.Ciclo.ANUAL),
+            },
+        )
+    return preco
 
 
 def criar_fatura(
@@ -1635,15 +1682,24 @@ class ProximaMensalidade:
 
 def _o_que_vale_na_virada(empresa: Empresa) -> tuple[Plano, str, int]:
     """Plano, ciclo e preço da próxima fatura: o agendado (downgrade ou ciclo pela equipe), pelo
-    preço de tabela, ou o de hoje, pelo preço contratado (PLT-04, PLT-05)."""
+    preço fotografado no agendamento, ou o de hoje, pelo preço contratado (PLT-04, PLT-05, ADR
+    0047). A tabela não é relida."""
     plano = empresa.plano
     if plano is None:
         raise ValueError("Empresa sem plano.")
     if empresa.plano_proximo_id or empresa.ciclo_proximo:
         proximo = empresa.plano_proximo or plano
         ciclo = empresa.ciclo_proximo or empresa.ciclo
-        return proximo, ciclo, preco_no_ciclo(proximo, ciclo)
+        return proximo, ciclo, _preco_agendado(empresa, proximo, ciclo)
     return plano, empresa.ciclo, int(empresa.preco_contratado_centavos)
+
+
+def _preco_agendado(empresa: Empresa, plano: Plano, ciclo: str) -> int:
+    """`preco_proximo_centavos`, que a `CheckConstraint` garante junto com `plano_proximo`. O
+    preço de tabela fica só para a empresa montada em memória sem ele."""
+    if empresa.preco_proximo_centavos is not None:
+        return int(empresa.preco_proximo_centavos)
+    return preco_no_ciclo(plano, ciclo)
 
 
 def proxima_mensalidade(empresa: Empresa) -> ProximaMensalidade | None:
@@ -1686,8 +1742,8 @@ def _vencimento_da_proxima_gerada(empresa: Empresa) -> date | None:
 @dataclass(frozen=True)
 class CicloAgendado:
     """A mudança de ciclo agendada pela equipe (PLT-04): o plano e o ciclo que valem a partir de
-    `vale_em`, pelo preço de tabela. `fatura_saiu`: a fatura de `vale_em` já foi gerada no ciclo
-    agendado, e a mudança não se desfaz mais."""
+    `vale_em`, pelo preço fotografado no agendamento (ADR 0047). `fatura_saiu`: a fatura de
+    `vale_em` já foi gerada no ciclo agendado, e a mudança não se desfaz mais."""
 
     plano: Plano
     ciclo: str
@@ -1710,7 +1766,7 @@ def ciclo_agendado(empresa: Empresa) -> CicloAgendado | None:
     else:
         proxima = proxima_mensalidade(empresa)
         vale_em = proxima.vencimento if proxima else relogio.hoje()
-    return CicloAgendado(plano, ciclo, vale_em, preco_no_ciclo(plano, ciclo), saiu)
+    return CicloAgendado(plano, ciclo, vale_em, _preco_agendado(empresa, plano, ciclo), saiu)
 
 
 def _juntar(textos: list[str], conector: str) -> str:
@@ -2064,6 +2120,7 @@ def mudar_plano(
     motivo: str | None = None,
     *,
     confirmar_valor_centavos: int | None = None,
+    confirmar_preco_centavos: int | None = None,
 ) -> Simulacao:
     """Serviço único da mudança de plano (PLT-04, PLT-05): a tela do administrador e a ação da
     plataforma (`por=POR_EQUIPE`, que também muda o ciclo, valendo na próxima fatura).
@@ -2076,13 +2133,33 @@ def mudar_plano(
       sai pelo plano menor (CA-ASS-16). A virada é da `virar_estados` (T-186).
 
     Trava a `Empresa` e o `UsoEmpresa` para a conta do uso e a mudança serem da mesma foto.
-    `confirmar_valor_centavos` diferente da diferença de agora: 409 `valor_mudou`, nada gravado.
+    `confirmar_valor_centavos` diferente da diferença de agora, ou `confirmar_preco_centavos`
+    diferente do preço do plano novo de agora: 409 `valor_mudou`, nada gravado (ADR 0047).
+
+    O plano é relido com a linha travada, e o preço da simulação é lido uma vez: é ele que se
+    confere e se grava em `preco_contratado_centavos` ou, agendado, em `preco_proximo_centavos`
+    (M-1, M-2 e B-3 da Segurança, #836). Por ser aqui, vale em todas as portas.
     """
     with no_publico(), transaction.atomic():
         empresa = _empresa_travada(empresa)
+        plano = plano_travado(plano)
         uso = UsoEmpresa.objects.select_for_update().filter(empresa_id=empresa.pk).first()
         hoje = relogio.hoje()
         simulacao = _simular(empresa, plano, ciclo, uso or UsoEmpresa(empresa=empresa), hoje, por)
+        detalhes = {
+            "diferenca_centavos": simulacao.diferenca_centavos,
+            "preco_novo_centavos": simulacao.preco_novo_centavos,
+        }
+        if (
+            confirmar_preco_centavos is not None
+            and confirmar_preco_centavos != simulacao.preco_novo_centavos
+        ):
+            raise Conflito(
+                "valor_mudou",
+                f"O valor mudou para {formatar_reais(simulacao.preco_novo_centavos)}. "
+                "Confira e confirme de novo.",
+                detalhes,
+            )
         if (
             confirmar_valor_centavos is not None
             and confirmar_valor_centavos != simulacao.diferenca_centavos
@@ -2090,7 +2167,7 @@ def mudar_plano(
             raise Conflito(
                 "valor_mudou",
                 "O valor da diferença mudou. Confira o novo valor antes de confirmar.",
-                {"diferenca_centavos": simulacao.diferenca_centavos},
+                detalhes,
             )
         atual = empresa.plano
         if atual is None:
@@ -2105,11 +2182,13 @@ def mudar_plano(
             empresa.preco_contratado_centavos = simulacao.preco_novo_centavos
             # Um upgrade desfaz o downgrade que estava agendado (assinatura.md).
             empresa.plano_proximo = None
+            empresa.preco_proximo_centavos = None
             empresa.save(
                 update_fields=[
                     "plano",
                     "preco_contratado_centavos",
                     "plano_proximo",
+                    "preco_proximo_centavos",
                     "atualizado_em",
                 ]
             )
@@ -2133,7 +2212,16 @@ def mudar_plano(
         else:
             empresa.plano_proximo = plano
             empresa.ciclo_proximo = ciclo if simulacao.tipo == "ciclo" else ""
-            empresa.save(update_fields=["plano_proximo", "ciclo_proximo", "atualizado_em"])
+            # PLT-05, ADR 0047: o preço que a simulação mostrou vale na virada.
+            empresa.preco_proximo_centavos = simulacao.preco_novo_centavos
+            empresa.save(
+                update_fields=[
+                    "plano_proximo",
+                    "ciclo_proximo",
+                    "preco_proximo_centavos",
+                    "atualizado_em",
+                ]
+            )
             if simulacao.tipo != "ciclo":
                 # A fatura da virada já gerada sai pelo plano menor (CA-ASS-16, CA-ASS-41).
                 for fatura in _abertas_a_partir_de(empresa, simulacao.vale_em):
@@ -2188,7 +2276,8 @@ def desfazer_mudanca_plano(empresa: Empresa) -> None:
                 f"{dia_e_mes(proxima.vencimento)}.",
             )
         empresa.plano_proximo = None
-        empresa.save(update_fields=["plano_proximo", "atualizado_em"])
+        empresa.preco_proximo_centavos = None
+        empresa.save(update_fields=["plano_proximo", "preco_proximo_centavos", "atualizado_em"])
         for fatura in _abertas_a_partir_de(empresa, hoje + timedelta(days=1)):
             _mudar_valor_da_fatura(fatura, atual, int(empresa.preco_contratado_centavos))
         _registrar_nos_dois(
@@ -2227,7 +2316,15 @@ def desfazer_ciclo(empresa: Empresa, motivo: str) -> str:
             )
         empresa.plano_proximo = None
         empresa.ciclo_proximo = ""
-        empresa.save(update_fields=["plano_proximo", "ciclo_proximo", "atualizado_em"])
+        empresa.preco_proximo_centavos = None
+        empresa.save(
+            update_fields=[
+                "plano_proximo",
+                "ciclo_proximo",
+                "preco_proximo_centavos",
+                "atualizado_em",
+            ]
+        )
         _registrar_nos_dois(
             empresa,
             "empresa.desfazer_ciclo",
@@ -2256,6 +2353,7 @@ def mudar_plano_pela_equipe(
     motivo: str,
     *,
     confirmar_valor_centavos: int | None = None,
+    confirmar_preco_centavos: int | None = None,
 ) -> str:
     """O "Mudar plano ou ciclo" do Admin (PLT-04): com um ciclo agendado, pedir o plano e o ciclo
     de hoje desfaz o agendado (`desfazer_ciclo`); o resto vai ao `mudar_plano` com
@@ -2278,7 +2376,13 @@ def mudar_plano_pela_equipe(
         return mensagem
     plano_de_hoje = atual.plano.nome if atual.plano else ""
     simulacao = mudar_plano(
-        atual, plano, ciclo, POR_EQUIPE, motivo, confirmar_valor_centavos=confirmar_valor_centavos
+        atual,
+        plano,
+        ciclo,
+        POR_EQUIPE,
+        motivo,
+        confirmar_valor_centavos=confirmar_valor_centavos,
+        confirmar_preco_centavos=confirmar_preco_centavos,
     )
     _avisar_mudanca_pela_equipe(
         atual, texto_da_mudanca_pela_equipe(atual, simulacao, plano_de_hoje)
@@ -2750,6 +2854,7 @@ def transicionar_empresa(
             motivo=motivo,
             mais_campos=mais_campos,
         )
+    exceto = avisos.quem_fez_no_painel()
     with no_schema_da_empresa(empresa):
         registrar_evento(
             f"empresa.{novo}",
@@ -2760,6 +2865,8 @@ def transicionar_empresa(
             motivo=motivo,
             regra=regra,
         )
+    if novo == Empresa.Status.SUSPENSA and antigo != Empresa.Status.SUSPENSA:
+        avisos.empresa_suspensa(empresa, exceto=exceto)  # PLT-23
 
 
 def _atrasada_mais_antiga(empresa: Empresa) -> FaturaAssinatura | None:
@@ -2798,6 +2905,11 @@ def marcar_faturas_atrasadas(hoje: date) -> int:
                 fatura, StatusFatura.ATRASADA, acao="fatura_assinatura.atrasar", regra="PLT-02"
             )
             marcadas += 1
+            # PLT-23: "Fatura atrasada" quando a empresa vira `inadimplente`. A do teste que
+            # acabou sem forma de pagamento vai para `suspensa`, e o aviso é o da suspensão.
+            empresa = fatura.empresa
+            if empresa.status != Empresa.Status.EM_TESTE or _tem_forma(empresa):
+                avisos.fatura_atrasada(fatura)
     return marcadas
 
 
@@ -2876,7 +2988,12 @@ def voltar_a_ativa_ao_pagar(empresa: Empresa, hoje: date) -> bool:
 def aplicar_mudanca_agendada(empresa_id: int, hoje: date) -> bool:
     """PLT-04 (CA-ASS-41): no dia do vencimento, o plano agendado (downgrade ou ciclo pela
     equipe) passa a valer, se a fatura do período que começa já saiu por ele. Não confere o uso
-    de novo: o que passar do limite segue a PLT-03. Idempotente."""
+    de novo: o que passar do limite segue a PLT-03. Idempotente.
+
+    O preço contratado passa a ser o `preco_proximo_centavos` fotografado no agendamento, e não a
+    tabela de hoje (PLT-05, ADR 0047). Se a fatura da virada saiu com outro valor, a mudança não
+    é aplicada: o erro vai ao Sentry e à auditoria (`empresa.mudar_plano_divergente`, uma vez por
+    fatura), e a equipe confere (M-2 da Segurança, #836)."""
     with schema_context(get_public_schema_name()), transaction.atomic():
         empresa = _empresa_travada(Empresa(pk=empresa_id))
         novo, atual = empresa.plano_proximo, empresa.plano
@@ -2886,9 +3003,14 @@ def aplicar_mudanca_agendada(empresa_id: int, hoje: date) -> bool:
         gerada = (
             _mensalidades(empresa)
             .filter(periodo_inicio__lte=hoje, periodo_fim__gte=hoje, plano_id=novo.pk, ciclo=ciclo)
-            .exists()
+            .order_by("-periodo_inicio")
+            .first()
         )
-        if not gerada:
+        if gerada is None:
+            return False
+        preco = _preco_agendado(empresa, novo, ciclo)
+        if int(gerada.valor_centavos) != preco:
+            _registrar_divergencia(empresa, gerada, preco)
             return False
         antes = {
             "plano": atual.nome,
@@ -2897,9 +3019,10 @@ def aplicar_mudanca_agendada(empresa_id: int, hoje: date) -> bool:
         }
         empresa.plano = novo
         empresa.ciclo = ciclo
-        empresa.preco_contratado_centavos = preco_no_ciclo(novo, ciclo)
+        empresa.preco_contratado_centavos = preco
         empresa.plano_proximo = None
         empresa.ciclo_proximo = ""
+        empresa.preco_proximo_centavos = None
         empresa.save(
             update_fields=[
                 "plano",
@@ -2907,6 +3030,7 @@ def aplicar_mudanca_agendada(empresa_id: int, hoje: date) -> bool:
                 "preco_contratado_centavos",
                 "plano_proximo",
                 "ciclo_proximo",
+                "preco_proximo_centavos",
                 "atualizado_em",
             ]
         )
@@ -2926,6 +3050,38 @@ def aplicar_mudanca_agendada(empresa_id: int, hoje: date) -> bool:
             )
     recalcular_uso(empresa)
     return True
+
+
+def _registrar_divergencia(empresa: Empresa, fatura: FaturaAssinatura, preco: int) -> None:
+    """M-2 da Segurança (#836): a fatura da virada não bate com o preço agendado. A virada roda
+    todo dia do período: a auditoria grava uma vez por fatura, e o log (Sentry) a cada rodada."""
+    logger.error(
+        "ADR 0047: fatura da virada diverge do preço agendado (empresa %s, fatura %s, "
+        "fatura %s, agendado %s)",
+        empresa.pk,
+        fatura.codigo,
+        fatura.valor_centavos,
+        preco,
+    )
+    from apps.auditoria.models import EventoAuditoria
+
+    ja = EventoAuditoria.objects.filter(
+        acao="empresa.mudar_plano_divergente",
+        objeto_tipo="empresa",
+        objeto_id=empresa.pk,
+        depois__fatura=fatura.codigo,
+    ).exists()
+    if ja:
+        return
+    with usar_ator(ATOR_SISTEMA):
+        registrar_evento(
+            "empresa.mudar_plano_divergente",
+            Categoria.FINANCEIRO,
+            objeto=empresa,
+            antes={"preco_proximo_centavos": preco},
+            depois={"fatura": fatura.codigo, "valor_centavos": int(fatura.valor_centavos)},
+            regra="PLT-04",
+        )
 
 
 @dataclass(frozen=True)
@@ -3036,7 +3192,10 @@ def _recusar_downgrade_agendado(
     plano atual, e o administrador e o e-mail de cobrança recebem o motivo."""
     empresa.plano_proximo = None
     empresa.ciclo_proximo = ""
-    empresa.save(update_fields=["plano_proximo", "ciclo_proximo", "atualizado_em"])
+    empresa.preco_proximo_centavos = None
+    empresa.save(
+        update_fields=["plano_proximo", "ciclo_proximo", "preco_proximo_centavos", "atualizado_em"]
+    )
     with usar_ator(ATOR_SISTEMA):
         _registrar_nos_dois(
             empresa,
@@ -3204,6 +3363,8 @@ def cobrar_cartao_da_fatura(fatura_id: int, hoje: date) -> str:
                 fatura.save(
                     update_fields=["tentativas_cartao", "cartao_recusado_em", "atualizado_em"]
                 )
+            if fatura.tentativas_cartao >= TENTATIVAS_DO_CARTAO:
+                avisos.cartao_recusado(fatura)  # PLT-23: só na 2ª recusa, sem nova tentativa
             return "recusado"
         fatura.cobranca_externa_id = cobranca.id
         fatura.cobranca_emitida_em = relogio.agora()
@@ -3488,6 +3649,7 @@ def _pedir_ligacao(fatura: FaturaAssinatura) -> Email:
         depois={"empresa": empresa.pk},
         regra="PLT-02",
     )
+    avisos.ligar_para_empresa(fatura)  # PLT-23: urgente; o e-mail abaixo continua
     equipe = list(
         get_user_model()
         .objects.filter(funcao_plataforma__in=FUNCOES_QUE_LIGAM, status="ativo")
@@ -3857,6 +4019,9 @@ def cancelar_assinatura(
             categoria_publica=Categoria.FINANCEIRO,
             regra="PLT-06",
         )
+        avisos.cancelamento_marcado(  # PLT-23
+            empresa, desfeito=False, exceto=avisos.quem_fez_no_painel()
+        )
     return empresa
 
 
@@ -3904,6 +4069,9 @@ def desfazer_cancelamento(empresa: Empresa, por: str = POR_ADMINISTRADOR) -> Emp
             depois={"faturas_novas": [f.codigo for f in novas], "por": por},
             categoria_publica=Categoria.FINANCEIRO,
             regra="PLT-06",
+        )
+        avisos.cancelamento_marcado(  # PLT-23: desfazer também avisa
+            empresa, desfeito=True, exceto=avisos.quem_fez_no_painel()
         )
     return empresa
 

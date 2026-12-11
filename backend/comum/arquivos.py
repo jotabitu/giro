@@ -65,19 +65,38 @@ def _formato_do_conteudo(inicio: bytes) -> Formato | None:
     for assinatura, extensao, tipo in FORMATOS:
         if inicio.startswith(assinatura):
             return Formato(extensao, tipo)
+    # WebP: "RIFF", o tamanho em 4 bytes e "WEBP" (só a foto de perfil aceita, USR-15).
+    if inicio[:4] == b"RIFF" and inicio[8:12] == b"WEBP":
+        return Formato("webp", "image/webp")
     return None
 
 
-def validar(arquivo: Any, campo: str = "arquivo") -> Formato:
-    """PDF, JPG ou PNG de verdade (pelo conteúdo e pela extensão), até 10 MB. Senão, 400."""
-    if arquivo.size > TAMANHO_MAXIMO:
-        raise ErroDeValidacao({campo: [MENSAGEM_TAMANHO]})
-    extensao = os.path.splitext(arquivo.name or "")[1].lower().lstrip(".")
+def validar(
+    arquivo: Any,
+    campo: str = "arquivo",
+    *,
+    formatos: frozenset[str] | None = None,
+    tamanho_maximo: int = TAMANHO_MAXIMO,
+    mensagem: str | None = None,
+) -> Formato:
+    """PDF, JPG ou PNG de verdade (pelo conteúdo e pela extensão), até 10 MB. Senão, 400.
+
+    Uma rota pode pedir outros `formatos` (pela extensão do conteúdo: `jpg`, `png`, `webp`,
+    `pdf`), outro `tamanho_maximo` e uma `mensagem` só para qualquer recusa (a foto de perfil,
+    USR-15). Com `formatos`, vale só o conteúdo: o nome do arquivo não conta.
+    """
+    if arquivo.size > tamanho_maximo:
+        raise ErroDeValidacao({campo: [mensagem or MENSAGEM_TAMANHO]})
     arquivo.seek(0)
     formato = _formato_do_conteudo(arquivo.read(16))
     arquivo.seek(0)
-    if formato is None or extensao not in EXTENSOES_ACEITAS:
-        raise ErroDeValidacao({campo: [MENSAGEM_FORMATO]})
+    if formatos is not None:
+        if formato is None or formato.extensao not in formatos:
+            raise ErroDeValidacao({campo: [mensagem or MENSAGEM_FORMATO]})
+        return formato
+    extensao = os.path.splitext(arquivo.name or "")[1].lower().lstrip(".")
+    if formato is None or formato.extensao == "webp" or extensao not in EXTENSOES_ACEITAS:
+        raise ErroDeValidacao({campo: [mensagem or MENSAGEM_FORMATO]})
     return formato
 
 
@@ -454,6 +473,14 @@ def url_assinada(
 def apagar_temporario(caminho: str) -> None:
     """Só para arquivo temporário (exportação vencida, AUD-07; planilha da importação). Arquivo
     de negócio não sai."""
+    provedor().apagar(caminho)
+
+
+def apagar_foto_de_perfil(caminho: str) -> None:
+    """A foto de perfil não é registro de negócio: uma por pessoa, e trocar ou remover apaga a
+    anterior (USR-15). Só pelo `contas`, depois do commit."""
+    if not caminho or "/contas/usuario/" not in caminho:
+        raise ValueError("Só a foto de perfil sai por aqui.")
     provedor().apagar(caminho)
 
 

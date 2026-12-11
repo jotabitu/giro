@@ -8,6 +8,7 @@ O detalhe junta, nesta ordem e com " · ": o código (`FAT-2209`), o valor, a mu
 apagamento limpa (`AUD-08`), o número do cartão nem o token: do cartão, só bandeira e final.
 """
 
+import re
 from collections.abc import Callable
 from datetime import date
 from typing import Any
@@ -15,7 +16,7 @@ from typing import Any
 from django.utils import timezone
 
 from comum import relogio
-from comum.auditoria import Formatador, Texto
+from comum.auditoria import Formatador, FraseCurta, Texto
 from comum.dinheiro import formatar_reais
 
 from .calendario import dia_e_mes, dia_mes_e_ano
@@ -525,8 +526,47 @@ FORMATADORES: dict[str, Formatador] = {
 }
 
 
+# --- Frases curtas da atividade recente do painel (PLT-22, USR-17) ---
+#
+# Lista fechada, sem valor em dinheiro nem dado da empresa: só o código legível da fatura. Ação
+# fora da lista usa a frase genérica da categoria (`auditoria.textos.frase_curta`).
+
+_CODIGO_LEGIVEL = re.compile(r"^[A-Z]{2,4}-\d{2,6}$")
+
+
+def _fixa(texto: str) -> FraseCurta:
+    return lambda _evento, _apoio: texto
+
+
+def _da_fatura(frase: str, sem_codigo: str) -> FraseCurta:
+    def montar(evento: Any, _apoio: dict[str, Any]) -> str:
+        codigo = evento.objeto_codigo or ""
+        return frase.format(codigo=codigo) if _CODIGO_LEGIVEL.match(codigo) else sem_codigo
+
+    return montar
+
+
+FRASES_CURTAS: dict[str, FraseCurta] = {
+    "empresa.criar": _fixa("criou uma empresa"),
+    "empresa.solicitar_criacao": _fixa("pediu a criação de uma empresa"),
+    "empresa.estender_teste": _fixa("estendeu o teste de uma empresa"),
+    "empresa.suspender": _fixa("suspendeu uma empresa"),
+    "empresa.reativar": _fixa("reativou uma empresa"),
+    "empresa.mudar_plano": _fixa("mudou o plano de uma empresa"),
+    "empresa.mudar_ciclo": _fixa("mudou o ciclo de uma empresa"),
+    "fatura_assinatura.cobrar": _da_fatura("cobrou a fatura {codigo}", "cobrou uma fatura"),
+    "plano.criar": _fixa("criou um plano"),
+    "plano.duplicar": _fixa("duplicou um plano"),
+    "plano.editar": _fixa("editou um plano"),
+    "suporte.entrar": _fixa("entrou como suporte numa empresa"),
+    "suporte.sair": _fixa("saiu do modo suporte"),
+}
+
+
 def registrar() -> None:
-    from comum.auditoria import registrar_formatador
+    from comum.auditoria import registrar_formatador, registrar_frase_curta
 
     for acao, funcao in FORMATADORES.items():
         registrar_formatador(acao, funcao)
+    for acao, frase in FRASES_CURTAS.items():
+        registrar_frase_curta(acao, frase)

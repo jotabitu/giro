@@ -25,12 +25,15 @@ from comum.permissoes import (
 )
 from integracoes.cep import buscar_cep
 
-from .. import selectors, services
+from .. import exclusao, selectors, services
 from ..calendario import feriados_nacionais
 from ..models import FeriadoFilial, Filial
 from .serializers import (
     CepSerializer,
+    ExcluidaSerializer,
+    ExcluirEntradaSerializer,
     FeriadosEntradaSerializer,
+    FilialDetalheSerializer,
     FilialEntradaSerializer,
     FilialSerializer,
     ListaDeFeriadosSerializer,
@@ -124,12 +127,17 @@ class FilialView(APIView):
             return [permissao() for permissao in SO_ADMINISTRADOR]
         return super().get_permissions()
 
-    @extend_schema(responses=FilialSerializer, summary="Filial")
+    @extend_schema(responses=FilialDetalheSerializer, summary="Filial")
     def get(self, request: Request, pk: int) -> Response:
         # Filial desativada (fora do escopo) só o administrador abre.
         if not pode(request.user, "administracao") and pk not in filiais_permitidas(request.user):
             raise Http404
-        return _representacao(get_object_or_404(Filial, pk=pk))
+        filial = get_object_or_404(Filial, pk=pk)
+        dados = {
+            **selectors.representacao(filial),
+            "acoes": {"excluir": exclusao.acao(filial, request.user)},  # FIL-07
+        }
+        return Response(FilialDetalheSerializer(dados).data)
 
     @extend_schema(
         request=FilialEntradaSerializer, responses=FilialSerializer, summary="Editar filial"
@@ -173,6 +181,27 @@ class ReativarView(APIView):
         entrada.is_valid(raise_exception=True)
         filial = get_object_or_404(Filial, pk=pk)
         return _representacao(services.reativar(filial, entrada.validated_data["motivo"]))
+
+
+class ExcluirView(APIView):
+    """FIL-07: só o administrador; o suporte Giro, nos dois modos, 403 `PLT-07`."""
+
+    permission_classes = SO_ADMINISTRADOR
+    suporte_proibido = True
+
+    @extend_schema(
+        request=ExcluirEntradaSerializer,
+        responses=ExcluidaSerializer,
+        summary="Excluir a filial nunca usada (FIL-07)",
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        filial = get_object_or_404(Filial, pk=pk)
+        entrada = ExcluirEntradaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        excluida = services.excluir(
+            filial, entrada.validated_data["nome_confirmacao"], por=request.user
+        )
+        return Response({"id": excluida.pk, "mensagem": f"{excluida.nome} excluída."})
 
 
 def _feriados_do_ano(filial: Filial, ano: int) -> Response:

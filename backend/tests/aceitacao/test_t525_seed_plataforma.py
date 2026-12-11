@@ -141,3 +141,29 @@ def test_plt_10_visao_geral_de_07_out_depois_das_tarefas(plataforma: Any) -> Non
     assert cartoes["implantacao_parada"][0] == 2
     assert cartoes["fatura_atrasada"] == (1, None)  # sem a linha "serão suspensas"
     assert cartoes["perto_do_limite"][0] == 1
+
+
+def test_plt_23_seed_avisos_da_equipe_no_sino(plataforma: Any) -> None:
+    """T-539: o sino do painel com avisos de exemplo, hoje e ontem, lidos e não lidos, um
+    urgente; rodar o seed de novo não duplica."""
+    from apps.plataforma.models import AvisoEquipe
+    from seed import avisos_da_equipe
+
+    def do_sino(email: str) -> list[tuple[str, bool, bool]]:
+        avisos = AvisoEquipe.objects.filter(destinatario__email=email).order_by("-criado_em")
+        return [(a.tipo, a.urgente, a.lida_em is None) for a in avisos]
+
+    dono = do_sino("dono@giro.example")
+    assert ("compra_espera", True, True) in dono
+    assert ("empresa_nova", False, True) in dono
+    assert ("empresa_nova", False, False) in dono
+    assert ("fatura_atrasada", False, False) in dono
+    assert ("fatura_atrasada", False, True) in do_sino("paula@giro.example")
+    assert "empresa_nova" in {a[0] for a in do_sino("caio@giro.example")}
+    assert not do_sino("larissa@giro.example")  # convite pendente
+    dias = {a.criado_em.date().isoformat() for a in AvisoEquipe.objects.all()}
+    assert {"2026-10-06", "2026-10-07"} <= dias
+
+    antes = AvisoEquipe.objects.count()
+    avisos_da_equipe.carregar([])
+    assert AvisoEquipe.objects.count() == antes

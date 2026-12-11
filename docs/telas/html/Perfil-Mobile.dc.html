@@ -1,4 +1,6 @@
 <!doctype html>
+<!-- origem: canvas, 08/12/2026, T-538 -->
+<!-- ajustada no repositório: 08/12/2026, T-538 (forma de tratamento, USR-11) -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -13,79 +15,59 @@
 <style>
 body{margin:0}
 a{color:var(--ink)}a:hover{color:var(--ink-muted)}
-.h2{margin:0;font-size:20px;line-height:26px;font-weight:600}
-.tag{margin:2px 0 0;font-size:13px;line-height:18px;color:var(--ink-muted)}
 .lbl{font-size:13px;color:var(--ink-muted)}
-.rule{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--success-ink)}
-.otp{width:48px;height:58px;box-sizing:border-box;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-align:center;font-family:var(--font-mono);font-size:22px;color:var(--ink)}
-.otp--erro{border-color:var(--critical)}
-.aviso{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:16px;background:var(--surface-sunken);font-size:14px;line-height:20px;color:var(--ink-muted)}
-.erro{display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border-radius:16px;background:var(--critical-soft);font-size:14px;line-height:20px;color:var(--critical-ink)}
 .card{padding:16px;border-radius:24px;background:var(--surface)}
-.kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.h2{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
 .kv:last-child{border-bottom:0}
 .kv span:first-child{color:var(--ink-muted)}
 .kv span:last-child{font-weight:500;text-align:right}
-.chip{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--surface-sunken);color:var(--ink);font:inherit;font-size:15px;white-space:nowrap}
-.chip[aria-pressed="true"]{background:var(--solid);color:var(--on-solid)}
-.chip .wl-count{background:var(--surface)}
-.chip[aria-pressed="true"] .wl-count{background:var(--brand);color:var(--on-brand)}
-.sw{position:relative;flex:none;width:44px;height:26px;border:0;border-radius:999px;background:var(--line);padding:0;cursor:pointer}
-.sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--surface);transition:left .15s}
-.sw[aria-checked="true"]{background:var(--solid)}
-.sw[aria-checked="true"]:after{left:21px;background:var(--on-solid)}
-.sw:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.ntf{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)}
-.ntf:last-child{border-bottom:0}
-.ntf__ic{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:var(--surface-sunken);color:var(--ink)}
-.ntf__t{font-size:15px;line-height:20px;font-weight:500}
-.ntf__d{margin-top:2px;font-size:14px;line-height:20px;color:var(--ink-muted)}
-.ntf__h{flex:none;font-size:13px;color:var(--ink-muted);white-space:nowrap}
-.ntf--nova .ntf__t:after{content:"";display:inline-block;width:8px;height:8px;margin-left:8px;border-radius:50%;background:var(--ink);vertical-align:1px}
-.pref{display:grid;grid-template-columns:minmax(0,1fr) 56px 56px 56px;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
-.pref--h{padding-top:0;font-size:13px;color:var(--ink-muted)}
-.pref>:not(:first-child){justify-self:center}
-.pref:last-child{border-bottom:0}
-.nao{color:var(--ink-muted)}
-.codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
-.codes li{padding:12px 14px;border-radius:14px;background:var(--surface-sunken);font-family:var(--font-mono);font-size:15px;text-align:center}
-
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row small{display:block;font-size:13px;line-height:18px;color:var(--ink-muted)}
+.big{height:16px;border-radius:999px;background:var(--surface-sunken);overflow:hidden;position:relative}
+.big i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--solid)}
+.marks{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-muted);margin-top:6px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.steps li{display:flex;gap:14px;align-items:flex-start;padding:10px 0}
+.steps .d{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;background:var(--surface-sunken);font-size:13px;font-weight:600}
+.steps li.ok .d{background:var(--success-soft);color:var(--success-ink)}
+.steps li.now .d{background:var(--solid);color:var(--on-solid)}
+.steps small{display:block;color:var(--ink-muted);font-size:13px;line-height:18px}
+.split{display:flex;height:10px;border-radius:999px;overflow:hidden}
+.split i{display:block;height:100%}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px 20px}
+.wl-field{width:100%}
+.wl-field .wl-input{width:100%}
+.ro{background:var(--surface-sunken);color:var(--ink-muted)}
+.sec{display:flex;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec .ic{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:14px;background:var(--surface-sunken)}
+.sec .tx{flex:1;min-width:0}
+.sec .tx b{display:block;font-weight:500}
+.sec .tx small{display:block;font-size:14px;line-height:20px;color:var(--ink-muted)}
+.tg{position:relative;width:40px;height:24px;flex:none;border-radius:999px;background:var(--solid)}
+.tg::after{content:"";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:var(--on-solid)}
+.tg.off{background:var(--line)}
+.tg.off::after{right:auto;left:3px;background:var(--surface)}
+.nt{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.nt:last-child{border-bottom:0}
+.nt span{flex:1}
+.nt small{display:block;font-size:13px;color:var(--ink-muted)}
+.bigav{display:grid;place-items:center;width:88px;height:88px;flex:none;border-radius:50%;background:var(--brand);color:var(--on-brand);font-size:30px;font-weight:600;letter-spacing:-0.02em}
 </style>
 </helmet>
-<div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; position: relative; width: 390px; height: 2300px; box-sizing: border-box; padding: 16px 16px 112px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
-<header style="display: flex; align-items: center; gap: 12px; padding-top: 8px;"><a href="Gerente-Mobile.dc.html" aria-label="Voltar" class="wl-icon-btn wl-icon-btn--sm" style="width: 44px; height: 44px; flex: none;"><svg class="wl-i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></svg></a><div style="flex: 1; min-width: 0; font-size: 22px; line-height: 28px; font-weight: 600;">Meu perfil</div></header>
-<section class="card"><div style="display: flex; align-items: center; gap: 14px; margin-bottom: 16px;"><span style="display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--surface-sunken); font-size: 20px; font-weight: 600;">RO</span><div><div style="font-weight: 600; font-size: 18px;">Rodrigo Oliveira</div><span class="wl-badge wl-badge--sm">Gerente</span></div></div>
-<div style="display: flex; flex-direction: column; gap: 16px;">
-<label class="wl-field"><span class="wl-field__label">Nome</span><input class="wl-input" value="Rodrigo Oliveira"></label>
-<label class="wl-field"><span class="wl-field__label">E-mail de acesso</span><input class="wl-input" value="rodrigo@motorapida.com.br" disabled><span class="wl-field__hint">O e-mail é o seu login. Para trocar, peça ao administrador.</span></label>
-<label class="wl-field"><span class="wl-field__label">Celular</span><input class="wl-input" value="(85) 99812-3344"></label>
-<button class="wl-btn wl-btn--solid" style="width: 100%; justify-content: center;">Salvar dados</button>
-</div></section>
-<section class="card"><div style="font-weight: 600; font-size: 18px; margin-bottom: 8px;">Seu acesso</div>
-<div class="kv"><span>Perfil</span><span>Gerente</span></div>
-<div class="kv"><span>Filiais</span><span>Filial Centro</span></div>
-<div class="kv"><span>Permissões extras</span><span>Cancelar contratos</span></div>
-<p class="tag" style="margin-top: 10px;">Definidos pelo administrador. Aqui você só consulta.</p></section>
-<section class="card" style="display: flex; flex-direction: column; gap: 16px;"><div style="font-weight: 600; font-size: 18px;">Trocar a senha</div>
-<label class="wl-field"><span class="wl-field__label">Senha atual</span><input class="wl-input" type="password" value="senhaantiga123"></label>
-<label class="wl-field"><span class="wl-field__label">Nova senha</span><input class="wl-input" type="password" value="senhaforte123"></label>
-<div><div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;"><div style="height: 6px; border-radius: 999px; background: var(--success);"></div><div style="height: 6px; border-radius: 999px; background: var(--success);"></div><div style="height: 6px; border-radius: 999px; background: var(--success);"></div><div style="height: 6px; border-radius: 999px; background: var(--line);"></div></div><div style="margin-top: 6px; font-size: 14px; color: var(--ink-muted);">Senha boa</div></div>
-<div style="display: flex; flex-direction: column; gap: 8px;"><span class="rule"><svg class="wl-i" viewBox="0 0 24 24" style="width: 16px; height: 16px;"><path d="m5 12 5 5 9-10"></path></svg>12 caracteres ou mais</span><span class="rule"><svg class="wl-i" viewBox="0 0 24 24" style="width: 16px; height: 16px;"><path d="m5 12 5 5 9-10"></path></svg>Letras e números</span><span class="rule"><svg class="wl-i" viewBox="0 0 24 24" style="width: 16px; height: 16px;"><path d="m5 12 5 5 9-10"></path></svg>Diferente do e-mail e do nome da empresa</span><span class="rule"><svg class="wl-i" viewBox="0 0 24 24" style="width: 16px; height: 16px;"><path d="m5 12 5 5 9-10"></path></svg>Fora da lista de senhas comuns</span></div>
-<label class="wl-field"><span class="wl-field__label">Repita a nova senha</span><input class="wl-input" type="password" value="senhaforte123"></label>
-<div class="aviso"><svg class="wl-i" viewBox="0 0 24 24" style="flex: none; color: var(--ink);"><rect x="5" y="10" width="14" height="10" rx="3"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg><span>Ao salvar, sua conta sai dos outros aparelhos. Neste, você continua conectado.</span></div>
-<button class="wl-btn wl-btn--solid" style="width: 100%; justify-content: center;">Salvar nova senha</button></section>
-<section class="card" style="display: flex; flex-direction: column; gap: 12px;"><div style="display: flex; align-items: center; gap: 12px;"><div style="font-weight: 600; font-size: 18px;">Verificação em 2 etapas</div><span class="wl-badge wl-badge--sm wl-badge--success" style="margin-left: auto;">Ativada</span></div>
-<p style="margin: 0; line-height: 22px; color: var(--ink-muted);">Além da senha, você digita um código de 6 números do aplicativo autenticador.</p>
-<div><div class="kv"><span>Aplicativo</span><span>Desde 03 nov 2026</span></div><div class="kv"><span>Códigos de recuperação</span><span>6 de 8 sem uso</span></div></div>
-<button class="wl-btn" style="width: 100%; justify-content: center;">Gerar novos códigos</button>
-<button class="wl-btn wl-btn--quiet" style="width: 100%; justify-content: center;">Trocar de celular</button>
-<button class="wl-btn wl-btn--quiet" style="width: 100%; justify-content: center; color: var(--critical-ink);">Desativar</button>
-<p class="tag">Gerar novos códigos cancela os antigos. Quem tem a verificação obrigatória não vê "Desativar".</p></section>
-<a href="Notificacoes-Mobile.dc.html" class="card" style="display: flex; align-items: center; gap: 14px; text-decoration: none;"><span class="ntf__ic"><svg class="wl-i" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"></path></svg></span><div style="flex: 1;"><div style="font-weight: 600;">Notificações</div><div class="lbl">Sino, celular e e-mail</div></div><svg class="wl-i" viewBox="0 0 24 24" style="color: var(--ink-muted);"><path d="m9 6 6 6-6 6"></path></svg></a>
-<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px 28px; background: var(--canvas); border-top: 1px solid var(--line);"><button class="wl-btn" style="width: 100%; justify-content: center; color: var(--critical-ink);">Sair</button></div>
+<div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; position: relative; width: 390px; height: 2060px; box-sizing: border-box; padding: 16px 16px 40px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
+<header style="display: flex; align-items: center; gap: 12px; padding-top: 8px;"><a href="Menu-Mobile.dc.html" class="wl-icon-btn wl-icon-btn--sm" aria-label="Voltar" style="width: 44px; height: 44px; flex: none;"><svg class="wl-i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></svg></a><div style="flex: 1; font-size: 20px; font-weight: 600;">Meu perfil</div></header>
+<section class="card" style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 24px 16px;"><div class="bigav" aria-hidden="true">MC</div><div style="font-size: 22px; font-weight: 600; margin-top: 4px;">Mariana Costa</div><div style="display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;"><span class="wl-badge wl-badge--sm wl-badge--brand">Administradora</span><span class="wl-badge wl-badge--sm wl-badge--success">2FA ativa</span></div><button class="wl-btn wl-btn--quiet wl-btn--sm" style="margin-top: 6px;">Trocar foto</button></section>
+<section class="card" style="display: flex; flex-direction: column; gap: 12px;"><h2 class="h2">Dados pessoais</h2><label class="wl-field"><span class="wl-field__label">Nome</span><input class="wl-input" value="Mariana Costa"></label><label class="wl-field"><span class="wl-field__label">Como devemos escrever</span><select class="wl-input"><option>Sem escolha (Administrador)</option><option selected>Feminino (Administradora)</option><option>Masculino (Administrador)</option></select><span class="wl-field__hint">Ajusta o nome do perfil no menu e no cabeçalho</span></label><label class="wl-field"><span class="wl-field__label">E-mail de acesso</span><input class="wl-input" value="mariana@motorapida.com.br"><span class="wl-field__hint">Trocar pede confirmação</span></label><label class="wl-field"><span class="wl-field__label">Celular</span><input class="wl-input" value="(85) 99812-4410"></label><label class="wl-field"><span class="wl-field__label">Perfil de acesso</span><input class="wl-input ro" value="Administradora · todas as filiais" readonly=""><span class="wl-field__hint">Muda em Usuários</span></label><button class="wl-btn wl-btn--solid" style="height: 52px;">Salvar alterações</button></section>
+<section class="card"><h2 class="h2" style="margin-bottom: 4px;">Segurança</h2><a href="Acesso-Senha-Mobile.dc.html" class="sec" style="text-decoration: none; color: var(--ink);"><div class="ic"><svg class="wl-i" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="3"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg></div><div class="tx"><b>Trocar senha</b><small>trocada em 08 out</small></div><svg class="wl-i" viewBox="0 0 24 24" style="color: var(--ink-muted);"><path d="m9 6 6 6-6 6"></path></svg></a><a href="Acesso-Senha-Mobile.dc.html" class="sec" style="text-decoration: none; color: var(--ink);"><div class="ic"><svg class="wl-i" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"></path><path d="m9 12 2 2 4-4"></path></svg></div><div class="tx"><b>Duas etapas</b><small>aplicativo autenticador · ativa</small></div><svg class="wl-i" viewBox="0 0 24 24" style="color: var(--ink-muted);"><path d="m9 6 6 6-6 6"></path></svg></a><div class="sec"><div class="ic"><svg class="wl-i" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"></rect><path d="M11 18h2"></path></svg></div><div class="tx"><b>Este iPhone</b><small>agora · Fortaleza</small></div></div><div class="sec"><div class="ic"><svg class="wl-i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"></rect><path d="M2 19h20"></path></svg></div><div class="tx"><b>Chrome no Windows</b><small>hoje, 09:12</small></div><button class="wl-btn wl-btn--quiet wl-btn--sm">Desconectar</button></div></section>
+<section class="card"><h2 class="h2" style="margin-bottom: 12px;">Aparência</h2><div class="wl-seg" role="group" aria-label="Tema" style="display: flex;"><button aria-pressed="true" style="flex: 1; padding: 0 8px;">Claro</button><button aria-pressed="false" style="flex: 1; padding: 0 8px;">Escuro</button><button aria-pressed="false" style="flex: 1; padding: 0 8px;">Sistema</button></div></section>
+<section class="card"><h2 class="h2" style="margin-bottom: 4px;">Avisos para mim</h2><div class="nt"><span>Parcela atrasada<small>quando um cliente passa do vencimento</small></span><span class="tg" role="switch" aria-checked="true" aria-label="Parcela atrasada"></span></div><div class="nt"><span>Aprovação pedida<small>desconto, cancelamento ou estorno</small></span><span class="tg" role="switch" aria-checked="true" aria-label="Aprovação pedida"></span></div><div class="nt"><span>Manutenção chegando<small>óleo e revisão pelos km</small></span><span class="tg" role="switch" aria-checked="true" aria-label="Manutenção chegando"></span></div><div class="nt"><span>Documento vencendo<small>CRLV, seguro e IPVA</small></span><span class="tg" role="switch" aria-checked="true" aria-label="Documento vencendo"></span></div><div class="nt"><span>Resumo do dia por e-mail<small>todo dia às 19h</small></span><span class="tg off" role="switch" aria-checked="false" aria-label="Resumo do dia por e-mail"></span></div></section>
+<a href="Login-Mobile.dc.html" class="wl-btn" style="height: 52px; text-decoration: none; color: var(--critical-ink);"><svg class="wl-i" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"></path></svg>Sair da conta</a>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":390,"height":2300}}'>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":390,"height":2060}}'>
 class Component extends DCLogic {
   renderVals() {
     var b = String(this.props.brand || '#c8f04a').replace('#', '');

@@ -23,6 +23,7 @@ from comum.limites import (
 from comum.rede import ip_do_cliente
 
 from .. import compra
+from .campos import CentavosEstritoField
 
 # --- Formato (OpenAPI) ---
 
@@ -117,6 +118,13 @@ class PedidoEntradaSerializer(serializers.Serializer[Any]):
     administrador = AdministradorDaCompraSerializer()
     empresa = EmpresaDaCompraSerializer()
     aceite_termos = serializers.BooleanField()
+    preco_centavos = CentavosEstritoField(
+        required=False,
+        help_text=(
+            "O preço do plano no ciclo que a tela mostrou (ADR 0047). Diferente do de agora: "
+            "409 preco_mudou."
+        ),
+    )
 
 
 class PedidoCriadoSerializer(serializers.Serializer[Any]):
@@ -216,7 +224,7 @@ class CatalogoView(CompraView):
     )
     def get(self, request: Request) -> Response:
         resposta = Response(_json(compra.catalogo_a_venda()))
-        resposta["Cache-Control"] = "public, max-age=300"
+        resposta["Cache-Control"] = "public, max-age=60"
         return resposta
 
 

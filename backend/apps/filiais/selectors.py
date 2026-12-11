@@ -264,3 +264,8 @@ def montar_usuarios(filial: Any) -> dict[str, Any] | None:
 def nomes_das_filiais(ids: set[int]) -> dict[int, str]:
     """Inclusive as desativadas: o evento antigo continua dizendo onde aconteceu."""
     return dict(Filial.objects.filter(pk__in=ids).values_list("pk", "nome"))
+
+
+def filial_existe(filial_id: int) -> bool:
+    """FIL-07: a filial existe para a locadora (a excluída, não). Para o 404 do `X-Filial`."""
+    return bool(Filial.objects.filter(pk=filial_id).exists())

@@ -1162,6 +1162,133 @@ Os pontos P1 a P15 do #774 foram decididos pelo dono no padrão A (#775) e estã
 
 ---
 
+## Meu perfil e sino do painel (T-539, `PLT-22`, `PLT-23`)
+
+Tudo no host admin (`public`), com o access do painel, `IsAuthenticated` e a função da `PLT-09` (`ver_empresas`: as quatro funções). Token de suporte: recusado, como em todo o painel. As formas, as mensagens e as regras são as de `perfil.md` (T-538), menos o que está escrito aqui. Usuário do `public` só tem a linha da equipe Giro: nada destas rotas lê ou grava no schema de uma empresa.
+
+### Rotas (resumo)
+
+| Rota | O que faz | Igual em `perfil.md` |
+| --- | --- | --- |
+| `GET /api/plataforma/auth/eu/` | o `eu` de hoje, mais os campos do perfil (abaixo) | `GET /api/auth/eu/` |
+| `PATCH /api/plataforma/auth/eu/` | `{ nome?, celular?, forma_de_tratamento? }` | `PATCH /api/auth/eu/` |
+| `PATCH /api/plataforma/auth/eu/tema/` | `{ tema }` | igual |
+| `PUT` e `DELETE /api/plataforma/auth/eu/foto/` | foto (`multipart`, campo `arquivo`) | igual |
+| `POST` e `DELETE /api/plataforma/auth/eu/email/` | pedir e cancelar a troca do e-mail | igual, com a mensagem da equipe |
+| `POST /api/plataforma/auth/eu/email/confirmar/` | confirmar o e-mail novo (público, token no corpo) | igual |
+| `GET /api/plataforma/auth/eu/atividade/` | os 3 eventos da pessoa na auditoria da plataforma | igual |
+| `GET` e `PATCH /api/plataforma/auth/eu/avisos/` | "Avisos para mim" | mesma forma, grupos da `PLT-23` |
+| `GET /api/plataforma/auth/sessoes/` | aparelhos conectados, com `atribuicao_cidade` | `GET /api/auth/sessoes/` |
+| `POST /api/plataforma/auth/sessoes/{id}/encerrar/` | desconectar uma sessão minha | igual |
+| `POST /api/plataforma/auth/sessoes/encerrar-outras/` | sair de todos os outros aparelhos | igual |
+| `POST /api/plataforma/auth/senha/trocar/` | `{ senha_atual, senha_nova }` | `POST /api/auth/senha/trocar/` |
+| `POST /api/plataforma/auth/2fa/configurar/` | aceita também o access: trocar de aparelho | `perfil.md`, "Trocar de aparelho" |
+| `POST /api/plataforma/auth/2fa/ativar/` | `{ codigo }`: confirma o aparelho novo da troca | igual |
+| `POST /api/plataforma/auth/2fa/codigos-recuperacao/` | `{ senha }`: 8 códigos novos | igual |
+| `GET /api/plataforma/notificacoes/?nao_lidas=&pagina=` | o sino: lista, 20 por página, e o contador `nao_lidas` | `GET /api/notificacoes/` |
+| `POST /api/plataforma/notificacoes/{id}/ler/` | marcar um aviso como lido (de outra pessoa: 404) | igual |
+| `POST /api/plataforma/notificacoes/ler-todas/` | marcar todos como lidos | igual |
+
+Não existe `2fa/desativar/` no painel: as 2 etapas são sempre obrigatórias para a equipe (`PLT-08`). Não há rota de resumo do dia (ponto T-539 · 4, A).
+
+### GET /api/plataforma/auth/eu/ (acréscimos)
+
+Os campos de hoje (`id`, `nome`, `email`, `funcao`, `pode`, `dois_fatores_ativo`, `codigos_recuperacao_restantes`, `navegacao`) continuam iguais. Entram:
+
+```json
+{
+  "celular": "(85) 98888-1234",
+  "iniciais": "DG",
+  "foto_url": null,
+  "tema": "sistema",
+  "forma_de_tratamento": "",
+  "rotulo_funcao": "Dono",
+  "rotulos_da_funcao": { "feminino": "Dona", "masculino": "Dono" },
+  "senha_trocada_em": null,
+  "troca_email_pendente": null,
+  "dois_fatores": { "ativo": true, "obrigatorio": true, "obrigatorio_por": "plataforma", "codigos_recuperacao_restantes": 8 },
+  "cartao": { "nome": "Dono Giro", "iniciais": "DG", "foto_url": null, "linha": "Dono" }
+}
+```
+
+- `celular`: só dígitos, como na locadora, ou `null`.
+- `rotulo_funcao` (`PLT-22`, ponto T-539 · 1, A): a função na forma escolhida. No feminino, "Dona"; as outras funções não mudam ("Suporte", "Financeiro", "Sucesso do cliente"). No masculino e sem escolha, o nome do cadastro. É o texto do pé do menu, do cabeçalho e do campo Função. Na auditoria e nas listas, a função continua com o nome do cadastro.
+- `cartao.linha`: só a função, na forma escolhida (sem filial e sem " · ").
+- `dois_fatores.obrigatorio` é sempre `true` e `obrigatorio_por` é sempre `"plataforma"` (a tela escreve "obrigatória para a equipe Giro").
+- Não há `apelido`, `como_chamar`, `rotulo_perfil`, `rotulo_filiais` nem `filiais` no painel (`PLT-22`: sem "Como prefere ser chamada" e sem Filiais).
+- A dica "Quem muda é o Dono." embaixo da Função é texto da tela, pela `funcao` (nada para o Dono).
+- As opções de "Como devemos escrever" vêm escritas na forma da função: a tela usa `rotulos_da_funcao`, `{ "feminino": "Dona", "masculino": "Dono" }` (para as outras funções, as duas iguais ao nome do cadastro).
+
+### PATCH /api/plataforma/auth/eu/
+
+Corpo: `{ nome?, celular?, forma_de_tratamento? }`. Mesmas validações e mensagens da locadora ("Informe o nome.", "Informe o celular com DDD."). `apelido`, `email`, `funcao` e `funcao_plataforma`: 400 `validacao` no campo, "Este campo não muda em Meu perfil.". 200: igual ao `GET`. Grava `usuario.editar_meus_dados` na auditoria da plataforma, com os campos que mudaram e sem os valores; nada mudado, sem evento.
+
+### Troca de e-mail
+
+Igual à da locadora, com três diferenças:
+
+- E-mail de outra pessoa da equipe Giro, em qualquer status (também a desativada): 409 `email_em_uso`, "Este e-mail já é usado por outra pessoa da equipe Giro.".
+- O link vai para `https://admin.<dominio>/plataforma/entrar/confirmar-email#<token>`, com a marca Giro no remetente e no texto. A página confirma por `POST /api/plataforma/auth/eu/email/confirmar/` e leva ao login do painel.
+- A limpeza diária dos pedidos antigos (M-6) também roda no `public`.
+
+### Foto, tema e senha
+
+Iguais à locadora. A foto fica em `public/contas/usuario/<id>/`, com link de 15 minutos, e aparece só no painel (pé do menu e Meu perfil). Eventos `usuario.trocar_foto` e `usuario.remover_foto` na auditoria da plataforma. Trocar a senha grava `senha_trocada_em` e encerra as outras sessões, como hoje.
+
+### 2 etapas
+
+- `configurar` aceita o `token_pre_2fa` (1º acesso, como hoje) ou o access com 2 etapas recentes (trocar de aparelho). Com `token_pre_2fa` de quem já tem autenticador: 409 `2fa_ja_configurado`, como hoje. Com access sem 2 etapas recentes: 403 `2fa_recente`, "Confirme o código do autenticador para trocar o aparelho." Resposta: `{ "otpauth_uri", "chave" }`, com o emissor "Giro".
+- `ativar` só com access e 2 etapas recentes; confirma o aparelho novo, apaga o antigo, gera 8 códigos novos, cancela a troca de e-mail em aberto e encerra as outras sessões (`autenticador_trocado`). 200: `{ "codigos_recuperacao", "access" }`.
+- `codigos-recuperacao`: senha e 2 etapas recentes, como na locadora.
+- A reconfirmação é o `POST /api/plataforma/auth/2fa/reconfirmar/` que já existe.
+
+### Aparelhos conectados
+
+Só as sessões do painel (`tipo = painel`); a entrada no Django Admin não é sessão da API e não aparece. Mesma forma da locadora: a atual primeiro, `sistema`, `cidade` e `atribuicao_cidade` (`null` quando nenhuma sessão tem cidade). Desconectar e sair dos outros gravam `sessao.encerrar` na auditoria da plataforma.
+
+### Atividade recente
+
+`{ "resultados": [ { "id", "ocorrido_em", "frase" } ], "ver_tudo": bool }`: os 3 eventos mais recentes da auditoria da plataforma feitos pela própria pessoa, sem Sistema. Frase curta sem valor em R$ ("cobrou a fatura FAT-0003"). `ver_tudo` só para o Dono.
+
+### Avisos para mim
+
+`GET` → `{ "resultados": [ { "grupo": "empresa_nova", "ligado": true } ] }`, na ordem da tabela da `PLT-23`, só os grupos com chave que a função recebe, todos ligados por padrão:
+
+| Função | Grupos |
+| --- | --- |
+| Dono | `empresa_nova`, `teste_acabando`, `fatura_atrasada`, `cartao_recusado`, `empresa_suspensa`, `cancelamento_marcado`, `suporte_bloqueado` |
+| Financeiro | `fatura_atrasada`, `cartao_recusado`, `empresa_suspensa` |
+| Sucesso do cliente | `empresa_nova`, `teste_acabando`, `empresa_suspensa`, `cancelamento_marcado`, `suporte_bloqueado` |
+| Suporte | `empresa_suspensa`, `suporte_bloqueado` |
+
+`PATCH` `{ "grupo", "ligado" }` → 200 com a lista inteira. Grupo que a função não recebe, urgente ou que não existe no painel (como `resumo_do_dia`): 400 `validacao` no campo `grupo`, sempre com "Este aviso não está disponível para a sua função.". Sem evento de auditoria.
+
+### Sino
+
+Mesma forma do sino da locadora: `{ "resultados": [ { "id", "tipo", "titulo", "link", "urgente", "criado_em", "lida_em" } ], "nao_lidas": 3, "proxima": null }`. `tipo` é o grupo; o nome que a tela mostra em cima é o rótulo do grupo, e `titulo` é a linha de baixo. `link` é sempre um caminho interno do painel.
+
+| `tipo` | Nome na tela | `titulo` (exemplo) | `link` | Urgente | Quem recebe |
+| --- | --- | --- | --- | --- | --- |
+| `empresa_nova` | Empresa nova | "Motos Litoral criou a conta" | `/plataforma/empresas/{id}` | não | Dono, Sucesso do cliente |
+| `compra_espera` | Compra que espera a equipe | "Frota Norte passou do teto do dia" ou "Frota Norte: a compra falhou ao criar a empresa" | `/plataforma/empresas` | sim | Dono |
+| `teste_acabando` | Teste acabando sem forma de pagamento | "Estrada Fácil Aluguel, em 3 dias" | `/plataforma/empresas/{id}` | não | Sucesso do cliente, Dono |
+| `fatura_atrasada` | Fatura atrasada | "FAT-0001 de Moto Rápida venceu em 22 out" | `/plataforma/cobranca/{fatura_id}` | não | Financeiro, Dono |
+| `cartao_recusado` | Cartão recusado | "Moto Rápida, pela 2ª vez" | `/plataforma/cobranca/{fatura_id}` | não | Financeiro, Dono |
+| `ligar_para_empresa` | Ligar para a empresa | "Roda Vida Locações · FAT-0003 atrasada há 7 dias" | `/plataforma/cobranca/{fatura_id}` | sim | Financeiro, Dono |
+| `empresa_suspensa` | Empresa suspensa | "Roda Vida Locações, por falta de pagamento" (ou "pela equipe", "pelo fim do teste") | `/plataforma/empresas/{id}` | não | as quatro funções |
+| `cancelamento_marcado` | Cancelamento marcado | "Moto Rápida, para 21 out" ou "Moto Rápida desfez o cancelamento" | `/plataforma/empresas/{id}` | não | Dono, Sucesso do cliente |
+| `acesso_bloqueado` | Acesso da equipe bloqueado | "Paula Andrade, por tentativas erradas" | `/plataforma/auditoria` | sim | Dono |
+| `suporte_bloqueado` | Suporte bloqueado pela empresa | "Moto Rápida bloqueou o acesso do suporte" | `/plataforma/empresas/{id}` | não | Suporte, Sucesso do cliente, Dono |
+
+- Só pessoas `ativo` da equipe recebem. Quem fez a ação no painel não recebe o aviso dela. Os urgentes ignoram a chave.
+- Cada aviso chega uma vez por pessoa e por fato (`chave` de idempotência): `fatura_atrasada` e `cartao_recusado` por fatura, `ligar_para_empresa` por fatura, `teste_acabando` por empresa.
+- Nenhum aviso manda e-mail. Os e-mails de hoje (bloqueio da `PLT-08`, ligação do D+7 e compra à caixa da equipe) continuam, e a chave não os desliga (ponto T-539 · 3, A).
+- **Teste acabando** (aviso novo): tarefa diária `plataforma_avisar_teste_acabando` (Beat, 09:00), para cada empresa `em_teste` sem forma de pagamento cujo teste acaba nos próximos 3 dias; uma vez por empresa.
+- O contador relê a cada 60 s com a aba visível, como na locadora.
+- Limite das rotas do sino e de "Avisos para mim" do painel: 60 por minuto **por pessoa** (não por IP: a equipe no mesmo escritório não divide o limite). Acima, 429 `muitas_requisicoes`.
+
+---
+
 ## Equipe interna · fase 2
 
 `GET /api/plataforma/equipe/` (dono): `{ "resultados": [ { "id", "nome", "email", "funcao", "status", "dois_fatores_ativo", "ultimo_acesso_em", "convite_enviado_em" } ] }`.

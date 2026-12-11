@@ -4,16 +4,18 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Building2, Ellipsis, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Icone, StatusBadge } from "@/design-system";
 import { Confirmacao } from "@/components/financeiro/Comuns";
 import { filiais, type FilialDaLista, type PlanoDeFiliais } from "@/lib/api";
+import { avisoDaLista, esquecerAvisoDaLista } from "@/lib/aviso-da-lista";
 import { mensagemDoErro } from "@/lib/erros";
 import { useFiltrosNaUrl } from "@/lib/filtros-url";
 import { useFilial } from "@/lib/filial-escolhida";
 import { mascaraCnpj, percentual } from "@/lib/formatos";
 import { useSessao } from "@/lib/sessao";
 import { AcoesDaFilial } from "./AcoesDaFilial";
+import { LISTA_DE_FILIAIS } from "./ExcluirFilial";
 
 // Referência: docs/telas/html/Filiais-Desktop.dc.html e Filiais-Mobile.dc.html.
 // Plano, indicadores e resumos vêm da API (FIL-01 a FIL-06, PLT-03); indicador de app que ainda não existe vem `null` e sai "—".
@@ -131,7 +133,9 @@ export function ListaFiliais() {
   const { valor } = useFiltrosNaUrl();
   const escolhida = useFilial();
   const [acoes, setAcoes] = useState<FilialDaLista | null>(null);
-  const [aviso, setAviso] = useState<string | null>(valor("ok") ? (AVISOS[valor("ok") ?? ""] ?? null) : null);
+  // "Filial Messejana excluída." (FIL-07) vem da tela Filial, como a API mandou, em memória (não na URL).
+  const [aviso, setAviso] = useState<string | null>(() => (valor("ok") ? (AVISOS[valor("ok") ?? ""] ?? null) : avisoDaLista(LISTA_DE_FILIAIS)));
+  useEffect(() => esquecerAvisoDaLista(LISTA_DE_FILIAIS), []);
 
   const podeVer = eu.pode.administracao;
   const consulta = useQuery({ queryKey: ["filiais-admin", "lista"], queryFn: () => filiais.listar(), enabled: podeVer });

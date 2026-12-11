@@ -2,20 +2,30 @@
 
 from django.urls import URLPattern, path
 
-from . import acoes, assinatura, auditoria, cancelamentos, faturas, recebimentos, suporte
+from . import (
+    acoes,
+    assinatura,
+    auditoria,
+    avisos,
+    cancelamentos,
+    faturas,
+    planos,
+    recebimentos,
+    suporte,
+)
 from .views import (
     AssinaturaView,
     ContadoresView,
     EmpresaDetalheView,
     EmpresasView,
-    PlanosView,
     VisaoGeralView,
 )
 
 urls_plataforma: list[URLPattern] = [
     path("visao-geral/", VisaoGeralView.as_view(), name="plataforma-visao-geral"),
     path("contadores/", ContadoresView.as_view(), name="plataforma-contadores"),
-    path("planos/", PlanosView.as_view(), name="plataforma-planos"),
+    path("planos/", planos.PlanosView.as_view(), name="plataforma-planos"),
+    path("planos/<int:pk>/", planos.PlanoView.as_view(), name="plataforma-plano"),
     path("empresas/", EmpresasView.as_view(), name="plataforma-empresas"),
     path(
         "empresas/checar-cnpj/",
@@ -89,6 +99,19 @@ urls_plataforma: list[URLPattern] = [
         "auditoria/eventos/<int:pk>/",
         auditoria.EventoDaPlataformaView.as_view(),
         name="plataforma-auditoria-evento",
+    ),
+    # Sino e "Avisos para mim" do painel (PLT-22, PLT-23; T-539)
+    path("auth/eu/avisos/", avisos.AvisosDaEquipeView.as_view(), name="plataforma-eu-avisos"),
+    path("notificacoes/", avisos.SinoDaEquipeView.as_view(), name="plataforma-notificacoes"),
+    path(
+        "notificacoes/ler-todas/",
+        avisos.LerTodosDaEquipeView.as_view(),
+        name="plataforma-notificacoes-ler-todas",
+    ),
+    path(
+        "notificacoes/<int:pk>/ler/",
+        avisos.LerAvisoDaEquipeView.as_view(),
+        name="plataforma-notificacao-ler",
     ),
 ]
 

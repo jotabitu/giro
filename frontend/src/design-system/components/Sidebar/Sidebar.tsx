@@ -21,8 +21,12 @@ export type GrupoMenu = {
 
 export type MarcaDaSidebar = {
   nome: string;
+  /** Texto ou logotipo no lugar do nome (por exemplo, o logotipo Giro com a legenda embaixo). O `nome` segue sendo o nome acessível. */
+  nomeNaMarca?: ReactNode;
   /** SVG ou imagem quadrada da empresa. Sem logo, o slot mostra as iniciais. */
   logoSrc?: string;
+  /** Logo pronto (por exemplo, o selo Giro com as duas versões de tema). Tem prioridade sobre `logoSrc`. */
+  logo?: ReactNode;
   iniciais?: string;
 };
 
@@ -42,6 +46,8 @@ export function Sidebar({
   filial,
   seletorDeFilial,
   grupos,
+  perfil,
+  acaoDaMarca,
   componenteLink: Link = "a",
 }: {
   marca: MarcaDaSidebar;
@@ -50,21 +56,36 @@ export function Sidebar({
   /** Seletor que troca de filial (<SeletorDeFilial />); tem prioridade sobre `filial`. */
   seletorDeFilial?: ReactNode;
   grupos: ReadonlyArray<GrupoMenu>;
+  /** Perfil no pé do menu (<PerfilNoMenu />), em todas as telas do sistema da locadora. */
+  perfil?: ReactNode;
+  /** Botão redondo ao lado do nome da empresa (o sino). Com ele, nome longo corta com reticências. */
+  acaoDaMarca?: ReactNode;
   /** Troque por next/link nas telas (padrão: a). */
   componenteLink?: ComponentType<{ href: string; className?: string; "aria-current"?: "page"; children?: ReactNode }> | "a";
 }) {
   return (
     <nav className="wl-sidebar" aria-label="Menu principal">
-      <div className="wl-brand-row">
+      <div className={acaoDaMarca ? "wl-brand-row wl-brand-row--acao" : "wl-brand-row"}>
         <div className="wl-logo-slot" aria-hidden="true">
-          {marca.logoSrc ? (
+          {marca.logo ? (
+            marca.logo
+          ) : marca.logoSrc ? (
             // eslint-disable-next-line @next/next/no-img-element -- logo da empresa vem de URL externa (S3)
             <img src={marca.logoSrc} alt="" width={40} height={40} style={{ borderRadius: "inherit", objectFit: "contain" }} />
           ) : (
             (marca.iniciais ?? iniciaisDe(marca.nome))
           )}
         </div>
-        <div className="wl-brand-name">{marca.nome}</div>
+        {marca.nomeNaMarca ? (
+          <div className="wl-brand-name wl-brand-name--livre" title={marca.nome}>
+            {marca.nomeNaMarca}
+          </div>
+        ) : (
+          <div className="wl-brand-name" title={marca.nome}>
+            {marca.nome}
+          </div>
+        )}
+        {acaoDaMarca}
       </div>
       {seletorDeFilial}
       {!seletorDeFilial && filial && (
@@ -91,6 +112,7 @@ export function Sidebar({
           ))}
         </div>
       ))}
+      {perfil}
     </nav>
   );
 }

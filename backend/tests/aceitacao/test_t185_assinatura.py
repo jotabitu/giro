@@ -320,32 +320,36 @@ def test_plt_06_proxima_fatura_nula_com_cancelamento_marcado_ou_pausada(moto):
 # --- Catálogo (PLT-11) e planos ---
 
 
-def test_plt_11_catalogo_confere_a_tabela_da_regra():
-    assert catalogo.textos("Essencial").inclui == (
+def test_plt_11_catalogo_confere_a_tabela_da_regra(planos):
+    """Desde a T-525 (planos), os textos são do plano, copiados do catálogo pela migração."""
+    assert catalogo.textos(Plano.objects.get(nome="Essencial")).inclui == (
         "Locação, vistoria e contas a receber",
         "Contrato digital, assinado pelo cliente no celular",
         "Sua marca e seu endereço de acesso",
     )
     # PLT-11, catálogo da fase 1 (T-378): o Profissional só com o que já existe.
-    assert catalogo.textos("Profissional").inclui == (
+    assert catalogo.textos(Plano.objects.get(nome="Profissional")).inclui == (
         "Tudo do Essencial, mais despesas",
         "Pix e boleto automáticos",
     )
-    assert catalogo.textos("Completo").inclui[0] == "Tudo do Profissional"
-    assert catalogo.textos("Profissional").a_mais == (
+    assert catalogo.textos(Plano.objects.get(nome="Completo")).inclui[0] == "Tudo do Profissional"
+    assert catalogo.textos(Plano.objects.get(nome="Profissional")).a_mais == (
         "Despesas",
         "Pix e boleto automáticos",
         "Até 150 veículos, 3 filiais e 10 usuários",
     )
     vende = ("vendas", "manutenção", "comiss", "relatório", "conciliação")
-    for texto in catalogo.textos("Profissional").inclui:
+    for texto in catalogo.textos(Plano.objects.get(nome="Profissional")).inclui:
         assert not any(p in texto.lower() for p in vende), texto
     # CA-ASS-20: nada que ainda não existe, nem o contrato digital como extra do Completo.
     proibidos = ("nf-e", "nota fiscal", "domínio", "portal", "api", "integraç")
-    for nome, textos in catalogo.CATALOGO.items():
+    for plano in Plano.objects.all():
+        textos = catalogo.textos(plano)
         for texto in (*textos.inclui, *textos.a_mais):
-            assert not any(p in texto.lower() for p in proibidos), (nome, texto)
-    assert not any("contrato" in t.lower() for t in catalogo.textos("Completo").a_mais)
+            assert not any(p in texto.lower() for p in proibidos), (plano.nome, texto)
+    assert not any(
+        "contrato" in t.lower() for t in catalogo.textos(Plano.objects.get(nome="Completo")).a_mais
+    )
 
 
 def test_plt_11_ca_ass_21_sem_oferta_no_completo(moto):
@@ -373,7 +377,7 @@ def test_plt_04_planos_para_comparar(moto):
         13000,
         130000,
     )
-    assert essencial["itens"] == list(catalogo.textos("Essencial").inclui)
+    assert essencial["itens"] == list(catalogo.textos(Plano.objects.get(nome="Essencial")).inclui)
     assert "preco_contratado_centavos" not in essencial
     assert profissional["atual"] is True
     assert profissional["mudanca"] is None
@@ -480,7 +484,7 @@ def test_plt_04_upgrade_proporcional(moto, relogio):
     assert recusa.json()["mensagem"] == (
         "O valor da diferença mudou. Confira o novo valor antes de confirmar."
     )  # T-290
-    assert recusa.json()["detalhes"] == {"diferenca_centavos": 50061}
+    assert recusa.json()["detalhes"] == {"diferenca_centavos": 50061, "preco_novo_centavos": 89900}
     assert moto.recarregar().plano.nome == "Profissional"
 
     resposta = _mudar(api, "Completo", valor=50061)

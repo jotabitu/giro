@@ -33,7 +33,8 @@ RUN pip install -r requirements.txt
 
 # Usuário sem root; o HOME existe porque o WeasyPrint e o Pillow guardam cache nele.
 RUN useradd --system --uid 10001 --create-home --home-dir /home/giro giro \
-    && chown giro:giro /app
+    && chown giro:giro /app \
+    && mkdir /geoip && chown giro:giro /geoip
 COPY --chown=giro:giro backend/ ./
 COPY --chown=giro:giro infra/docker/gunicorn.conf.py /app/gunicorn.conf.py
 USER giro

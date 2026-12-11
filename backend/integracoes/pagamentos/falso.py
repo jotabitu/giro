@@ -14,6 +14,7 @@ chamadas da operação, como `cancelar_autorizacao` e `anonimizar_pagador` (T-34
 """
 
 import json
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -57,6 +58,15 @@ operacoes_recusadas: dict[str, str] = {}  # nome da operação -> mensagem do pa
 # FIN-04 (T-307): com `sem_pix_no_boleto()`, o boleto sai sem o Pix, como a conta sem chave Pix.
 _boleto_sem_pix: list[bool] = [False]
 _numeros = count(1)
+# A memória do falso some quando o processo reinicia (a troca de data simulada recria o backend), e
+# `count(1)` voltaria a `pay_falso_000001`, que já está gravado (`cobranca_externa_id` é único):
+# cada processo leva o seu sufixo, e o id nunca se repete entre reinícios (achado 6 do QA, T-539).
+_PROCESSO = uuid.uuid4().hex[:8]
+
+
+def _numero() -> str:
+    return f"{next(_numeros):06d}_{_PROCESSO}"
+
 
 CARTAO_DE_TESTE = ("visa", "4242")
 
@@ -92,10 +102,10 @@ def _conferir_recusa(nome: str) -> None:
 
 class PagamentosFalso:
     def criar_subconta(self, empresa: DadosEmpresa) -> Subconta:
-        numero = next(_numeros)
-        conta_externa_id = f"acc_falso_{numero:06d}"
+        numero = _numero()
+        conta_externa_id = f"acc_falso_{numero}"
         subcontas[conta_externa_id] = "pendente"
-        return Subconta(conta_externa_id, f"wal_falso_{numero:06d}", f"chave_falsa_{numero:06d}")
+        return Subconta(conta_externa_id, f"wal_falso_{numero}", f"chave_falsa_{numero}")
 
     def consultar_subconta(self, conta: ContaPagamentoRef) -> str:
         return subcontas.get(conta.conta_externa_id, "pendente")
@@ -103,9 +113,7 @@ class PagamentosFalso:
     def criar_autorizacao_recorrente(
         self, conta: ContaPagamentoRef, pedido: PedidoRecorrencia
     ) -> Autorizacao:
-        autorizacao = Autorizacao(
-            f"aut_falso_{next(_numeros):06d}", "pendente", "00020126falsoautorizacao"
-        )
+        autorizacao = Autorizacao(f"aut_falso_{_numero()}", "pendente", "00020126falsoautorizacao")
         autorizacoes[autorizacao.id] = autorizacao
         return autorizacao
 
@@ -125,7 +133,7 @@ class PagamentosFalso:
         return autorizacoes.get(autorizacao_id) or Autorizacao(autorizacao_id, "cancelada")
 
     def criar_ou_atualizar_pagador(self, conta: ContaPagamentoRef, pagador: Pagador) -> str:
-        cliente_id = pagador.id_externo or f"cus_falso_{next(_numeros):06d}"
+        cliente_id = pagador.id_externo or f"cus_falso_{_numero()}"
         pagadores[cliente_id] = pagador
         return cliente_id
 
@@ -152,8 +160,9 @@ class PagamentosFalso:
         return cobranca
 
     def criar_cobranca(self, conta: ContaPagamentoRef, pedido: PedidoCobranca) -> Cobranca:
-        numero = next(_numeros)
-        cobranca_id = f"pay_falso_{numero:06d}"
+        sequencia = next(_numeros)
+        numero = f"{sequencia:06d}_{_PROCESSO}"
+        cobranca_id = f"pay_falso_{numero}"
         pix = pedido.tipo == "pix"
         cartao = pedido.tipo in ("cartao_link", "cartao")
         boleto = not pix and not cartao
@@ -168,7 +177,9 @@ class PagamentosFalso:
                 else ""
             ),
             qr_code_url=f"https://pagamentos.falso/qr/{cobranca_id}.png" if pix else "",
-            linha_digitavel=f"23790.00009 {numero:05d}.000000 00000.000000 1" if boleto else "",
+            linha_digitavel=f"23790.00009 {sequencia % 100000:05d}.000000 00000.000000 1"
+            if boleto
+            else "",
             boleto_url=f"https://pagamentos.falso/boleto/{cobranca_id}.pdf" if boleto else "",
             url_pagina=f"https://pagamentos.falso/pagar/{cobranca_id}" if cartao else "",
         )

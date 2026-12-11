@@ -95,6 +95,11 @@ export function CompraPublica() {
         ciclo={ciclo}
         aoMudarPlano={(plano) => setPasso({ tela: "checkout", plano })}
         aoMudarCiclo={setCiclo}
+        aoPrecoMudar={async () => {
+          const novo = await catalogo.refetch();
+          const atual = novo.data?.planos.find((p) => p.codigo === passo.plano.codigo);
+          if (atual) setPasso({ tela: "checkout", plano: atual });
+        }}
         aoCriar={(pedido) => {
           guardarPedido(pedido.chave);
           setPasso({ tela: "codigo", pedido });

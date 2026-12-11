@@ -24,6 +24,15 @@ urls_empresa: list[URLPattern] = [
     path("auth/renovar/", acesso.RenovarView.as_view(), name="renovar"),
     path("auth/sair/", acesso.SairView.as_view(), name="sair"),
     path("auth/eu/", acesso.EuView.as_view(), name="eu"),
+    path("auth/eu/tema/", acesso.TemaView.as_view(), name="eu-tema"),
+    path("auth/eu/foto/", acesso.FotoView.as_view(), name="eu-foto"),
+    path("auth/eu/atividade/", acesso.AtividadeView.as_view(), name="eu-atividade"),
+    path("auth/eu/email/", acesso.TrocaEmailView.as_view(), name="eu-email"),
+    path(
+        "auth/eu/email/confirmar/",
+        acesso.ConfirmarTrocaEmailView.as_view(),
+        name="eu-email-confirmar",
+    ),
     path("auth/sessoes/", acesso.SessoesView.as_view(), name="sessoes"),
     path(
         "auth/sessoes/encerrar-outras/",
@@ -109,6 +118,44 @@ urls_plataforma: list[URLPattern] = [
     path("auth/renovar/", plataforma.RenovarView.as_view(), name="plataforma-renovar"),
     path("auth/sair/", plataforma.SairView.as_view(), name="plataforma-sair"),
     path("auth/eu/", plataforma.EuView.as_view(), name="plataforma-eu"),
+    # Meu perfil do painel (PLT-22, T-539)
+    path("auth/eu/tema/", plataforma.TemaDaEquipeView.as_view(), name="plataforma-eu-tema"),
+    path("auth/eu/foto/", plataforma.FotoDaEquipeView.as_view(), name="plataforma-eu-foto"),
+    path(
+        "auth/eu/atividade/",
+        plataforma.AtividadeDaEquipeView.as_view(),
+        name="plataforma-eu-atividade",
+    ),
+    path("auth/eu/email/", plataforma.TrocaEmailDaEquipeView.as_view(), name="plataforma-eu-email"),
+    path(
+        "auth/eu/email/confirmar/",
+        acesso.ConfirmarTrocaEmailView.as_view(),
+        name="plataforma-eu-email-confirmar",
+    ),
+    path("auth/sessoes/", plataforma.SessoesDaEquipeView.as_view(), name="plataforma-sessoes"),
+    path(
+        "auth/sessoes/encerrar-outras/",
+        plataforma.EncerrarOutrasSessoesDaEquipeView.as_view(),
+        name="plataforma-sessoes-encerrar-outras",
+    ),
+    path(
+        "auth/sessoes/<int:id>/encerrar/",
+        plataforma.EncerrarSessaoDaEquipeView.as_view(),
+        name="plataforma-sessao-encerrar",
+    ),
+    path(
+        "auth/senha/trocar/",
+        plataforma.TrocarSenhaDaEquipeView.as_view(),
+        name="plataforma-senha-trocar",
+    ),
+    path(
+        "auth/2fa/ativar/", plataforma.Ativar2FADaEquipeView.as_view(), name="plataforma-2fa-ativar"
+    ),
+    path(
+        "auth/2fa/codigos-recuperacao/",
+        plataforma.CodigosRecuperacaoDaEquipeView.as_view(),
+        name="plataforma-2fa-codigos-recuperacao",
+    ),
     path(
         "convites/consultar/",
         plataforma.ConsultarConviteView.as_view(),

@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- origem: repositório, 10/12/2026, T-539 (a partir de Perfil-Mobile) -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Meu perfil · painel da plataforma · celular</title>
+<link rel="stylesheet" href="../../design-system/wl-theme.css">
+<link rel="stylesheet" href="../../design-system/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:var(--ink)}a:hover{color:var(--ink-muted)}
+.lbl{font-size:13px;color:var(--ink-muted)}
+.card{padding:16px;border-radius:24px;background:var(--surface)}
+.h2{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv:last-child{border-bottom:0}
+.kv span:first-child{color:var(--ink-muted)}
+.kv span:last-child{font-weight:500;text-align:right}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row small{display:block;font-size:13px;line-height:18px;color:var(--ink-muted)}
+.big{height:16px;border-radius:999px;background:var(--surface-sunken);overflow:hidden;position:relative}
+.big i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--solid)}
+.marks{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-muted);margin-top:6px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.steps li{display:flex;gap:14px;align-items:flex-start;padding:10px 0}
+.steps .d{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;background:var(--surface-sunken);font-size:13px;font-weight:600}
+.steps li.ok .d{background:var(--success-soft);color:var(--success-ink)}
+.steps li.now .d{background:var(--solid);color:var(--on-solid)}
+.steps small{display:block;color:var(--ink-muted);font-size:13px;line-height:18px}
+.split{display:flex;height:10px;border-radius:999px;overflow:hidden}
+.split i{display:block;height:100%}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px 20px}
+.wl-field{width:100%}
+.wl-field .wl-input{width:100%}
+.ro{background:var(--surface-sunken);color:var(--ink-muted)}
+.sec{display:flex;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec .ic{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:14px;background:var(--surface-sunken)}
+.sec .tx{flex:1;min-width:0}
+.sec .tx b{display:block;font-weight:500}
+.sec .tx small{display:block;font-size:14px;line-height:20px;color:var(--ink-muted)}
+.tg{position:relative;width:40px;height:24px;flex:none;border-radius:999px;background:var(--solid)}
+.tg::after{content:"";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:var(--on-solid)}
+.tg.off{background:var(--line)}
+.tg.off::after{right:auto;left:3px;background:var(--surface)}
+.nt{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.nt:last-child{border-bottom:0}
+.nt span{flex:1}
+.nt small{display:block;font-size:13px;color:var(--ink-muted)}
+.bigav{display:grid;place-items:center;width:88px;height:88px;flex:none;border-radius:50%;background:var(--brand);color:var(--on-brand);font-size:30px;font-weight:600;letter-spacing:-0.02em}
+
+.bigav{display:grid;place-items:center;width:88px;height:88px;flex:none;border-radius:50%;background:var(--brand);color:var(--on-brand);font-size:30px;font-weight:600;letter-spacing:-0.02em}
+.sino{position:relative;flex:none;margin-left:auto;width:44px;height:44px}
+.sino .num{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:999px;display:grid;place-items:center;background:var(--solid);color:var(--on-solid);font-size:12px;font-weight:600;box-shadow:0 0 0 2px var(--surface)}
+.nt .tg{flex:none}.kv span:first-child{white-space:nowrap}.creditos{margin:12px 0 0;font-size:13px;line-height:18px;color:var(--ink-muted)}
+</style>
+</helmet>
+<div data-theme="{{tema}}" style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; position: relative; width: 390px; height: 2060px; box-sizing: border-box; padding: 16px 16px 40px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
+<header style="display: flex; align-items: center; gap: 12px; padding-top: 8px;"><a href="Plataforma-Mobile.dc.html" class="wl-icon-btn wl-icon-btn--sm" aria-label="Voltar" style="width: 44px; height: 44px; flex: none;"><svg class="wl-i" viewBox="0 0 24 24" ><path d="m15 6-6 6 6 6"/></svg></a><div style="flex: 1; font-size: 20px; font-weight: 600;">Meu perfil</div></header>
+<section class="card" style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 24px 16px;"><div class="bigav" aria-hidden="true">RV</div><div style="font-size: 22px; font-weight: 600; margin-top: 4px;">Renata Vidal</div><div style="display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;"><span class="wl-badge wl-badge--sm wl-badge--brand">Dona</span><span class="wl-badge wl-badge--sm wl-badge--success">2FA ativa</span></div><button class="wl-btn wl-btn--quiet wl-btn--sm" style="margin-top: 6px;"><svg class="wl-i" viewBox="0 0 24 24" ><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg>Trocar foto</button></section>
+<section class="card" style="display: flex; flex-direction: column; gap: 12px;"><h2 class="h2">Dados pessoais</h2><label class="wl-field"><span class="wl-field__label">Nome</span><input class="wl-input" value="Renata Vidal"></label><label class="wl-field"><span class="wl-field__label">Como devemos escrever</span><select class="wl-input"><option>Sem escolha (Dono)</option><option selected>Feminino (Dona)</option><option>Masculino (Dono)</option></select><span class="wl-field__hint">Ajusta o nome da função no menu e no cabeçalho</span></label><label class="wl-field"><span class="wl-field__label">E-mail de acesso</span><input class="wl-input" value="renata@giro.example"><span class="wl-field__hint">Trocar pede confirmação</span></label><label class="wl-field"><span class="wl-field__label">Celular</span><input class="wl-input" value="(85) 99700-1122"></label><label class="wl-field"><span class="wl-field__label">Função</span><input class="wl-input ro" value="Dona" readonly=""></label><button class="wl-btn wl-btn--solid" style="height: 52px;">Salvar alterações</button></section>
+<section class="card"><h2 class="h2" style="margin-bottom: 4px;">Segurança</h2><a href="Acesso-Senha-Mobile.dc.html" class="sec" style="text-decoration: none; color: var(--ink);"><div class="ic"><svg class="wl-i" viewBox="0 0 24 24" ><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg></div><div class="tx"><b>Trocar senha</b><small>trocada em 08 out</small></div><svg class="wl-i" viewBox="0 0 24 24" style="color: var(--ink-muted);"><path d="m9 6 6 6-6 6" /></svg></a><a href="Acesso-Senha-Mobile.dc.html" class="sec" style="text-decoration: none; color: var(--ink);"><div class="ic"><svg class="wl-i" viewBox="0 0 24 24" ><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div><div class="tx"><b>Duas etapas</b><small>aplicativo autenticador · ativa</small></div><svg class="wl-i" viewBox="0 0 24 24" style="color: var(--ink-muted);"><path d="m9 6 6 6-6 6" /></svg></a><div class="sec"><div class="ic"><svg class="wl-i" viewBox="0 0 24 24" ><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><div class="tx"><b>Este iPhone</b><small>agora · Fortaleza</small></div></div><div class="sec"><div class="ic"><svg class="wl-i" viewBox="0 0 24 24" ><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><div class="tx"><b>Chrome no Windows</b><small>hoje, 09:12</small></div><button class="wl-btn wl-btn--quiet wl-btn--sm">Desconectar</button></div><p class="creditos" style="margin-top: 4px;">IP Geolocation by <a href="https://db-ip.com">DB-IP</a></p></section>
+<section class="card"><h2 class="h2" style="margin-bottom: 12px;">Aparência</h2><div class="wl-seg" role="group" aria-label="Tema" style="display: flex;"><button aria-pressed="true" style="flex: 1; padding: 0 8px;">Claro</button><button aria-pressed="false" style="flex: 1; padding: 0 8px;">Escuro</button><button aria-pressed="false" style="flex: 1; padding: 0 8px;">Sistema</button></div></section>
+<section class="card" id="avisos"><h2 class="h2" style="margin-bottom: 4px;">Avisos para mim</h2><div class="nt"><span>Empresa nova<small>a compra ou a equipe cria uma empresa</small></span><span class="tg" role="switch" aria-checked="true" aria-label="Empresa nova"></span></div><div class="nt"><span>Teste acabando sem forma de pagamento<small>3 dias antes do fim do teste</small></span><span class="tg" role="switch" aria-checked="true" aria-label="Teste acabando sem forma de pagamento"></span></div><div class="nt"><span>Fatura atrasada<small>quando a empresa vira inadimplente</small></span><span class="tg" role="switch" aria-checked="true" aria-label="Fatura atrasada"></span></div><div class="nt"><span>Cartão recusado<small>na 2ª recusa, sem nova tentativa</small></span><span class="tg" role="switch" aria-checked="true" aria-label="Cartão recusado"></span></div><div class="nt"><span>Empresa suspensa<small>pela falta de pagamento ou pela equipe</small></span><span class="tg" role="switch" aria-checked="true" aria-label="Empresa suspensa"></span></div><div class="nt"><span>Cancelamento marcado<small>quando o administrador marca ou desfaz</small></span><span class="tg" role="switch" aria-checked="true" aria-label="Cancelamento marcado"></span></div><div class="nt"><span>Suporte bloqueado pela empresa<small>o administrador bloqueia o acesso do suporte</small></span><span class="tg" role="switch" aria-checked="true" aria-label="Suporte bloqueado pela empresa"></span></div></section>
+<a href="Login-Mobile.dc.html" class="wl-btn" style="height: 52px; text-decoration: none; color: var(--critical-ink);"><svg class="wl-i" viewBox="0 0 24 24" ><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg>Sair da conta</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"tema":{"editor":"text","default":"claro","section":"Tema (claro ou escuro)"},"$preview":{"width":390,"height":2060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var b = String(this.props.brand || '#c8f04a').replace('#', '');
+    if (b.length === 3) { b = b.charAt(0) + b.charAt(0) + b.charAt(1) + b.charAt(1) + b.charAt(2) + b.charAt(2); }
+    var r = parseInt(b.slice(0, 2), 16), g = parseInt(b.slice(2, 4), 16), bl = parseInt(b.slice(4, 6), 16);
+    function lin(c) { c = c / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+    var L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(bl);
+    var onBrand = (L + 0.05) / 0.0555 >= 1.05 / (L + 0.05) ? '#111114' : '#ffffff';
+    function mix(c) { return Math.round(c + (255 - c) * 0.82); }
+    return { brand: '#' + b, onBrand: onBrand, brandSoft: 'rgb(' + mix(r) + ',' + mix(g) + ',' + mix(bl) + ')', tema: String(this.props.tema) === 'escuro' ? 'dark' : 'light' };
+  }
+}
+</script>
+</body>
+</html>

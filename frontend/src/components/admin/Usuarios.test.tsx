@@ -138,7 +138,7 @@ describe("copiar link do convite (USR-01, CA-248-12 a 15)", () => {
     const cache = new QueryClient();
     const u = await usuarios.obter(5);
     cache.setQueryData(["usuarios", "detalhe", 5], { ...u, acoes: { ...u.acoes, copiar_link_convite: false } });
-    cache.setQueryData(["usuarios", "sessoes", 5], []);
+    cache.setQueryData(["usuarios", "sessoes", 5], { resultados: [], atribuicao_cidade: null });
     const t = texto(
       renderToStaticMarkup(
         <QueryClientProvider client={cache}>
@@ -206,5 +206,14 @@ describe("apoio da tela", () => {
     expect(filiaisDoUsuario({ filiais: [{ id: 1, nome: "Filial Centro", nome_curto: "Centro" }], todas_filiais: false })).toBe("Centro");
     expect(filiaisDoUsuario({ filiais: [{ id: 2, nome: "Filial Aldeota", nome_curto: "Filial Aldeota" }], todas_filiais: false })).toBe("Filial Aldeota");
     expect(filiaisDoUsuario({ filiais: [], todas_filiais: true })).toBe("Todas");
+  });
+});
+
+describe("sessões do usuário com a cidade (ADR 0048)", () => {
+  it("test_usr_14_atribuicao_cidade_no_painel_do_administrador", async () => {
+    await entrar("mariana@motorapida.com.br");
+    const h = await painel(2);
+    expect(h).toContain("Fortaleza, CE · Último uso");
+    expect(h).toMatch(/<a href="https:\/\/db-ip\.com" target="_blank" rel="noopener noreferrer"[^>]*>IP Geolocation by DB-IP<\/a>/);
   });
 });

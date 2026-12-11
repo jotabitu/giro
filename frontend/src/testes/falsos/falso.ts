@@ -25,6 +25,7 @@ import {
   type VarianteInicio,
 } from "@/lib/api/tipos";
 import { navegacaoFalsa } from "./falso-navegacao";
+import { camposDePerfilFalsos } from "./falso-perfil";
 
 const SENHA = "senhaforte123";
 const CODIGO = "123456";
@@ -77,9 +78,20 @@ function montarEu(c: Conta): Eu {
     dois_fatores: { ativo: c.autenticador, obrigatorio: exige2fa(c.perfil), codigos_recuperacao_restantes: c.autenticador ? 8 : 0 },
     pode: PODE[c.perfil],
     navegacao: navegacaoFalsa(c.perfil, PODE[c.perfil], c.variante),
+    ...camposDePerfilFalsos({ nome: c.nome, perfil: c.perfil, filiais: c.filiais, forma: FORMA_DE_TRATAMENTO[c.id] }),
     suporte: null,
     empresa: { nome_exibicao: "Moto Rápida", status: "em_teste", somente_leitura: false },
   };
+}
+
+/** O seed grava feminino para a Mariana, a Bruna e a financeira, e masculino para o Rodrigo e o João (CA-538-25). */
+const FORMA_DE_TRATAMENTO: Record<number, "feminino" | "masculino"> = { 1: "feminino", 2: "masculino", 3: "feminino", 4: "feminino", 5: "masculino", 6: "feminino" };
+
+/** O `eu` falso de uma conta de teste, para os testes de tela (CA-538). */
+export function euFalsoDe(email: string): Eu {
+  const c = CONTAS.find((x) => x.email === email);
+  if (!c) throw new Error(`conta falsa ${email} não existe`);
+  return montarEu(c);
 }
 
 /** Perfil de quem está logado (para os outros módulos falsos decidirem o que devolver, como a API faria). */

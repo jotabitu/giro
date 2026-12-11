@@ -133,3 +133,14 @@ def foto_apagada(*, veiculo_id: int, restantes: int, **_: Any) -> None:
     from . import vitrine_publica
 
     vitrine_publica.recusar_apagar_ultima_foto(veiculo_id, restantes)
+
+
+@assinante("filiais.filial_excluida")
+def filial_excluida(*, filial_id: int, matriz_id: int | None, **_: Any) -> None:
+    """FIL-07 e VEN-22 (T-537): a vitrine que guardava a filial excluída passa a guardar a matriz,
+    que ela já mostrava enquanto a filial estava inativa. Na transação da exclusão."""
+    from .models import ConfiguracaoVitrine
+
+    ConfiguracaoVitrine.objects.filter(filial_exibida_id=filial_id).update(
+        filial_exibida_id=matriz_id
+    )

@@ -3,13 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CATALOGO } from "@/app/design-system/catalogo";
 import { ExemploDe } from "@/app/design-system/exemplos";
-import { Aviso, Button, Dialogo, Escolha, Etapas, Gaveta, IconButton, KpiTile, LigaDesliga, LinhaDeLista, ListaDeLinhas, ProgressBar, SelectField, StatusBadge, TextField, Valores, VehicleCard } from "./components";
+import { Avatar, Aviso, CaixaDeMarcar, GradeDeCaixas, Button, Dialogo, Escolha, Etapas, Gaveta, IconButton, KpiTile, LigaDesliga, LinhaDeLista, ListaDeLinhas, PerfilNoMenu, ProgressBar, SegmentedControl, Sidebar, SelectField, StatusBadge, TextField, Valores, VehicleCard } from "./components";
 
 const dir = new URL("./", import.meta.url);
 
 describe("componentes", () => {
-  it("são os 12 do design system mais os componentes da T-042, T-046, T-054, T-440, T-496, T-503, T-509, T-510, T-514, T-520 e T-521, cada um com preview e README", () => {
-    expect(CATALOGO).toHaveLength(29);
+  it("são os 12 do design system mais os componentes da T-042, T-046, T-054, T-440, T-496, T-503, T-509, T-510, T-514, T-520, T-521 e T-538, cada um com preview e README", () => {
+    expect(CATALOGO).toHaveLength(33);
     for (const c of CATALOGO) {
       expect(existsSync(new URL(`components/${c.nome}/README.md`, dir)), `README de ${c.nome}`).toBe(true);
       expect(existsSync(new URL(`components/${c.nome}/${c.nome}.tsx`, dir)), `código de ${c.nome}`).toBe(true);
@@ -228,5 +228,122 @@ describe("Escolha, Etapas e Valores (T-503)", () => {
     const html = renderToStaticMarkup(<Valores linhas={[{ rotulo: "Saldo", valor: "12 × R$ 1.339,00" }]} />);
     expect(html).toContain("wl-kv");
     expect(html).toContain("12 × R$ 1.339,00");
+  });
+});
+
+describe("Meu perfil no design system (T-538)", () => {
+  it("test_usr_10_perfil_no_menu_abre_meu_perfil_e_sai_da_conta", () => {
+    const html = renderToStaticMarkup(<PerfilNoMenu nome="Mariana Costa" iniciais="MC" linha="Administradora" href="/perfil" aoSair={() => {}} ativo />);
+    expect(html).toContain('class="wl-profile"');
+    expect(html).toContain('aria-label="Meu perfil: Mariana Costa"');
+    expect(html).toContain('aria-current="page"');
+    expect(html).toContain("wl-profile__av");
+    expect(html).toContain("wl-profile__role");
+    expect(html).toContain('<button type="button" class="wl-profile__out" aria-label="Sair da conta"');
+    const link = renderToStaticMarkup(<PerfilNoMenu nome="Ana" iniciais="A" linha="Gerente" href="/perfil" hrefSair="/entrar" />);
+    expect(link).toContain('href="/entrar"');
+    expect(link).not.toContain("aria-current");
+  });
+
+  it("test_usr_10_perfil_com_foto_mostra_a_foto_no_lugar_das_iniciais", () => {
+    const html = renderToStaticMarkup(<PerfilNoMenu nome="Ana" iniciais="AB" linha="x" fotoUrl="https://s3/foto.jpg" href="/perfil" />);
+    expect(html).toContain('src="https://s3/foto.jpg"');
+    expect(html).not.toContain(">AB<");
+  });
+
+  it("Sidebar põe o perfil depois do menu", () => {
+    const html = renderToStaticMarkup(<Sidebar marca={{ nome: "Moto Rápida" }} grupos={[{ itens: [{ rotulo: "Visão geral", href: "/", icone: null }] }]} perfil={<PerfilNoMenu nome="Ana" iniciais="A" linha="x" href="/perfil" />} />);
+    expect(html.indexOf("wl-nav-item")).toBeLessThan(html.indexOf("wl-profile"));
+    expect(html.indexOf("wl-profile")).toBeLessThan(html.lastIndexOf("</nav>"));
+  });
+
+  it("Avatar tem 40 px e 88 px; com nome vira imagem para o leitor de tela", () => {
+    expect(renderToStaticMarkup(<Avatar iniciais="MC" />)).toContain('class="wl-avatar"');
+    const grande = renderToStaticMarkup(<Avatar iniciais="MC" tamanho="lg" nome="Mariana Costa" />);
+    expect(grande).toContain("wl-avatar--lg");
+    expect(grande).toContain('aria-label="Mariana Costa"');
+  });
+
+  it("variantes das telas: chave compacta, linha com ícone, lista compacta e seletor de largura cheia", () => {
+    expect(renderToStaticMarkup(<LigaDesliga ligado rotulo="Aviso" aoMudar={() => {}} compacto />)).toContain("wl-toggle wl-toggle--compacto");
+    const lista = renderToStaticMarkup(
+      <ListaDeLinhas rotulo="Aparelhos" compacta>
+        <LinhaDeLista titulo="Safari" icone={<i />} />
+      </ListaDeLinhas>,
+    );
+    expect(lista).toContain("wl-linhas--compacta");
+    expect(lista).toContain("wl-linha--icone");
+    expect(lista).toContain("wl-linha__ic");
+    expect(renderToStaticMarkup(<SegmentedControl rotulo="Tema" opcoes={[{ valor: "a", rotulo: "A" }]} valor="a" aoMudar={() => {}} cheio />)).toContain("wl-seg wl-seg--cheio");
+  });
+
+  it("estilos do perfil e do tema escuro usam só tokens", () => {
+    const css = readFileSync(new URL("componentes.css", dir), "utf8");
+    expect(css).toContain(".wl-profile__out");
+    expect(css).toContain("var(--space-22)");
+    const doc = readFileSync(new URL("../../../docs/design-system/wl-theme.css", import.meta.url), "utf8");
+    expect(doc).toContain(".wl-profile__me");
+    expect(doc).toContain("--space-22: 88px");
+  });
+
+  it("test_usr_10_chaves_balanceadas: regra sem o fecha-chave engole as seguintes (avatar e perfil ficavam sem estilo)", () => {
+    const css = readFileSync(new URL("componentes.css", dir), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect((css.match(/\{/g) ?? []).length).toBe((css.match(/\}/g) ?? []).length);
+    // Linha com chave aberta e sem fechar só vale se termina na chave (bloco em várias linhas).
+    for (const linha of css.split(/\r?\n/)) {
+      const abertas = (linha.match(/\{/g) ?? []).length - (linha.match(/\}/g) ?? []).length;
+      if (abertas > 0 && !linha.trimEnd().endsWith("{")) throw new Error(`regra sem o fecha-chave: ${linha.slice(0, 70)}`);
+    }
+  });
+});
+
+describe("CaixaDeMarcar (T-538)", () => {
+  it("é um checkbox de verdade, com rótulo, apoio e estado", () => {
+    const html = renderToStaticMarkup(<CaixaDeMarcar marcado rotulo="Vendas e comissões" apoio="Só no Profissional." aoMudar={() => {}} />);
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain("checked");
+    expect(html).toContain("wl-check__box");
+    expect(html).toContain("Vendas e comissões");
+    expect(html).toContain("<small>Só no Profissional.</small>");
+    const fora = renderToStaticMarkup(<CaixaDeMarcar marcado={false} desabilitado rotulo="Todo plano" aoMudar={() => {}} />);
+    expect(fora).toContain("disabled");
+    expect(fora).not.toContain("checked");
+  });
+
+  it("GradeDeCaixas nomeia o grupo e usa duas colunas por padrão", () => {
+    const html = renderToStaticMarkup(<GradeDeCaixas rotulo="Módulos"><span /></GradeDeCaixas>);
+    expect(html).toContain('role="group"');
+    expect(html).toContain('aria-label="Módulos"');
+    expect(html).toContain("wl-checks--2");
+    expect(renderToStaticMarkup(<GradeDeCaixas rotulo="x" colunas={1}><span /></GradeDeCaixas>)).not.toContain("wl-checks--2");
+  });
+});
+
+describe("camada dos estilos (T-538)", () => {
+  it("test_usr_10_todo_o_css_fica_dentro_do_layer_components", () => {
+    const css = readFileSync(new URL("componentes.css", dir), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css.match(/@layer components \{/g)).toHaveLength(1);
+    // A chave que abre o layer só pode fechar no fim do arquivo: antes disso, o que vem depois fica fora da camada
+    // e a classe wl- vence o utilitário do Tailwind (hidden, md:hidden).
+    let fundo = 0;
+    let fechouEm = -1;
+    for (let i = 0; i < css.length; i++) {
+      if (css[i] === "{") fundo++;
+      if (css[i] === "}" && --fundo === 0) {
+        fechouEm = i;
+        break;
+      }
+    }
+    expect(fechouEm).toBeGreaterThan(0);
+    expect(css.slice(fechouEm + 1).trim()).toBe("");
+  });
+});
+
+describe("menu lateral sem barra de rolagem (T-538)", () => {
+  it("esconde só a barra, sem travar a rolagem", () => {
+    const css = readFileSync(new URL("componentes.css", dir), "utf8");
+    expect(css).toContain(":is(aside, [role=\"dialog\"]):has(> .wl-sidebar) { scrollbar-width: none; }");
+    expect(css).toContain(":has(> .wl-sidebar)::-webkit-scrollbar { display: none; }");
+    expect(css).not.toMatch(/has(> .wl-sidebar)[^{]*{[^}]*overflow/);
   });
 });

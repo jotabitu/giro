@@ -44,6 +44,9 @@ class Ator:
     aparelho: str = ""
     acesso_suporte_id: int | None = None
     regra: str = ""
+    # Pessoa da equipe Giro (usuário do `public`, com função da PLT-09), no painel ou no Django
+    # Admin. Separa o `id` dela do de um usuário da empresa (PLT-23: quem fez não é avisado).
+    equipe: bool = False
 
 
 ATOR_SISTEMA = Ator(tipo=TipoAtor.SISTEMA, nome="Sistema")
@@ -157,6 +160,7 @@ def registrar_evento(
         ator_tipo=ator.tipo,
         ator_id=ator.id,
         ator_nome=ator.nome,
+        ator_equipe=ator.equipe,
         acesso_suporte_id=ator.acesso_suporte_id,
         acao=acao,
         categoria=categoria,
@@ -242,6 +246,23 @@ def registrar_formatador(acoes: str | tuple[str, ...], funcao: Formatador) -> No
 
 def formatador(acao: str) -> Formatador | None:
     return _formatadores.get(acao)
+
+
+# Frase curta da Atividade recente de Meu perfil (USR-17; A-3 da Segurança no #859): verbo no
+# passado, minúsculo, sem o nome de quem fez, e nunca com valor em dinheiro, custo, margem, preço,
+# CPF, CNH nem nome de cliente. Lista fechada: ação sem frase sai pela frase da categoria.
+FraseCurta = Callable[[Any, dict[str, Any]], str]
+_frases_curtas: dict[str, FraseCurta] = {}
+
+
+def registrar_frase_curta(acoes: str | tuple[str, ...], funcao: FraseCurta) -> None:
+    """Chame no `ready()` do app dono das ações, como `registrar_formatador`."""
+    for acao in (acoes,) if isinstance(acoes, str) else acoes:
+        _frases_curtas[acao] = funcao
+
+
+def frases_curtas() -> dict[str, FraseCurta]:
+    return dict(_frases_curtas)
 
 
 # Consultas que o app `auditoria` faz aos apps de cima sem importá-los (ADR 0011): ids → dados.

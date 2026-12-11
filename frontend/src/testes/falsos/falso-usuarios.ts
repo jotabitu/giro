@@ -1,7 +1,7 @@
 // DADOS FALSOS dos usuários nos testes (contrato: docs/api/contas.md, "Usuários"). Só api-falsa.ts importa este arquivo.
 // Seed da tela Admin-Usuarios: 6 pessoas, 5 de 10 no plano (as ativas e os convites pendentes contam; o desativado não).
 import { ErroApi } from "@/lib/api/tipos";
-import type { AlteracaoDeUsuario, ConviteNovo, FiltroUsuarios, LinkDoConvite, ListaUsuarios, PermissaoDoUsuario, SessaoDoUsuario, UsuarioDetalhado } from "@/lib/api/tipos-usuarios";
+import type { AlteracaoDeUsuario, ConviteNovo, FiltroUsuarios, LinkDoConvite, ListaUsuarios, PermissaoDoUsuario, SessaoDoUsuario, SessoesDoUsuario, UsuarioDetalhado } from "@/lib/api/tipos-usuarios";
 import { pausa } from "./falso";
 
 const CENTRO = { id: 1, nome: "Filial Centro", nome_curto: "Centro" };
@@ -29,6 +29,7 @@ function pessoa(p: Pick<UsuarioDetalhado, "id" | "nome" | "email" | "perfil" | "
     eu: false,
     permissoes_extras: permissoes(p.perfil),
     entrou_em: null,
+    foto_url: null,
     ...p,
     // Os botões do convite, como a API manda ao administrador (T-249).
     acoes: { reenviar_convite: pendente, copiar_link_convite: pendente, cancelar_convite: pendente },
@@ -53,8 +54,8 @@ export function reiniciarUsuariosFalso() {
   proximoId = 20;
   sessoes = {
     2: [
-      { id: 71, tipo: "desktop", aparelho: "Chrome no Windows", ip: "177.10.0.1", criada_em: "2026-10-07T09:20:00Z", ultimo_uso: "2026-10-07T13:00:00Z", atual: false },
-      { id: 72, tipo: "desktop", aparelho: "Safari no iPhone", ip: "177.10.0.2", criada_em: "2026-10-06T09:20:00Z", ultimo_uso: "2026-10-06T18:00:00Z", atual: false },
+      { id: 71, tipo: "desktop", aparelho: "Chrome no Windows", cidade: "Fortaleza, CE", sistema: "windows", ip: "177.10.0.1", criada_em: "2026-10-07T09:20:00Z", ultimo_uso: "2026-10-07T13:00:00Z", atual: false },
+      { id: 72, tipo: "desktop", aparelho: "Safari no iPhone", cidade: "", sistema: "ios", ip: "177.10.0.2", criada_em: "2026-10-06T09:20:00Z", ultimo_uso: "2026-10-06T18:00:00Z", atual: false },
     ] as SessaoDoUsuario[],
   };
 }
@@ -178,9 +179,10 @@ export const usuariosFalso = {
     return trocar(id, { dois_fatores_ativo: false });
   },
 
-  async sessoes(id: number): Promise<SessaoDoUsuario[]> {
+  async sessoes(id: number): Promise<SessoesDoUsuario> {
     await pausa(40);
-    return (sessoes[id] ?? []).map((s) => ({ ...s }));
+    const resultados = (sessoes[id] ?? []).map((s) => ({ ...s }));
+    return { resultados, atribuicao_cidade: resultados.some((s) => s.cidade) ? { texto: "IP Geolocation by DB-IP", url: "https://db-ip.com" } : null };
   },
 
   async encerrarSessao(id: number, sessaoId: number): Promise<void> {

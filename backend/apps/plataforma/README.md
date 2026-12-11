@@ -109,3 +109,42 @@ Contrato: `docs/api/assinatura.md` ("Transições da empresa" e "Downgrade agend
 ## Para os outros apps
 
 Ao criar, desativar ou reativar filial, veículo ou usuário: `exigir_limite(item)` e `atualizar_uso(item, ±1)` na mesma transação. No `ready()`, registre a contagem real com `registrar_contador(item, funcao)` (contas já registra `usuarios`).
+
+## Implementado (T-525, planos, PR 1: o preço pela fotografia)
+
+Contrato: `docs/api/plataforma.md` ("Preço que muda no meio do caminho"), `compra.md`, `assinatura.md`; ADR 0047, itens 1 e 2; M-1, M-2 e B-3 da Segurança no #836.
+
+- `models.py`: `Empresa.preco_proximo_centavos` (o preço do downgrade ou do ciclo agendados, com a `CheckConstraint` `empresa_preco_proximo_com_plano_proximo`) e `PedidoCompra.preco_centavos` (migrações `0024`, com a foto das mudanças já agendadas, e `0025`, a restrição).
+- `services.py`: `plano_travado` e `conferir_preco_mostrado` (lê o preço uma vez, confere com o da tela, 409 `preco_mudou`, e devolve a leitura que se grava). `mudar_plano` trava o plano, confere `confirmar_preco_centavos` (409 `valor_mudou` com `preco_novo_centavos`) e grava `preco_proximo_centavos` no agendamento, em todas as portas. A fatura da virada, o `ciclo_agendado` e `aplicar_mudanca_agendada` usam o preço agendado; a virada não aplica se a fatura divergir (`empresa.mudar_plano_divergente`). Todo lugar que limpa `plano_proximo` limpa o preço.
+- `compra.py`: o pedido da compra, do painel e do Django Admin grava o preço lido com o plano travado; `executar_pedido_compra` cria a empresa com ele (pedido antigo, sem preço: o de tabela).
+- `api/`: `preco_centavos` em `POST compra/pedidos/` e `POST empresas/`, `confirmar_preco_centavos` nos dois mudar plano, opcionais e inteiros estritos (`api/campos.py`, `CentavosEstritoField`). O catálogo da compra com `max-age=60`.
+
+## Implementado (T-525, planos, PR 2: planos pelo painel)
+
+Contrato: `docs/api/plataforma.md` ("Planos"); ADR 0047, itens 3 e 4; `PLT-21`; B-1 e B-2 da Segurança no #836.
+
+- `models.py`: `Plano.descricao`, `inclui`, `a_mais` e `destaque`, com a restrição `plano_um_so_destaque` (migrações `0026`, que copia os textos do antigo `CATALOGO` e liga o selo no Profissional, e `0027`). `validar_texto_publico` e `limpar_texto_publico` (sem controles C0 e C1, `U+2028`, `U+2029` e bidi; NFC e sem espaços nas pontas); `validar_nome_sem_quebra` passa a chamá-lo.
+- `catalogo.py`: só o `TITULO_DA_OFERTA` e `textos(plano)`, que lê os campos do plano.
+- `planos.py`: `empresas_nos_planos` (o `{N}` das travas, com o plano agendado e os pedidos de compra em andamento), `travas`, `mensagem_do_preco`, `criar_plano` e `editar_plano` (trava só linhas de `Plano`, por `id`; confere o `atualizado_em` até o segundo, as travas, o último à venda e o selo; auditoria `plano.criar`, `plano.duplicar` e `plano.editar` no `public`, com `canal: "painel"`).
+- `api/planos.py`: `GET planos/` (com os campos novos e `rotulos_recursos`), `POST planos/`, `GET` e `PATCH planos/{id}/`. Só o Dono escreve, com 2 etapas recentes.
+- `navegacao.py`: o item `planos` ("Planos e preços", grupo "Configurar"), com `planos_e_precos` e a chave em `GIRO_TELAS_PLATAFORMA`.
+- `selectors.primeiro_plano_com` olha só os planos à venda.
+
+## Implementado (T-539: sino e avisos do painel, PLT-22 e PLT-23)
+
+Contrato: `docs/api/plataforma.md`, "Meu perfil e sino do painel".
+
+- `models.py`: `GrupoAvisoEquipe` (os 10 avisos da `PLT-23`, na ordem da tabela), `AvisoEquipe` (o aviso do sino, no `public`, com `chave` de idempotência por pessoa) e `PreferenciaAvisoEquipe` (só a linha da chave que a pessoa mudou; sem linha, ligada). Migração `0028`. Os avisos da equipe não usam o `notificacoes`, que é só das empresas e fica abaixo da `plataforma` (ADR 0011); a forma da API é a mesma do sino da locadora, e a regra do link interno mora em `comum.links`.
+- `avisos.py`: `QUEM_RECEBE` (a coluna "Quem recebe"), `URGENTES` (compra que espera a equipe, ligar para a empresa e acesso bloqueado, que ignoram a chave), `avisar_equipe` (só a equipe `ativo` da função, menos `exceto` e quem desligou a chave), `quem_fez_no_painel` (o ator da requisição com `Ator.equipe`; o `id` de um usuário da empresa nunca conta) e um serviço por aviso, chamado de:
+  - `concluir_empresa` (empresa nova; quem pediu pelo painel ou pelo Django Admin fica de fora);
+  - `compra.confirmar_pedido_compra` (acima do teto) e `compra._falhar` (falha que avisa a caixa da equipe);
+  - `marcar_faturas_atrasadas` (fatura atrasada, uma vez por fatura; a do teste sem forma de pagamento vira o aviso da suspensão);
+  - `cobrar_cartao_da_fatura` (só na 2ª recusa);
+  - `_pedir_ligacao` (D+7; o e-mail continua);
+  - `transicionar_empresa` (toda entrada em `suspensa`; quem suspendeu pelo painel fica de fora);
+  - `cancelar_assinatura` e `desfazer_cancelamento`;
+  - `definir_bloqueio_do_suporte` (só ao bloquear);
+  - `contas.dois_fatores._avisar_o_dono` (bloqueio da `PLT-08`, no painel e no Django Admin; o e-mail continua).
+- `avisar_testes_acabando` e a tarefa `plataforma_avisar_teste_acabando` (Beat, 09:00): a empresa `em_teste` sem forma de pagamento e sem cancelamento cujo teste acaba nos próximos 3 dias, uma vez por empresa.
+- `api/avisos.py`: `GET` e `PATCH auth/eu/avisos/`, `GET notificacoes/`, `POST notificacoes/{id}/ler/` e `POST notificacoes/ler-todas/`, para as quatro funções. Nenhum aviso manda e-mail.
+- `textos.py`: as frases curtas da atividade recente do painel (`FRASES_CURTAS`), sem valor em R$.

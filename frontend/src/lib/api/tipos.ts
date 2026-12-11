@@ -1,5 +1,6 @@
 // Tipos do contrato docs/api/contas.md. TEMPORÁRIO: sai quando o cliente gerado do OpenAPI (T-011) existir.
 import type { components } from "./schema";
+import type { CamposDoPerfil } from "./tipos-perfil";
 
 export type Perfil = "administrador" | "gerente" | "vendedor" | "vistoriador" | "financeiro";
 export type Aparelho = "desktop" | "celular";
@@ -48,9 +49,11 @@ export type Eu = {
   perfil: Perfil;
   permissoes_extras: string[];
   filiais: { id: number; nome: string; nome_curto: string }[];
-  dois_fatores: { ativo: boolean; obrigatorio: boolean; codigos_recuperacao_restantes: number };
+  dois_fatores: { ativo: boolean; obrigatorio: boolean; codigos_recuperacao_restantes: number; obrigatorio_por?: "perfil" | "empresa" | null };
   pode: Pode;
   navegacao: Navegacao;
+  /** Meu perfil (T-538, docs/api/perfil.md). Chegam com o Backend 1; até lá a tela cai no que já existe (nome, perfil, filiais). */
+} & Partial<CamposDoPerfil> & {
   /** Só com o token de suporte (PLT-07). Os rótulos vêm prontos da API; a tela não calcula tempo. */
   suporte: {
     acesso_suporte_id: number;
@@ -123,6 +126,11 @@ export type HorarioDaFilial = Record<DiaDaSemana, Intervalo[]>;
 export type EnderecoDaFilial = components["schemas"]["Endereco"];
 export type FilialDaLista = Omit<components["schemas"]["FilialNaLista"], "horario"> & { horario: HorarioDaFilial };
 export type FilialDetalhada = Omit<components["schemas"]["Filial"], "horario"> & { horario: HorarioDaFilial };
+/** `GET /api/filiais/{id}/`: o detalhe traz `acoes` (FIL-07, T-537); as outras rotas, não. */
+export type FilialComAcoes = FilialDetalhada & { acoes: components["schemas"]["AcoesDaFilial"] };
+/** `acoes.excluir` da filial: a confirmação pronta, ou `permitido` falso com o `motivo`. */
+export type AcaoDeExcluirFilial = components["schemas"]["AcaoExcluir"];
+export type FilialExcluida = components["schemas"]["Excluida"];
 export type PlanoDeFiliais = components["schemas"]["PlanoDasFiliais"];
 export type ListaFiliais = Omit<components["schemas"]["ListaDeFiliais"], "resultados"> & { resultados: FilialDaLista[] };
 export type FeriadoDaFilial = components["schemas"]["Feriado"];

@@ -214,6 +214,35 @@ def detalhar(evento: EventoAuditoria) -> dict[str, Any]:
     }
 
 
+QUANTOS_NA_ATIVIDADE = 3
+
+
+def atividade_de(usuario_id: int, *, da_equipe: str | None = None) -> list[dict[str, Any]]:
+    """USR-17: os 3 eventos mais recentes que a própria pessoa fez, sem limite de data. Os do
+    Sistema e os do modo suporte não contam. Só a frase curta, nunca `antes`, `depois`, IP nem
+    o resumo (A-3). Pelo índice `aud_ator_idx` (`ator_id`, `ocorrido_em`).
+
+    `da_equipe` (o nome da pessoa da equipe Giro, PLT-22): no `public`, só os eventos com o ator
+    marcado como da equipe, porque o `ator_id` de um usuário da empresa gravado pelo
+    `_registrar_nos_dois` pode coincidir (M-1 da Segurança no #886). Os anteriores à marca
+    (`ator_equipe` nulo) contam quando o nome gravado é o da pessoa."""
+    eventos = EventoAuditoria.objects.filter(
+        ator_tipo=TipoAtor.USUARIO, ator_id=usuario_id, acesso_suporte_id__isnull=True
+    )
+    if da_equipe is not None:
+        eventos = eventos.filter(
+            Q(ator_equipe=True) | Q(ator_equipe__isnull=True, ator_nome=da_equipe)
+        )
+    recentes = eventos.only(
+        "id", "ocorrido_em", "acao", "categoria", "objeto_codigo", "depois", "aparelho"
+    ).order_by("-ocorrido_em", "-id")[:QUANTOS_NA_ATIVIDADE]
+    apoio: dict[str, Any] = {}
+    return [
+        {"id": e.pk, "ocorrido_em": e.ocorrido_em, "frase": textos.frase_curta(e, apoio)}
+        for e in recentes
+    ]
+
+
 def pessoas(parametros: Mapping[str, str]) -> list[dict[str, Any]]:
     """Quem aparece como ator no período (o nome mais recente de cada um), mais Sistema e
     Suporte Giro, para o filtro "Pessoa"."""

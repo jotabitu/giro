@@ -6,6 +6,7 @@ Modelo em `docs/decisoes/modelo-de-dados.md` (itens 1 a 3 e apoio). Empresa nasc
 """
 
 import re
+import unicodedata
 import uuid
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -83,6 +84,14 @@ class Plano(ModeloBase, ModeloAtivavel):
     # PLT-11, catálogo da fase 1 (T-378): fora da venda, o plano não aparece na compra, em Mudar
     # de plano nem em Comparar planos, e a API recusa a mudança para ele. Quem já está nele fica.
     a_venda = models.BooleanField(default=True)
+    # Os textos da PLT-11, editados pelo Dono no painel (ADR 0047, item 4): a frase curta da
+    # `Compra-Planos`, o "O que inclui" e o que o plano tem a mais que o de baixo (o cartão
+    # "Precisa de mais veículos ou filiais?"). Texto público: `validar_texto_publico`.
+    descricao = models.CharField(max_length=120, blank=True, default="")
+    inclui = models.JSONField(default=list, blank=True)
+    a_mais = models.JSONField(default=list, blank=True)
+    # O selo "Mais escolhido": no máximo um plano (restrição abaixo).
+    destaque = models.BooleanField(default=False)
 
     # Nome de coisa, não de pessoa (R-02 da T-050): vai inteiro para a auditoria.
     CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"inteiro": ["nome"]}
@@ -90,6 +99,13 @@ class Plano(ModeloBase, ModeloAtivavel):
     class Meta:
         verbose_name = "plano"
         ordering = ["ordem", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["destaque"],
+                condition=models.Q(destaque=True),
+                name="plano_um_so_destaque",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.nome
@@ -105,14 +121,30 @@ class Plano(ModeloBase, ModeloAtivavel):
 
 
 NOME_SEM_QUEBRA = "Use um nome sem quebra de linha."
-_CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
+# Controles C0 e C1 (inclusive o NEL), os separadores de linha e de parágrafo do Unicode e os
+# controles bidi (as marcas LRM, RLM e ALM também), que conseguem inverter na tela um texto
+# como "R$ 99" (B-1 da Segurança, #836 e #847).
+_CONTROLE = re.compile(
+    "[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
+)
+
+
+def limpar_texto_publico(valor: str) -> str:
+    """Sem espaços nas pontas e em NFC: é o que se conta e o que se grava (B-1, #836)."""
+    return unicodedata.normalize("NFC", valor.strip())
+
+
+def validar_texto_publico(valor: str, mensagem: str = NOME_SEM_QUEBRA) -> None:
+    """Texto que vai à página de compra, à `Admin-Assinatura`, aos e-mails e ao PDF (nomes e os
+    textos do plano; `plataforma.md`, "Texto público"): recusa os controles de `_CONTROLE`."""
+    if _CONTROLE.search(valor):
+        raise ValidationError(mensagem, code="nome_com_quebra")
 
 
 def validar_nome_sem_quebra(valor: str) -> None:
     """M-02 da T-304: o nome vai no assunto dos e-mails, e o Django recusa assunto com quebra de
     linha. Nem quebra de linha nem caractere de controle, no cadastro, na compra e na edição."""
-    if _CONTROLE.search(valor):
-        raise ValidationError(NOME_SEM_QUEBRA, code="nome_com_quebra")
+    validar_texto_publico(valor, NOME_SEM_QUEBRA)
 
 
 class MotivoCancelamento(models.TextChoices):
@@ -226,6 +258,10 @@ class Empresa(TenantMixin, MaquinaDeEstados, ModeloBase):  # type: ignore[django
     )
     # Mudança de ciclo pela equipe, na próxima fatura (PLT-04).
     ciclo_proximo = models.CharField(max_length=10, choices=Ciclo.choices, blank=True, default="")
+    # O preço do plano agendado (downgrade ou ciclo), fotografado na confirmação (PLT-05, ADR
+    # 0047): a fatura da virada sai por ele, e a virada o copia para `preco_contratado_centavos`.
+    # Nulo junto com `plano_proximo` (CheckConstraint abaixo).
+    preco_proximo_centavos = CentavosField(null=True, blank=True)
     # PLT-01: dia de `teste_fim + 1`. Em mês sem esse dia, vence no último (`calendario`).
     dia_vencimento = models.PositiveSmallIntegerField(
         null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(31)]
@@ -323,6 +359,14 @@ class Empresa(TenantMixin, MaquinaDeEstados, ModeloBase):  # type: ignore[django
                 fields=["cnpj"],
                 condition=models.Q(apagada_em__isnull=True),
                 name="empresa_cnpj_unico_nao_apagada",
+            ),
+            # ADR 0047, M-2 da Segurança (#836): o agendamento e o preço dele andam juntos.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(plano_proximo__isnull=True, preco_proximo_centavos__isnull=True)
+                    | models.Q(plano_proximo__isnull=False, preco_proximo_centavos__isnull=False)
+                ),
+                name="empresa_preco_proximo_com_plano_proximo",
             ),
         ]
 
@@ -804,6 +848,9 @@ class PedidoCompra(MaquinaDeEstados, ModeloBase):
     )
     plano = models.ForeignKey(Plano, on_delete=models.PROTECT, related_name="+")
     ciclo = models.CharField(max_length=10, choices=Empresa.Ciclo.choices)
+    # O preço do plano no ciclo, lido uma vez na criação do pedido (PLT-05, ADR 0047): a empresa
+    # nasce com ele. Nulo nos pedidos de antes da T-525 (planos), que usam o preço de tabela.
+    preco_centavos = CentavosField(null=True, blank=True)
     forma_pagamento = models.CharField(
         max_length=20, choices=FormaAssinatura.choices, blank=True, default=""
     )
@@ -905,3 +952,82 @@ class FotoMensalPlataforma(ModeloBase):
 
     def __str__(self) -> str:
         return f"Foto de {self.mes:%m/%Y}"
+
+
+class GrupoAvisoEquipe(models.TextChoices):
+    """Os 10 avisos do sino do painel (PLT-23), na ordem da tabela. Os de chave aparecem em
+    "Avisos para mim" (PLT-22); os urgentes chegam sempre."""
+
+    EMPRESA_NOVA = "empresa_nova", "Empresa nova"
+    COMPRA_ESPERA = "compra_espera", "Compra que espera a equipe"
+    TESTE_ACABANDO = "teste_acabando", "Teste acabando sem forma de pagamento"
+    FATURA_ATRASADA = "fatura_atrasada", "Fatura atrasada"
+    CARTAO_RECUSADO = "cartao_recusado", "Cartão recusado"
+    LIGAR_PARA_EMPRESA = "ligar_para_empresa", "Ligar para a empresa"
+    EMPRESA_SUSPENSA = "empresa_suspensa", "Empresa suspensa"
+    CANCELAMENTO_MARCADO = "cancelamento_marcado", "Cancelamento marcado"
+    ACESSO_BLOQUEADO = "acesso_bloqueado", "Acesso da equipe bloqueado"
+    SUPORTE_BLOQUEADO = "suporte_bloqueado", "Suporte bloqueado pela empresa"
+
+
+class AvisoEquipe(ModeloBase):
+    """Um aviso do sino do painel (PLT-23), no `public`. Nunca entra no sistema de uma locadora,
+    e os avisos da locadora (`notificacoes.Notificacao`, no schema dela) nunca entram aqui."""
+
+    destinatario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="avisos_da_equipe"
+    )
+    tipo = models.CharField(max_length=30, choices=GrupoAvisoEquipe.choices)
+    titulo = models.CharField(max_length=200)  # a linha de baixo; o nome do tipo é da tela
+    link = models.CharField(max_length=200, blank=True, default="")
+    urgente = models.BooleanField(default=False)
+    # Idempotência: o mesmo aviso, com a mesma chave, chega uma vez só a cada pessoa.
+    chave = models.CharField(max_length=80, blank=True, default="")
+    lida_em = models.DateTimeField(null=True, blank=True)
+
+    # "chave" aqui é a de idempotência (ex.: fatura_atrasada:12), não segredo.
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"inteiro": ["chave"]}
+
+    class Meta:
+        verbose_name = "aviso da equipe"
+        verbose_name_plural = "avisos da equipe"
+        ordering = ["-criado_em", "-id"]
+        indexes = [
+            models.Index(fields=["destinatario", "lida_em"], name="aviso_equipe_nao_lidos"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["destinatario", "chave"],
+                condition=~models.Q(chave=""),
+                name="aviso_equipe_um_por_chave",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.tipo} · {self.destinatario_id}"
+
+
+class PreferenciaAvisoEquipe(models.Model):
+    """A chave de um aviso de uma pessoa da equipe (PLT-22, "Avisos para mim"). Só existe a
+    linha do aviso que a pessoa mudou; sem linha, o aviso está ligado. Preferência pessoal, sem
+    auditoria (como o tema)."""
+
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="preferencias_de_aviso_da_equipe",
+    )
+    grupo = models.CharField(max_length=30, choices=GrupoAvisoEquipe.choices)
+    ligado = models.BooleanField()
+
+    class Meta:
+        verbose_name = "preferência de aviso da equipe"
+        verbose_name_plural = "preferências de aviso da equipe"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["usuario", "grupo"], name="preferencia_aviso_equipe_unica"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.usuario_id} · {self.grupo} · {self.ligado}"

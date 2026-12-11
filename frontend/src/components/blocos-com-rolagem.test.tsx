@@ -81,10 +81,10 @@ describe("T-510 · Pagamentos e Histórico da locação com rolagem", () => {
 describe("T-510 · Sessões abertas do usuário com rolagem", () => {
   async function painel(sessoes: number): Promise<string> {
     await entrar("mariana@motorapida.com.br");
-    const base = (await usuarios.sessoes(2))[0] ?? { id: 1, tipo: "desktop", aparelho: "Chrome", ip: "177.10.0.1", criada_em: "2026-10-07T09:20:00Z", ultimo_uso: "2026-10-07T13:00:00Z", atual: false };
+    const base = (await usuarios.sessoes(2)).resultados[0] ?? { id: 1, tipo: "desktop", aparelho: "Chrome", cidade: "", sistema: "windows", ip: "177.10.0.1", criada_em: "2026-10-07T09:20:00Z", ultimo_uso: "2026-10-07T13:00:00Z", atual: false };
     const cache = new QueryClient();
     cache.setQueryData(["usuarios", "detalhe", 2], await usuarios.obter(2));
-    cache.setQueryData(["usuarios", "sessoes", 2], Array.from({ length: sessoes }, (_, n) => ({ ...base, id: 100 + n, aparelho: `Aparelho ${n + 1}` })));
+    cache.setQueryData(["usuarios", "sessoes", 2], { resultados: Array.from({ length: sessoes }, (_, n) => ({ ...base, id: 100 + n, aparelho: `Aparelho ${n + 1}` })), atribuicao_cidade: null });
     return renderToStaticMarkup(
       <QueryClientProvider client={cache}>
         <PainelDoUsuario id={2} eu={sessao.eu as Eu} aoConcluir={() => {}} />

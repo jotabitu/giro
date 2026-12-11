@@ -1,4 +1,4 @@
-"""Regras das filiais (FIL-01, FIL-03, FIL-06, PLT-03, USR-07). Único lugar que grava filial.
+"""Regras das filiais (FIL-01, FIL-03, FIL-06, FIL-07, PLT-03, USR-07). Único que grava filial.
 
 O limite do plano é conferido e somado na mesma transação do cadastro (`exigir_limite` e
 `atualizar_uso`, contrato da plataforma). A operação que impede desativar vem dos contadores
@@ -11,6 +11,7 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models.functions import Lower
+from rest_framework.exceptions import NotFound
 
 from apps.plataforma.services import (
     atualizar_uso,
@@ -18,11 +19,13 @@ from apps.plataforma.services import (
     exigir_limite,
     registrar_passo_implantacao,
 )
-from comum import leituras
+from comum import leituras, relogio
 from comum.auditoria import Categoria, auditar, registrar_evento, retrato
 from comum.documentos import UFS, cnpj_valido, so_digitos
-from comum.erros import Conflito, ErroDeRegra, ErroDeValidacao
+from comum.erros import Conflito, ErroDeRegra, ErroDeValidacao, NaoEncontrado
+from comum.eventos import publicar
 
+from . import exclusao
 from .calendario import validar_horario
 from .models import FeriadoFilial, Filial, UsuarioFilial
 
@@ -160,17 +163,38 @@ def criar_filial(dados: dict[str, Any], criada_por: Any) -> Filial:
     return filial
 
 
+def nao_encontrada() -> NaoEncontrado:
+    """O 404 padrão, como o da rota (`get_object_or_404`)."""
+    return NaoEncontrado("nao_encontrado", str(NotFound.default_detail))
+
+
+def travar_para_gravar(filial_id: int, *, no_key: bool = True) -> Filial:
+    """Trava a filial e relê pelo manager, que tira a excluída (FIL-07): quem grava numa filial
+    que pode estar inativa espera a exclusão terminar e recebe 404 com a filial excluída.
+    `FOR NO KEY UPDATE` por padrão; `no_key=False` para quem muda o estado (`FOR UPDATE`)."""
+    filial = Filial.objects.select_for_update(no_key=no_key).filter(pk=filial_id).first()
+    if filial is None:
+        raise nao_encontrada()
+    return filial
+
+
 def editar_filial(filial: Filial, dados: dict[str, Any]) -> Filial:
     """PATCH: `endereco`, `contato` e `horario` são trocados inteiros; `matriz` não muda aqui."""
     dados = {chave: valor for chave, valor in dados.items() if chave != "matriz"}
     limpos = _validar(dados)
-    with transaction.atomic(), auditar(filial, "filial.editar", Categoria.CONFIGURACOES):
+    with transaction.atomic():
+        filial = travar_para_gravar(filial.pk)
+        _editar(filial, limpos)
+    return filial
+
+
+def _editar(filial: Filial, limpos: dict[str, Any]) -> None:
+    with auditar(filial, "filial.editar", Categoria.CONFIGURACOES):
         if "nome" in limpos:
             _conferir_nome(limpos["nome"], exceto=filial.pk)
         for campo, valor in limpos.items():
             setattr(filial, campo, valor)
         _salvar(filial)
-    return filial
 
 
 def _travar_todas() -> list[Filial]:
@@ -190,7 +214,7 @@ def _tirar_matriz() -> None:
 def tornar_matriz(filial: Filial) -> Filial:
     with transaction.atomic():
         _travar_todas()
-        filial.refresh_from_db()
+        filial = travar_para_gravar(filial.pk, no_key=False)
         if not filial.ativo:
             raise ErroDeRegra("filial_inativa", "Reative a filial antes de torná-la matriz.")
         if filial.matriz:
@@ -216,7 +240,7 @@ def desativar(filial: Filial, motivo: str) -> Filial:
     if not motivo.strip():
         raise ErroDeValidacao({"motivo": ["Informe o motivo."]})
     with transaction.atomic():
-        filial = Filial.objects.select_for_update().get(pk=filial.pk)
+        filial = travar_para_gravar(filial.pk, no_key=False)
         if not filial.ativo:
             return filial
         impedimentos = impedimentos_para_desativar(filial)
@@ -240,7 +264,7 @@ def reativar(filial: Filial, motivo: str) -> Filial:
     if not motivo.strip():
         raise ErroDeValidacao({"motivo": ["Informe o motivo."]})
     with transaction.atomic():
-        filial = Filial.objects.select_for_update().get(pk=filial.pk)
+        filial = travar_para_gravar(filial.pk, no_key=False)
         if filial.ativo:
             return filial
         exigir_limite("filiais")
@@ -261,6 +285,7 @@ def confirmar_feriados(filial: Filial, feriados: Iterable[dict[str, Any]]) -> li
     """Confirma sugestões e acrescenta locais. Data já cadastrada (ativa) é ignorada."""
     criados: list[FeriadoFilial] = []
     with transaction.atomic():
+        filial = travar_para_gravar(filial.pk)
         ja = set(filial.feriados.filter(ativo=True).values_list("data", flat=True))
         for item in feriados:
             if item["data"] in ja:
@@ -282,10 +307,59 @@ def confirmar_feriados(filial: Filial, feriados: Iterable[dict[str, Any]]) -> li
 
 
 def remover_feriado(feriado: FeriadoFilial) -> FeriadoFilial:
-    with auditar(feriado, "filial.remover_feriado", Categoria.CONFIGURACOES, regra="FIL-03"):
-        feriado.ativo = False
-        feriado.save(update_fields=["ativo", "atualizado_em"])
+    with transaction.atomic():
+        travar_para_gravar(feriado.filial_id)
+        with auditar(feriado, "filial.remover_feriado", Categoria.CONFIGURACOES, regra="FIL-03"):
+            feriado.ativo = False
+            feriado.save(update_fields=["ativo", "atualizado_em"])
     return feriado
+
+
+# --- Excluir a filial nunca usada (FIL-07) ---
+
+CAMPOS_DA_EXCLUIDA = ("nome", "nome_curto", "cnpj", *CAMPOS_ENDERECO)
+
+
+def excluir(filial: Filial, nome_confirmacao: str, por: Any) -> Filial:
+    """FIL-07: a filial inativa e nunca usada fica guardada, marcada, e some de tudo para a
+    locadora. Conferências na ordem do contrato, todas com a filial travada (`FOR UPDATE`): o que
+    entra ao mesmo tempo, ou entra antes e a exclusão é recusada, ou encontra a filial excluída
+    (404). Perfil e suporte, na view."""
+    with transaction.atomic():
+        travada = travar_para_gravar(filial.pk, no_key=False)
+        if not exclusao.nome_confere(travada, nome_confirmacao):
+            raise ErroDeValidacao(
+                {"nome_confirmacao": [f"O nome não confere. Digite {travada.nome}."]}
+            )
+        recusa = exclusao.impedimento(travada)
+        if recusa is not None:
+            raise Conflito("FIL-07", *recusa)
+        antes = {campo: getattr(travada, campo) for campo in CAMPOS_DA_EXCLUIDA}
+        agora = relogio.agora()
+        travada.excluido_em = agora
+        travada.excluido_por_id = getattr(por, "pk", None)
+        travada.save(update_fields=["excluido_em", "excluido_por", "atualizado_em"])
+        feriados = FeriadoFilial.objects.filter(filial=travada, ativo=True).update(ativo=False)
+        vinculos = UsuarioFilial.objects.select_for_update().filter(filial=travada, ativo=True)
+        usuarios = sorted(vinculos.values_list("usuario_id", flat=True))
+        UsuarioFilial.objects.filter(filial=travada, ativo=True).update(ativo=False)
+        matriz = Filial.objects.filter(matriz=True).values_list("pk", flat=True).first()
+        publicar("filiais.filial_excluida", filial_id=travada.pk, matriz_id=matriz)
+        registrar_evento(
+            "filial.excluir",
+            Categoria.CONFIGURACOES,
+            objeto=travada,
+            antes=antes,
+            depois={
+                "excluido_em": agora.isoformat(),
+                "excluido_por": travada.excluido_por_id,
+                "feriados": feriados,
+                "vinculos_encerrados": len(usuarios),
+                "usuarios_dos_vinculos": usuarios,
+            },
+            regra="FIL-07",
+        )
+    return travada
 
 
 # --- Vínculo das pessoas (USR-07) ---

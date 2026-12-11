@@ -35,6 +35,11 @@ class LocacoesConfig(AppConfig):
 
         leituras.registrar()
         contrato.registrar()
+        from comum.leituras import registrar_uso_da_filial
+
+        from .models import Locacao
+
+        registrar_uso_da_filial("locacao", Locacao)  # FIL-07
         from apps.financeiro.services import registrar_trava_da_conta
 
         from .services import travar_caucao_da_compra

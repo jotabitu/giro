@@ -34,6 +34,7 @@ from comum.autenticacao import (
     registrar_sessoes,
 )
 from comum.erros import NaoAutenticado
+from comum.geoip import cidade_do_ip
 
 from .models import (
     DURACAO_DA_SESSAO,
@@ -76,13 +77,35 @@ _SISTEMAS = (
 )
 
 
+def navegador_do_user_agent(user_agent: str) -> str:
+    """ "Chrome", "Safari"... ou vazio (a frase curta "entrou pelo Chrome", USR-17)."""
+    return next((nome for marca, nome in _NAVEGADORES if marca in user_agent), "")
+
+
 def resumir_aparelho(user_agent: str) -> str:
     """ "Chrome no Windows". Sem reconhecer, os primeiros 60 caracteres."""
-    navegador = next((nome for marca, nome in _NAVEGADORES if marca in user_agent), "")
+    navegador = navegador_do_user_agent(user_agent)
     sistema = next((nome for marca, nome in _SISTEMAS if marca in user_agent), "")
     if navegador and sistema:
         return f"{navegador} no {sistema}"
     return navegador or sistema or re.sub(r"\s+", " ", user_agent)[:60]
+
+
+# USR-14: o sistema para "Este iPhone", "Este Android" ou "Este computador", tirado do mesmo
+# texto do `aparelho`; a tela não interpreta texto. A ordem importa (o Android diz "Linux").
+_SISTEMA_DO_APARELHO = (
+    ("Android", "android"),
+    ("iPhone", "ios"),
+    ("iPad", "ios"),
+    ("Windows", "windows"),
+    ("Mac", "macos"),
+    ("Linux", "linux"),
+)
+
+
+def sistema_do_aparelho(aparelho: str) -> str:
+    """`ios`, `android`, `windows`, `macos`, `linux` ou `outro`."""
+    return next((s for marca, s in _SISTEMA_DO_APARELHO if marca in aparelho), "outro")
 
 
 def mascarar_ip(ip: str | None) -> str | None:
@@ -107,6 +130,7 @@ class SessoesDoGiro:
             tipo=tipo,
             aparelho=resumir_aparelho(ator.aparelho or ""),
             ip=ator.ip,
+            cidade=cidade_do_ip(ator.ip),
             ultimo_uso=agora,
             expira_em=agora + DURACAO_DA_SESSAO[tipo],
             teto_em=agora + TETO_DA_SESSAO_DO_PAINEL if tipo == TipoSessao.PAINEL else None,
@@ -168,6 +192,8 @@ def _regra_da_revogacao(sessao: Sessao, motivo: str) -> str:
     USR-04 na desativação e a USR-06 nos outros casos."""
     if sessao.usuario.da_plataforma:
         return "PLT-08"
+    if motivo == MotivoRevogacao.AUTENTICADOR_TROCADO:
+        return "USR-13"
     return "USR-04" if motivo == MotivoRevogacao.USUARIO_DESATIVADO else "USR-06"
 
 
@@ -184,6 +210,10 @@ def revogar(sessao: Sessao, motivo: str, por: Usuario | None = None) -> None:
         )
         if sessao.refresh_jti:
             _bloquear_refresh(sessao.refresh_jti)
+        # USR-12, A-2: qualquer revogação da sessão que pediu a troca de e-mail a cancela.
+        from .troca_email import cancelar_da_sessao
+
+        cancelar_da_sessao(sessao)
         registrar_evento(
             "sessao.encerrar",
             Categoria.SEGURANCA,

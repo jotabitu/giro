@@ -6,13 +6,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { BarraDeAcoes, CampoDeDinheiro, Button, Icone, ProgressBar, SegmentedControl, StatusBadge, TextField, useBlocoVisivel } from "@/design-system";
+import { Confirmacao } from "@/components/financeiro/Comuns";
 import { CampoSelecao } from "@/components/lista/CampoSelecao";
-import { filiais, type FilialDetalhada } from "@/lib/api";
+import { filiais, type FilialComAcoes } from "@/lib/api";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
 import { invalidarFiliais } from "@/lib/filial";
 import { corpoDaFilial, filialCompleta, horarioPedeCuidado, mascaraTelefone, resumoDaLinha, UFS, valoresDaFilial, VALORES_INICIAIS_DA_FILIAL, type LinhaDeHorario, type ValoresDaFilial } from "@/lib/filiais";
 import { mascaraCep, mascaraCnpj, soDigitos } from "@/lib/formatos";
 import { useSessao } from "@/lib/sessao";
+import { AcoesDaFilial } from "./AcoesDaFilial";
+import { ExcluirFilial } from "./ExcluirFilial";
 import { FeriadosDaFilial } from "./FeriadosDaFilial";
 
 // Referência: docs/telas/html/Filial-Desktop.dc.html e Filial-Mobile.dc.html (nova filial; a edição usa a mesma tela).
@@ -118,7 +121,27 @@ function Horarios({ valores, aoMudar, aviso, erro }: { valores: ValoresDaFilial[
   );
 }
 
-function Formulario({ filial }: { filial?: FilialDetalhada }) {
+type Nota = { tom: "ok" | "erro"; texto: string };
+
+/** Filial inativa: "Reativar filial" e, só com `acoes.excluir.permitido`, "Excluir filial" (FIL-07; referência Filial-Desktop/Mobile). */
+function FilialInativa({ filial, aoAvisar }: { filial: FilialComAcoes; aoAvisar: (nota: Nota) => void }) {
+  const [reativar, setReativar] = useState(false);
+  const excluir = filial.acoes.excluir;
+  return (
+    <section aria-label="Filial inativa" className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        <Button variante="quieto" onClick={() => setReativar(true)}>
+          Reativar filial
+        </Button>
+        {excluir && <ExcluirFilial filialId={filial.id} acao={excluir} aoRecusar={(texto) => aoAvisar({ tom: "erro", texto })} />}
+      </div>
+      {excluir?.permitido && excluir.explicacao && <span className="text-caption text-ink-muted">{excluir.explicacao}</span>}
+      {reativar && <AcoesDaFilial filial={filial} modoInicial="reativar" aoFechar={() => setReativar(false)} aoConcluir={(texto) => aoAvisar({ tom: "ok", texto })} />}
+    </section>
+  );
+}
+
+function Formulario({ filial, nota, aoAvisar }: { filial?: FilialComAcoes; nota?: Nota | null; aoAvisar?: (nota: Nota) => void }) {
   const router = useRouter();
   const cliente = useQueryClient();
   const blocos = useBlocoVisivel();
@@ -187,7 +210,10 @@ function Formulario({ filial }: { filial?: FilialDetalhada }) {
               Administração / <Link href="/admin/filiais" className="underline">Filiais</Link> / {filial ? filial.nome : "Nova"}
             </span>
           </div>
-          <h1 className="text-title md:mt-1.5 md:text-display">{titulo}</h1>
+          <div className="flex flex-wrap items-center gap-2 md:mt-1.5">
+            <h1 className="text-title md:text-display">{titulo}</h1>
+            {filial && !filial.ativo && <StatusBadge compacto>Inativa</StatusBadge>}
+          </div>
         </div>
         <div ref={blocos.ref("cabecalho")} className="hidden items-center gap-2 md:flex">
           <Link href="/admin/filiais" className="wl-btn">
@@ -198,6 +224,14 @@ function Formulario({ filial }: { filial?: FilialDetalhada }) {
           </Button>
         </div>
       </header>
+
+      {nota?.tom === "ok" && <Confirmacao>{nota.texto}</Confirmacao>}
+      {nota?.tom === "erro" && (
+        <p role="alert" className="wl-note wl-note--critical m-0">
+          {nota.texto}
+        </p>
+      )}
+      {filial && !filial.ativo && aoAvisar && <FilialInativa filial={filial} aoAvisar={aoAvisar} />}
 
       {plano && !filial && (
         <div className="flex items-center gap-2.5 rounded-lg bg-surface-sunken px-4 py-3 text-caption text-ink-muted md:hidden">
@@ -414,6 +448,8 @@ function Formulario({ filial }: { filial?: FilialDetalhada }) {
 /** Nova filial (sem `id`) ou edição de uma existente. Só o administrador. */
 export function FormularioDaFilial({ id }: { id?: number }) {
   const { eu } = useSessao();
+  // Fora do formulário, que é montado de novo a cada leitura da filial: o aviso da reativação ou a recusa da exclusão ficam.
+  const [nota, setNota] = useState<Nota | null>(null);
   const podeVer = eu.pode.administracao;
   const consulta = useQuery({ queryKey: ["filiais-admin", "detalhe", id], queryFn: () => filiais.obter(id ?? 0), enabled: podeVer && id !== undefined });
 
@@ -436,5 +472,5 @@ export function FormularioDaFilial({ id }: { id?: number }) {
         {mensagemDoErro(consulta.error)}
       </p>
     );
-  return <Formulario key={`${consulta.data.id}-${consulta.dataUpdatedAt}`} filial={consulta.data} />;
+  return <Formulario key={`${consulta.data.id}-${consulta.dataUpdatedAt}`} filial={consulta.data} nota={nota} aoAvisar={setNota} />;
 }
