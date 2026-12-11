@@ -44,6 +44,10 @@ class EventoAuditoria(models.Model):
     ator_tipo = models.CharField(max_length=10, choices=TipoAtor.choices)
     ator_id = models.BigIntegerField(null=True, blank=True)
     ator_nome = models.CharField(max_length=150)
+    # M-1 da Segurança no #886 (T-539): o ator é da equipe Giro (`Ator.equipe`). No `public`, o
+    # `ator_id` de um usuário da empresa (`_registrar_nos_dois`) pode coincidir com o de alguém da
+    # equipe. Nulo nos eventos anteriores à coluna (o trigger não deixa preencher depois).
+    ator_equipe = models.BooleanField(null=True, blank=True, default=None)
     acesso_suporte_id = models.BigIntegerField(null=True, blank=True)
     acao = models.CharField(max_length=80)
     categoria = models.CharField(max_length=15, choices=Categoria.choices)

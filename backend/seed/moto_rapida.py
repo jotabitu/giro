@@ -51,7 +51,7 @@ from apps.veiculos.models import Veiculo
 from integracoes.pagamentos import provedor
 from integracoes.pagamentos.falso import PagamentosFalso, simular_pagamento
 
-from . import carteira, estoque, fotos, frota, precos, vitrine
+from . import avisos_da_equipe, carteira, estoque, fotos, frota, precos, vitrine
 from . import financeiro as financeiro_do_seed
 from .relogio import FUSO, RelogioDoSeed
 
@@ -370,6 +370,7 @@ def semear() -> Resultado:
         relogio.em(INICIO)
         if fotografar_mes()[1]:
             criado.append("foto do mês da plataforma")
+        avisos_da_equipe.carregar(criado)  # o sino do painel com avisos (PLT-23, T-539)
     return Resultado(empresa, criado, existente)
 
 

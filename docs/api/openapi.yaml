@@ -5802,8 +5802,9 @@ paths:
   /api/plataforma/auth/sessoes/{id}/encerrar/:
     post:
       operationId: plataforma_auth_sessoes_encerrar_create
-      description: 'Rotas da própria conta (sessões, senha, 2 etapas): o suporte não
-        usa (PLT-07).'
+      description: |-
+        Só as sessões que a lista mostra (`tipo = painel`; B-2 da Segurança no #886). O
+        "Sair de todos os outros aparelhos" encerra todas, de propósito.
       summary: Encerrar uma sessão minha
       parameters:
       - in: path

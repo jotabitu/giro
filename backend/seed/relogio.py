@@ -11,9 +11,15 @@ from zoneinfo import ZoneInfo
 
 from apps.aprovacoes.models import PedidoAprovacao
 from apps.auditoria.models import EventoAuditoria
+from apps.plataforma.models import AvisoEquipe
 from comum import relogio
 
 FUSO = ZoneInfo("America/Sao_Paulo")
+CARIMBADOS: tuple[tuple[Any, str], ...] = (
+    (EventoAuditoria, "ocorrido_em"),
+    (PedidoAprovacao, "criado_em"),
+    (AvisoEquipe, "criado_em"),
+)
 
 
 class RelogioDoSeed:
@@ -28,7 +34,9 @@ class RelogioDoSeed:
         # (D-13 da T-138); fora dele nada muda.
         # O mesmo vale para a hora do pedido de aprovação (`criado_em`): o tempo médio de
         # resposta da `APR-12` sai de `decidido_em - criado_em`.
-        for modelo, nome in ((EventoAuditoria, "ocorrido_em"), (PedidoAprovacao, "criado_em")):
+        # E a hora dos avisos do sino do painel (`AvisoEquipe.criado_em`, T-539), que nascem com
+        # as empresas e as viradas do seed.
+        for modelo, nome in CARIMBADOS:
             self._carimbar(modelo._meta.get_field(nome), nome)
         return self
 
@@ -48,8 +56,8 @@ class RelogioDoSeed:
     ) -> None:
         relogio.agora = self._original
         # Tira o atributo da instância: volta o `pre_save` da classe.
-        del EventoAuditoria._meta.get_field("ocorrido_em").__dict__["pre_save"]
-        del PedidoAprovacao._meta.get_field("criado_em").__dict__["pre_save"]
+        for modelo, nome in CARIMBADOS:
+            del modelo._meta.get_field(nome).__dict__["pre_save"]
 
     def em(self, texto: str) -> datetime:
         self._agora = datetime.fromisoformat(texto).replace(tzinfo=FUSO)

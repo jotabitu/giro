@@ -66,7 +66,13 @@ def auditar_entrada(
     (API e Django Admin)."""
     ator = ator_da_requisicao(request)
     if usuario is not None and acao == "usuario.entrar":
-        ator = replace(ator, tipo=TipoAtor.USUARIO, id=usuario.pk, nome=usuario.nome)
+        ator = replace(
+            ator,
+            tipo=TipoAtor.USUARIO,
+            id=usuario.pk,
+            nome=usuario.nome,
+            equipe=bool(usuario.funcao_plataforma),  # M-1 da Segurança no #886
+        )
     with usar_ator(ator):
         registrar_evento(
             acao,

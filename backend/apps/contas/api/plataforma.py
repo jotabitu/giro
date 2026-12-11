@@ -580,7 +580,7 @@ class AtividadeDaEquipeView(APIView):
         usuario = _da_equipe(request)
         return Response(
             {
-                "resultados": atividade_de(usuario.pk),
+                "resultados": atividade_de(usuario.pk, da_equipe=usuario.nome),
                 "ver_tudo": usuario.funcao_plataforma == FuncaoPlataforma.DONO,
             }
         )
@@ -599,7 +599,23 @@ class SessoesDaEquipeView(acesso.SessoesView):
 
 
 class EncerrarSessaoDaEquipeView(acesso.EncerrarSessaoView):
+    """Só as sessões que a lista mostra (`tipo = painel`; B-2 da Segurança no #886). O
+    "Sair de todos os outros aparelhos" encerra todas, de propósito."""
+
     permission_classes = DA_EQUIPE
+
+    @extend_schema(request=None, responses={204: None}, summary="Encerrar uma sessão minha")
+    def post(self, request: Request, id: int) -> Response:
+        from django.http import Http404
+
+        from ..models import MotivoRevogacao
+
+        usuario = _da_equipe(request)
+        sessao = sessoes.ativas(usuario).filter(pk=id, tipo=TipoSessao.PAINEL).first()
+        if sessao is None:
+            raise Http404
+        sessoes.revogar(sessao, MotivoRevogacao.REVOGADA_PELO_USUARIO, por=usuario)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class EncerrarOutrasSessoesDaEquipeView(acesso.EncerrarOutrasSessoesView):
