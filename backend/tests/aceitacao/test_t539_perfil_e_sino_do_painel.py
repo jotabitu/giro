@@ -566,3 +566,78 @@ def test_plt_22_frase_curta_da_cobranca_sem_valor():
     assert frase_curta(cobrar, {}) == "cobrou a fatura FAT-0003"
     sem_codigo: Any = SimpleNamespace(**{**vars(cobrar), "objeto_codigo": ""})
     assert frase_curta(sem_codigo, {}) == "cobrou uma fatura"
+
+
+# --- Revisão da Segurança no #886 ---
+
+
+def _access_sem_auth_time(usuario: Usuario) -> str:
+    """A rotação da mesma sessão do painel, que não leva `auth_time` (ADR 0032)."""
+    from comum.autenticacao import AMR_SENHA_E_CODIGO, emitir_tokens
+
+    with tenant_context(Empresa.objects.get(schema_name="public")):
+        refresh = emitir_tokens(usuario, AMR_SENHA_E_CODIGO, tipo="painel")
+        rodado = emitir_tokens(usuario, AMR_SENHA_E_CODIGO, sid=int(refresh["sid"]))
+    return str(rodado.access_token)
+
+
+def test_plt_22_atividade_nao_mostra_acao_da_locadora_com_id_igual(time, moto):  # noqa: F811
+    """M-1: a Mariana (usuário da empresa, com o `id` de alguém da equipe) cancela a assinatura;
+    o `_registrar_nos_dois` grava no `public` com o ator dela, e a atividade da pessoa da equipe
+    com o mesmo `id` não mostra o cancelamento. O que a pessoa da equipe fez continua."""
+    caio = _pessoa(time, CAIO)
+    api = _api(time, CAIO)
+    api.patch(EU, {"celular": "85988881234"}, format="json")
+    mariana = Ator(tipo=TipoAtor.USUARIO, nome="Mariana Costa", id=caio.pk)
+    with usar_ator(mariana):
+        services.cancelar_assinatura(moto.recarregar(), "preco_alto")
+    connection.set_schema_to_public()
+    cancelamento = EventoAuditoria.objects.get(acao="empresa.cancelar")
+    assert (cancelamento.ator_id, cancelamento.ator_equipe) == (caio.pk, False)
+
+    atividade = api.get("/api/plataforma/auth/eu/atividade/").json()["resultados"]
+    ids = [item["id"] for item in atividade]
+    assert cancelamento.pk not in ids
+    editar = EventoAuditoria.objects.filter(acao="usuario.editar_meus_dados").last()
+    entrar = EventoAuditoria.objects.filter(acao="usuario.entrar", ator_id=caio.pk).last()
+    assert editar is not None and editar.ator_equipe is True
+    assert entrar is not None and entrar.ator_equipe is True
+    assert editar.pk in ids and entrar.pk in ids
+
+
+def test_plt_22_troca_de_aparelho_recusa_sem_2_etapas_recentes_e_com_pre_2fa(time):
+    """B-1: `configurar` com access sem 2 etapas recentes dá 403 `2fa_recente`; `ativar` com o
+    `token_pre_2fa` dá 409 para quem já tem autenticador e 401 para quem não tem."""
+    from comum.autenticacao import emitir_pre_2fa
+
+    dono = _pessoa(time, DONO)
+    antiga = cliente(HOST_PLATAFORMA, _access_sem_auth_time(dono))
+    resposta = antiga.post("/api/plataforma/auth/2fa/configurar/")
+    assert resposta.status_code == 403
+    assert resposta.json()["codigo"] == "2fa_recente"
+    assert (
+        resposta.json()["mensagem"] == "Confirme o código do autenticador para trocar o aparelho."
+    )
+
+    ativar = "/api/plataforma/auth/2fa/ativar/"
+    com_autenticador = cliente(HOST_PLATAFORMA, str(emitir_pre_2fa(dono)))
+    assert com_autenticador.post(ativar, {"codigo": "123456"}).status_code == 409
+
+    novo = Usuario.objects.create_user(
+        "novo@girolocadoras.com.br", SENHA, nome="Nova Pessoa", funcao_plataforma="suporte"
+    )
+    sem_autenticador = cliente(HOST_PLATAFORMA, str(emitir_pre_2fa(novo)))
+    assert sem_autenticador.post(ativar, {"codigo": "123456"}).status_code == 401
+
+
+def test_plt_22_encerrar_so_a_sessao_que_a_lista_mostra(time):
+    """B-2: uma sessão que não é do painel não aparece na lista e não se encerra por `id`."""
+    from comum.autenticacao import AMR_SENHA_E_CODIGO, emitir_tokens
+
+    dono = _pessoa(time, DONO)
+    api = _api(time, DONO)
+    with tenant_context(Empresa.objects.get(schema_name="public")):
+        outra = int(emitir_tokens(dono, AMR_SENHA_E_CODIGO, tipo="desktop")["sid"])
+    ids = [s["id"] for s in api.get("/api/plataforma/auth/sessoes/").json()["resultados"]]
+    assert outra not in ids
+    assert api.post(f"/api/plataforma/auth/sessoes/{outra}/encerrar/").status_code == 404

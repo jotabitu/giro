@@ -160,6 +160,7 @@ def registrar_evento(
         ator_tipo=ator.tipo,
         ator_id=ator.id,
         ator_nome=ator.nome,
+        ator_equipe=ator.equipe,
         acesso_suporte_id=ator.acesso_suporte_id,
         acao=acao,
         categoria=categoria,
