@@ -1261,7 +1261,7 @@ Só as sessões do painel (`tipo = painel`); a entrada no Django Admin não é s
 | Sucesso do cliente | `empresa_nova`, `teste_acabando`, `empresa_suspensa`, `cancelamento_marcado`, `suporte_bloqueado` |
 | Suporte | `empresa_suspensa`, `suporte_bloqueado` |
 
-`PATCH` `{ "grupo", "ligado" }` → 200 com a lista inteira. Grupo que a função não recebe, urgente ou de fora: 400 `validacao`, "Este aviso não está disponível para a sua função.". Sem evento de auditoria.
+`PATCH` `{ "grupo", "ligado" }` → 200 com a lista inteira. Grupo que a função não recebe, urgente ou que não existe no painel (como `resumo_do_dia`): 400 `validacao` no campo `grupo`, sempre com "Este aviso não está disponível para a sua função.". Sem evento de auditoria.
 
 ### Sino
 
@@ -1285,6 +1285,7 @@ Mesma forma do sino da locadora: `{ "resultados": [ { "id", "tipo", "titulo", "l
 - Nenhum aviso manda e-mail. Os e-mails de hoje (bloqueio da `PLT-08`, ligação do D+7 e compra à caixa da equipe) continuam, e a chave não os desliga (ponto T-539 · 3, A).
 - **Teste acabando** (aviso novo): tarefa diária `plataforma_avisar_teste_acabando` (Beat, 09:00), para cada empresa `em_teste` sem forma de pagamento cujo teste acaba nos próximos 3 dias; uma vez por empresa.
 - O contador relê a cada 60 s com a aba visível, como na locadora.
+- Limite das rotas do sino e de "Avisos para mim" do painel: 60 por minuto **por pessoa** (não por IP: a equipe no mesmo escritório não divide o limite). Acima, 429 `muitas_requisicoes`.
 
 ---
 

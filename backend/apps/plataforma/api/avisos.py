@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from comum.erros import ErroDeValidacao
-from comum.limites import AcessoPorIP
+from comum.limites import AvisosDaEquipePorUsuario
 
 from .. import avisos
 from ..models import GrupoAvisoEquipe
@@ -21,6 +21,15 @@ from ..permissoes import exige_permissao
 
 class PreferenciaAvisoEquipeSerializer(serializers.Serializer[Any]):
     grupo = serializers.ChoiceField(choices=GrupoAvisoEquipe.choices)
+    ligado = serializers.BooleanField()
+
+
+class LigarAvisoEquipeSerializer(serializers.Serializer[Any]):
+    """O `PATCH`: o grupo é conferido na view, contra os da função, para que qualquer grupo de
+    fora (urgente, de outra função ou que não existe no painel, como o `resumo_do_dia`) receba
+    a mesma frase do contrato (achado 2 do QA, T-539)."""
+
+    grupo = serializers.CharField(max_length=30)
     ligado = serializers.BooleanField()
 
 
@@ -45,8 +54,11 @@ class SinoDaEquipeSerializer(serializers.Serializer[Any]):
 
 
 class DaEquipe(APIView):
+    """O limite é por pessoa, não por IP: a equipe no mesmo escritório (o mesmo IP do proxy) não
+    divide o limite (achado 5 do QA, T-539)."""
+
     permission_classes = [IsAuthenticated, exige_permissao("ver_empresas")]
-    throttle_classes: list[Any] = [AcessoPorIP]
+    throttle_classes: list[Any] = [AvisosDaEquipePorUsuario]
 
 
 class AvisosDaEquipeView(DaEquipe):
@@ -62,7 +74,7 @@ class AvisosDaEquipeView(DaEquipe):
         summary="Ligar ou desligar um aviso do painel",
     )
     def patch(self, request: Request) -> Response:
-        dados = PreferenciaAvisoEquipeSerializer(data=request.data)
+        dados = LigarAvisoEquipeSerializer(data=request.data)
         dados.is_valid(raise_exception=True)
         grupo: str = dados.validated_data["grupo"]
         usuario: Any = request.user
