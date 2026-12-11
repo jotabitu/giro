@@ -165,8 +165,12 @@ def retrato_antes() -> Retrato:
     return retrato
 
 
-def deslocar_datas(dias: int, antes: Retrato) -> None:
-    """Anda `dias` em toda data e data e hora que a demonstração gravou no schema da empresa."""
+def deslocar_datas(
+    dias: int, antes: Retrato, da_historia: frozenset[tuple[Any, str]] = frozenset()
+) -> None:
+    """Anda `dias` em toda data e data e hora que a demonstração gravou no schema da conexão.
+    `da_historia`: campos `auto_now_add` que o relógio do seed carimbou com a data da história
+    (o seed para hoje, T-539), e que andam junto; a demonstração não passa nenhum."""
     if dias == 0:
         return
     with connection.cursor() as cursor:
@@ -184,7 +188,10 @@ def deslocar_datas(dias: int, antes: Retrato) -> None:
             for campo in meta.concrete_fields:
                 if not isinstance(campo, models.DateField):
                     continue
-                if getattr(campo, "auto_now", False) or getattr(campo, "auto_now_add", False):
+                automatico = getattr(campo, "auto_now", False) or getattr(
+                    campo, "auto_now_add", False
+                )
+                if automatico and (modelo, campo.name) not in da_historia:
                     continue  # hora de verdade da gravação, não da história
                 coluna = connection.ops.quote_name(campo.column)
                 if isinstance(campo, models.DateTimeField):

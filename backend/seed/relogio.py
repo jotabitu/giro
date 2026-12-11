@@ -4,7 +4,9 @@ Os serviços leem o "agora" só de `comum.relogio` (o mesmo ponto que os testes 
 seed monta a história de 07 out 2026 pelos serviços de domínio. Ao sair, o relógio volta ao real.
 """
 
-from datetime import datetime
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime, timedelta
 from types import TracebackType
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -20,6 +22,21 @@ CARIMBADOS: tuple[tuple[Any, str], ...] = (
     (PedidoAprovacao, "criado_em"),
     (AvisoEquipe, "criado_em"),
 )
+
+
+# Seed "para hoje" (T-539, `moto_rapida.semear(hoje=...)`): o evento de auditoria é imutável
+# (AUD-01) e não anda depois com o resto; enquanto o deslocamento vale, ele já nasce no dia
+# deslocado. Os outros carimbados andam no fim, com as outras datas.
+_EVENTO_ANDA: list[timedelta] = [timedelta(0)]
+
+
+@contextmanager
+def eventos_deslocados(dias: int) -> Iterator[None]:
+    _EVENTO_ANDA[0] = timedelta(days=dias)
+    try:
+        yield
+    finally:
+        _EVENTO_ANDA[0] = timedelta(0)
 
 
 class RelogioDoSeed:
@@ -43,7 +60,8 @@ class RelogioDoSeed:
     def _carimbar(self, campo: Any, nome: str) -> None:
         def pre_save(instancia: Any, add: bool) -> datetime:
             if add:  # só na criação: o pedido é salvo de novo ao ser decidido
-                setattr(instancia, nome, self._agora)
+                anda = _EVENTO_ANDA[0] if campo.model is EventoAuditoria else timedelta(0)
+                setattr(instancia, nome, self._agora + anda)
             return getattr(instancia, nome)  # type: ignore[no-any-return]
 
         campo.pre_save = pre_save
