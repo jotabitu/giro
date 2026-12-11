@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // Telas do painel da plataforma, leva 1 (T-525 L1-F1): login, convite e moldura. Renderização estática; a lógica está em lib/.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -49,6 +50,14 @@ describe("Entrar no painel", () => {
   it("a marca é o Giro por SVG, nunca a de uma locadora", () => {
     expect(h).toContain("/marca/giro-motos-horizontal.svg");
     expect(h).toContain("/marca/giro-motos-app-icon.svg");
+  });
+
+  it("test_plt_22_selo_giro_no_tema_escuro: o limão do guia vai junto e o CSS escolhe qual aparece", () => {
+    expect(h).toContain("/marca/giro-motos-app-icon-limao.svg");
+    const css = readFileSync(new URL("../../design-system/componentes.css", import.meta.url), "utf8");
+    expect(css).toContain('[data-theme="dark"] .wl-selo-giro--claro { display: none; }');
+    expect(css).toContain(".wl-selo-giro--escuro { display: none; }");
+    expect(readFileSync(new URL("../../../public/marca/giro-motos-app-icon-limao.svg", import.meta.url), "utf8")).toContain("#C8F04A");
   });
 });
 
@@ -121,8 +130,16 @@ describe("Moldura do painel", () => {
     expect(h).toContain(">148<");
     expect(h).toContain("Configurar");
     expect(h).toContain("Auditoria de acessos");
-    expect(h).toContain("Dono · acesso total");
+    // O pé do menu é o do Meu perfil do painel (PLT-22): nome e só a função, sem filial.
+    expect(h).toContain("Você");
+    expect(h).toContain("Dono");
+    expect(h).not.toContain("Dono ·");
     expect(h).toContain("Sair");
+    expect(h).toContain("Notificações");
+    // O topo do menu é o logotipo Giro em SVG com a legenda embaixo, e o sino não corta o nome (PLT-23).
+    expect(h).toContain('aria-label="Giro"');
+    expect(h).toContain("Painel da plataforma");
+    expect(h).toContain("wl-brand-name--livre");
     expect(h).toContain("conteúdo da tela");
     expect(h).toContain('href="/empresas"');
   });

@@ -41,6 +41,7 @@ import type {
   UsuarioPlataforma,
   VisaoGeralPlataforma,
 } from "@/lib/api/tipos-plataforma";
+import type { CamposDoPerfilDoPainel } from "@/lib/api/tipos-perfil-plataforma";
 import type { DetalheDoPlano, ListaDePlanosDoPainel, PedidoDeCriarPlano, PedidoDeEditarPlano, PlanoDoPainel, PlanoSalvo } from "@/lib/api/tipos-planos-plataforma";
 
 const SENHA = "senhaforte123";
@@ -60,7 +61,7 @@ const PODE_DO_DONO: UsuarioPlataforma["pode"] = {
 
 export const donoFalso: UsuarioPlataforma = { id: 1, nome: "Você", email: "dono@giro.example", funcao: "dono", pode: PODE_DO_DONO };
 
-export const euFalso: EuPlataforma = {
+export const euFalso: EuPlataforma & CamposDoPerfilDoPainel = {
   ...donoFalso,
   // Meu perfil do painel (PLT-22, T-539)
   celular: null,

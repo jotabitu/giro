@@ -6,10 +6,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Gaveta, Icone, LinhaDeLista, ListaDeLinhas, SegmentedControl } from "@/design-system";
-import { perfil, type NotificacaoDoSino } from "@/lib/api";
+import type { NotificacaoDoSino } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
-import { contadorDoSino, linkSeguro, quandoDoAviso } from "@/lib/perfil";
-import { useSessao } from "@/lib/sessao";
+import { contadorDoSino, linhasDoAviso, linkSeguro, quandoDoAviso } from "@/lib/perfil";
+import { FonteDaEmpresa, FonteDoPainel, useFonte } from "./fonte";
 import { PopupDoSino } from "./PopupDoSino";
 
 // Sino no topo (AUT-22, USR-17), no computador e na versão celular. O número vem da API ("9+" acima de 9) e se atualiza a cada 60 s com a
@@ -21,14 +21,28 @@ const INTERVALO_MS = 60_000;
 
 type Aba = "todas" | "nao_lidas";
 
-function Aviso({ n, agora, aoAbrir }: { n: NotificacaoDoSino; agora: Date; aoAbrir: (n: NotificacaoDoSino) => void }) {
+function Aviso({ n, agora, aoAbrir, comNomeDoTipo }: { n: NotificacaoDoSino; agora: Date; aoAbrir: (n: NotificacaoDoSino) => void; comNomeDoTipo: boolean }) {
   const nova = n.lida_em === null;
+  // No painel (PLT-23) `titulo` é a linha de baixo: o nome do tipo vai em cima, como no pop-up.
+  const linhas = comNomeDoTipo ? linhasDoAviso(n) : null;
   return (
     <LinhaDeLista
       titulo={
         <button type="button" onClick={() => aoAbrir(n)} className="text-left">
-          {n.titulo}
-          {nova && <span className="ml-2 inline-block size-2 rounded-full bg-ink align-[1px]" role="img" aria-label="Não lida" />}
+          {linhas ? (
+            <>
+              <span className="block">
+                {linhas.titulo}
+                {nova && <span className="ml-2 inline-block size-2 rounded-full bg-ink align-[1px]" role="img" aria-label="Não lida" />}
+              </span>
+              {linhas.detalhe && <span className="block text-caption font-normal">{linhas.detalhe}</span>}
+            </>
+          ) : (
+            <>
+              {n.titulo}
+              {nova && <span className="ml-2 inline-block size-2 rounded-full bg-ink align-[1px]" role="img" aria-label="Não lida" />}
+            </>
+          )}
         </button>
       }
       apoio={
@@ -52,6 +66,7 @@ export function ListaDoSino({
   aoMarcarTodas,
   erro,
   carregando,
+  comNomeDoTipo = false,
 }: {
   avisos: NotificacaoDoSino[] | undefined;
   aba: Aba;
@@ -62,6 +77,8 @@ export function ListaDoSino({
   aoMarcarTodas: () => void;
   erro?: unknown;
   carregando?: boolean;
+  /** Painel: mostra o nome do tipo em cima de cada aviso. */
+  comNomeDoTipo?: boolean;
 }) {
   const contador = contadorDoSino(naoLidas);
   return (
@@ -92,7 +109,7 @@ export function ListaDoSino({
       ) : avisos && avisos.length > 0 ? (
         <ListaDeLinhas rotulo="Avisos">
           {avisos.map((n) => (
-            <Aviso key={n.id} n={n} agora={agora} aoAbrir={aoAbrir} />
+            <Aviso key={n.id} n={n} agora={agora} aoAbrir={aoAbrir} comNomeDoTipo={comNomeDoTipo} />
           ))}
         </ListaDeLinhas>
       ) : (
@@ -107,7 +124,24 @@ export function ListaDoSino({
 
 /** O botão do sino com o número de não lidas. No computador abre o pop-up ao lado do menu; no celular, a gaveta de baixo, com foco preso. */
 export function Sino({ noMenu = false }: { noMenu?: boolean }) {
-  const { eu } = useSessao();
+  return (
+    <FonteDaEmpresa>
+      <SinoDaFonte noMenu={noMenu} />
+    </FonteDaEmpresa>
+  );
+}
+
+/** O sino do painel da plataforma (`PLT-23`): o mesmo, com os avisos da equipe Giro. */
+export function SinoDoPainel({ noMenu = false }: { noMenu?: boolean }) {
+  return (
+    <FonteDoPainel>
+      <SinoDaFonte noMenu={noMenu} />
+    </FonteDoPainel>
+  );
+}
+
+function SinoDaFonte({ noMenu }: { noMenu: boolean }) {
+  const { eu, api: perfil, rotaDoAviso, variante } = useFonte();
   const router = useRouter();
   const cliente = useQueryClient();
   const [aberto, setAberto] = useState(false);
@@ -146,7 +180,7 @@ export function Sino({ noMenu = false }: { noMenu?: boolean }) {
     if (n.lida_em === null) ler.mutate(n.id);
     const destino = linkSeguro(n);
     setAberto(false);
-    if (destino) router.push(destino);
+    if (destino) router.push(rotaDoAviso(destino));
   }
 
   const props = {
@@ -181,7 +215,7 @@ export function Sino({ noMenu = false }: { noMenu?: boolean }) {
       </button>
       {celular ? (
         <Gaveta aberto={aberto} aoFechar={fechar} titulo="Notificações" lado="baixo">
-          <ListaDoSino {...props} />
+          <ListaDoSino {...props} comNomeDoTipo={variante === "plataforma"} />
         </Gaveta>
       ) : (
         aberto && <PopupDoSino sino={botao} aoFechar={fechar} {...props} />

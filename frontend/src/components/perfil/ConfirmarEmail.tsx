@@ -4,7 +4,7 @@ import { TriangleAlert, Check } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icone } from "@/design-system";
-import { perfil } from "@/lib/api";
+import { perfil, perfilPlataforma } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { useTokenDoFragmento } from "@/lib/fragmento";
 import { Aviso } from "@/components/acesso/Aviso";
@@ -15,7 +15,9 @@ import { PaginaAcesso, Passo } from "@/components/acesso/PaginaAcesso";
 
 type Estado = { tipo: "lendo" } | { tipo: "pronto"; mensagem: string } | { tipo: "erro"; mensagem: string };
 
-export function ConfirmarEmail() {
+/** `painel`: o link da equipe Giro (`/plataforma/entrar/confirmar-email`, PLT-22): confirma na API do painel e leva ao login do painel. */
+export function ConfirmarEmail({ painel = false }: { painel?: boolean }) {
+  const api = painel ? perfilPlataforma : perfil;
   const { pronto, token } = useTokenDoFragmento();
   const [estado, setEstado] = useState<Estado>({ tipo: "lendo" });
   const enviado = useRef(false);
@@ -27,10 +29,11 @@ export function ConfirmarEmail() {
       setEstado({ tipo: "erro", mensagem: "Este link venceu. Peça a troca de novo em Meu perfil." });
       return;
     }
-    perfil
+    api
       .confirmarEmail(token)
       .then((r) => setEstado({ tipo: "pronto", mensagem: r.mensagem }))
       .catch((e: unknown) => setEstado({ tipo: "erro", mensagem: mensagemDoErro(e) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `api` só muda com `painel`, que não muda na vida da página
   }, [pronto, token]);
 
   if (estado.tipo === "lendo") {

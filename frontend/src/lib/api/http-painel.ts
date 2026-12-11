@@ -35,7 +35,8 @@ async function enviar(metodo: string, caminho: string, o: OpcoesDoPainel, token:
   // `renovar` e `sair` exigem o cabeçalho (ADR 0013).
   if (o.comCookie) headers["X-Requested-With"] = "giro";
   let corpo: BodyInit | undefined;
-  if (o.corpo !== undefined) {
+  if (o.corpo instanceof FormData) corpo = o.corpo;
+  else if (o.corpo !== undefined) {
     headers["Content-Type"] = "application/json";
     corpo = JSON.stringify(o.corpo);
   }
@@ -106,4 +107,6 @@ export const httpPainel = {
   get: <T>(caminho: string, query?: OpcoesDoPainel["query"]) => chamarPainel<T>("GET", caminho, { query }),
   post: <T>(caminho: string, corpo?: unknown, o: Omit<OpcoesDoPainel, "corpo"> = {}) => chamarPainel<T>("POST", caminho, { ...o, corpo }),
   patch: <T>(caminho: string, corpo?: unknown) => chamarPainel<T>("PATCH", caminho, { corpo }),
+  put: <T>(caminho: string, corpo?: unknown) => chamarPainel<T>("PUT", caminho, { corpo }),
+  delete: <T>(caminho: string) => chamarPainel<T>("DELETE", caminho),
 };

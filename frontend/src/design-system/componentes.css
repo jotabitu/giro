@@ -51,6 +51,7 @@
 .wl-brand-row--acao .wl-logo-slot { flex: none; }
 .wl-brand-row--acao .wl-brand-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wl-brand-row--acao .wl-icon-btn { flex: none; }
+.wl-brand-name--livre { display: flex; flex-direction: column; gap: 2px; font-size: inherit; font-weight: 400; letter-spacing: 0; line-height: 1; }
 .wl-switcher { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); padding: 10px 14px 10px 10px; border-radius: var(--radius-lg); background: var(--surface-sunken); }
 .wl-switcher__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); }
 .wl-switcher__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
@@ -388,4 +389,9 @@ button.wl-pipe__col[aria-pressed="true"] .wl-pipe__bar { outline: 2px solid var(
 .wl-linhas--compacta .wl-linha__texto { flex: 1; }
 .wl-linhas--compacta .wl-linha__titulo { font-weight: 400; }
 .wl-linhas--compacta .wl-linha__apoio { font-size: 13px; line-height: 22px; }
+
+/* Selo Giro do painel: grafite no tema claro; no escuro, o limão do guia (docs/marca/kit/giro-motos-app-icon-limao.svg), porque o grafite some na superfície escura. */
+.wl-selo-giro--escuro { display: none; }
+[data-theme="dark"] .wl-selo-giro--claro { display: none; }
+[data-theme="dark"] .wl-selo-giro--escuro { display: block; }
 }

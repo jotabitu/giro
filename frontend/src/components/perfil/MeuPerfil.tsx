@@ -6,15 +6,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Avatar, Button, Icone, LigaDesliga, LinhaDeLista, ListaDeLinhas, SeletorDeTema, StatusBadge, TextField } from "@/design-system";
-import { useReconfirmar2fa } from "@/components/acesso/useReconfirmar2fa";
-import { perfil, type AparelhoConectado, type Eu, type FormaDeTratamento, type TemaDaPessoa } from "@/lib/api";
+import type { AparelhoConectado, Eu, FormaDeTratamento, TemaDaPessoa } from "@/lib/api";
 import { mensagemDoErro, campoDoErro } from "@/lib/erros";
 import { mascaraCelular, soDigitos } from "@/lib/formatos";
-import { linhaDaSenha, linhaDasDuasEtapas, linhaDoAparelho, nomeDoAparelho, nomeNoCelular, opcoesDaForma, perfilDaTela, quandoDaAtividade, rotuloDoApelido, TEXTO_DOS_AVISOS } from "@/lib/perfil";
-import { CHAVE_DO_EU, useSessao } from "@/lib/sessao";
+import { linhaDaSenha, linhaDasDuasEtapas, linhaDoAparelho, nomeDoAparelho, nomeNoCelular, opcoesDaForma, perfilDaTela, quandoDaAtividade, rotuloDoApelido } from "@/lib/perfil";
 import { Confirmacao } from "@/components/financeiro/Comuns";
 import { CreditoDaCidade } from "./CreditoDaCidade";
 import { GerenciarDuasEtapas, TrocarEmail, TrocarSenha } from "./DialogosDoPerfil";
+import { FonteDaEmpresa, FonteDoPainel, useFonte } from "./fonte";
 
 // Referência: docs/telas/html/Perfil-Desktop.dc.html e Perfil-Mobile.dc.html. Regras: USR-10 a USR-17. Contrato: docs/api/perfil.md.
 // A tela mostra o que a API manda (rótulos do perfil, filiais, datas, aparelhos, frases da atividade); a validação final é a dela.
@@ -38,7 +37,7 @@ const SetaDaLinha = ({ rotulo, aoAbrir }: { rotulo: string; aoAbrir: () => void 
   </button>
 );
 
-function Cabecalho({ eu, aoTrocarFoto, aoRemoverFoto, erroDaFoto, enviandoFoto }: { eu: Eu; aoTrocarFoto: (f: File) => void; aoRemoverFoto: () => void; erroDaFoto: string | null; enviandoFoto: boolean }) {
+function Cabecalho({ eu, semFiliais, aoTrocarFoto, aoRemoverFoto, erroDaFoto, enviandoFoto }: { eu: Eu; semFiliais: boolean; aoTrocarFoto: (f: File) => void; aoRemoverFoto: () => void; erroDaFoto: string | null; enviandoFoto: boolean }) {
   const p = perfilDaTela(eu);
   const entrada = useRef<HTMLInputElement>(null);
   return (
@@ -50,11 +49,13 @@ function Cabecalho({ eu, aoTrocarFoto, aoRemoverFoto, erroDaFoto, enviandoFoto }
           <StatusBadge tom="marca" compacto>
             {p.rotulo_perfil}
           </StatusBadge>
-          <span className="hidden md:inline-flex">
-            <StatusBadge tom="neutro" compacto>
-              {eu.perfil === "administrador" || eu.perfil === "financeiro" ? "Todas as filiais" : p.rotulo_filiais}
-            </StatusBadge>
-          </span>
+          {!semFiliais && (
+            <span className="hidden md:inline-flex">
+              <StatusBadge tom="neutro" compacto>
+                {eu.perfil === "administrador" || eu.perfil === "financeiro" ? "Todas as filiais" : p.rotulo_filiais}
+              </StatusBadge>
+            </span>
+          )}
           {eu.dois_fatores.ativo && (
             <StatusBadge tom="sucesso" compacto>
               2FA ativa
@@ -83,13 +84,30 @@ function Cabecalho({ eu, aoTrocarFoto, aoRemoverFoto, erroDaFoto, enviandoFoto }
   );
 }
 
-/** Meu perfil (`Perfil-Desktop`, `Perfil-Mobile`): dados pessoais, segurança, aparência, avisos e atividade. */
+/** Meu perfil da locadora (`Perfil-Desktop`, `Perfil-Mobile`): dados pessoais, segurança, aparência, avisos e atividade. */
 export function MeuPerfil() {
-  const { eu, sair } = useSessao();
+  return (
+    <FonteDaEmpresa>
+      <MeuPerfilDaFonte />
+    </FonteDaEmpresa>
+  );
+}
+
+/** Meu perfil do painel da plataforma (`Plat-Meu-perfil`, PLT-22): a mesma tela, sem apelido nem filiais. */
+export function MeuPerfilDoPainel() {
+  return (
+    <FonteDoPainel>
+      <MeuPerfilDaFonte />
+    </FonteDoPainel>
+  );
+}
+
+function MeuPerfilDaFonte() {
+  const { eu, sair, chaveDoEu, api: perfil, executar, textoDosAvisos, variante, rotulosDaFuncao, funcao, rotaDaAuditoria, linkDaMarca } = useFonte();
+  const painel = variante === "plataforma";
   const roteador = useRouter();
   const cliente = useQueryClient();
   const p = perfilDaTela(eu);
-  const { executar, dialogo } = useReconfirmar2fa();
   const [agora] = useState(() => new Date());
 
   const [nome, setNome] = useState(eu.nome);
@@ -101,12 +119,13 @@ export function MeuPerfil() {
   const [janela, setJanela] = useState<"senha" | "email" | "duas-etapas" | null>(null);
   const [erroDaFoto, setErroDaFoto] = useState<string | null>(null);
 
-  const mudou = nome !== eu.nome || apelido !== p.apelido || forma !== p.forma_de_tratamento || soDigitos(celular) !== soDigitos(eu.celular ?? "");
-  const gravarEu = (novo: Eu) => cliente.setQueryData(CHAVE_DO_EU, novo);
-  const reler = () => void cliente.invalidateQueries({ queryKey: CHAVE_DO_EU });
+  const mudou = nome !== eu.nome || (!painel && apelido !== p.apelido) || forma !== p.forma_de_tratamento || soDigitos(celular) !== soDigitos(eu.celular ?? "");
+  // No painel a resposta é o `eu` do painel; a sessão dele é a que guarda a chave (a casca relê dela).
+  const gravarEu = (novo: unknown) => cliente.setQueryData(chaveDoEu, novo);
+  const reler = () => void cliente.invalidateQueries({ queryKey: chaveDoEu });
 
   const salvar = useMutation({
-    mutationFn: () => perfil.salvarDados({ nome: nome.trim(), apelido: apelido.trim(), celular: soDigitos(celular), forma_de_tratamento: forma }),
+    mutationFn: () => perfil.salvarDados({ nome: nome.trim(), ...(painel ? {} : { apelido: apelido.trim() }), celular: soDigitos(celular), forma_de_tratamento: forma }),
     onSuccess: (novo) => {
       gravarEu(novo);
       setErros({});
@@ -128,7 +147,7 @@ export function MeuPerfil() {
   const removerFoto = useMutation({ mutationFn: () => perfil.removerFoto(), onSuccess: reler });
   const tema = useMutation({
     mutationFn: (t: TemaDaPessoa) => perfil.mudarTema(t),
-    onMutate: (t) => cliente.setQueryData<Eu>(CHAVE_DO_EU, (v) => (v ? { ...v, tema: t } : v)),
+    onMutate: (t) => cliente.setQueryData<Eu>(chaveDoEu, (v) => (v ? { ...v, tema: t } : v)),
     onError: reler,
   });
 
@@ -137,7 +156,7 @@ export function MeuPerfil() {
   const atividade = useQuery({ queryKey: CHAVE_ATIVIDADE, queryFn: () => perfil.atividade() });
   const desconectar = useMutation({ mutationFn: (id: number) => perfil.desconectar(id), onSuccess: () => void cliente.invalidateQueries({ queryKey: CHAVE_APARELHOS }) });
   const sairDosOutros = useMutation({ mutationFn: () => perfil.sairDosOutros(), onSuccess: () => void cliente.invalidateQueries({ queryKey: CHAVE_APARELHOS }) });
-  const mudarAviso = useMutation({ mutationFn: (v: { grupo: Parameters<typeof perfil.mudarAviso>[0]; ligado: boolean }) => perfil.mudarAviso(v.grupo, v.ligado), onSuccess: (r) => cliente.setQueryData(CHAVE_AVISOS, r) });
+  const mudarAviso = useMutation({ mutationFn: (v: { grupo: string; ligado: boolean }) => perfil.mudarAviso(v.grupo as never, v.ligado), onSuccess: (r) => cliente.setQueryData(CHAVE_AVISOS, r) });
 
   // O link do sino leva a `/perfil#avisos`.
   useEffect(() => {
@@ -148,8 +167,15 @@ export function MeuPerfil() {
   const atribuicao = aparelhos.data?.atribuicao_cidade;
   const lista: AparelhoConectado[] = (aparelhos.data?.resultados ?? []).map((a) => (atribuicao ? a : { ...a, cidade: "" }));
   const outros = lista.filter((a) => !a.atual).length > 0;
-  const admin = eu.perfil === "administrador";
+  const admin = !painel && eu.perfil === "administrador";
   const todasAsFiliais = admin || eu.perfil === "financeiro";
+  const opcoesDeForma = painel && rotulosDaFuncao
+    ? [
+        { valor: "" as FormaDeTratamento, rotulo: `Sem escolha (${rotulosDaFuncao.masculino})` },
+        { valor: "feminino" as FormaDeTratamento, rotulo: `Feminino (${rotulosDaFuncao.feminino})` },
+        { valor: "masculino" as FormaDeTratamento, rotulo: `Masculino (${rotulosDaFuncao.masculino})` },
+      ]
+    : opcoesDaForma(eu.perfil);
   const linhaSenha = linhaDaSenha(p.senha_trocada_em, agora);
   const linhaSenhaCelular = linhaDaSenha(p.senha_trocada_em, agora, true);
   const grupos = avisos.data?.resultados ?? [];
@@ -176,7 +202,7 @@ export function MeuPerfil() {
         <div className="flex w-full min-w-0 flex-[999_1_560px] flex-col gap-3 md:w-auto md:gap-6">
           {/* No celular são dois cartões (identidade e Dados pessoais); no desktop, um painel só. */}
           <section className="wl-panel flex flex-col gap-3 bg-transparent p-0 md:gap-4 md:bg-surface md:p-6">
-            <Cabecalho eu={eu} aoTrocarFoto={(f) => (f.size > TAMANHO_MAXIMO_DA_FOTO ? setErroDaFoto("Envie uma foto JPG, PNG ou WebP de até 5 MB.") : foto.mutate(f))} aoRemoverFoto={() => removerFoto.mutate()} erroDaFoto={erroDaFoto} enviandoFoto={foto.isPending} />
+            <Cabecalho eu={eu} semFiliais={painel} aoTrocarFoto={(f) => (f.size > TAMANHO_MAXIMO_DA_FOTO ? setErroDaFoto("Envie uma foto JPG, PNG ou WebP de até 5 MB.") : foto.mutate(f))} aoRemoverFoto={() => removerFoto.mutate()} erroDaFoto={erroDaFoto} enviandoFoto={foto.isPending} />
             <div className="flex flex-col gap-3 rounded-lg bg-surface p-4 md:gap-4 md:rounded-none md:bg-transparent md:p-0">
             <h2 className="m-0 text-section">Dados pessoais</h2>
             <form
@@ -188,17 +214,17 @@ export function MeuPerfil() {
             >
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-x-5">
                 <TextField cheio rotulo="Nome" value={nome} maxLength={120} onChange={(ev) => setNome(ev.target.value)} erro={erros.nome || (nome.trim() === "" ? "Informe o nome." : undefined)} />
-                <TextField cheio rotulo={rotuloDoApelido(forma)} value={apelido} maxLength={30} onChange={(ev) => setApelido(ev.target.value)} dica="Aparece no “Bom dia” do início" erro={erros.apelido || undefined} />
+                {!painel && <TextField cheio rotulo={rotuloDoApelido(forma)} value={apelido} maxLength={30} onChange={(ev) => setApelido(ev.target.value)} dica="Aparece no “Bom dia” do início" erro={erros.apelido || undefined} />}
                 <label className="wl-field wl-field--cheio">
                   <span className="wl-field__label">Como devemos escrever</span>
                   <select className="wl-input" value={forma} onChange={(ev) => setForma(ev.target.value as FormaDeTratamento)}>
-                    {opcoesDaForma(eu.perfil).map((o) => (
+                    {opcoesDeForma.map((o) => (
                       <option key={o.valor || "sem"} value={o.valor}>
                         {o.rotulo}
                       </option>
                     ))}
                   </select>
-                  <span className="wl-field__hint">Ajusta o nome do perfil no menu e no cabeçalho</span>
+                  <span className="wl-field__hint">{painel ? "Ajusta o nome da função no menu e no cabeçalho" : "Ajusta o nome do perfil no menu e no cabeçalho"}</span>
                 </label>
                 <div className="wl-field wl-field--cheio">
                   <span className="wl-field__label">E-mail de acesso</span>
@@ -223,23 +249,30 @@ export function MeuPerfil() {
                 </div>
                 <TextField cheio mono rotulo="Celular" inputMode="tel" value={celular} onChange={(ev) => setCelular(mascaraCelular(ev.target.value))} dica="Para a equipe falar com você." erro={erros.celular || undefined} />
                 <label className="wl-field wl-field--cheio">
-                  <span className="wl-field__label">Perfil de acesso</span>
-                  <input className="wl-input hidden bg-surface-sunken text-ink-muted md:block" value={p.rotulo_perfil} readOnly aria-label="Perfil de acesso" />
-                  <input className="wl-input bg-surface-sunken text-ink-muted md:hidden" value={`${p.rotulo_perfil} · ${todasAsFiliais ? "todas as filiais" : p.rotulo_filiais}`} readOnly aria-label="Perfil de acesso e filiais" />
-                  <span className="wl-field__hint">
-                    {admin ? (
-                      <>
-                        Muda em <Link href="/admin/usuarios">Usuários</Link>
-                      </>
-                    ) : (
-                      "Quem muda é o administrador."
-                    )}
-                  </span>
+                  <span className="wl-field__label">{painel ? "Função" : "Perfil de acesso"}</span>
+                  <input className={painel ? "wl-input bg-surface-sunken text-ink-muted" : "wl-input hidden bg-surface-sunken text-ink-muted md:block"} value={p.rotulo_perfil} readOnly aria-label={painel ? "Função" : "Perfil de acesso"} />
+                  {!painel && <input className="wl-input bg-surface-sunken text-ink-muted md:hidden" value={`${p.rotulo_perfil} · ${todasAsFiliais ? "todas as filiais" : p.rotulo_filiais}`} readOnly aria-label="Perfil de acesso e filiais" />}
+                  {/* No painel o Dono não tem dica (a Equipe interna ainda não existe); as outras funções dependem dele (PLT-22). */}
+                  {(!painel || funcao !== "dono") && (
+                    <span className="wl-field__hint">
+                      {painel ? (
+                        "Quem muda é o Dono."
+                      ) : admin ? (
+                        <>
+                          Muda em <Link href="/admin/usuarios">Usuários</Link>
+                        </>
+                      ) : (
+                        "Quem muda é o administrador."
+                      )}
+                    </span>
+                  )}
                 </label>
-                <label className="wl-field wl-field--cheio hidden md:flex">
-                  <span className="wl-field__label">Filiais</span>
-                  <input className="wl-input bg-surface-sunken text-ink-muted" value={p.rotulo_filiais} readOnly />
-                </label>
+                {!painel && (
+                  <label className="wl-field wl-field--cheio hidden md:flex">
+                    <span className="wl-field__label">Filiais</span>
+                    <input className="wl-input bg-surface-sunken text-ink-muted" value={p.rotulo_filiais} readOnly />
+                  </label>
+                )}
               </div>
               {erros.geral && (
                 <p role="alert" className="m-0 text-body text-critical-ink">
@@ -369,7 +402,13 @@ export function MeuPerfil() {
             <Titulo>Aparência</Titulo>
             <SeletorDeTema valor={p.tema} aoMudar={(t) => tema.mutate(t)} />
             <p className="m-0 hidden text-caption text-ink-muted md:block">
-              Vale só para você. As cores da marca vêm de {admin ? <Link href="/admin/marca">Empresa e marca</Link> : "Empresa e marca"}.
+              {linkDaMarca ? (
+                <>
+                  Vale só para você. As cores da marca vêm de {admin ? <Link href="/admin/marca">Empresa e marca</Link> : "Empresa e marca"}.
+                </>
+              ) : (
+                "Vale só para você."
+              )}
             </p>
           </Painel>
 
@@ -377,11 +416,11 @@ export function MeuPerfil() {
             <Painel id="avisos">
               <div>
                 <Titulo>Avisos para mim</Titulo>
-                <p className="m-0 mt-1 hidden text-caption text-ink-muted md:block">No sino do sistema e no celular</p>
+                <p className="m-0 mt-1 hidden text-caption text-ink-muted md:block">{painel ? "No sino do painel" : "No sino do sistema e no celular"}</p>
               </div>
               <ListaDeLinhas rotulo="Avisos para mim" compacta>
                 {grupos.map((g) => (
-                  <LinhaDeLista key={g.grupo} titulo={TEXTO_DOS_AVISOS[g.grupo].titulo} apoio={TEXTO_DOS_AVISOS[g.grupo].apoio} acao={<LigaDesliga compacto rotulo={TEXTO_DOS_AVISOS[g.grupo].titulo} ligado={g.ligado} aoMudar={(ligado) => mudarAviso.mutate({ grupo: g.grupo, ligado })} />} />
+                  <LinhaDeLista key={g.grupo} titulo={textoDosAvisos[g.grupo]?.titulo ?? g.grupo} apoio={textoDosAvisos[g.grupo]?.apoio} acao={<LigaDesliga compacto rotulo={textoDosAvisos[g.grupo]?.titulo ?? g.grupo} ligado={g.ligado} aoMudar={(ligado) => mudarAviso.mutate({ grupo: g.grupo, ligado })} />} />
                 ))}
               </ListaDeLinhas>
             </Painel>
@@ -403,7 +442,7 @@ export function MeuPerfil() {
                 atividade.data && <p className="m-0 text-body text-ink-muted">Nada por aqui ainda.</p>
               )}
               {atividade.data?.ver_tudo && (
-                <Link href="/admin/auditoria" className="text-caption">
+                <Link href={rotaDaAuditoria} className="text-caption">
                   Ver tudo na auditoria
                 </Link>
               )}
@@ -422,7 +461,6 @@ export function MeuPerfil() {
       {janela === "senha" && <TrocarSenha email={eu.email} aoFechar={() => setJanela(null)} aoTrocar={() => { setFeito("Senha trocada. As outras sessões foram encerradas."); reler(); void cliente.invalidateQueries({ queryKey: CHAVE_APARELHOS }); }} />}
       {janela === "email" && <TrocarEmail executar={executar} aoFechar={() => setJanela(null)} aoPedir={(m) => { setFeito(m); reler(); }} />}
       {janela === "duas-etapas" && <GerenciarDuasEtapas eu={eu} executar={executar} aoFechar={() => setJanela(null)} aoMudar={() => { reler(); void cliente.invalidateQueries({ queryKey: CHAVE_APARELHOS }); }} />}
-      {dialogo}
     </div>
   );
 }
