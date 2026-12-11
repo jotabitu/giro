@@ -1,7 +1,8 @@
 // Única porta do servidor do Next para a API pública da vitrine (ADR 0045, itens 2 e 4). Só este módulo chama
 // /api/publico/vitrine/ a partir do servidor, e só ele monta os cabeçalhos: X-Forwarded-Host (o host do pedido, para o Django
-// achar a empresa) e X-Forwarded-For (o IP que o nginx gravou, para os limites por IP). Nenhum outro cabeçalho do visitante
-// passa: nem cookie, nem Authorization. Sem cache entre pedidos (no-store): o `cache()` do React vale só dentro de um pedido.
+// achar a empresa), X-Forwarded-For (o IP que o nginx gravou, para os limites por IP) e X-Forwarded-Proto, sempre "https" (valor
+// nosso, não do visitante; sem ele o Django de produção responde 301). Nenhum outro cabeçalho do visitante passa: nem cookie, nem
+// Authorization. Sem cache entre pedidos (no-store): o `cache()` do React vale só dentro de um pedido.
 import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -24,9 +25,13 @@ function urlInterna(): string {
   return process.env.API_URL_INTERNA ?? "http://backend:8000";
 }
 
-/** Os dois únicos cabeçalhos que o servidor repassa ao Django. */
+/**
+ * Os únicos cabeçalhos que o servidor manda ao Django: dois vêm do pedido (host e IP) e um é nosso. O `X-Forwarded-Proto: https` é
+ * fixo (o visitante chegou por https no nginx): sem ele, o Django de produção (`SECURE_SSL_REDIRECT` com `SECURE_PROXY_SSL_HEADER`)
+ * vê esta chamada interna por http e responde 301, e a vitrine cai em "Application error" (T-540). No desenvolvimento não muda nada.
+ */
 export function cabecalhosDaChamada(pedido: PedidoDaVitrine): Record<string, string> {
-  const saida: Record<string, string> = { Accept: "application/json", "X-Forwarded-Host": pedido.host };
+  const saida: Record<string, string> = { Accept: "application/json", "X-Forwarded-Host": pedido.host, "X-Forwarded-Proto": "https" };
   if (pedido.xff && IP_VALIDO.test(pedido.xff)) saida["X-Forwarded-For"] = pedido.xff;
   return saida;
 }

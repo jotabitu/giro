@@ -52,7 +52,9 @@ describe("chamada do servidor à API pública", () => {
   const pedido = { host: "motorapida.giro.ceo", xff: "203.0.113.7" };
 
   it("test_ven_24_so_o_host_e_o_ip_do_visitante_seguem_para_a_api", () => {
-    expect(cabecalhosDaChamada(pedido)).toEqual({ Accept: "application/json", "X-Forwarded-Host": "motorapida.giro.ceo", "X-Forwarded-For": "203.0.113.7" });
+    // O X-Forwarded-Proto é nosso e fixo: o backend de produção redireciona para https sem ele (T-540).
+    expect(cabecalhosDaChamada(pedido)).toEqual({ Accept: "application/json", "X-Forwarded-Host": "motorapida.giro.ceo", "X-Forwarded-Proto": "https", "X-Forwarded-For": "203.0.113.7" });
+    expect(cabecalhosDaChamada({ ...pedido, host: "outra.giro.ceo" })["X-Forwarded-Proto"]).toBe("https");
     // Valor que não parece IP não vira cabeçalho.
     expect(cabecalhosDaChamada({ ...pedido, xff: "1.2.3.4\r\nCookie: x" })).not.toHaveProperty("X-Forwarded-For");
     expect(cabecalhosDaChamada({ ...pedido, xff: null })).not.toHaveProperty("X-Forwarded-For");
@@ -66,7 +68,8 @@ describe("chamada do servidor à API pública", () => {
     expect(url).toMatch(/\/api\/publico\/vitrine\/veiculos\/k7q2mx4p\/$/);
     expect(init.cache).toBe("no-store");
     const nomes = Object.keys(init.headers as Record<string, string>).map((n) => n.toLowerCase());
-    expect(nomes.sort()).toEqual(["accept", "x-forwarded-for", "x-forwarded-host"]);
+    // Os dois do pedido (host e IP) e o nosso (proto); nada do visitante além disso.
+    expect(nomes.sort()).toEqual(["accept", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto"]);
   });
 
   it("test_ven_24_404_da_api_e_a_nao_encontrada_com_o_aberta_dela", async () => {
