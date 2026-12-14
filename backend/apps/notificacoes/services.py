@@ -13,6 +13,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import Q
 from django_tenants.utils import tenant_context
 
 from comum import relogio, resumo_do_dia
@@ -54,9 +55,12 @@ def avisar(
     chave: str = "",
     por_email: bool = False,
     grupo: str = "",
+    cobre: Iterable[str] = (),
 ) -> int:
     """Um aviso no sino de cada destinatário. Com `chave`, quem já recebeu não recebe de novo
-    (tarefas automáticas que rodam mais de uma vez no dia). Com `por_email`, depois do commit,
+    (tarefas automáticas que rodam mais de uma vez no dia), nem num aviso próprio nem dentro de
+    um agrupado. Com `cobre`, o aviso agrupado vale também pelas chaves listadas (AUT-21): quem
+    o recebe não recebe depois o aviso de nenhuma delas. Com `por_email`, depois do commit,
     o mesmo título por e-mail só para quem recebeu o aviso agora, com o remetente da locadora.
     Com `grupo` (USR-17), quem desligou o grupo fica de fora, no sino e no e-mail; o aviso
     urgente (tarefa urgente da AUT-06) chega sempre. Devolve quantos foram criados."""
@@ -64,15 +68,28 @@ def avisar(
     novos: list[int] = []
     alvo = set(destinatarios)
     link = link_interno(link)  # AUT-22: só caminho interno da locadora
+    cobertas = sorted(set(cobre))
     if grupo and not urgente:
         alvo = quem_recebe(alvo, grupo)
+    if chave and alvo:
+        alvo -= set(
+            Notificacao.objects.filter(
+                destinatario_id__in=alvo, chaves_cobertas__contains=[chave]
+            ).values_list("destinatario_id", flat=True)
+        )
     with transaction.atomic():
         for destinatario_id in alvo:
             if chave:
                 _, novo = Notificacao.objects.get_or_create(
                     destinatario_id=destinatario_id,
                     chave=chave,
-                    defaults={"tipo": tipo, "titulo": titulo, "link": link, "urgente": urgente},
+                    defaults={
+                        "tipo": tipo,
+                        "titulo": titulo,
+                        "link": link,
+                        "urgente": urgente,
+                        "chaves_cobertas": cobertas,
+                    },
                 )
             else:
                 Notificacao.objects.create(
@@ -81,6 +98,7 @@ def avisar(
                     titulo=titulo,
                     link=link,
                     urgente=urgente,
+                    chaves_cobertas=cobertas,
                 )
                 novo = True
             criados += int(novo)
@@ -96,6 +114,24 @@ def avisar(
 
             transaction.on_commit(_depois)
     return criados
+
+
+def ja_avisados(destinatarios: Iterable[int], chaves: Iterable[str]) -> dict[int, set[str]]:
+    """Para cada pessoa, quais das `chaves` ela já recebeu, num aviso próprio (a `chave`) ou
+    dentro de um agrupado (`chaves_cobertas`). Uma consulta só."""
+    pedidas = set(chaves)
+    pessoas = set(destinatarios)
+    recebidas: dict[int, set[str]] = {pk: set() for pk in pessoas}
+    if not pedidas or not pessoas:
+        return recebidas
+    linhas = Notificacao.objects.filter(destinatario_id__in=pessoas).filter(
+        Q(chave__in=pedidas) | Q(chaves_cobertas__overlap=list(pedidas))
+    )
+    for destinatario_id, chave, cobertas in linhas.values_list(
+        "destinatario_id", "chave", "chaves_cobertas"
+    ):
+        recebidas[destinatario_id] |= ({chave} | set(cobertas)) & pedidas
+    return recebidas
 
 
 # --- Sino (AUT-22) ---
