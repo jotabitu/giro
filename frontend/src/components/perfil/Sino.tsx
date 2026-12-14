@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Gaveta, Icone, LinhaDeLista, ListaDeLinhas, SegmentedControl } from "@/design-system";
 import type { NotificacaoDoSino } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
+import { useAgora } from "@/lib/ambiente";
 import { contadorDoSino, linhasDoAviso, linkSeguro, quandoDoAviso } from "@/lib/perfil";
 import { FonteDaEmpresa, FonteDoPainel, useFonte } from "./fonte";
 import { PopupDoSino } from "./PopupDoSino";
@@ -142,6 +143,7 @@ export function SinoDoPainel({ noMenu = false }: { noMenu?: boolean }) {
 
 function SinoDaFonte({ noMenu }: { noMenu: boolean }) {
   const { eu, api: perfil, rotaDoAviso, variante } = useFonte();
+  const agora = useAgora();
   const router = useRouter();
   const cliente = useQueryClient();
   const [aberto, setAberto] = useState(false);
@@ -188,7 +190,7 @@ function SinoDaFonte({ noMenu }: { noMenu: boolean }) {
     aba,
     aoMudarAba: setAba,
     naoLidas,
-    agora: new Date(),
+    agora,
     aoAbrir: abrirAviso,
     aoMarcarTodas: () => lerTodas.mutate(),
     erro: lista.isError ? lista.error : undefined,
