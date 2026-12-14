@@ -402,7 +402,8 @@ def rotulo_das_filiais(usuario: Usuario, filiais: list[dict[str, Any]]) -> str:
 
 def linha_do_cartao(usuario: Usuario, rotulo: str, filiais: list[dict[str, Any]]) -> str:
     """USR-10: o administrador, só o perfil; o financeiro, "todas as filiais"; os outros, o nome
-    da filial ou "{n} filiais"."""
+    da filial ("Gerente · Filial Centro", o nome e não o curto, CA-538-02, achado 3 da
+    conferência da T-538) ou "{n} filiais"."""
     if usuario.perfil == ADM:
         return rotulo
     if usuario.perfil == FIN:
@@ -410,7 +411,7 @@ def linha_do_cartao(usuario: Usuario, rotulo: str, filiais: list[dict[str, Any]]
     if not filiais:
         return rotulo
     if len(filiais) == 1:
-        return f"{rotulo} · {filiais[0]['nome_curto']}"
+        return f"{rotulo} · {filiais[0]['nome']}"
     return f"{rotulo} · {len(filiais)} filiais"
 
 

@@ -27,14 +27,15 @@ FALHAS_DE_ENTRADA = {
 }
 FALHA_SEM_TEXTO = "Não conseguiu entrar"
 
-# Nome do campo na tela "Meus dados" (sem o valor).
-# O apelido pelo rótulo neutro: a forma de tratamento não aparece para mais ninguém (USR-11).
+# Nome do campo na tela "Meus dados" (sem o valor), como no CA-538-06 e no CA-538-25 (achado 5
+# da conferência da T-538). O apelido leva sempre "Como prefere ser chamada", qualquer que seja
+# a forma de tratamento: o texto da auditoria não revela a escolha da pessoa (USR-11).
 CAMPOS_DOS_MEUS_DADOS = {
-    "nome": "nome",
-    "forma_de_tratamento": "forma de tratamento",
-    "apelido": "primeiro nome ou apelido",
-    "email": "e-mail",
-    "celular": "celular",
+    "nome": "Nome",
+    "forma_de_tratamento": "Forma de tratamento",
+    "apelido": "Como prefere ser chamada",
+    "email": "E-mail",
+    "celular": "Celular",
 }
 
 
