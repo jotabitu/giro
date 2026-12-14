@@ -9,7 +9,7 @@ Critérios: `docs/qa/criterios/T-538.md` (CA-538-01 a 29) e `docs/qa/criterios/T
 | Situação | O que |
 | --- | --- |
 | **Defeito** | CA-538-28: o agrupamento acima de 5 parcelas **não existe no código** (achado 1) |
-
+| **Defeitos baixos** | horas e tempos relativos do Meu perfil e do sino fora da data simulada (2); linha do cartão com "Centro" em vez de "Filial Centro" (3); seed sem celular e sem o evento de convite (4); texto do evento de auditoria (5) |
 | **Dúvidas para o Produto (respondidas)** | resumo do dia: assunto "todas as filiais" e "Recebido hoje" R$ 811,90: os dois estão certos, sem defeito (6) |
 | **De acordo** | e-mail (pedido, confirmação, link vencido, substituído, cancelamentos, limite), senha, 2 etapas (ligar, trocar o aparelho, obrigatório), aparelhos, foto, tema, chaves por perfil, atividade, sino (lista, ler, 404 de outra pessoa), forma de tratamento, validações; planos e preços: **todos os CA-525-28 a 35 conferidos pela API passam** |
 | **Não conferido** | modo suporte (CA-538-03, 27), cidade da DB-IP com cidade (29), aviso de documento vencendo e de desconto (19, 20), vendedora de 2 filiais (02), "obrigatória na empresa" (12), 403 das outras funções nos planos |
