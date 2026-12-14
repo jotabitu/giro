@@ -38,3 +38,19 @@ def administradora() -> Any:
     from apps.contas.models import Usuario
 
     return Usuario.objects.get(email=EMAIL_DA_ADMINISTRADORA)
+
+
+EMAIL_DO_GERENTE = "rodrigo@motorapida.com.br"
+
+
+def gerente() -> Any:
+    """O Rodrigo, gerente da Filial Centro, no seed do desenvolvimento; na demonstração, o
+    administrador existente (o único usuário). É quem preenche os preços da frota em 07 out: a
+    atividade da Mariana nesse dia fica só com o que o caso "Meu perfil da Mariana em 07 out"
+    mostra (`dados-de-teste.md`; achado 4 da conferência da T-538)."""
+    unico = _administrador_unico.get()
+    if unico is not None:
+        return unico
+    from apps.contas.models import Usuario
+
+    return Usuario.objects.get(email=EMAIL_DO_GERENTE)
