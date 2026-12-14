@@ -16,6 +16,7 @@ from django.utils import timezone
 from django_tenants.utils import schema_context, tenant_context
 
 from apps.auditoria.models import EventoAuditoria
+from apps.auditoria.selectors import atividade_de
 from apps.auditoria.textos import frase_curta
 from apps.contas import selectors
 from apps.contas.models import Usuario
@@ -64,8 +65,19 @@ def test_usr_17_seed_celular_da_mariana_e_convite_do_joao_em_06_out(semeado):  #
         assert (convite.ator_tipo, convite.ator_id) == ("usuario", mariana.pk)
         assert timezone.localtime(convite.ocorrido_em).date() == date(2026, 10, 6)
         frase = frase_curta(convite, {})
+        # Os preços da frota de 07 out são do Rodrigo, não dela: a atividade da Mariana começa
+        # pelo convite de 06 out (a linha "entrou" vem com o login de quem confere).
+        atividade = atividade_de(mariana.pk)
+        rodrigo = Usuario.objects.get(email="rodrigo@motorapida.com.br")
+        precos = EventoAuditoria.objects.filter(
+            acao="veiculo.precos_salvar", ocorrido_em__date=date(2026, 10, 7)
+        )
+        atores = set(precos.values_list("ator_id", flat=True))
     connection.set_schema_to_public()
     assert frase == "convidou João Silva"
+    assert atores == {rodrigo.pk}
+    assert "convidou João Silva" in [item["frase"] for item in atividade[:2]]
+    assert "fez uma alteração na operação" not in [item["frase"] for item in atividade[:2]]
 
 
 def test_aut_22_aviso_novo_com_a_hora_do_relogio_do_giro(semeado, relogio):  # noqa: F811
