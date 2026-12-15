@@ -96,7 +96,9 @@ def _aplicar(linha: LinhaImportacao, resultado: linhas.Resultado) -> None:
 
 def _contar(importacao: Importacao) -> None:
     por_status = dict(importacao.itens.values_list("status").annotate(n=Count("id")).order_by())
-    importacao.linhas = sum(por_status.values())
+    # "Todas" (IMP-11, CA-542-09d): a linha excluída da importação (ignorada) sai da conta e
+    # fica só em `ignoradas`.
+    importacao.linhas = sum(n for status, n in por_status.items() if status != L.IGNORADA)
     importacao.prontas = por_status.get(L.PRONTA, 0)
     importacao.com_erro = por_status.get(L.COM_ERRO, 0)
     importacao.ja_cadastrados = por_status.get(L.JA_CADASTRADO, 0)

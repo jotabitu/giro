@@ -26,6 +26,7 @@ from .test_t542_importacao import (
     _enviar,
     _importacao,
     _importar,
+    _indicacoes_enviada,
     _ja_clientes,
     _lote,
     _lote_enviado,
@@ -165,3 +166,32 @@ def test_imp_15_auditoria_da_importacao_em_portugues(moto, django_capture_on_com
     resumos = [e["resumo"] for e in resposta.json()["resultados"]]
     assert {"Enviou uma planilha de veículos", "Desfez a importação de veículos"} <= set(resumos)
     assert not [r for r in resumos if "Importacao" in r or "o importacao" in r]
+
+
+# --- "Todas" sem as linhas excluídas (IMP-11, CA-542-09d, PR 918) ---
+
+
+def _excluir(api, capturar, imp: int, numero: int) -> None:
+    resposta = _rodando(
+        capturar, api.post, f"{URL}{imp}/linhas/{numero}/ignorar/", {}, format="json"
+    )
+    assert resposta.status_code == 200, resposta.json()
+
+
+def test_imp_11_todas_sem_a_linha_excluida(moto, django_capture_on_commit_callbacks):
+    capturar = django_capture_on_commit_callbacks
+    api = moto.api()
+    imp = _lote_enviado(moto, capturar)
+    _excluir(api, capturar, imp, 19)  # "chassi já é da QXA-4B21"
+    contagens = _importacao(api, imp)["contagens"]
+    assert (contagens["linhas"], contagens["prontas"], contagens["com_erro"]) == (23, 22, 1)
+    assert contagens["ignoradas"] == 1
+
+
+def test_imp_11_todas_sem_o_ja_cadastrado_excluido(moto, django_capture_on_commit_callbacks):
+    capturar = django_capture_on_commit_callbacks
+    api = moto.api()
+    imp, _ = _indicacoes_enviada(moto, capturar)
+    _excluir(api, capturar, imp, 45)  # "já é cliente"
+    contagens = _importacao(api, imp)["contagens"]
+    assert (contagens["linhas"], contagens["ja_cadastrados"], contagens["ignoradas"]) == (57, 2, 1)
