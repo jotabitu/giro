@@ -8,14 +8,15 @@ import { Button, Dialogo, Icone, LinhaDeLista, ListaDeLinhas, SelectField } from
 import { ErroApi, importacao, type Importacao, type TipoDeImportacao, type TipoVeiculo } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { dataCurta } from "@/lib/formatos";
-import { atualDoTipo, COLUNAS_DO_MODELO, emAndamento, fraseDaDesfeita, MODELO_PARA_BAIXAR, nomeDoModelo, OPCOES_DE_VEICULO, plural, TAMANHO_MAXIMO_DA_PLANILHA, TIPOS_DE_IMPORTACAO } from "@/lib/importacao";
+import { atualDoTipo, COLUNAS_DO_MODELO, emAndamento, MODELO_PARA_BAIXAR, nomeDoModelo, OPCOES_DE_VEICULO, plural, TAMANHO_MAXIMO_DA_PLANILHA, TIPOS_DE_IMPORTACAO } from "@/lib/importacao";
 import { ColunasDaPlanilha } from "./ColunasDaPlanilha";
 import { ConferenciaDeLinhas } from "./ConferenciaDeLinhas";
 
-function Falha({ erro }: { erro: unknown }) {
+/** `erro` vem da API (mensagemDoErro); `texto` é uma frase da própria tela (um `Error` simples cairia na mensagem genérica). */
+function Falha({ erro, texto }: { erro?: unknown; texto?: string }) {
   return (
     <p role="alert" className="m-0 rounded-md bg-critical-soft p-3 text-caption text-critical-ink">
-      {mensagemDoErro(erro)}
+      {texto ?? mensagemDoErro(erro)}
     </p>
   );
 }
@@ -249,7 +250,7 @@ function ImportacoesAnteriores({ tipo, lista }: { tipo: TipoDeImportacao; lista:
             </span>
             {i.status === "desfeita" && i.desfeita && (
               <span className="mt-1 block text-ink-muted">
-                {fraseDaDesfeita(i.desfeita)}
+                Desfeita: {i.desfeita.frase}
               </span>
             )}
           </span>
@@ -303,7 +304,9 @@ export function ImportarPlanilha({ tipo, origem, barra, aoMudar }: { tipo: TipoD
   const [outra, setOutra] = useState(false);
   // Importação concluída só segue na tela enquanto for a que a pessoa acabou de fazer; depois ela vira "Importações anteriores" e a tela volta a pedir uma planilha.
   const [recente, setRecente] = useState<number | null>(null);
-  const daTela = (lista: Importacao[]) => lista.filter((i) => i.id === recente || !["concluida", "desfazendo", "desfeita"].includes(i.status));
+  // A API não lista a planilha que falhou sem gravar nada: guardamos a que acabou de ser enviada para dizer, se ela sumir da lista, que não deu para ler.
+  const [enviadaId, setEnviadaId] = useState<number | null>(null);
+  const daTela = (lista: Importacao[]) => lista.filter((i) => i.id === recente || !["concluida", "desfazendo", "desfeita", "cancelada"].includes(i.status));
 
   const consulta = useQuery({
     queryKey: ["importacao", "lista", tipo],
@@ -316,14 +319,18 @@ export function ImportarPlanilha({ tipo, origem, barra, aoMudar }: { tipo: TipoD
   });
   const lista = consulta.data ?? [];
   const atual = atualDoTipo(daTela(lista), tipo);
+  const sumiuDaLista = enviadaId !== null && consulta.isSuccess && !lista.some((i) => i.id === enviadaId);
+  const leitura = useQuery({ queryKey: ["importacao", "obter", enviadaId], queryFn: () => importacao.obter(enviadaId ?? 0), enabled: sumiuDaLista });
+  const naoDeuParaLer = sumiuDaLista && !atual && leitura.data?.status === "falhou";
   const preparo = useQuery({ queryKey: ["importacao", "preparo"], queryFn: () => importacao.preparo(), enabled: veiculos });
   const semFilial = veiculos && preparo.data?.pode_importar === false;
 
   const atualizar = () => Promise.all([cliente.invalidateQueries({ queryKey: ["importacao"] }), cliente.invalidateQueries({ queryKey: ["implantacao"] })]);
   const enviar = useMutation({
     mutationFn: (arquivo: File) => importacao.enviar({ tipo, arquivo, origem, filial_id: veiculos && filialId ? Number(filialId) : undefined }),
-    onSuccess: async () => {
+    onSuccess: async (nova) => {
       setOutra(false);
+      setEnviadaId(nova.id);
       await atualizar();
     },
   });
@@ -424,7 +431,7 @@ export function ImportarPlanilha({ tipo, origem, barra, aoMudar }: { tipo: TipoD
   const etapaEnvio =
     consulta.data && mostrandoEnvio && !semFilial ? (
       <Etapa titulo={tituloDaPlanilha("2 · Enviar a planilha")} aoLado={baixarNoCelular} className="max-md:order-1">
-        {atual?.status === "falhou" && <Falha erro={new Error("Não conseguimos ler esta planilha. Confira o arquivo e envie de novo.")} />}
+        {naoDeuParaLer && <Falha texto="Não conseguimos ler esta planilha. Confira o arquivo e envie de novo." />}
         <div
           className={`flex h-[140px] flex-col items-center justify-center gap-2 rounded-[20px] border-[1.5px] border-dashed bg-surface-sunken text-center text-caption text-ink-muted md:bg-surface ${arrastando ? "border-ink" : "border-line"}`}
           onDragOver={(e) => {

@@ -11,21 +11,15 @@ export const TAMANHO_MAXIMO_DA_PLANILHA = 5 * 1024 * 1024;
 /** A importação ainda está sendo conferida ou gravada: a tela atualiza sozinha. */
 export const emAndamento = (i: Pick<Importacao, "status">): boolean => i.status === "validando" || i.status === "importando" || i.status === "desfazendo";
 
-/** A mais recente do tipo que não foi cancelada. */
+/**
+ * A importação do tipo que a tela mostra: a primeira da lista. A API (IMP-15) traz a aberta (validando, validada, importando ou desfazendo)
+ * sempre na frente e, depois, o histórico recente sem as canceladas nem as falhas que não gravaram nada; a tela não procura a aberta entre elas.
+ */
 export function atualDoTipo(lista: Importacao[], tipo: TipoDeImportacao): Importacao | null {
-  return [...lista].filter((i) => i.tipo === tipo && i.status !== "cancelada").sort((a, b) => b.id - a.id)[0] ?? null;
+  return lista.find((i) => i.tipo === tipo) ?? null;
 }
 
 export const plural = (n: number, um: string, varios: string): string => `${n} ${n === 1 ? um : varios}`;
-
-/** "Desfeita: 21 saíram e 3 cadastros voltaram ao que eram." (IMP-15): só o que aconteceu; `completados_desfeitos` são os cadastros que a importação tinha completado. */
-export function fraseDaDesfeita(d: { sairam: number; completados_desfeitos: number; mensagem: string | null }): string {
-  const partes: string[] = [];
-  if (d.sairam > 0) partes.push(plural(d.sairam, "saiu", "saíram"));
-  if (d.completados_desfeitos > 0) partes.push(d.completados_desfeitos === 1 ? "1 cadastro voltou ao que era" : `${d.completados_desfeitos} cadastros voltaram ao que eram`);
-  const abertura = partes.length > 0 ? `Desfeita: ${partes.join(" e ")}.` : "Desfeita.";
-  return d.mensagem ? `${abertura} ${d.mensagem}` : abertura;
-}
 
 /** "frota-moto-rapida.xlsx · 86 linhas". */
 export const resumoDoArquivo = (i: Pick<Importacao, "arquivo" | "contagens">): string => `${i.arquivo} · ${plural(i.contagens.linhas, "linha", "linhas")}`;

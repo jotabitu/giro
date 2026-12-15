@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { contas, implantacao, importacao, type Eu, type Importacao, type TipoDeImportacao } from "@/lib/api";
-import { atualDoTipo, emAndamento, filtrosDaImportacao, fraseDaDesfeita, nomeDoModelo, plural, resumoDoArquivo } from "@/lib/importacao";
+import { atualDoTipo, emAndamento, filtrosDaImportacao, nomeDoModelo, plural, resumoDoArquivo } from "@/lib/importacao";
 import { rotaPermitida } from "@/lib/menu";
 import { expirarDesfazerFalso, reiniciarImportacaoFalso } from "@/testes/falsos/falso-importacao";
 
@@ -301,6 +301,33 @@ describe("fluxo na API falsa (importacao.md)", () => {
     await expect(importacao.desfazer(outra.id)).rejects.toMatchObject({ status: 409, codigo: "IMP-15" });
   });
 
+  it("D3 (QA): a lista de importações anteriores diz a frase que a API devolve na desfeita", async () => {
+    await entrar("mariana@motorapida.com.br");
+    const imp = await importacao.enviar({ tipo: "veiculos", arquivo: planilha("lote-honda-dezembro.csv") });
+    await importacao.importar(imp.id);
+    const desfeita = await importacao.desfazer(imp.id);
+    expect(desfeita.desfeita?.frase).toBe("21 veículos saíram. 1 veículo ficou porque já tem locação.");
+    const t = texto(await paginaDoTipo("veiculos"));
+    expect(t).toContain("Desfeita: 21 veículos saíram. 1 veículo ficou porque já tem locação.");
+    expect(t).not.toContain("0 saíram");
+  });
+
+  it("D1 (QA): com 21 canceladas depois da importação feita e uma planilha aberta, a lista traz a aberta na frente e a tela mostra a dela", async () => {
+    await entrar("mariana@motorapida.com.br");
+    const feita = await importacao.enviar({ tipo: "veiculos", arquivo: planilha("primeira.csv") });
+    await importacao.importar(feita.id);
+    for (let i = 0; i < 21; i++) await importacao.cancelar((await importacao.enviar({ tipo: "veiculos", arquivo: planilha(`troca-${i}.csv`) })).id);
+    const aberta = await importacao.enviar({ tipo: "veiculos", arquivo: planilha("aberta.csv") });
+    const lista = await importacao.listar("veiculos");
+    expect(lista[0]).toMatchObject({ id: aberta.id, status: "validada" });
+    expect(lista.some((i) => i.status === "cancelada")).toBe(false);
+    expect(lista.map((i) => i.arquivo)).toEqual(["aberta.csv", "primeira.csv"]);
+    const t = texto(await paginaDoTipo("veiculos"));
+    expect(t).toContain("aberta.csv");
+    expect(t).toContain("primeira.csv");
+    expect(t).not.toContain("troca-");
+  });
+
   it("CA-542-11: a linha corrigida depois entra numa segunda importação da mesma planilha", async () => {
     const imp = await importacao.enviar({ tipo: "veiculos", arquivo: planilha("lote-honda-dezembro.csv") });
     expect((await importacao.importar(imp.id)).contagens).toMatchObject({ importadas: 22, com_erro: 2 });
@@ -375,15 +402,6 @@ describe("fluxo na API falsa (importacao.md)", () => {
 });
 
 describe("apoio da tela", () => {
-  it("D3 (QA): a frase da importação desfeita diz o que saiu e o que voltou ao que era", () => {
-    const d = { sairam: 0, completados_desfeitos: 3, mensagem: null };
-    expect(fraseDaDesfeita(d)).toBe("Desfeita: 3 cadastros voltaram ao que eram.");
-    expect(fraseDaDesfeita(d)).not.toContain("0 saíram");
-    expect(fraseDaDesfeita({ ...d, completados_desfeitos: 1 })).toBe("Desfeita: 1 cadastro voltou ao que era.");
-    expect(fraseDaDesfeita({ sairam: 21, completados_desfeitos: 3, mensagem: "1 veículo ficou porque já tem locação." })).toBe("Desfeita: 21 saíram e 3 cadastros voltaram ao que eram. 1 veículo ficou porque já tem locação.");
-    expect(fraseDaDesfeita({ sairam: 1, completados_desfeitos: 0, mensagem: null })).toBe("Desfeita: 1 saiu.");
-    expect(fraseDaDesfeita({ sairam: 0, completados_desfeitos: 0, mensagem: null })).toBe("Desfeita.");
-  });
 
   it("em andamento, plural, resumo do arquivo e nome do modelo", () => {
     expect(emAndamento({ status: "validando" })).toBe(true);
