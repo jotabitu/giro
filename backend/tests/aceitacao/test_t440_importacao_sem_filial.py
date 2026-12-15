@@ -9,11 +9,9 @@ Desde a T-522 (ADR 0043) não há tipo de plano: a tela pede o "Veículo de cada
 Carro, começa em Moto), e o veículo nasce sem preço.
 """
 
-import io
 from typing import Any
 
 import pytest
-from openpyxl import load_workbook
 
 from apps.veiculos.models import Categoria, Veiculo
 
@@ -96,10 +94,10 @@ def _messejana(moto) -> int:
 
 
 def test_imp_08_modelo_sem_filial_e_categoria(moto) -> None:
-    """CA-440-01: a planilha modelo de veículos não tem categoria, veículo nem filial."""
+    """CA-440-01: a planilha modelo de veículos não tem categoria, veículo nem filial (e, desde
+    a T-542, é o .csv do IMP-09, sem finalidade e modelo de preço)."""
     resposta = moto.api().get(f"{URL}modelo/?tipo=veiculos")
-    folha = load_workbook(io.BytesIO(resposta.content)).worksheets[0]
-    assert [celula.value for celula in folha[1]] == [
+    assert resposta.content.decode().splitlines()[0].split(";") == [
         "placa",
         "chassi",
         "renavam",
@@ -107,11 +105,11 @@ def test_imp_08_modelo_sem_filial_e_categoria(moto) -> None:
         "modelo",
         "ano_fabricacao",
         "ano_modelo",
+        "km_atual",
         "cor",
-        "km",
-        "capacidade_tanque_litros",
         "valor_compra",
         "data_compra",
+        "imei_rastreador",
     ]
 
 
