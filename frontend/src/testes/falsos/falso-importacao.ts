@@ -234,6 +234,21 @@ function conferirLinha(e: Estado, l: LinhaDaImportacao): LinhaDaImportacao {
   return erro ? { ...l, status: "com_erro", situacao: erro.resumo, erros: [comErro(erro)] } : { ...l, status: "pronta", situacao: l.avisos[0]?.mensagem ?? "pronto", erros: [] };
 }
 
+/** A API reconfere as outras linhas com o mesmo chassi (e placa, CPF) a cada correção: a repetida passa a "repetido na linha N", e quem deixou de repetir volta a ser conferida. */
+function reconferirRepetidas(e: Estado, alterada: LinhaDaImportacao, chaveAntiga: string | undefined) {
+  if (e.imp.tipo !== "veiculos") return;
+  e.linhas = e.linhas.map((l) => {
+    if (l.numero === alterada.numero || !["pronta", "com_erro"].includes(l.status)) return l;
+    const repete = Boolean(alterada.dados.chassi) && l.dados.chassi === alterada.dados.chassi;
+    if (repete) {
+      const resumo = `chassi repetido na linha ${alterada.numero}`;
+      return { ...l, status: "com_erro" as const, situacao: resumo, erros: [comErro({ campo: "chassi", codigo: "VEI-01", mensagem: resumo, resumo })] };
+    }
+    if (chaveAntiga && l.dados.chassi === chaveAntiga && l.erros[0]?.resumo.startsWith("chassi repetido")) return conferirLinha(e, l);
+    return l;
+  });
+}
+
 export const importacaoFalso = {
   async listar(tipo?: TipoDeImportacao): Promise<Importacao[]> {
     await pausa(40);
@@ -273,6 +288,7 @@ export const importacaoFalso = {
       nova = { ...nova, tipo_veiculo: proprio ? (veiculo?.tipo_veiculo ?? l.tipo_veiculo ?? "moto") : tipoDoModelo(e, chave(nova.dados.marca, nova.dados.modelo)), tipo_proprio: proprio };
     }
     e.linhas = e.linhas.map((x) => (x.numero === numero ? nova : x));
+    reconferirRepetidas(e, nova, l.dados.chassi);
     recontar(e);
     return structuredClone(nova);
   },

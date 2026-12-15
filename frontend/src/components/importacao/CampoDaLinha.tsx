@@ -2,7 +2,7 @@
 
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { importacao, type Importacao, type LinhaDaImportacao } from "@/lib/api";
+import { importacao, type Importacao, type LinhaDaImportacao, type StatusDaLinha } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 
 /** IMP-11: a API aceita corrigir linha `pronta`, `com_erro` e `ja_cadastrado` (importação `validada` ou `concluida`). */
@@ -22,6 +22,43 @@ export function guardarLinha(cliente: QueryClient, importacaoId: number, nova: L
       cliente.setQueryData(chave, [...lista, nova].sort((a, b) => a.numero - b.numero));
     }
   }
+}
+
+/** Quantos salvamentos estão em andamento (em toda a tela): o refresh em segundo plano espera todos terminarem para não passar por cima de uma resposta mais nova. */
+let emVoo = 0;
+
+/**
+ * A API reconfere as OUTRAS linhas com a mesma placa, chassi ou CPF (a chave antiga e a nova) a cada correção, e elas podem mudar de situação.
+ * Depois de salvar, busca de novo as linhas em segundo plano e troca no cache só as que mudaram (as que a pessoa já tem à vista continuam no lugar e no foco).
+ * Linha que passou a entrar no filtro (ex.: acabou de ficar com erro) é acrescentada; nenhuma sai antes de a pessoa trocar de filtro.
+ */
+export async function atualizarLinhasEmSegundoPlano(cliente: QueryClient, importacaoId: number): Promise<void> {
+  const caches = cliente.getQueriesData<LinhaDaImportacao[]>({ queryKey: ["importacao", "linhas", importacaoId] });
+  await Promise.all(
+    caches.map(async ([chave, antigas]) => {
+      if (!Array.isArray(antigas)) return;
+      const filtro = chave[3] === "celular" ? (chave[4] as StatusDaLinha) : chave[3] === "todas" ? undefined : (chave[3] as StatusDaLinha);
+      let novas: LinhaDaImportacao[];
+      try {
+        novas = await importacao.linhas(importacaoId, filtro);
+      } catch {
+        return;
+      }
+      if (emVoo > 0) return;
+      cliente.setQueryData<LinhaDaImportacao[]>(chave, (atuais) => {
+        if (!Array.isArray(atuais)) return atuais;
+        const porNumero = new Map(novas.map((n) => [n.numero, n]));
+        const tinha = new Set(atuais.map((a) => a.numero));
+        const mesclada = atuais.map((a) => {
+          const nova = porNumero.get(a.numero);
+          // Só troca a linha que mudou de verdade: o objeto igual fica como está e a linha não renderiza de novo.
+          return nova && JSON.stringify(nova) !== JSON.stringify(a) ? nova : a;
+        });
+        for (const n of novas) if (!tinha.has(n.numero)) mesclada.push(n);
+        return mesclada.sort((a, b) => a.numero - b.numero);
+      });
+    }),
+  );
 }
 
 type Marcas = { ocupados: Record<number, string[]>; salvo: Record<number, boolean> };
@@ -125,14 +162,17 @@ export function CampoDaLinha({ imp, linha, campo, variante = "celula", largura, 
       return;
     }
     voando.current = true;
+    emVoo += 1;
     setOcupado(true);
     enviado.current = v;
     const minha = ++ordem.current;
     painel?.marcar(numero, campo, true);
+    let salvou = false;
     importacao
       .corrigir(imp.id, numero, { [campo]: v })
       .then(async (nova) => {
         setFalha(null);
+        salvou = true;
         // Resposta atrasada (de um envio anterior ao último já aplicado) é ignorada.
         if (minha > aplicada.current) {
           aplicada.current = minha;
@@ -146,6 +186,7 @@ export function CampoDaLinha({ imp, linha, campo, variante = "celula", largura, 
         setFalha(e);
       })
       .finally(() => {
+        emVoo -= 1;
         voando.current = false;
         setOcupado(false);
         if (depois.current) {
@@ -153,6 +194,8 @@ export function CampoDaLinha({ imp, linha, campo, variante = "celula", largura, 
           enviar();
         } else {
           painel?.marcar(numero, campo, false);
+          // Outras linhas podem ter mudado de situação (placa, chassi ou CPF repetidos): busca em segundo plano e troca só as que mudaram.
+          if (salvou) void atualizarLinhasEmSegundoPlano(cliente, imp.id);
         }
       });
   }
