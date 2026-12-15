@@ -65,17 +65,17 @@ export function filtrosDaImportacao(i: Pick<Importacao, "tipo" | "contagens">): 
 }
 
 /** As colunas da tabela de conferência: título, campo(s) de `dados` e o campo que a correção edita. */
-export const COLUNAS_DA_CONFERENCIA: Record<TipoDeImportacao, { titulo: string; campos: string[]; mono?: boolean }[]> = {
+export const COLUNAS_DA_CONFERENCIA: Record<TipoDeImportacao, { titulo: string; campos: string[]; mono?: boolean; largura?: number }[]> = {
   veiculos: [
-    { titulo: "Placa", campos: ["placa"], mono: true },
+    { titulo: "Placa", campos: ["placa"], mono: true, largura: 112 },
     { titulo: "Modelo", campos: ["marca", "modelo"] },
-    { titulo: "Chassi", campos: ["chassi"] },
+    { titulo: "Chassi", campos: ["chassi"], largura: 176 },
     { titulo: "Ano", campos: ["ano_fabricacao", "ano_modelo"] },
   ],
   clientes: [
-    { titulo: "Nome", campos: ["nome"] },
-    { titulo: "CPF", campos: ["cpf_cnpj"], mono: true },
-    { titulo: "Celular", campos: ["celular"] },
+    { titulo: "Nome", campos: ["nome"], largura: 168 },
+    { titulo: "CPF", campos: ["cpf_cnpj"], mono: true, largura: 144 },
+    { titulo: "Celular", campos: ["celular"], largura: 144 },
     { titulo: "CNH", campos: ["cnh_categoria", "cnh_validade"] },
   ],
 };
