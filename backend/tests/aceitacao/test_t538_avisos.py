@@ -284,6 +284,110 @@ def test_aut_21_parcela_atrasada_respeita_a_chave(moto, centro, relogio):
     assert len(_do(moto, "Mariana", "parcela_atrasada")) == 1
 
 
+# --- Parcela atrasada agrupada acima de 5 (AUT-21, CA-538-28, T-538 · 6, B) ---
+
+TRES = ("Mariana", "Rodrigo", "Lúcia")
+AGRUPADO = "/financeiro/receber?aba=atrasadas"
+
+
+def _parcelas(filial: Filial, vencimento: date, quantas: int, desde: int = 2900) -> list[Any]:
+    return [_conta(filial, vencimento, f"LOC-{desde + i}") for i in range(quantas)]
+
+
+def test_aut_21_ate_5_um_aviso_por_parcela(moto, centro, relogio):
+    """CA-538-28 (a): 5 parcelas, 5 avisos para cada um."""
+    _parcelas(centro, date(2026, 10, 7), 5)
+    relogio.em("2026-10-08 09:00")
+    assert aut_21_parcelas_atrasadas("empresa_a") == 15
+    for quem in TRES:
+        titulos = _do(moto, quem, "parcela_atrasada")
+        assert len(titulos) == 5
+        assert all(t.startswith("Parcela 2/4 da LOC-29") for t in titulos)
+
+
+def test_aut_21_agrupa_acima_de_5(moto, centro, relogio):
+    """CA-538-28 (b): 6 parcelas, um aviso só para cada um; o sino sobe 1, o aviso abre a aba
+    "Em atraso" e é lido; no dia seguinte, nenhuma das 6 gera aviso próprio."""
+    contas = _parcelas(centro, date(2026, 10, 7), 6)
+    relogio.em("2026-10-08 09:00")
+    antes = moto.api().get("/api/notificacoes/").json()["nao_lidas"]
+    assert aut_21_parcelas_atrasadas("empresa_a") == 3
+    for quem in TRES:
+        assert _do(moto, quem, "parcela_atrasada") == ["6 parcelas atrasadas hoje"]
+    aviso = Notificacao.objects.get(destinatario=moto.pessoas["Mariana"], tipo="parcela_atrasada")
+    assert aviso.link == AGRUPADO
+    assert set(aviso.chaves_cobertas) == {f"parcela_atrasada:{c.pk}" for c in contas}
+
+    sino = moto.api().get("/api/notificacoes/").json()
+    assert sino["nao_lidas"] == antes + 1
+    item = next(a for a in sino["resultados"] if a["id"] == aviso.pk)
+    assert item["link"] == AGRUPADO
+    assert moto.api().post(f"/api/notificacoes/{aviso.pk}/ler/").status_code == 204
+    assert moto.api().get("/api/notificacoes/").json()["nao_lidas"] == antes
+
+    # De novo no mesmo dia e no dia seguinte: nenhuma das 6 gera aviso próprio.
+    assert aut_21_parcelas_atrasadas("empresa_a") == 0
+    relogio.em("2026-10-09 09:00")
+    assert aut_21_parcelas_atrasadas("empresa_a") == 0
+    for quem in TRES:
+        assert _do(moto, quem, "parcela_atrasada") == ["6 parcelas atrasadas hoje"]
+
+
+def test_aut_21_agrupa_por_pessoa(moto, centro, relogio):
+    """CA-538-28 (c): 4 parcelas na Centro e 2 na outra. Quem vê as duas filiais recebe o
+    agrupado; o Rodrigo, só da Centro, recebe 4 avisos."""
+    outra = Filial.objects.create(**{**_dados_da_filial(centro), "nome": "Filial Messejana"})
+    _parcelas(centro, date(2026, 10, 7), 4)
+    _parcelas(outra, date(2026, 10, 7), 2, desde=2950)
+    relogio.em("2026-10-08 09:00")
+    assert aut_21_parcelas_atrasadas("empresa_a") == 6  # 1 + 1 + 4
+    for quem in ("Mariana", "Lúcia"):
+        assert _do(moto, quem, "parcela_atrasada") == ["6 parcelas atrasadas hoje"]
+    rodrigo = _do(moto, "Rodrigo", "parcela_atrasada")
+    assert len(rodrigo) == 4
+    assert all(t.startswith("Parcela 2/4 da LOC-290") for t in rodrigo)
+
+
+def test_aut_21_agrupa_por_pessoa_com_a_chave_desligada(moto, centro, relogio):
+    """CA-538-28 (c), com a chave do Rodrigo desligada: ele não recebe nenhum."""
+    _ligar(moto, "Rodrigo", "parcela_atrasada", False)
+    outra = Filial.objects.create(**{**_dados_da_filial(centro), "nome": "Filial Messejana"})
+    _parcelas(centro, date(2026, 10, 7), 4)
+    _parcelas(outra, date(2026, 10, 7), 2, desde=2950)
+    relogio.em("2026-10-08 09:00")
+    aut_21_parcelas_atrasadas("empresa_a")
+    assert _do(moto, "Rodrigo", "parcela_atrasada") == []
+    assert _do(moto, "Mariana", "parcela_atrasada") == ["6 parcelas atrasadas hoje"]
+
+
+def test_aut_21_agrupa_execucao_perdida(moto, centro, relogio):
+    """CA-538-28 (d): a tarefa não roda de 08 a 10 out; a de 11 out junta as 7 parcelas da
+    janela de 04 a 10 out ainda não avisadas. A de Carlos (30 set) não entra na conta."""
+    _conta(centro, date(2026, 9, 30), "LOC-2841")
+    for dia in (4, 5, 6, 7, 8, 9, 10):
+        _conta(centro, date(2026, 10, dia), f"LOC-29{dia:02d}")
+    relogio.em("2026-10-11 09:00")
+    assert aut_21_parcelas_atrasadas("empresa_a") == 3
+    for quem in TRES:
+        assert _do(moto, quem, "parcela_atrasada") == ["7 parcelas atrasadas hoje"]
+    aviso = Notificacao.objects.get(destinatario=moto.pessoas["Lúcia"], tipo="parcela_atrasada")
+    assert len(aviso.chaves_cobertas) == 7
+
+
+def test_aut_21_agrupa_so_as_ainda_nao_avisadas(moto, centro, relogio):
+    """Quem já recebeu o aviso próprio de uma parcela não a conta de novo: 3 avisadas em 08 out
+    e mais 3 em 09 out dão 3 avisos soltos no dia 09, não um agrupado de 6."""
+    _parcelas(centro, date(2026, 10, 7), 3)
+    relogio.em("2026-10-08 09:00")
+    aut_21_parcelas_atrasadas("empresa_a")
+    _parcelas(centro, date(2026, 10, 8), 3, desde=2910)
+    relogio.em("2026-10-09 09:00")
+    assert aut_21_parcelas_atrasadas("empresa_a") == 9
+    titulos = _do(moto, "Mariana", "parcela_atrasada")
+    assert len(titulos) == 6
+    assert not any("parcelas atrasadas hoje" in t for t in titulos)
+
+
 # --- Resumo do dia (AUT-20, CA-538-21) ---
 
 

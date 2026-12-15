@@ -398,6 +398,12 @@ describe("pop-up do sino, agrupado por dia", () => {
     expect(linhasDoAviso({ tipo: "despesa_recusada", titulo: "Despesa recusada: Pneu. Sem nota" })).toEqual({ titulo: "Despesa recusada", detalhe: "Pneu. Sem nota" });
   });
 
+  it("test_aut_21_aviso_agrupado: o texto e o link vêm da API e abrem a aba Em atraso", () => {
+    const agrupado = { ...aviso(4, "parcela_atrasada", "6 parcelas atrasadas hoje", "2026-10-08T12:00:00Z"), link: "/financeiro/receber?aba=atrasadas" };
+    expect(linhasDoAviso(agrupado)).toEqual({ titulo: "Parcela atrasada", detalhe: "6 parcelas atrasadas hoje" });
+    expect(linkSeguro(agrupado, "http://localhost")).toBe("/financeiro/receber?aba=atrasadas");
+  });
+
   it("test_aut_22_popup: filtro, urgente em vermelho, hora de ontem e o caminho para os avisos", () => {
     const h = html();
     for (const t of ["Notificações", "Marcar todas como lidas", "Todas", "Não lidas 2", "Hoje", "Ontem", "Urgente", "ontem, 18:10", "Escolher avisos em Meu perfil", 'href="/perfil#avisos"']) expect(h).toContain(t);
