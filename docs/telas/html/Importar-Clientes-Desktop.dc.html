@@ -1,0 +1,148 @@
+<!doctype html>
+<!-- origem: canvas, 14/12/2026, T-542 -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Importar clientes · desktop</title>
+<link rel="stylesheet" href="../../design-system/wl-theme.css">
+<link rel="stylesheet" href="../../design-system/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:var(--ink)}a:hover{color:var(--ink-muted)}
+.lbl{font-size:13px;color:var(--ink-muted)}
+.card{padding:16px;border-radius:24px;background:var(--surface)}
+.h2{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv:last-child{border-bottom:0}
+.kv span:first-child{color:var(--ink-muted)}
+.kv span:last-child{font-weight:500;text-align:right}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row small{display:block;font-size:13px;line-height:18px;color:var(--ink-muted)}
+.big{height:16px;border-radius:999px;background:var(--surface-sunken);overflow:hidden;position:relative}
+.big i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--solid)}
+.marks{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-muted);margin-top:6px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.steps li{display:flex;gap:14px;align-items:flex-start;padding:10px 0}
+.steps .d{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;background:var(--surface-sunken);font-size:13px;font-weight:600}
+.steps li.ok .d{background:var(--success-soft);color:var(--success-ink)}
+.steps li.now .d{background:var(--solid);color:var(--on-solid)}
+.steps small{display:block;color:var(--ink-muted);font-size:13px;line-height:18px}
+.split{display:flex;height:10px;border-radius:999px;overflow:hidden}
+.split i{display:block;height:100%}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.steps li{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:999px;font-size:15px;color:var(--ink-muted)}
+.steps li .n{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;background:var(--surface-sunken);font-size:13px;font-weight:500;color:var(--ink)}
+.steps li.ok{color:var(--ink)}
+.steps li.ok .n{background:var(--success-soft);color:var(--success-ink)}
+.steps li.now{background:var(--solid);color:var(--on-solid)}
+.steps li.now .n{background:var(--brand);color:var(--on-brand)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tab{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:22px;background:var(--surface-sunken);color:var(--ink);text-decoration:none;border:2px solid transparent}
+.tab:hover{color:var(--ink)}
+.tab[aria-current="page"]{background:var(--surface);border-color:var(--ink)}
+.tab .ic{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:16px;background:var(--surface)}
+.tab[aria-current="page"] .ic{background:var(--solid);color:var(--on-solid)}
+.tab b{display:block;font-size:18px;font-weight:600}
+.tab small{display:block;font-size:14px;line-height:20px;color:var(--ink-muted)}
+.flow{display:flex;gap:8px;flex-wrap:wrap}
+.flow span{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 6px;border-radius:999px;background:var(--surface-sunken);font-size:14px;color:var(--ink-muted)}
+.flow i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--surface);font-style:normal;font-size:12px;font-weight:600;color:var(--ink)}
+.flow .ok{color:var(--ink)}.flow .ok i{background:var(--success-soft);color:var(--success-ink)}
+.flow .now{background:var(--solid);color:var(--on-solid)}.flow .now i{background:var(--brand);color:var(--on-brand)}
+.cols{display:flex;flex-wrap:wrap;gap:6px}
+.cols span{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:999px;background:var(--surface);font-size:13px}
+.cols .opt{color:var(--ink-muted);background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.sub{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:22px;background:var(--surface-sunken)}
+.sub h3{margin:0;font-size:16px;font-weight:600}
+.file{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--surface)}
+.file .ic{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:var(--success-soft);color:var(--success-ink)}
+.map{width:100%;border-collapse:collapse;font-size:14px;background:var(--surface);border-radius:16px;overflow:hidden}
+.map td{padding:8px 12px;border-bottom:1px solid var(--line)}
+.map tr:last-child td{border-bottom:0}
+.map td:nth-child(2){color:var(--ink-muted);width:24px;text-align:center}
+.prev{width:100%;border-collapse:collapse;font-size:14px}
+.prev th{text-align:left;font-weight:400;color:var(--ink-muted);padding:10px 12px;background:var(--surface-sunken);white-space:nowrap}
+.prev th:first-child{border-radius:14px 0 0 14px}.prev th:last-child{border-radius:0 14px 14px 0}
+.prev td{padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.prev tr.bad td{background:var(--critical-soft)}
+.prev tr.dup td{background:var(--warning-soft)}
+.prev td .wl-input{height:34px;padding:0 10px;font-size:14px;width:120px;border-color:var(--critical)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border:0;border-radius:999px;background:var(--surface-sunken);color:var(--ink);font:inherit;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--solid);color:var(--on-solid)}
+.res{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:20px}
+.res:last-child{border-bottom:0}
+.res .d{width:10px;height:10px;margin-top:5px;flex:none;border-radius:50%}
+.opt2{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:var(--surface);font-size:14px;line-height:20px;box-shadow:inset 0 0 0 1px var(--line)}
+.opt2.on{box-shadow:inset 0 0 0 2px var(--ink)}
+.opt2 input{margin:3px 0 0;accent-color:var(--solid)}
+.opt2 small{display:block;color:var(--ink-muted);font-size:13px}
+</style>
+</helmet>
+<div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; min-height: 1400px; box-sizing: border-box; padding: 24px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
+<nav class="wl-sidebar" aria-label="Menu principal" style="flex: 0 0 280px;">
+<div class="wl-brand-row"><div class="wl-logo-slot" aria-hidden="true">MR</div><div class="wl-brand-name">Moto Rápida</div></div>
+<div class="wl-switcher"><div class="wl-switcher__icon"><svg class="wl-i" viewBox="0 0 24 24"><path d="M3 10l2-6h14l2 6zM4 10v10h16V10M9 20v-5h6v5"></path></svg></div><div class="wl-switcher__text"><span class="wl-switcher__name">Filial Centro</span><span class="wl-switcher__sub">Fortaleza, CE</span></div><svg class="wl-i" viewBox="0 0 24 24" style="color: var(--ink-muted);"><path d="m6 9 6 6 6-6"></path></svg></div>
+<a class="wl-nav-item" href="Main.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="2"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="2"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="2"></rect></svg>Visão geral</a>
+<a class="wl-nav-item" href="Frota-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><path d="M3 13l2-6h14l2 6v4H3z"></path><circle cx="7" cy="17" r="2"></circle><circle cx="17" cy="17" r="2"></circle></svg>Veículos<span class="wl-count">86</span></a>
+<div class="wl-nav-label">Operação</div>
+<a class="wl-nav-item" href="Locacoes-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l9-9M17 6l3 3M15 8l2 2"></path></svg>Locações<span class="wl-count">42</span></a>
+<a class="wl-nav-item" href="Vendas-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"></path><circle cx="7.5" cy="7.5" r="1"></circle></svg>Vendas</a>
+<a class="wl-nav-item" href="Clientes-Desktop.dc.html" aria-current="page"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"></path></svg>Clientes</a>
+<a class="wl-nav-item" href="Manutencao-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><path d="M15 4a5 5 0 0 0-4.6 6.9L4 17.3V20h2.7l6.4-6.4A5 5 0 0 0 20 9l-3 1-2-2z"></path></svg>Manutenções<span class="wl-count">5</span></a>
+<div class="wl-nav-label">Financeiro</div>
+<a class="wl-nav-item" href="Caixa-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="3"></rect><circle cx="12" cy="12" r="2.5"></circle></svg>Caixa do dia</a>
+<a class="wl-nav-item" href="Receber-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"></rect><path d="M3 10h18M16 14.5h2"></path></svg>Contas a receber<span class="wl-count">7</span></a>
+<a class="wl-nav-item" href="Despesas-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"></path></svg>Despesas<span class="wl-count">3</span></a>
+<a class="wl-nav-item" href="Comissoes-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><path d="M5 19 19 5"></path><circle cx="7" cy="7" r="2.5"></circle><circle cx="17" cy="17" r="2.5"></circle></svg>Comissões</a>
+<a class="wl-nav-item" href="Conciliacao-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><path d="M3 10 12 4l9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"></path></svg>Conciliação<span class="wl-count">6</span></a>
+<a class="wl-nav-item" href="Relatorios-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"></rect><path d="M8 16v-4M12 16V8M16 16v-6"></path></svg>Relatórios</a>
+<div class="wl-nav-label">Administração<span style="display: inline-grid; place-items: center; margin-left: 6px; vertical-align: -2px;"><svg class="wl-i" viewBox="0 0 24 24" style="width: 13px; height: 13px;"><rect x="5" y="10" width="14" height="10" rx="3"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg></span></div>
+<a class="wl-nav-item" href="Config-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"></path></svg>Configurações</a>
+<a class="wl-nav-item" href="Admin-Marca-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3"></circle></svg>Empresa e marca</a>
+<a class="wl-nav-item" href="Filiais-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><path d="M3 10l2-6h14l2 6zM4 10v10h16V10M9 20v-5h6v5"></path></svg>Filiais</a>
+<a class="wl-nav-item" href="Admin-Usuarios-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 8v6M14 11h6"></path></svg>Usuários<span class="wl-count">2</span></a>
+<a class="wl-nav-item" href="Admin-Assinatura-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2l.9-5.5-4-3.9 5.5-.8z"></path></svg>Assinatura</a>
+<a class="wl-nav-item" href="Admin-Auditoria-Desktop.dc.html"><svg class="wl-i" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h3"></path></svg>Auditoria</a>
+<div class="wl-profile"><a class="wl-profile__me" href="Perfil-Desktop.dc.html" aria-label="Meu perfil: Mariana Costa"><span class="wl-profile__av" aria-hidden="true">MC</span><span class="wl-profile__text"><span class="wl-profile__name">Mariana Costa</span><span class="wl-profile__role">Administradora</span></span></a><a class="wl-profile__out" href="Login-Desktop.dc.html" aria-label="Sair da conta"><svg class="wl-i" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"></path></svg></a></div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px;"><div><div style="font-size: 14px; color: var(--ink-muted);"><a href="Clientes-Desktop.dc.html" style="color: var(--ink-muted);">Clientes</a> / Importar planilha</div><h1 style="margin: 6px 0 0; font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.02em;">Importar clientes</h1><p style="margin: 6px 0 0; color: var(--ink-muted);">Cadastre vários clientes de uma vez com a planilha modelo. Conferimos CPF, celular e CNH antes de entrar.</p></div><a href="Clientes-Desktop.dc.html" class="wl-btn wl-btn--quiet" style="margin-left: auto; text-decoration: none;">Cancelar</a></header>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+<section class="wl-panel" style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 20px;">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;"><div class="flow"><span class="ok"><i><svg class="wl-i" viewBox="0 0 24 24" style="width: 14px; height: 14px; stroke-width: 2.5;"><path d="m5 12 5 5 9-10"></path></svg></i>Baixar o modelo</span><span class="ok"><i><svg class="wl-i" viewBox="0 0 24 24" style="width: 14px; height: 14px; stroke-width: 2.5;"><path d="m5 12 5 5 9-10"></path></svg></i>Enviar a planilha</span><span class="now"><i>3</i>Conferir</span><span class=""><i>4</i>Importar</span></div></div>
+<div style="flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 16px;"><div class="sub"><h3>1 · Planilha modelo de clientes</h3><a class="wl-btn wl-btn--sm" href="exports/modelo-clientes.csv" download style="text-decoration: none; background: var(--surface); align-self: flex-start;"><svg class="wl-i" viewBox="0 0 24 24"><path d="M12 5v11M7 11l5 5 5-5M5 19h14"></path></svg>Baixar modelo (.csv)</a><div class="lbl" style="font-size: 13px;">Obrigatórias</div><div class="cols"><span>Nome</span><span>CPF ou CNPJ</span><span>Celular</span></div><div class="lbl" style="font-size: 13px;">Opcionais</div><div class="cols"><span class="opt">E-mail</span><span class="opt">Nascimento</span><span class="opt">CNH: número, categoria e validade</span><span class="opt">Endereço com CEP</span><span class="opt">Observações</span></div></div><div class="sub"><h3>2 · Planilha enviada</h3><div class="file"><span class="ic"><svg class="wl-i" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"></rect><path d="M4 9h16M4 15h16M10 3v18"></path></svg></span><span style="flex: 1; min-width: 0;"><span style="display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">clientes-indicacoes.csv</span><span class="lbl">58 linhas · enviada agora</span></span><button class="wl-btn wl-btn--quiet wl-btn--sm">Trocar</button></div><div class="lbl" style="font-size: 13px;">Colunas reconhecidas</div><table class="map"><tbody><tr><td class="wl-mono" style="font-size: 13px;">NOME</td><td>→</td><td>Nome</td></tr><tr><td class="wl-mono" style="font-size: 13px;">CPF</td><td>→</td><td>CPF ou CNPJ</td></tr><tr><td class="wl-mono" style="font-size: 13px;">WHATSAPP</td><td>→</td><td>Celular</td></tr><tr><td class="wl-mono" style="font-size: 13px;">CNH</td><td>→</td><td>CNH · número</td></tr><tr><td class="wl-mono" style="font-size: 13px;">VALIDADE</td><td>→</td><td>CNH · validade</td></tr><tr><td class="wl-mono" style="font-size: 13px;">CEP</td><td>→</td><td>CEP</td></tr></tbody></table><span class="lbl" style="font-size: 13px;">9 de 10 colunas reconhecidas · “INDICOU” vai para Observações</span></div></div><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;"><h3 style="margin: 0; font-size: 16px; font-weight: 600;">3 · Conferir</h3><div class="chips" role="group" aria-label="Filtrar linhas" style="margin-left: auto;"><button class="chip" aria-pressed="false">Todas · 58</button><button class="chip" aria-pressed="false">Prontas · 52</button><button class="chip" aria-pressed="true">Com erro · 3</button><button class="chip" aria-pressed="false">Já cadastrados · 3</button></div></div><div style="overflow-x: auto;"><table class="prev"><thead><tr><th>Linha</th><th>Nome</th><th>CPF</th><th>Celular</th><th>CNH</th><th>Situação</th></tr></thead><tbody><tr class="bad"><td class="wl-mono" style="color: var(--ink-muted);">4</td><td>Renan Lopes</td><td><input class="wl-input wl-mono" value="321.654.987-00" placeholder="" aria-label="Corrigir"></td><td>(85) 98101-2233</td><td>A · 05/2029</td><td><span class="wl-badge wl-badge--sm wl-badge--critical">CPF inválido</span></td></tr><tr class="bad"><td class="wl-mono" style="color: var(--ink-muted);">17</td><td>Jéssica Araújo</td><td>560.218.774-03</td><td><input class="wl-input wl-mono" value="" placeholder="(85) 9____-____" aria-label="Corrigir"></td><td>A · 02/2028</td><td><span class="wl-badge wl-badge--sm wl-badge--critical">sem celular</span></td></tr><tr class="bad"><td class="wl-mono" style="color: var(--ink-muted);">31</td><td>Marcos Viana</td><td>284.611.930-58</td><td>(85) 99733-0912</td><td><input class="wl-input wl-mono" value="10/2026" placeholder="" aria-label="Corrigir"></td><td><span class="wl-badge wl-badge--sm wl-badge--critical">CNH vencida</span></td></tr><tr class="dup"><td class="wl-mono" style="color: var(--ink-muted);">45</td><td>Ana Beatriz Lima</td><td>097.335.214-62</td><td>(85) 98845-1180</td><td>AB · 06/2030</td><td><span class="wl-badge wl-badge--sm wl-badge--warning">já é cliente</span></td></tr></tbody></table></div>
+</section>
+<aside style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
+<section class="wl-panel" style="display: flex; flex-direction: column; gap: 10px;"><h2 class="h2">Quem já é cliente (3)</h2><label class="opt2 on"><input type="radio" name="dup" checked><span>Completar o cadastro<small>Preenche só o que está vazio. Nada que já existe é apagado.</small></span></label><label class="opt2"><input type="radio" name="dup"><span>Pular essas linhas<small>O cadastro atual fica como está.</small></span></label></section>
+<section class="wl-panel" style="display: flex; flex-direction: column; gap: 4px;"><h2 class="h2" style="margin-bottom: 4px;">4 · O que vai acontecer</h2><div class="res"><span class="d" style="background: var(--success);"></span><span><b>52 clientes novos</b> entram prontos para alugar</span></div><div class="res"><span class="d" style="background: var(--warning);"></span><span><b>3 já cadastrados</b> têm o cadastro completado (pelo CPF)</span></div><div class="res"><span class="d" style="background: var(--critical);"></span><span><b>3 com erro</b> ficam de fora até você corrigir</span></div><div class="res"><span class="d" style="background: var(--ink-muted);"></span><span>Ninguém recebe mensagem agora</span></div><button class="wl-btn wl-btn--solid" style="height: 52px; margin-top: 8px;">Importar 55 clientes</button><span class="lbl" style="font-size: 13px; text-align: center;">Dá para desfazer por 24 horas em “Importações anteriores”</span></section>
+<section class="wl-panel"><h2 class="h2" style="margin-bottom: 4px;">Importações anteriores</h2><div class="res"><span class="d" style="background: var(--ink-muted);"></span><span style="flex: 1;"><b>07 out · clientes-moto-rapida.csv</b><br><span class="lbl">403 clientes · Mariana · na implantação</span></span><span class="lbl">não dá mais para desfazer</span></div></section>
+<section class="wl-panel"><div class="lbl" style="font-size: 14px; line-height: 20px;">Vai trazer veículos também? A planilha é outra: <a href="Importar-Veiculos-Desktop.dc.html">Importar veículos</a>.</div></section>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var b = String(this.props.brand || '#c8f04a').replace('#', '');
+    if (b.length === 3) { b = b.charAt(0) + b.charAt(0) + b.charAt(1) + b.charAt(1) + b.charAt(2) + b.charAt(2); }
+    var r = parseInt(b.slice(0, 2), 16), g = parseInt(b.slice(2, 4), 16), bl = parseInt(b.slice(4, 6), 16);
+    function lin(c) { c = c / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+    var L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(bl);
+    var onBrand = (L + 0.05) / 0.0555 >= 1.05 / (L + 0.05) ? '#111114' : '#ffffff';
+    function mix(c) { return Math.round(c + (255 - c) * 0.82); }
+    return { brand: '#' + b, onBrand: onBrand, brandSoft: 'rgb(' + mix(r) + ',' + mix(g) + ',' + mix(bl) + ')' };
+  }
+}
+</script>
+</body>
+</html>

@@ -2,10 +2,11 @@
 <!-- ajustada no repositório: 09/11/2026, T-440 -->
 <!-- ajustada no repositório: 24/11/2026, T-507 -->
 <!-- ajustada no repositório: 28/11/2026, T-522 -->
+<!-- ajustada no repositório: 14/12/2026, T-542 -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Assistente · importar dados · desktop</title>
+<title>Assistente · importar veículos · desktop</title>
 <link rel="stylesheet" href="../../design-system/wl-theme.css">
 <link rel="stylesheet" href="../../design-system/components/bundle.css">
 </head>
@@ -16,6 +17,27 @@
 <style>
 body{margin:0}
 a{color:var(--ink)}a:hover{color:var(--ink-muted)}
+.lbl{font-size:13px;color:var(--ink-muted)}
+.card{padding:16px;border-radius:24px;background:var(--surface)}
+.h2{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv:last-child{border-bottom:0}
+.kv span:first-child{color:var(--ink-muted)}
+.kv span:last-child{font-weight:500;text-align:right}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row small{display:block;font-size:13px;line-height:18px;color:var(--ink-muted)}
+.big{height:16px;border-radius:999px;background:var(--surface-sunken);overflow:hidden;position:relative}
+.big i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--solid)}
+.marks{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-muted);margin-top:6px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.steps li{display:flex;gap:14px;align-items:flex-start;padding:10px 0}
+.steps .d{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;background:var(--surface-sunken);font-size:13px;font-weight:600}
+.steps li.ok .d{background:var(--success-soft);color:var(--success-ink)}
+.steps li.now .d{background:var(--solid);color:var(--on-solid)}
+.steps small{display:block;color:var(--ink-muted);font-size:13px;line-height:18px}
+.split{display:flex;height:10px;border-radius:999px;overflow:hidden}
+.split i{display:block;height:100%}
 .steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .steps li{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:999px;font-size:15px;color:var(--ink-muted)}
 .steps li .n{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;background:var(--surface-sunken);font-size:13px;font-weight:500;color:var(--ink)}
@@ -23,123 +45,64 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 .steps li.ok .n{background:var(--success-soft);color:var(--success-ink)}
 .steps li.now{background:var(--solid);color:var(--on-solid)}
 .steps li.now .n{background:var(--brand);color:var(--on-brand)}
-.box{display:flex;flex-direction:column;gap:14px;padding:20px;border-radius:24px;background:var(--surface-sunken)}
-.head{display:flex;align-items:center;gap:12px}
-.head .ic{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:14px;background:var(--surface)}
-.nota{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:20px;color:var(--ink-muted)}
-.modelo{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
-.modelo:last-child{border-bottom:0}
-.estados{display:flex;flex-direction:column;gap:16px;padding-top:24px;border-top:1px dashed var(--line)}
-.estados h2{margin:0;font-size:16px;font-weight:600}
-.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:140px;border:1.5px dashed var(--line);border-radius:20px;background:var(--surface);color:var(--ink-muted);font-size:14px;text-align:center}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tab{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:22px;background:var(--surface-sunken);color:var(--ink);text-decoration:none;border:2px solid transparent}
+.tab:hover{color:var(--ink)}
+.tab[aria-current="page"]{background:var(--surface);border-color:var(--ink)}
+.tab .ic{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:16px;background:var(--surface)}
+.tab[aria-current="page"] .ic{background:var(--solid);color:var(--on-solid)}
+.tab b{display:block;font-size:18px;font-weight:600}
+.tab small{display:block;font-size:14px;line-height:20px;color:var(--ink-muted)}
+.flow{display:flex;gap:8px;flex-wrap:wrap}
+.flow span{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 6px;border-radius:999px;background:var(--surface-sunken);font-size:14px;color:var(--ink-muted)}
+.flow i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--surface);font-style:normal;font-size:12px;font-weight:600;color:var(--ink)}
+.flow .ok{color:var(--ink)}.flow .ok i{background:var(--success-soft);color:var(--success-ink)}
+.flow .now{background:var(--solid);color:var(--on-solid)}.flow .now i{background:var(--brand);color:var(--on-brand)}
+.cols{display:flex;flex-wrap:wrap;gap:6px}
+.cols span{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:999px;background:var(--surface);font-size:13px}
+.cols .opt{color:var(--ink-muted);background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.sub{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:22px;background:var(--surface-sunken)}
+.sub h3{margin:0;font-size:16px;font-weight:600}
+.file{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--surface)}
+.file .ic{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:var(--success-soft);color:var(--success-ink)}
+.map{width:100%;border-collapse:collapse;font-size:14px;background:var(--surface);border-radius:16px;overflow:hidden}
+.map td{padding:8px 12px;border-bottom:1px solid var(--line)}
+.map tr:last-child td{border-bottom:0}
+.map td:nth-child(2){color:var(--ink-muted);width:24px;text-align:center}
+.prev{width:100%;border-collapse:collapse;font-size:14px}
+.prev th{text-align:left;font-weight:400;color:var(--ink-muted);padding:10px 12px;background:var(--surface-sunken);white-space:nowrap}
+.prev th:first-child{border-radius:14px 0 0 14px}.prev th:last-child{border-radius:0 14px 14px 0}
+.prev td{padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.prev tr.bad td{background:var(--critical-soft)}
+.prev tr.dup td{background:var(--warning-soft)}
+.prev td .wl-input{height:34px;padding:0 10px;font-size:14px;width:120px;border-color:var(--critical)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border:0;border-radius:999px;background:var(--surface-sunken);color:var(--ink);font:inherit;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--solid);color:var(--on-solid)}
+.res{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:20px}
+.res:last-child{border-bottom:0}
+.res .d{width:10px;height:10px;margin-top:5px;flex:none;border-radius:50%}
+.opt2{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:var(--surface);font-size:14px;line-height:20px;box-shadow:inset 0 0 0 1px var(--line)}
+.opt2.on{box-shadow:inset 0 0 0 2px var(--ink)}
+.opt2 input{margin:3px 0 0;accent-color:var(--solid)}
+.opt2 small{display:block;color:var(--ink-muted);font-size:13px}
 </style>
 </helmet>
-<div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; min-height: 1000px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 24px; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
-
-<header style="display: flex; align-items: center; gap: 16px;">
-<div class="wl-logo-slot">MR</div>
-<span style="font-size: 18px; font-weight: 600;">Moto Rápida</span>
-<span style="color: var(--ink-muted); font-size: 14px;">Configuração inicial</span>
-<button class="wl-btn" style="margin-left: auto;">Salvar e sair</button>
-</header>
-
+<div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; min-height: 1420px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 24px; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
+<header style="display: flex; align-items: center; gap: 16px;"><div class="wl-logo-slot">MR</div><span style="font-size: 18px; font-weight: 600;">Moto Rápida</span><span style="color: var(--ink-muted); font-size: 14px;">Configuração inicial</span><a class="wl-btn" href="Pos-Dashboard-Desktop.dc.html" style="margin-left: auto; text-decoration: none;">Salvar e sair</a></header>
 <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
-
-<aside class="wl-panel" style="flex: 0 1 280px; padding: 16px;">
-<div style="padding: 8px 12px 14px;">
-<div style="font-size: 14px; color: var(--ink-muted);">Passo 6 de 7</div>
-<div class="wl-progress__track" style="margin-top: 10px;"><div class="wl-progress__fill" style="width: 85.7%; background: var(--brand);"></div></div>
-</div>
-<ol class="steps">
-<li class="ok"><span class="n"><svg class="wl-i" viewBox="0 0 24 24" style="width: 14px; height: 14px; stroke-width: 2.5;"><path d="m5 12 5 5 9-10"></path></svg></span>Empresa e marca</li>
-<li class="ok"><span class="n"><svg class="wl-i" viewBox="0 0 24 24" style="width: 14px; height: 14px; stroke-width: 2.5;"><path d="m5 12 5 5 9-10"></path></svg></span>Primeira filial</li>
-<li class="ok"><span class="n"><svg class="wl-i" viewBox="0 0 24 24" style="width: 14px; height: 14px; stroke-width: 2.5;"><path d="m5 12 5 5 9-10"></path></svg></span>O que a empresa faz</li>
-<li class="ok"><span class="n"><svg class="wl-i" viewBox="0 0 24 24" style="width: 14px; height: 14px; stroke-width: 2.5;"><path d="m5 12 5 5 9-10"></path></svg></span>Modelo de contrato</li>
-<li class="ok"><span class="n"><svg class="wl-i" viewBox="0 0 24 24" style="width: 14px; height: 14px; stroke-width: 2.5;"><path d="m5 12 5 5 9-10"></path></svg></span>Recebimentos</li>
-<li class="now"><span class="n">6</span>Importar dados</li>
-<li><span class="n">7</span>Convidar equipe</li>
-</ol>
-</aside>
-
+<aside class="wl-panel" style="flex: 0 1 280px; padding: 16px;"><div style="padding: 8px 12px 14px;"><div style="font-size: 14px; color: var(--ink-muted);">Passo 6 de 7</div><div class="wl-progress__track" style="margin-top: 10px;"><div class="wl-progress__fill" style="width: 85.7%; background: var(--brand);"></div></div></div><ol class="steps"><li class="ok"><span class="n"><svg class="wl-i" viewBox="0 0 24 24" style="width: 14px; height: 14px; stroke-width: 2.5;"><path d="m5 12 5 5 9-10"></path></svg></span>Modelo de contrato</li><li class="ok"><span class="n"><svg class="wl-i" viewBox="0 0 24 24" style="width: 14px; height: 14px; stroke-width: 2.5;"><path d="m5 12 5 5 9-10"></path></svg></span>Recebimentos</li><li class="now"><span class="n">6</span>Importar dados</li><li><span class="n">7</span>Convidar equipe</li></ol></aside>
 <section class="wl-panel" style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 24px; padding: 32px;">
-<div>
-<h1 style="margin: 0; font-size: 32px; line-height: 38px; font-weight: 600; letter-spacing: -0.02em;">Traga sua frota e seus clientes</h1>
-<p style="margin: 8px 0 0; color: var(--ink-muted);">Baixe a planilha modelo, preencha e envie. Conferimos linha por linha antes de importar.</p>
-</div>
-
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start;">
-
-<div class="box">
-<div class="head"><div class="ic"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1;"><div style="font-weight: 600;">Veículos</div><div style="font-size: 14px; color: var(--ink-muted);">frota-moto-rapida.xlsx · 86 linhas</div></div></div>
-<div class="nota"><svg class="wl-i" viewBox="0 0 24 24" style="flex: none; width: 18px; height: 18px; color: var(--ink);"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8v.5"></path></svg><span>Os veículos entram na Filial Centro.</span></div>
-<a href="#" style="font-size: 14px; font-weight: 500;">Baixar planilha modelo de veículos</a>
-<div style="display: flex; gap: 8px; flex-wrap: wrap;"><span class="wl-badge wl-badge--success">83 prontos</span><span class="wl-badge wl-badge--critical">3 com erro</span></div>
-<div style="border-radius: 18px; background: var(--surface); padding: 4px 14px;">
-<div style="display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px;"><span class="wl-mono" style="color: var(--ink-muted); width: 64px; flex: none;">linha 14</span><span>Placa <span class="wl-mono">QXA4B2</span> está incompleta</span><button class="wl-btn wl-btn--quiet wl-btn--sm" style="margin-left: auto; height: 28px; padding: 0 10px; font-size: 13px; flex: none;">Corrigir aqui</button></div>
-<div style="display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px;"><span class="wl-mono" style="color: var(--ink-muted); width: 64px; flex: none;">linha 37</span><span>Chassi repetido na linha 12</span><button class="wl-btn wl-btn--quiet wl-btn--sm" style="margin-left: auto; height: 28px; padding: 0 10px; font-size: 13px; flex: none;">Corrigir aqui</button></div>
-<div style="display: flex; gap: 12px; padding: 10px 0; font-size: 14px;"><span class="wl-mono" style="color: var(--ink-muted); width: 64px; flex: none;">linha 52</span><span>Ano do modelo em branco</span><button class="wl-btn wl-btn--quiet wl-btn--sm" style="margin-left: auto; height: 28px; padding: 0 10px; font-size: 13px; flex: none;">Corrigir aqui</button></div>
-</div>
-<div style="border-radius: 18px; background: var(--surface); padding: 14px 14px 4px;">
-<div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;"><span style="font-weight: 600;">Veículo de cada modelo</span><span style="font-size: 14px; color: var(--ink-muted);">7 modelos · 83 veículos prontos</span></div>
-<div style="font-size: 14px; color: var(--ink-muted); margin-top: 2px;">Todos os veículos do mesmo modelo entram com o Veículo que você escolher.</div>
-<div style="margin-top: 6px;">
-<div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Pop 110i</div><div style="color: var(--ink-muted);">21 veículos</div></div><select class="wl-input" aria-label="Veículo de Honda Pop 110i" style="width: 200px; height: 40px; padding: 0 12px; font-size: 14px;"><option selected>Moto</option><option>Carro</option></select></div>
-<div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125</div><div style="color: var(--ink-muted);">19 veículos</div></div><select class="wl-input" aria-label="Veículo de Honda Biz 125" style="width: 200px; height: 40px; padding: 0 12px; font-size: 14px;"><option selected>Moto</option><option>Carro</option></select></div>
-<div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda CG 160 Fan</div><div style="color: var(--ink-muted);">17 veículos</div></div><select class="wl-input" aria-label="Veículo de Honda CG 160 Fan" style="width: 200px; height: 40px; padding: 0 12px; font-size: 14px;"><option selected>Moto</option><option>Carro</option></select></div>
-<div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Yamaha Factor 150</div><div style="color: var(--ink-muted);">14 veículos</div></div><select class="wl-input" aria-label="Veículo de Yamaha Factor 150" style="width: 200px; height: 40px; padding: 0 12px; font-size: 14px;"><option selected>Moto</option><option>Carro</option></select></div>
-<div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Yamaha NMax 160</div><div style="color: var(--ink-muted);">6 veículos</div></div><select class="wl-input" aria-label="Veículo de Yamaha NMax 160" style="width: 200px; height: 40px; padding: 0 12px; font-size: 14px;"><option selected>Moto</option><option>Carro</option></select></div>
-<div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Renault Kwid</div><div style="color: var(--ink-muted);">3 veículos</div></div><select class="wl-input" aria-label="Veículo de Renault Kwid" style="width: 200px; height: 40px; padding: 0 12px; font-size: 14px;"><option selected>Moto</option><option>Carro</option></select></div>
-<div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Fiat Mobi</div><div style="color: var(--ink-muted);">3 veículos</div></div><select class="wl-input" aria-label="Veículo de Fiat Mobi" style="width: 200px; height: 40px; padding: 0 12px; font-size: 14px;"><option selected>Moto</option><option>Carro</option></select></div>
-</div>
-</div>
-<div style="display: flex; gap: 8px; flex-wrap: wrap;"><button class="wl-btn wl-btn--solid wl-btn--sm">Importar os 83</button></div>
-</div>
-
-<div class="box">
-<div class="head"><div class="ic"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"></path></svg></div><div style="flex: 1;"><div style="font-weight: 600;">Clientes</div><div style="font-size: 14px; color: var(--ink-muted);">Nome, CPF, CNH, telefone e endereço</div></div></div>
-<div class="drop"><svg class="wl-i" viewBox="0 0 24 24" style="color: var(--ink);"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"></path></svg><span><strong style="color: var(--ink); font-weight: 500;">Arraste a planilha aqui</strong><br>ou clique para escolher (.xlsx ou .csv)</span></div>
-<a href="#" style="font-size: 14px; font-weight: 500;">Baixar planilha modelo de clientes</a>
-</div>
-</div>
-
-<div style="display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 16px; background: var(--surface-sunken); font-size: 14px; line-height: 20px; color: var(--ink-muted);"><svg class="wl-i" viewBox="0 0 24 24" style="flex: none; color: var(--ink);"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8v.5"></path></svg>Contratos em andamento você cadastra pela tela de nova locação, para gerar as parcelas certas. Se preferir, nossa equipe faz a importação por você.</div>
-
-<div class="estados">
-<h2>Outros estados desta etapa</h2>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start;">
-
-<div class="box">
-<div style="font-weight: 600;">Mais de uma filial</div>
-<label class="wl-field" style="width: 100%;"><span class="wl-field__label">Filial dos veículos</span><select class="wl-input"><option value="">Escolha a filial</option><option>Filial Centro</option><option>Filial Messejana</option></select><span class="wl-field__hint">Todos os veículos da planilha entram nela. Para outra filial, envie outra planilha.</span></label>
-<div class="nota" style="color: var(--critical-ink);" role="alert">Escolha a filial dos veículos.</div>
-</div>
-
-<div class="box">
-<div style="font-weight: 600;">Corrigir aqui · linha 52</div>
-<label class="wl-field" style="width: 100%;"><span class="wl-field__label">Ano do modelo</span><input class="wl-input" placeholder="Ex.: 2024"></label>
-<label class="wl-field" style="width: 100%;"><span class="wl-field__label">Veículo desta linha</span><select class="wl-input"><option selected>Segue o modelo: Moto</option><option>Moto</option><option>Carro</option></select><span class="wl-field__hint">Escolha outra só se este veículo for uma exceção do modelo dele.</span></label>
-<div style="display: flex; gap: 8px;"><button class="wl-btn wl-btn--solid wl-btn--sm">Salvar linha</button><button class="wl-btn wl-btn--quiet wl-btn--sm">Cancelar</button></div>
-</div>
-
-<div class="box">
-<div style="font-weight: 600;">Modelo que só aparece na correção</div>
-<div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Fiat Argo</div><div style="color: var(--ink-muted);">1 veículo</div></div><select class="wl-input" aria-label="Veículo de Fiat Argo" style="width: 200px; height: 40px; padding: 0 12px; font-size: 14px;"><option selected>Moto</option><option>Carro</option></select></div>
-<div style="display: flex; gap: 8px; flex-wrap: wrap;"><button class="wl-btn wl-btn--solid wl-btn--sm" disabled>Importar os 84</button></div>
-</div>
-
-</div>
-</div>
-
-<div style="display: flex; flex-wrap: wrap; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line);">
-<a class="wl-btn wl-btn--quiet" href="Onboarding-Recebimentos-Desktop.dc.html" style="margin-top: 16px; text-decoration: none;">Voltar</a>
-<a class="wl-btn" href="Onboarding-Equipe-Desktop.dc.html" style="margin-top: 16px; text-decoration: none;">Cadastrar um por um depois</a>
-<a class="wl-btn wl-btn--solid" href="Onboarding-Equipe-Desktop.dc.html" style="margin: 16px 0 0 auto; padding: 0 32px; text-decoration: none;">Continuar</a>
-</div>
+<div><h1 style="margin: 0; font-size: 32px; line-height: 38px; font-weight: 600; letter-spacing: -0.02em;">Traga sua frota e seus clientes</h1><p style="margin: 8px 0 0; color: var(--ink-muted);">São duas importações separadas, cada uma com a sua planilha. Faça uma, as duas ou nenhuma agora: depois é só usar o botão Importar nas telas de Veículos e de Clientes.</p></div>
+<nav class="tabs" aria-label="O que importar"><a class="tab" href="Onboarding-Importar-Desktop.dc.html" aria-current="page"><span class="ic"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></span><span style="flex: 1; min-width: 0;"><b>Veículos</b><small>86 linhas · 83 prontos · 3 com erro</small></span></a><a class="tab" href="Onboarding-Importar-Clientes-Desktop.dc.html"><span class="ic"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"></path></svg></span><span style="flex: 1; min-width: 0;"><b>Clientes</b><small>412 linhas · 398 prontos · 14 para ver</small></span></a></nav>
+<div style="display: flex; flex-direction: column; gap: 20px; padding: 24px; border-radius: 28px; box-shadow: inset 0 0 0 2px var(--surface-sunken);"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;"><h2 style="margin: 0; font-size: 22px; font-weight: 600;">Importar veículos</h2><div style="margin-left: auto;"><div class="flow"><span class="ok"><i><svg class="wl-i" viewBox="0 0 24 24" style="width: 14px; height: 14px; stroke-width: 2.5;"><path d="m5 12 5 5 9-10"></path></svg></i>Baixar o modelo</span><span class="ok"><i><svg class="wl-i" viewBox="0 0 24 24" style="width: 14px; height: 14px; stroke-width: 2.5;"><path d="m5 12 5 5 9-10"></path></svg></i>Enviar a planilha</span><span class="now"><i>3</i>Conferir</span><span class=""><i>4</i>Importar</span></div></div></div><div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;"><div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px;"><div class="sub"><h3>1 · Planilha modelo de veículos</h3><a class="wl-btn wl-btn--sm" href="exports/modelo-veiculos.csv" download style="text-decoration: none; background: var(--surface); align-self: flex-start;"><svg class="wl-i" viewBox="0 0 24 24"><path d="M12 5v11M7 11l5 5 5-5M5 19h14"></path></svg>Baixar modelo (.csv)</a><div class="lbl" style="font-size: 13px;">Obrigatórias</div><div class="cols"><span>Placa</span><span>Chassi</span><span>Renavam</span><span>Marca</span><span>Modelo</span><span>Ano</span><span>Km atual</span><span>Filial</span></div><div class="lbl" style="font-size: 13px;">Opcionais</div><div class="cols"><span class="opt">Cor</span><span class="opt">Valor de compra</span><span class="opt">Data da compra</span><span class="opt">Modelo de preço</span><span class="opt">IMEI do rastreador</span></div></div><div class="sub"><h3>2 · Planilha enviada</h3><div class="file"><span class="ic"><svg class="wl-i" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"></rect><path d="M4 9h16M4 15h16M10 3v18"></path></svg></span><span style="flex: 1; min-width: 0;"><span style="display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">frota-moto-rapida.xlsx</span><span class="lbl">86 linhas · enviada agora</span></span><button class="wl-btn wl-btn--quiet wl-btn--sm">Trocar</button></div><div class="lbl" style="font-size: 13px;">Colunas reconhecidas</div><table class="map"><tbody><tr><td class="wl-mono" style="font-size: 13px;">PLACA</td><td>→</td><td>Placa</td></tr><tr><td class="wl-mono" style="font-size: 13px;">Nº CHASSI</td><td>→</td><td>Chassi</td></tr><tr><td class="wl-mono" style="font-size: 13px;">ANO FAB/MOD</td><td>→</td><td>Ano de fabricação / modelo</td></tr><tr><td class="wl-mono" style="font-size: 13px;">KM</td><td>→</td><td>Km atual</td></tr><tr><td class="wl-mono" style="font-size: 13px;">TABELA</td><td>→</td><td>Modelo de preço</td></tr><tr><td class="wl-mono" style="font-size: 13px;">LOJA</td><td>→</td><td>Filial</td></tr></tbody></table><span class="lbl" style="font-size: 13px;">12 de 12 colunas reconhecidas · <button class="wl-btn wl-btn--quiet wl-btn--sm" style="height: 28px; padding: 0 10px; font-size: 13px;">Ajustar</button></span></div></div><div style="flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px;"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;"><h3 style="margin: 0; font-size: 16px; font-weight: 600;">3 · Conferir</h3><div class="chips" role="group" aria-label="Filtrar linhas" style="margin-left: auto;"><button class="chip" aria-pressed="false">Todas · 86</button><button class="chip" aria-pressed="false">Prontas · 83</button><button class="chip" aria-pressed="true">Com erro · 3</button></div></div><div style="overflow-x: auto;"><table class="prev"><thead><tr><th>Linha</th><th>Placa</th><th>Modelo</th><th>Chassi</th><th>Ano</th><th>Modelo de preço</th><th>Situação</th></tr></thead><tbody><tr class="bad"><td class="wl-mono" style="color: var(--ink-muted);">14</td><td><input class="wl-input wl-mono" value="QXA4B2" placeholder="" aria-label="Corrigir"></td><td>Honda Biz 125</td><td>9C2JC4110…7812</td><td>2022/2022</td><td>Urbana 110–125</td><td><span class="wl-badge wl-badge--sm wl-badge--critical">placa incompleta</span></td></tr><tr class="bad"><td class="wl-mono" style="color: var(--ink-muted);">37</td><td>SBM-8K15</td><td>Honda CG 160 Fan</td><td><input class="wl-input wl-mono" value="9C2KC2210PR004417" placeholder="" aria-label="Corrigir"></td><td>2024/2024</td><td>Street 150–160</td><td><span class="wl-badge wl-badge--sm wl-badge--critical">chassi igual ao da linha 12</span></td></tr><tr class="bad"><td class="wl-mono" style="color: var(--ink-muted);">52</td><td>TBD-1E07</td><td>Yamaha Factor 150</td><td>9C6RG3810…0091</td><td><input class="wl-input wl-mono" value="" placeholder="aaaa/aaaa" aria-label="Corrigir"></td><td>—</td><td><span class="wl-badge wl-badge--sm wl-badge--critical">ano em branco</span></td></tr></tbody></table></div><p class="lbl" style="font-size: 13px; margin: 0;">Corrija direto na célula vermelha. A linha passa para pronta na hora.</p><div class="sub" style="background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);"><h3>4 · O que vai acontecer</h3><div class="res"><span class="d" style="background: var(--success);"></span><span><b>71 veículos</b> entram como Disponível, com os preços do modelo de preço de cada linha</span></div><div class="res"><span class="d" style="background: var(--warning);"></span><span><b>12 veículos</b> sem modelo de preço entram como Indisponível “sem preço”. Você define os planos de cada um na ficha</span></div><div class="res"><span class="d" style="background: var(--critical);"></span><span><b>3 linhas com erro</b> ficam de fora até você corrigir</span></div><div class="res"><span class="d" style="background: var(--ink-muted);"></span><span>Plano Profissional: 83 de 150 veículos depois da importação</span></div><button class="wl-btn wl-btn--solid" style="height: 52px;">Importar 83 veículos</button><span class="lbl" style="font-size: 13px; text-align: center;">Dá para desfazer por 24 horas na tela de importação de cada lista</span></div></div></div></div>
+<div style="display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 16px; background: var(--surface-sunken); font-size: 14px; line-height: 20px; color: var(--ink-muted);"><svg class="wl-i" viewBox="0 0 24 24" style="flex: none; color: var(--ink);"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8v.5"></path></svg><span>Contratos em andamento não entram por planilha: cadastre cada um em <a href="Locacao-Desktop.dc.html">Nova locação</a> para gerar as parcelas certas. Prefere que a gente faça? Mande as planilhas pelo suporte e importamos em até 1 dia útil.</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; padding-top: 24px; border-top: 1px solid var(--line);"><a class="wl-btn wl-btn--quiet" href="Onboarding-Recebimentos-Desktop.dc.html" style="text-decoration: none;">Voltar</a><a class="wl-btn" href="Onboarding-Equipe-Desktop.dc.html" style="text-decoration: none;">Pular, cadastro um por um depois</a><a class="wl-btn wl-btn--solid" href="Onboarding-Equipe-Desktop.dc.html" style="margin-left: auto; padding: 0 32px; text-decoration: none;">Continuar</a></div>
 </section>
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":1440,"height":1900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":1440,"height":1420}}'>
 class Component extends DCLogic {
   renderVals() {
     var b = String(this.props.brand || '#c8f04a').replace('#', '');
