@@ -381,8 +381,10 @@ def _linha_aberta(importacao: Importacao, numero: int, permitidos: tuple[str, ..
 
 
 def _repetida_no_banco(linha: LinhaImportacao) -> linhas.Repetida:
-    """Repetição com as outras linhas da importação, menos as ignoradas e as desfeitas: vale a
-    que veio antes na planilha ou a que já está pronta, já cadastrada ou importada."""
+    """IMP-11, VEI-01, CLI-01: repetição de placa, chassi ou CPF/CNPJ com as outras linhas da
+    importação, menos as ignoradas e as desfeitas, qualquer que seja o status (a linha com
+    outro erro também conta). A primeira ocorrência na planilha fica sem o erro e as seguintes
+    com ele; a já importada vale sempre, porque já está no cadastro."""
 
     def repetida(campo: str, chave: str) -> int | None:
         outra = (
@@ -391,7 +393,7 @@ def _repetida_no_banco(linha: LinhaImportacao) -> linhas.Repetida:
             )
             .exclude(pk=linha.pk)
             .exclude(status__in=(L.IGNORADA, L.DESFEITA))
-            .exclude(status=L.COM_ERRO, numero__gt=linha.numero)
+            .filter(Q(numero__lt=linha.numero) | Q(status=L.IMPORTADA))
             .order_by("numero")
             .values_list("numero", flat=True)
             .first()
@@ -399,6 +401,52 @@ def _repetida_no_banco(linha: LinhaImportacao) -> linhas.Repetida:
         return int(outra) if outra is not None else None
 
     return repetida
+
+
+def _chaves(linha: LinhaImportacao) -> set[tuple[str, str]]:
+    return {
+        (campo, chave)
+        for campo, chave in (
+            ("placa", linha.chave_placa),
+            ("chassi", linha.chave_chassi),
+            ("documento", linha.chave_documento),
+        )
+        if chave
+    }
+
+
+def _reconferir(
+    importacao: Importacao, chaves: set[tuple[str, str]], exceto: int
+) -> list[LinhaImportacao]:
+    """IMP-11: depois de corrigir ou ignorar uma linha, as outras que tinham a chave antiga
+    dela ou têm a nova (placa, chassi ou CPF/CNPJ) são conferidas de novo, e a repetição
+    aparece ou some. A célula longa demais continua com o erro (o guardado já vem cortado)."""
+    filtro = Q()
+    for campo, chave in chaves:
+        filtro |= Q(**{f"chave_{campo}": chave})
+    if not filtro:
+        return []
+    contexto = linhas.Contexto.carregar(importacao.filial_padrao_id)
+    outras = (
+        importacao.itens.select_for_update()
+        .filter(filtro, status__in=CORRIGIVEIS)
+        .exclude(pk=exceto)
+        .order_by("numero")
+    )
+    mudadas = []
+    for outra in outras:
+        longas = [e["campo"] for e in outra.erros or [] if e.get("resumo") == linhas.LONGA]
+        resultado = linhas.validar(
+            importacao.tipo,
+            valores(outra, importacao.tipo),
+            contexto,
+            _repetida_no_banco(outra),
+            longas=longas,
+        )
+        _aplicar(outra, resultado)
+        outra.save()
+        mudadas.append(outra)
+    return mudadas
 
 
 # --- Veículo de cada modelo (IMP-08) ---
@@ -491,6 +539,7 @@ def corrigir(
     with transaction.atomic():
         travada = _travar(importacao)
         linha = _linha_aberta(travada, numero, CORRIGIVEIS)
+        antigas = _chaves(linha)
         atuais = valores(linha, travada.tipo)
         for coluna, valor in dados.items():
             if coluna in conhecidas:  # o que não é campo é descartado
@@ -506,6 +555,7 @@ def corrigir(
         _guardar(linha, travada.tipo, atuais)
         _aplicar(linha, resultado)
         linha.save()
+        _reconferir(travada, antigas | _chaves(linha), exceto=linha.pk)
         _salvar_contagens(travada)
     importacao.refresh_from_db()
     return linha  # type: ignore[no-any-return]
@@ -518,6 +568,7 @@ def ignorar(importacao: Importacao, numero: int) -> LinhaImportacao:
         linha = _linha_aberta(travada, numero, (*CORRIGIVEIS, L.ACIMA_DO_LIMITE))
         linha.status = L.IGNORADA
         linha.save(update_fields=["status", "atualizado_em"])
+        _reconferir(travada, _chaves(linha), exceto=linha.pk)  # a repetida dela fica livre
         _salvar_contagens(travada)
     importacao.refresh_from_db()
     return linha  # type: ignore[no-any-return]

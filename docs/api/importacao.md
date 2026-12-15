@@ -245,14 +245,14 @@ Query: `?status=pronta|com_erro|ja_cadastrado|importada|acima_do_limite|ignorada
 
 ### PATCH /api/importacoes/{id}/linhas/{numero}/
 "Corrigir na célula" (`IMP-11`). Corpo: `{ "dados": { "placa": "TBF1C11" }, "tipo_veiculo"?: "carro" }` (só os campos corrigidos, com as chaves de `campo`; ao menos um dos dois). Linhas `pronta`, `com_erro` e `ja_cadastrado`, em importação `validada` ou `concluida`.
-200: a linha conferida na hora (`pronta`, `ja_cadastrado` ou ainda `com_erro`); as contagens e o `resumo` da importação são refeitos. Corrigir `ano_fabricacao` e `ano_modelo` é pelos dois campos, mesmo quando vieram de "ANO FAB/MOD".
+200: a linha conferida na hora (`pronta`, `ja_cadastrado` ou ainda `com_erro`); as contagens e o `resumo` da importação são refeitos. As outras linhas com a placa, o chassi ou o CPF/CNPJ de antes ou de agora são conferidas de novo (`VEI-01`, `CLI-01`): a repetição vale entre todas as linhas que não estão ignoradas nem desfeitas, com outro erro também, e a primeira na planilha fica sem o erro "repetido" (a já importada vale sempre). A resposta traz só a linha corrigida; a tela busca as linhas de novo. Corrigir `ano_fabricacao` e `ano_modelo` é pelos dois campos, mesmo quando vieram de "ANO FAB/MOD".
 - `tipo_veiculo` como antes (`IMP-08`).
 
 ### POST /api/importacoes/{id}/tipos/
 "Veículo de cada modelo" (`IMP-08`). Sem mudança.
 
 ### POST /api/importacoes/{id}/linhas/{numero}/ignorar/
-Tira a linha da importação (`ignorada`). Também a `ja_cadastrado`. 200.
+Tira a linha da importação (`ignorada`). Também a `ja_cadastrado`. As linhas repetidas dela são conferidas de novo. 200.
 
 ### POST /api/importacoes/{id}/importar/
 Corpo vazio. Importação `validada` ou `concluida` com linhas a gravar (`pronta`, `acima_do_limite` e, com `completar`, `ja_cadastrado`).
