@@ -56,9 +56,11 @@ def _importacao(pk: int) -> Importacao:
     return importacao
 
 
-def _representacao(importacao: Importacao, codigo: int = status.HTTP_200_OK) -> Response:
+def _representacao(
+    request: Request, importacao: Importacao, codigo: int = status.HTTP_200_OK
+) -> Response:
     importacao = _importacao(importacao.pk)
-    dados = selectors.representacao(importacao)
+    dados = selectors.representacao(importacao, request.user)
     return Response(ImportacaoSerializer(dados).data, status=codigo)
 
 
@@ -86,7 +88,7 @@ class ImportacoesView(Leitura):
     )
     def get(self, request: Request) -> Response:
         tipo = request.query_params.get("tipo") or None
-        dados = [selectors.representacao(i) for i in selectors.anteriores(tipo)]
+        dados = [selectors.representacao(i, request.user) for i in selectors.anteriores(tipo)]
         return envelope_sem_paginas(ImportacaoSerializer(dados, many=True).data)
 
     @extend_schema(
@@ -99,7 +101,7 @@ class ImportacoesView(Leitura):
         importacao = services.enviar(
             dados["tipo"], dados["arquivo"], dados.get("filial_id"), origem=dados["origem"]
         )
-        return _representacao(importacao, status.HTTP_202_ACCEPTED)
+        return _representacao(request, importacao, status.HTTP_202_ACCEPTED)
 
 
 class ModeloView(Leitura):
@@ -121,7 +123,7 @@ class ModeloView(Leitura):
 class ImportacaoView(Leitura):
     @extend_schema(responses=ImportacaoSerializer, summary="Importação")
     def get(self, request: Request, pk: int) -> Response:
-        return _representacao(_importacao(pk))
+        return _representacao(request, _importacao(pk))
 
     @extend_schema(
         request=EdicaoDaImportacaoSerializer,
@@ -132,7 +134,7 @@ class ImportacaoView(Leitura):
         # Escrita: o suporte "só ver" recebe 403 PLT-07 na autenticação (só lê aqui).
         dados = _entrada(EdicaoDaImportacaoSerializer, request)
         importacao = services.escolher_ja_cadastrados(_importacao(pk), dados["ja_cadastrados"])
-        return _representacao(importacao)
+        return _representacao(request, importacao)
 
 
 class LinhasView(Leitura):
@@ -182,7 +184,7 @@ class ColunasView(Administrador):
     def post(self, request: Request, pk: int) -> Response:
         dados = _entrada(AjusteDeColunasSerializer, request)
         importacao = services.ajustar_colunas(_importacao(pk), dados["ligacoes"])
-        return _representacao(importacao, status.HTTP_202_ACCEPTED)
+        return _representacao(request, importacao, status.HTTP_202_ACCEPTED)
 
 
 class TiposView(Administrador):
@@ -194,7 +196,7 @@ class TiposView(Administrador):
     def post(self, request: Request, pk: int) -> Response:
         dados = _entrada(EscolhaDeTiposSerializer, request)
         importacao = services.escolher_tipos(_importacao(pk), dados["modelos"])
-        return _representacao(importacao)
+        return _representacao(request, importacao)
 
 
 class PreparoView(Leitura):
@@ -224,7 +226,7 @@ class ImportarView(Administrador):
     )
     def post(self, request: Request, pk: int) -> Response:
         importacao = services.importar(_importacao(pk))
-        return _representacao(importacao, status.HTTP_202_ACCEPTED)
+        return _representacao(request, importacao, status.HTTP_202_ACCEPTED)
 
 
 class DesfazerView(Administrador):
@@ -235,10 +237,10 @@ class DesfazerView(Administrador):
     )
     def post(self, request: Request, pk: int) -> Response:
         importacao = services.desfazer(_importacao(pk))
-        return _representacao(importacao, status.HTTP_202_ACCEPTED)
+        return _representacao(request, importacao, status.HTTP_202_ACCEPTED)
 
 
 class CancelarView(Administrador):
     @extend_schema(request=None, responses=ImportacaoSerializer, summary="Cancelar")
     def post(self, request: Request, pk: int) -> Response:
-        return _representacao(services.cancelar(_importacao(pk)))
+        return _representacao(request, services.cancelar(_importacao(pk)))

@@ -982,3 +982,148 @@ def test_imp_16_sem_contratos_por_planilha(moto, django_capture_on_commit_callba
         0,
         0,
     )
+
+
+# --- Revisão da Segurança no #907 ---
+
+
+def test_imp_10_coluna_de_documento_nao_vai_para_observacoes(
+    moto, django_capture_on_commit_callbacks
+):
+    """Médio 1: coluna que parece documento nasce em "Não importar"; CPF que chega a
+    Observações entra mascarado (AUD-04)."""
+    cpf_conjuge = cpf(940000002)
+    conteudo = _csv(
+        ["NOME", "CPF", "WHATSAPP", "CPF do responsável", "RG", "CPF CÔNJUGE", "INDICOU"],
+        [
+            [
+                "Ana",
+                cpf(940000001),
+                "85988770041",
+                cpf(940000003),
+                "2004010123456",
+                cpf_conjuge,
+                f"indicada por {cpf(940000004)}",
+            ]
+        ],
+    )
+    api = moto.api()
+    imp = _enviar(api, django_capture_on_commit_callbacks, conteudo, "d.csv", "clientes")
+    colunas = _importacao(api, imp)["colunas"]
+    assert colunas["parecem_documento"] == ["CPF do responsável", "RG", "CPF CÔNJUGE"]
+    assert [lig["campo"] for lig in colunas["ligacoes"][3:6]] == [None, None, None]
+    assert colunas["para_observacoes"] == ["INDICOU"]
+    meio = cpf(940000004)[3:11]
+    assert _linhas(api, imp)[2]["dados"]["observacoes"] == f"INDICOU: indicada por ***{meio}-**"
+
+    # O "Ajustar" pode mandar para Observações; o CPF entra mascarado.
+    _rodando(
+        django_capture_on_commit_callbacks,
+        api.post,
+        f"{URL}{imp}/colunas/",
+        {"ligacoes": [{"indice": 5, "campo": "observacoes"}]},
+        format="json",
+    )
+    observacoes = _linhas(api, imp)[2]["dados"]["observacoes"]
+    assert f"CPF CÔNJUGE: ***{cpf_conjuge[3:11]}-**" in observacoes
+    assert cpf_conjuge not in observacoes
+    _importar(api, django_capture_on_commit_callbacks, imp)
+    gravadas = Cliente.objects.get(nome="Ana").observacoes
+    for documento in (cpf_conjuge, cpf(940000003), cpf(940000004), "2004010123456"):
+        assert documento not in gravadas
+
+
+def test_imp_10_planilha_sem_cabecalho(moto, django_capture_on_commit_callbacks):
+    """Médio 2, item 3: a primeira linha de dados no lugar do cabeçalho trava a importação."""
+    conteudo = _csv(
+        ["Maria Souza", cpf(950000001), "(85) 99876-1234"],
+        [["Ana", cpf(950000002), "(85) 99876-1235"]],
+    )
+    api = moto.api()
+    imp = _enviar(api, django_capture_on_commit_callbacks, conteudo, "s.csv", "clientes")
+    problemas = _importacao(api, imp)["colunas"]["problemas"]
+    assert (
+        problemas[0] == "A primeira linha parece ser de dados. Inclua o cabeçalho e envie de novo."
+    )
+    recusa = api.post(f"{URL}{imp}/importar/", {}, format="json")
+    assert (recusa.status_code, recusa.json()["codigo"]) == (422, "ajustar_colunas")
+
+
+def test_aud_09_suporte_ve_colunas_de_clientes_resumidas(moto, django_capture_on_commit_callbacks):
+    """Médio 2: para o suporte, cabeçalhos e nome do arquivo de clientes não trazem o texto da
+    planilha."""
+    imp, _ = _indicacoes_enviada(moto, django_capture_on_commit_callbacks)
+    suporte = _suporte(moto, "ver")
+    corpo = suporte.get(f"{URL}{imp}/").json()
+    assert corpo["arquivo"] == "planilha de clientes.csv"
+    cabecalhos = [lig["cabecalho"] for lig in corpo["colunas"]["ligacoes"]]
+    assert cabecalhos[:3] == ["Nome", "CPF ou CNPJ", "Celular"]
+    assert cabecalhos[9] == "Coluna 10"
+    assert corpo["colunas"]["para_observacoes"] == ["Coluna 10"]
+    lista = suporte.get(f"{URL}?tipo=clientes").json()["resultados"]
+    assert "INDICOU" not in str(lista) and "indicacoes" not in str(lista)
+    # O administrador vê como veio.
+    assert _importacao(moto.api(), imp)["arquivo"] == "clientes-indicacoes.csv"
+
+
+def test_imp_15_limpeza_tira_os_nomes_de_clientes(
+    moto, relogio, django_capture_on_commit_callbacks
+):
+    """Médio 2: na importação de clientes que fica depois dos 30 dias, o nome do arquivo e os
+    cabeçalhos saem; as ligações ficam."""
+    imp, _ = _indicacoes_enviada(moto, django_capture_on_commit_callbacks)
+    _importar(moto.api(), django_capture_on_commit_callbacks, imp)
+    relogio.em("2026-11-06 10:00")
+    services.limpar_vencidas()
+    importacao = Importacao.objects.get(pk=imp)
+    ligacoes = importacao.colunas or []
+    assert importacao.arquivo_nome == "planilha de clientes.csv"
+    assert [lig["cabecalho"] for lig in ligacoes][:2] == ["Coluna 1", "Coluna 2"]
+    assert [lig["campo"] for lig in ligacoes][:3] == ["nome", "cpf_cnpj", "celular"]
+    assert "INDICOU" not in str(importacao.colunas)
+    assert services.limpar_vencidas() == 0  # já limpa, nada muda
+
+
+def test_imp_15_desfazer_so_exclui_o_que_a_importacao_criou(
+    moto, django_capture_on_commit_callbacks
+):
+    """Baixo 1: a exclusão vem da ação gravada na linha (`criado`) e de o cadastro ter nascido
+    depois da importação; linha sem ação ou apontando para um cliente antigo não exclui."""
+    antigo = clientes_services.cadastrar(
+        {"tipo": "pf", "nome": "Antigo", "documento": cpf(960000001), "celular": "85988770051"}
+    )
+    conteudo = _csv(
+        ["nome", "cpf_cnpj", "celular"],
+        [[f"Novo {i}", cpf(960000010 + i), f"8598877006{i}"] for i in range(3)],
+    )
+    api = moto.api()
+    imp = _enviar(api, django_capture_on_commit_callbacks, conteudo, "n.csv", "clientes")
+    _importar(api, django_capture_on_commit_callbacks, imp)
+    linhas = LinhaImportacao.objects.filter(importacao_id=imp).order_by("numero")
+    assert set(linhas.values_list("acao", flat=True)) == {"criado"}
+    sem_acao, para_o_antigo, normal = list(linhas)
+    LinhaImportacao.objects.filter(pk=sem_acao.pk).update(acao="")
+    LinhaImportacao.objects.filter(pk=para_o_antigo.pk).update(objeto_id=antigo.pk)
+    _desfazer(api, django_capture_on_commit_callbacks, imp)
+    assert Cliente.objects.filter(pk=antigo.pk).exists()
+    assert Cliente.objects.filter(pk=int(sem_acao.objeto_id or 0)).exists()
+    assert not Cliente.objects.filter(pk=int(normal.objeto_id or 0)).exists()
+    assert _importacao(api, imp)["desfeita"]["sairam"] == 1
+
+
+def test_cli_13_excluir_limpa_as_linhas_com_o_mesmo_cpf(moto, django_capture_on_commit_callbacks):
+    """Baixo 2: a linha com erro e o mesmo CPF, que não virou cadastro, também é limpa."""
+    documento = cpf(970000001)
+    bia = clientes_services.cadastrar(
+        {"tipo": "pf", "nome": "Bia", "documento": documento, "celular": "85988770071"}
+    )
+    conteudo = _csv(
+        ["nome", "cpf_cnpj", "celular", "email"], [["Bia", documento, "85988770071", "bia@"]]
+    )
+    api = moto.api()
+    imp = _enviar(api, django_capture_on_commit_callbacks, conteudo, "b.csv", "clientes")
+    linha = LinhaImportacao.objects.get(importacao_id=imp, numero=2)
+    assert linha.status == "com_erro" and linha.celulas and linha.objeto_id is None
+    clientes_services.excluir(bia)
+    linha.refresh_from_db()
+    assert (linha.celulas, linha.dados_cifrados, linha.chave_documento) == ("", "", "")
