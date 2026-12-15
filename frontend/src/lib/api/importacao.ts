@@ -4,9 +4,9 @@ import type { TipoVeiculo } from "./tipos-frota";
 import type { Importacao, LinhaDaImportacao, ModeloEscolhido, NovaImportacao, PreparoDaImportacao, StatusDaLinha, TipoDeImportacao } from "./tipos-importacao";
 
 export const importacaoApi = {
-  /** Importações dos últimos 30 dias. */
-  async listar(): Promise<Importacao[]> {
-    return (await http.get<{ resultados: Importacao[] }>("/api/importacoes/")).resultados;
+  /** "Importações anteriores" (IMP-15): as 20 mais recentes do tipo, em qualquer status. */
+  async listar(tipo?: TipoDeImportacao): Promise<Importacao[]> {
+    return (await http.get<{ resultados: Importacao[] }>("/api/importacoes/", { tipo })).resultados;
   },
 
   obter(id: number): Promise<Importacao> {
@@ -19,6 +19,7 @@ export const importacaoApi = {
     f.append("tipo", corpo.tipo);
     f.append("arquivo", corpo.arquivo);
     if (corpo.filial_id !== undefined) f.append("filial_id", String(corpo.filial_id));
+    if (corpo.origem) f.append("origem", corpo.origem);
     return http.post("/api/importacoes/", f);
   },
 
@@ -39,6 +40,21 @@ export const importacaoApi = {
   /** IMP-08: antes de enviar veículos, a filial (a única ativa ou a escolhida) e se dá para importar. */
   preparo(filial_id?: number): Promise<PreparoDaImportacao> {
     return http.get("/api/importacoes/preparo/", { filial_id });
+  },
+
+  /** IMP-10, "Ajustar": só as colunas que mudam; `campo: null` é "Não importar". 202: volta a `validando`. */
+  ajustarColunas(id: number, ligacoes: { indice: number; campo: string | null }[]): Promise<Importacao> {
+    return http.post(`/api/importacoes/${id}/colunas/`, { ligacoes });
+  },
+
+  /** IMP-12: o que fazer com quem já é cliente. */
+  jaCadastrados(id: number, escolha: "completar" | "pular"): Promise<Importacao> {
+    return http.patch(`/api/importacoes/${id}/`, { ja_cadastrados: escolha });
+  },
+
+  /** IMP-15: até 24 horas depois do primeiro "Importar". 202: `desfazendo`. */
+  desfazer(id: number): Promise<Importacao> {
+    return http.post(`/api/importacoes/${id}/desfazer/`, {});
   },
 
   ignorar(id: number, numero: number): Promise<LinhaDaImportacao> {
