@@ -328,7 +328,11 @@ export const importacaoFalso = {
   async ignorar(id: number, numero: number): Promise<LinhaDaImportacao> {
     await pausa(40);
     const e = achar(id);
+    const antes = e.linhas.find((x) => x.numero === numero);
+    if (!antes || !["pronta", "com_erro", "ja_cadastrado"].includes(antes.status)) throw new ErroApi(409, "transicao_linha", "Esta linha não pode ser tirada da importação.");
     e.linhas = e.linhas.map((x) => (x.numero === numero ? { ...x, status: "ignorada" as const, situacao: "ignorada" } : x));
+    // As linhas que repetiam esta são conferidas de novo (como no backend).
+    reconferirRepetidas(e, { ...antes, dados: { ...antes.dados, chassi: "" } }, antes.dados.chassi);
     recontar(e);
     return structuredClone(e.linhas.find((x) => x.numero === numero)!);
   },

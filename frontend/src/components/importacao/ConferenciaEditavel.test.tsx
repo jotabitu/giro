@@ -14,6 +14,14 @@ import { ConferenciaDeLinhas } from "./ConferenciaDeLinhas";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // DOM de verdade e esperas reais: com a máquina carregada 5 s não bastam.
 vi.setConfig({ testTimeout: 30_000 });
+// O jsdom não traz o <dialog> modal: um polyfill mínimo basta para ver o diálogo abrir e fechar.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute("open");
+  this.dispatchEvent(new Event("close"));
+};
 
 const planilha = (nome: string) => new File(["x"], nome);
 
@@ -398,5 +406,93 @@ describe("Outras linhas afetadas pela correção (IMP-11, T-542)", () => {
     await esperar(() => linha(8).textContent!.includes("pronto"), "linha 8 pronta de novo");
     expect(campo("Corrigir chassi da linha 8")).toBe(chassiDa8);
     expect(document.activeElement).toBe(chassiDa6);
+  });
+});
+
+describe("Excluir a linha da importação (IMP-11, T-542)", () => {
+  const botaoExcluir = (n: number) => recipiente.querySelector<HTMLButtonElement>(`section[aria-label="Conferir"] button[aria-label="Excluir a linha ${n} da importação"]`);
+  const dialogo = () => document.querySelector("dialog");
+  const botaoDoDialogo = (texto: string) => [...(dialogo()?.querySelectorAll("button") ?? [])].find((b) => b.textContent === texto);
+  const celulaDaLinha = (n: number) => [...recipiente.querySelectorAll('section[aria-label="Conferir"] tbody tr')].find((tr) => tr.querySelector("td")?.textContent === String(n));
+
+  it("pede confirmação curta; Voltar não manda nada; Excluir tira a linha sem refazer a tabela e as contagens acompanham", async () => {
+    const ignorar = vi.spyOn(importacao, "ignorar");
+    await abrir("veiculos", "lote-honda-dezembro.csv");
+    await act(async () => {
+      [...recipiente.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Todas"))!.click();
+    });
+    await esperar(() => Boolean(botaoExcluir(8)), "Excluir na linha 8");
+    const linhas = recipiente.querySelectorAll('section[aria-label="Conferir"] tbody tr').length;
+    const placaDa9 = campo("Corrigir placa da linha 9")!;
+    expect(texto()).toContain("Prontas · 22");
+    // CA-542-09c: a situação da linha lê "pronto · Editar · Excluir" e não há "Ignorar" na tela.
+    expect(celulaDaLinha(8)!.querySelector("td:last-child")!.textContent).toBe("pronto·Editar·Excluir");
+    expect(texto()).not.toMatch(/Ignorar/);
+
+    await act(async () => botaoExcluir(7)!.click());
+    expect(dialogo()?.textContent).toContain("Excluir a linha 7 da importação?");
+    expect(dialogo()?.textContent).toContain("Ela não entra no cadastro e não volta para esta importação.");
+    await act(async () => botaoDoDialogo("Voltar")!.click());
+    expect(ignorar).not.toHaveBeenCalled();
+
+    await act(async () => botaoExcluir(7)!.click());
+    await act(async () => botaoDoDialogo("Excluir")!.click());
+    await esperar(() => ignorar.mock.calls.length === 1, "pedido de exclusão");
+    expect(ignorar.mock.calls[0]!.slice(1)).toEqual([7]);
+    await esperar(() => !celulaDaLinha(7), "linha 7 fora da tabela");
+    await esperar(() => texto().includes("Prontas · 21"), "contagens novas");
+    expect(recipiente.querySelectorAll('section[aria-label="Conferir"] tbody tr').length).toBe(linhas - 1);
+    // O resto da tabela é o mesmo: nenhum campo foi trocado e nada piscou.
+    expect(campo("Corrigir placa da linha 9")).toBe(placaDa9);
+    expect(texto()).not.toContain("Carregando as linhas");
+  });
+
+  it("as linhas repetidas que dependiam da tirada se atualizam: a 8 volta a ficar pronta depois de tirar a 6", async () => {
+    await abrir("veiculos", "lote-honda-dezembro.csv");
+    await act(async () => {
+      [...recipiente.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Todas"))!.click();
+    });
+    const chassi = (rot: string) => recipiente.querySelector<HTMLInputElement>(`section[aria-label="Conferir"] input[aria-label="${rot}"]`);
+    await esperar(() => Boolean(chassi("Corrigir chassi da linha 8")), "linhas na tabela");
+    const da6 = chassi("Corrigir chassi da linha 6")!;
+    da6.focus();
+    await digitar(da6, chassi("Corrigir chassi da linha 8")!.value);
+    await sair(da6);
+    await esperar(() => (celulaDaLinha(8)?.textContent ?? "").includes("chassi repetido na linha 6"), "linha 8 repetida");
+    await act(async () => botaoExcluir(6)!.click());
+    await act(async () => botaoDoDialogo("Excluir")!.click());
+    await esperar(() => !celulaDaLinha(6), "linha 6 fora");
+    await esperar(() => (celulaDaLinha(8)?.textContent ?? "").includes("pronto"), "linha 8 pronta de novo");
+  });
+
+  it("não há botão Excluir em linha já importada", async () => {
+    await abrir("veiculos", "lote-honda-dezembro.csv");
+    const imp = (await importacao.listar("veiculos"))[0]!;
+    await importacao.importar(imp.id);
+    await act(async () => {
+      await cliente.invalidateQueries({ queryKey: ["importacao"] });
+    });
+    await act(async () => {
+      [...recipiente.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Todas"))!.click();
+    });
+    await esperar(() => (recipiente.querySelectorAll('section[aria-label="Conferir"] tbody tr').length ?? 0) > 5, "tabela com todas as linhas");
+    await esperar(() => [...recipiente.querySelectorAll('section[aria-label="Conferir"] tbody tr')].some((tr) => /importad/i.test(tr.textContent ?? "")), "linhas importadas");
+    for (const tr of recipiente.querySelectorAll('section[aria-label="Conferir"] tbody tr')) {
+      if (/importad/i.test(tr.textContent ?? "")) expect(tr.querySelector('button[aria-label^="Excluir"]'), tr.textContent ?? "").toBeNull();
+    }
+    // As que sobraram com erro continuam podendo sair.
+    expect(botaoExcluir(6)).not.toBeNull();
+  });
+
+  it("no celular o bloco da linha tem o Excluir ao lado de Editar os campos, com a mesma confirmação", async () => {
+    const ignorar = vi.spyOn(importacao, "ignorar");
+    await abrir("veiculos", "lote-honda-dezembro.csv");
+    const celular = () => recipiente.querySelector('section[aria-label="Corrigir linhas"]');
+    await esperar(() => Boolean(celular()?.querySelector('button[aria-label="Excluir a linha 6 da importação"]')), "bloco da linha 6 no celular");
+    await act(async () => celular()!.querySelector<HTMLButtonElement>('button[aria-label="Excluir a linha 6 da importação"]')!.click());
+    expect(dialogo()?.textContent).toContain("Excluir a linha 6 da importação?");
+    await act(async () => botaoDoDialogo("Excluir")!.click());
+    await esperar(() => ignorar.mock.calls.length === 1, "pedido de exclusão");
+    await esperar(() => !celular()?.querySelector('button[aria-label="Excluir a linha 6 da importação"]'), "bloco da linha 6 fora do celular");
   });
 });
