@@ -9,7 +9,10 @@ export type StatusDaLinha = S["StatusLinhaImportacaoEnum"];
 export type Importacao = S["Importacao"];
 export type LinhaDaImportacao = S["Linha"];
 export type ErroDaLinha = S["ErroDaLinha"];
-export type NovaImportacao = { tipo: TipoDeImportacao; arquivo: File; filial_id?: number };
+export type NovaImportacao = { tipo: TipoDeImportacao; arquivo: File; filial_id?: number; origem?: "tela" | "implantacao" };
+export type ColunasDaImportacao = S["ColunasDaImportacao"];
+export type LigacaoDeColuna = S["Ligacao"];
+export type ResumoDaImportacao = S["ResumoDaImportacao"];
 /** IMP-08 (T-522): "Veículo de cada modelo", com o `tipo_veiculo` que a API vai gravar. */
 export type ModeloDaImportacao = S["ModeloDaImportacao"];
 export type ModeloEscolhido = S["ModeloEscolhido"];
