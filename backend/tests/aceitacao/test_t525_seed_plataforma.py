@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 from django.db import connection
+from django.utils import timezone
 
 from apps.auditoria.models import EventoAuditoria
 from apps.contas.models import Usuario
@@ -102,7 +103,7 @@ def test_plt_14_seed_baixas_pelo_webhook_do_parceiro(plataforma: Any) -> None:
     assert ativas.count() == 2  # Pedalada e Roda Vida
     # A Roda Vida passa a `inadimplente` na virada de 02 out (D+1 do vencimento de 01 out).
     (inadimplente,) = EventoAuditoria.objects.filter(acao="empresa.inadimplente")
-    assert inadimplente.ocorrido_em.date() == date(2026, 10, 2)
+    assert timezone.localtime(inadimplente.ocorrido_em).date() == date(2026, 10, 2)
 
 
 def test_plt_02_tarefas_diarias_ate_07_out_mantem_o_caso(plataforma: Any) -> None:
