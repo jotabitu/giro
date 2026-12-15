@@ -415,7 +415,7 @@ describe("Excluir a linha da importação (IMP-11, T-542)", () => {
   const botaoDoDialogo = (texto: string) => [...(dialogo()?.querySelectorAll("button") ?? [])].find((b) => b.textContent === texto);
   const celulaDaLinha = (n: number) => [...recipiente.querySelectorAll('section[aria-label="Conferir"] tbody tr')].find((tr) => tr.querySelector("td")?.textContent === String(n));
 
-  it("pede confirmação curta; Cancelar não manda nada; Excluir tira a linha sem refazer a tabela e as contagens acompanham", async () => {
+  it("pede confirmação curta; Voltar não manda nada; Excluir tira a linha sem refazer a tabela e as contagens acompanham", async () => {
     const ignorar = vi.spyOn(importacao, "ignorar");
     await abrir("veiculos", "lote-honda-dezembro.csv");
     await act(async () => {
@@ -425,11 +425,14 @@ describe("Excluir a linha da importação (IMP-11, T-542)", () => {
     const linhas = recipiente.querySelectorAll('section[aria-label="Conferir"] tbody tr').length;
     const placaDa9 = campo("Corrigir placa da linha 9")!;
     expect(texto()).toContain("Prontas · 22");
+    // CA-542-09c: a situação da linha lê "pronto · Editar · Excluir" e não há "Ignorar" na tela.
+    expect(celulaDaLinha(8)!.querySelector("td:last-child")!.textContent).toBe("pronto·Editar·Excluir");
+    expect(texto()).not.toMatch(/Ignorar/);
 
     await act(async () => botaoExcluir(7)!.click());
-    expect(dialogo()?.textContent).toContain("Tirar a linha 7 da importação?");
-    expect(dialogo()?.textContent).toContain("O veículo da linha 7 não entra na importação.");
-    await act(async () => botaoDoDialogo("Cancelar")!.click());
+    expect(dialogo()?.textContent).toContain("Excluir a linha 7 da importação?");
+    expect(dialogo()?.textContent).toContain("Ela não entra no cadastro e não volta para esta importação.");
+    await act(async () => botaoDoDialogo("Voltar")!.click());
     expect(ignorar).not.toHaveBeenCalled();
 
     await act(async () => botaoExcluir(7)!.click());
@@ -487,7 +490,7 @@ describe("Excluir a linha da importação (IMP-11, T-542)", () => {
     const celular = () => recipiente.querySelector('section[aria-label="Corrigir linhas"]');
     await esperar(() => Boolean(celular()?.querySelector('button[aria-label="Excluir a linha 6 da importação"]')), "bloco da linha 6 no celular");
     await act(async () => celular()!.querySelector<HTMLButtonElement>('button[aria-label="Excluir a linha 6 da importação"]')!.click());
-    expect(dialogo()?.textContent).toContain("Tirar a linha 6 da importação?");
+    expect(dialogo()?.textContent).toContain("Excluir a linha 6 da importação?");
     await act(async () => botaoDoDialogo("Excluir")!.click());
     await esperar(() => ignorar.mock.calls.length === 1, "pedido de exclusão");
     await esperar(() => !celular()?.querySelector('button[aria-label="Excluir a linha 6 da importação"]'), "bloco da linha 6 fora do celular");

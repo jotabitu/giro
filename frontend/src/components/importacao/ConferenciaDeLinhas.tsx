@@ -228,9 +228,19 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
                             </span>
                             <EstadoDaLinha numero={l.numero} />
                             {podeCorrigir && linhaEditavel(l) && (
+                              <span aria-hidden="true" className="-mx-1 text-caption text-ink-muted">
+                                ·
+                              </span>
+                            )}
+                            {podeCorrigir && linhaEditavel(l) && (
                               <button type="button" className="text-caption text-ink underline" aria-expanded={aberta} aria-label={`${aberta ? "Fechar" : "Editar"} todos os campos da linha ${l.numero}`} onClick={() => alternar(l.numero)}>
                                 {aberta ? "Fechar" : "Editar"}
                               </button>
+                            )}
+                            {podeCorrigir && linhaEditavel(l) && (
+                              <span aria-hidden="true" className="-mx-1 text-caption text-ink-muted">
+                                ·
+                              </span>
                             )}
                             {podeCorrigir && linhaEditavel(l) && (
                               <button type="button" className="text-caption text-ink underline" aria-label={`Excluir a linha ${l.numero} da importação`} onClick={() => setExcluindo(l)}>
@@ -265,8 +275,8 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
           excluir.reset();
           setExcluindo(null);
         }}
-        titulo={excluindo ? `Tirar a linha ${excluindo.numero} da importação?` : "Tirar a linha da importação?"}
-        descricao={excluindo ? `${imp.tipo === "veiculos" ? "O veículo" : "O cliente"} da linha ${excluindo.numero} não entra na importação.` : undefined}
+        titulo={excluindo ? `Excluir a linha ${excluindo.numero} da importação?` : "Excluir a linha da importação?"}
+        descricao="Ela não entra no cadastro e não volta para esta importação."
         acoes={
           <>
             <Button
@@ -276,7 +286,7 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
                 setExcluindo(null);
               }}
             >
-              Cancelar
+              Voltar
             </Button>
             <Button variante="critico" disabled={excluir.isPending} onClick={() => excluindo && excluir.mutate(excluindo.numero)}>
               {excluir.isPending ? "Excluindo…" : "Excluir"}
