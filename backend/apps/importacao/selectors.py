@@ -9,8 +9,6 @@ import json
 from datetime import datetime, timedelta
 from typing import Any
 
-from django.db.models import QuerySet
-
 from apps.filiais.models import Filial
 from apps.plataforma.selectors import uso_do_plano
 from comum import relogio
@@ -27,6 +25,12 @@ from .models import (
 )
 
 ANTERIORES = 20  # IMP-15: "Importações anteriores"
+ABERTAS_NA_TELA = (  # a tela volta a elas (conferir, acompanhar)
+    StatusImportacao.VALIDANDO,
+    StatusImportacao.VALIDADA,
+    StatusImportacao.IMPORTANDO,
+    StatusImportacao.DESFAZENDO,
+)
 PRAZO_PARA_DESFAZER = timedelta(hours=24)  # IMP-15
 FORA_DO_PRAZO = "Não dá mais para desfazer."
 SEM_FILIAL = "Cadastre a filial antes de importar veículos."
@@ -70,12 +74,20 @@ def celulas_da_linha(linha: LinhaImportacao) -> list[str] | None:
     return list(json.loads(claro)) if claro else None
 
 
-def anteriores(tipo: str | None) -> QuerySet[Importacao]:
-    """IMP-15: as mais recentes do tipo, em qualquer status."""
+def anteriores(tipo: str | None) -> list[Importacao]:
+    """IMP-15: a importação aberta do tipo (sendo conferida, importada ou desfeita) sempre
+    vem, na frente; depois, as 20 mais recentes do histórico. A cancelada e a que falhou sem
+    ter gravado nada ficam de fora: cada "Trocar" cria uma cancelada, e elas tomavam as vagas
+    (conferência da T-542, D1)."""
     qs = Importacao.objects.select_related("filial_padrao").order_by("-enviada_em", "-id")
     if tipo in TipoImportacao.values:
         qs = qs.filter(tipo=tipo)
-    return qs[:ANTERIORES]
+    abertas = list(qs.filter(status__in=ABERTAS_NA_TELA))
+    historico = qs.exclude(status__in=ABERTAS_NA_TELA).exclude(
+        status__in=(StatusImportacao.CANCELADA, StatusImportacao.FALHOU),
+        importada_em__isnull=True,
+    )
+    return abertas + list(historico[:ANTERIORES])
 
 
 def prazo_para_desfazer(importacao: Importacao) -> datetime | None:
@@ -95,11 +107,44 @@ def _desfazer(importacao: Importacao) -> dict[str, Any]:
     return {"pode": pode, "ate": ate, "motivo": FORA_DO_PRAZO if passou else None}
 
 
+def _plural(n: int, um: str, varios: str) -> str:
+    return f"{n} {um if n == 1 else varios}"
+
+
+def frase_do_desfazer(tipo: str, resultado: dict[str, Any]) -> str:
+    """IMP-15: o que a lista escreve depois de "Desfeita:". "21 veículos saíram.", "3
+    cadastros voltaram ao que eram.", "50 clientes saíram e 3 cadastros voltaram ao que eram."
+    e, no fim, a `mensagem` de quem ficou (conferência da T-542, D3)."""
+    sairam = int(resultado.get("sairam") or 0)
+    completados = int(resultado.get("completados_desfeitos") or 0)
+    veiculos = tipo == TipoImportacao.VEICULOS
+    partes = []
+    if sairam:
+        if veiculos:
+            partes.append(_plural(sairam, "veículo saiu", "veículos saíram"))
+        else:
+            partes.append(_plural(sairam, "cliente saiu", "clientes saíram"))
+    if completados:
+        partes.append(
+            _plural(completados, "cadastro voltou ao que era", "cadastros voltaram ao que eram")
+        )
+    if not partes:
+        partes.append("nenhum veículo saiu" if veiculos else "nenhum cliente saiu")
+    frase = " e ".join(partes)
+    frase = f"{frase[0].upper()}{frase[1:]}."
+    mensagem = resultado.get("mensagem")
+    return f"{frase} {mensagem}" if mensagem else frase
+
+
 def _desfeita(importacao: Importacao) -> dict[str, Any] | None:
     resultado = importacao.resultado_desfazer
     if not resultado:
         return None
-    return {**resultado, "por": importacao.desfeita_por_nome}
+    return {
+        **resultado,
+        "frase": frase_do_desfazer(importacao.tipo, resultado),
+        "por": importacao.desfeita_por_nome,
+    }
 
 
 def _plano(importacao: Importacao) -> dict[str, Any] | None:
