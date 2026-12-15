@@ -182,13 +182,13 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
             <table className="w-full border-collapse text-caption">
               <thead>
                 <tr className="bg-surface-sunken text-left text-ink-muted">
-                  <th className="rounded-l-md px-3 py-2.5 font-normal">Linha</th>
+                  <th className="rounded-l-md px-2.5 py-2.5 font-normal">Linha</th>
                   {colunas.map((col) => (
-                    <th key={col.titulo} className="px-3 py-2.5 font-normal">
+                    <th key={col.titulo} className="px-2.5 py-2.5 font-normal">
                       {col.titulo}
                     </th>
                   ))}
-                  <th className="rounded-r-md px-3 py-2.5 font-normal">Situação</th>
+                  <th className="rounded-r-md px-2.5 py-2.5 font-normal">Situação</th>
                 </tr>
               </thead>
               <tbody>
@@ -198,14 +198,14 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
                   return (
                     <Fragment key={l.numero}>
                       <tr className={`border-b border-line ${l.status === "com_erro" ? "bg-critical-soft/40" : l.status === "ja_cadastrado" || l.avisos.length > 0 ? "bg-warning-soft/40" : ""}`}>
-                        <td className="wl-mono px-3 py-2.5">{l.numero}</td>
+                        <td className="wl-mono px-2.5 py-2.5">{l.numero}</td>
                         {colunas.map((col) => (
-                          <td key={col.titulo} className="px-3 py-2.5 whitespace-nowrap">
+                          <td key={col.titulo} className="px-2.5 py-2.5">
                             {celula(l, col)}
                           </td>
                         ))}
-                        <td className="px-3 py-2.5 whitespace-nowrap">
-                          <div className="flex items-center gap-3">
+                        <td className="min-w-[184px] px-2.5 py-2.5">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                             <StatusBadge tom={tomDaLinha(l)}>{l.situacao}</StatusBadge>
                             <EstadoDaLinha numero={l.numero} />
                             {podeCorrigir && linhaEditavel(l) && (
