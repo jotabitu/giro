@@ -35,16 +35,26 @@ const ERROS_DO_SEED: Record<number, { campo: string; codigo: string; mensagem: s
   52: { campo: "ano_modelo", codigo: "validacao", mensagem: "Ano do modelo em branco", dados: { placa: "PQD6E21", chassi: "9C2KC2210PR004450", marca: "Honda", modelo: "CG 160 Fan", ano_modelo: "" } },
 };
 
+// T-542 (IMP-11): a forma curta do erro e a "situação" da linha vêm da API.
+const resumir = (mensagem: string) => mensagem.charAt(0).toLowerCase() + mensagem.slice(1);
+const comResumo = (erros: { campo: string; codigo: string; mensagem: string }[]) => erros.map((x) => ({ ...x, resumo: resumir(x.mensagem) }));
+const SITUACAO: Partial<Record<StatusDaLinha, string>> = { pronta: "pronto", importada: "importado", acima_do_limite: "acima do limite", ignorada: "ignorada", ja_cadastrado: "já é cliente", desfeita: "desfeito" };
+const situacaoDe = (l: Pick<LinhaDaImportacao, "status" | "erros">) => (l.status === "com_erro" ? (l.erros[0]?.resumo ?? "com erro") : (SITUACAO[l.status] ?? "pronto"));
+
 function linhasDe(tipo: TipoDeImportacao, total: number): LinhaDaImportacao[] {
   return Array.from({ length: total }, (_, i) => {
     const numero = i + 1;
     const erro = tipo === "veiculos" ? ERROS_DO_SEED[numero] : undefined;
     const veiculo = MODELO_DA_LINHA[i] ?? { marca: "Honda", modelo: "CG 160 Fan" };
+    const erros = erro ? comResumo([{ campo: erro.campo, codigo: erro.codigo, mensagem: erro.mensagem }]) : [];
+    const status: StatusDaLinha = erro ? "com_erro" : "pronta";
     return {
       numero,
-      status: erro ? "com_erro" : "pronta",
-      dados: erro ? erro.dados : tipo === "veiculos" ? { placa: `AAA${1000 + numero}`, ...veiculo } : { nome: `Cliente ${numero}`, documento: "***.218.330-**", celular: "85988771203" },
-      erros: erro ? [{ campo: erro.campo, codigo: erro.codigo, mensagem: erro.mensagem }] : [],
+      status,
+      situacao: situacaoDe({ status, erros }),
+      dados: erro ? erro.dados : tipo === "veiculos" ? { placa: `AAA${1000 + numero}`, ...veiculo } : { nome: `Cliente ${numero}`, cpf_cnpj: "***.218.330-**", celular: "85988771203" },
+      erros,
+      avisos: [],
       objeto: null,
       ...(tipo === "veiculos" ? { tipo_veiculo: "moto" as const, tipo_proprio: false } : {}),
     } satisfies LinhaDaImportacao;
@@ -69,9 +79,27 @@ function tipos(e: Estado): ModeloDaImportacao[] | null {
 }
 
 function recontar(e: Estado) {
+  e.linhas = e.linhas.map((l) => ({ ...l, situacao: situacaoDe(l) }));
   const n = (s: StatusDaLinha) => e.linhas.filter((l) => l.status === s).length;
-  e.imp = { ...e.imp, contagens: { linhas: e.linhas.length, prontas: n("pronta"), com_erro: n("com_erro"), importadas: n("importada"), acima_do_limite: n("acima_do_limite") } };
+  e.imp = { ...e.imp, contagens: contagensDe(e.linhas.length, n) };
   e.imp = { ...e.imp, tipos: tipos(e) };
+  const a_importar = n("pronta") + n("acima_do_limite");
+  e.imp = { ...e.imp, resumo: { ...e.imp.resumo, a_importar, novos: a_importar, com_erro: n("com_erro") } };
+}
+
+function contagensDe(linhas: number, n: (s: StatusDaLinha) => number): Importacao["contagens"] {
+  return {
+    linhas,
+    prontas: n("pronta"),
+    com_erro: n("com_erro"),
+    ja_cadastrados: n("ja_cadastrado"),
+    com_aviso: 0,
+    para_ver: n("com_erro") + n("ja_cadastrado"),
+    importadas: n("importada"),
+    acima_do_limite: n("acima_do_limite"),
+    ignoradas: n("ignorada"),
+    desfeitas: n("desfeita"),
+  };
 }
 
 function montar(tipo: TipoDeImportacao, arquivo: string, total: number): Estado {
@@ -80,13 +108,20 @@ function montar(tipo: TipoDeImportacao, arquivo: string, total: number): Estado 
     tipo,
     arquivo,
     status: "validada",
+    origem: "tela",
     filial_padrao: tipo === "veiculos" ? { id: 1, nome: "Filial Centro" } : null,
-    contagens: { linhas: total, prontas: 0, com_erro: 0, importadas: 0, acima_do_limite: 0 },
+    colunas: null,
+    contagens: contagensDe(total, () => 0),
+    ja_cadastrados: tipo === "clientes" ? "completar" : null,
+    resumo: { a_importar: 0, novos: 0, ja_cadastrados: 0, cnh_vencida: 0, com_erro: 0, frota_antes: tipo === "veiculos" ? jaImportadosAntes : null, frota_depois: null, limite: tipo === "veiculos" ? limiteDeVeiculos : null, acima_do_limite: 0 },
     plano: tipo === "veiculos" ? { usado: jaImportadosAntes, limite: limiteDeVeiculos, cabem: limiteDeVeiculos === null ? null : limiteDeVeiculos - jaImportadosAntes } : null,
     tipos: null,
     aviso: null,
+    desfazer: { pode: false, ate: null, motivo: null },
+    desfeita: null,
     enviada_por: "Mariana Costa",
     enviada_em: "2026-10-07T13:00:00Z",
+    importada_em: null,
     concluida_em: null,
     apagar_em: "2026-11-06",
   };
@@ -150,8 +185,9 @@ export const importacaoFalso = {
     const novos = { ...l.dados, ...dados };
     const vazio = Object.values(dados).some((v) => v.trim() === "");
     const placaCurta = typeof dados.placa === "string" && dados.placa.replace(/\W/g, "").length !== 7;
-    const erros = vazio ? [{ campo: Object.keys(dados)[0]!, codigo: "validacao", mensagem: "Campo obrigatório em branco" }] : placaCurta ? [{ campo: "placa", codigo: "VEI-01", mensagem: "Placa incompleta" }] : [];
-    let nova: LinhaDaImportacao = { ...l, dados: novos, erros, status: erros.length ? "com_erro" : "pronta" };
+    const erros = comResumo(vazio ? [{ campo: Object.keys(dados)[0]!, codigo: "validacao", mensagem: "Campo obrigatório em branco" }] : placaCurta ? [{ campo: "placa", codigo: "VEI-01", mensagem: "Placa incompleta" }] : []);
+    const status: StatusDaLinha = erros.length ? "com_erro" : "pronta";
+    let nova: LinhaDaImportacao = { ...l, dados: novos, erros, status, situacao: situacaoDe({ status, erros }) };
     if (e.imp.tipo === "veiculos") {
       const proprio = veiculo ? veiculo.tipo_veiculo !== null : (l.tipo_proprio ?? false);
       const tipo_veiculo = proprio ? (veiculo?.tipo_veiculo ?? l.tipo_veiculo ?? "moto") : tipoDoModelo(e, chave(novos.marca, novos.modelo));
@@ -219,6 +255,6 @@ export const importacaoFalso = {
 
   async modelo(tipo: TipoDeImportacao): Promise<Blob> {
     await pausa(40);
-    return new Blob([`modelo ${tipo}`], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    return new Blob([`modelo ${tipo}`], { type: "text/csv" });
   },
 };

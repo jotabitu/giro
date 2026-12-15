@@ -1,6 +1,6 @@
 # Clientes
 
-**Dono:** arquiteto · **Versão:** 15 out 2026 (T-247, leitura da CNH-e; T-249, filtro de filial na lista); 07 out 2026 (T-036), emendas de 09 out 2026 (T-088) · **App:** `clientes` (schema da empresa) · **Regras:** CLI-01 a CLI-08, CLI-10, CLI-11, USR-07, AUD-04, AUD-05, AUD-06, APR-05, LOC-07 · **ADRs:** 0014 (documento cifrado), 0015 (blocos de outros apps), 0026 (leitura da CNH-e) · **Telas:** Clientes, Cliente · **Critérios:** `docs/qa/criterios/T-248.md` (CA-248-01 a 07), CA-247-08 a 12
+**Dono:** arquiteto · **Versão:** 15 dez 2026 (T-542, `observacoes`); 15 out 2026 (T-247, leitura da CNH-e; T-249, filtro de filial na lista); 07 out 2026 (T-036), emendas de 09 out 2026 (T-088) · **App:** `clientes` (schema da empresa) · **Regras:** CLI-01 a CLI-08, CLI-10, CLI-11, USR-07, AUD-04, AUD-05, AUD-06, APR-05, LOC-07 · **ADRs:** 0014 (documento cifrado), 0015 (blocos de outros apps), 0026 (leitura da CNH-e) · **Telas:** Clientes, Cliente · **Critérios:** `docs/qa/criterios/T-248.md` (CA-248-01 a 07), CA-247-08 a 12
 
 Convenções gerais em `docs/api/README.md`. Modelo: item 11 e `DocumentoCliente` em `docs/decisoes/modelo-de-dados.md`.
 
@@ -57,6 +57,7 @@ A resumida mais:
   "documento": "05221833018",
   "nascimento": "1998-02-14", "idade": 28,
   "email": "juliana@email.com", "profissao": "Entregadora",
+  "observacoes": "INDICOU: Maria Souza",
   "cnh": { "numero": "04512345678", "categoria": "A", "validade": "2029-05-10", "primeira_habilitacao": "2017-06-01", "situacao": "valida" },
   "responsavel": null,
   "endereco": { "cep": "60325000", "logradouro": "...", "numero": "...", "complemento": null, "bairro": "...", "cidade": "Fortaleza", "uf": "CE" },
@@ -78,6 +79,7 @@ A resumida mais:
 - PJ: `responsavel` = `{ "nome", "cpf", "celular" }` do condutor; `cnh` é a do condutor.
 - `bloqueio`: `{ "motivo": "atraso" | "manual", "desde": "...", "descricao": "...", "desbloqueia_sozinho": true }`. `descricao` é o motivo de quem bloqueou, ou "Conta com N dias de atraso desde dd/mm/aaaa" no bloqueio automático. No automático, a descrição é montada na leitura com os dias de atraso de hoje da conta vencida mais antiga (sem a caução, dia corrido em `America/Sao_Paulo`); o número do dia do bloqueio fica no `motivo` do evento `cliente.bloquear` (`CLI-05`, T-140).
 - URLs dos documentos assinadas, 15 minutos (`AUD-05`); cada `GET` gera outras. Cada geração grava evento de auditoria de acesso a documento.
+- `observacoes` (T-542, `IMP-09`): texto livre da locadora, até 500 caracteres, `""` quando vazio. Não muda a situação do cliente (`CLI-03`) e sai com os outros dados pessoais na anonimização e na exclusão (`AUD-06`, `CLI-13`). Na auditoria, só `{ "alterado": true }`.
 - `pendencias`: o que falta para sair de `incompleto` (`CLI-03`). Valores: os 4 tipos de documento, `consentimento`, `cnh`, `endereco`, `referencia`, `nascimento` (PF), `responsavel` (PJ).
 
 ### Blocos de outros apps (ADR 0015)
@@ -144,6 +146,7 @@ Corpo (PF):
 ```json
 { "tipo": "pf", "nome": "Lucas Ferreira", "documento": "12345678909", "nascimento": "1998-02-14",
   "celular": "85988771203", "email": "lucas@email.com", "profissao": "Entregador",
+  "observacoes": "Indicado pela Maria Souza",
   "cnh": { "numero": "...", "categoria": "A", "validade": "2030-01-10", "primeira_habilitacao": "2018-03-01" },
   "endereco": { ... }, "referencia": { "nome": "...", "parentesco": "...", "telefone": "..." },
   "consentimento": true }
@@ -151,7 +154,7 @@ Corpo (PF):
 PJ: `nome` = razão social, `documento` = CNPJ, `responsavel: { nome, cpf, celular }`, `cnh` do condutor; `nascimento` não se aplica.
 Obrigatórios para salvar: `tipo`, `nome`, `documento`, `celular`. O resto pode faltar: o cliente fica `incompleto` (`CLI-03`) e pode ter locação criada, mas a retirada só libera com o cadastro completo.
 201: completa. O `status` é `ativo` se não houver `pendencias`, senão `incompleto`.
-400 `validacao`: CPF ou CNPJ com dígito verificador errado (`CLI-01`), CEP inválido, categoria de CNH fora da lista.
+400 `validacao`: CPF ou CNPJ com dígito verificador errado (`CLI-01`), CEP inválido, categoria de CNH fora da lista, `observacoes` com mais de 500 caracteres ("Use até 500 caracteres.").
 409 `{ "codigo": "CLI-01", "mensagem": "Já existe um cliente com este CPF", "detalhes": { "cliente_id": 1201, "nome": "Juliana Rocha" } }` (busca pelo hash). A tela oferece abrir o cadastro existente.
 `consentimento: true` grava `consentimento_em` com data e hora; não pode ser desmarcado depois por aqui (revogar é pedido do titular, `AUD-06`).
 "Salvar e iniciar locação" (`CLI-08`) é o mesmo `POST`; o frontend abre a Nova locação com o `id` devolvido.

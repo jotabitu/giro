@@ -333,6 +333,7 @@ SPECTACULAR_SETTINGS = {
         "MovimentacaoStatusEnum": "apps.movimentacoes.models.StatusMovimentacao",  # T-320
         "OrigemEnum": "apps.filiais.models.FeriadoFilial.Origem",  # o nome que já saía (T-420)
         "OrigemVendaEnum": "apps.vendas.models.OrigemVenda",  # VEN-11 (T-420)
+        "OrigemImportacaoEnum": "apps.importacao.models.OrigemImportacao",  # IMP-15 (T-542)
         "StatusVendaEnum": "apps.vendas.models.StatusVenda",  # T-420
         # T-502: os nomes que já saíam, sem colidir com os campos novos da venda.
         "AcaoEnum": [("baixar", "Baixar"), ("ignorar", "Ignorar")],

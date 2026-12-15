@@ -234,7 +234,7 @@ export function CaixaDeImportacao({ tipo, atual }: { tipo: TipoDeImportacao; atu
       await atualizar();
     },
   });
-  const modelo = useMutation({ mutationFn: async () => entregar(await importacao.modelo(tipo), `modelo-${tipo}.xlsx`) });
+  const modelo = useMutation({ mutationFn: async () => entregar(await importacao.modelo(tipo), `modelo-${tipo}.csv`) });
 
   function escolher(arquivo: File | undefined) {
     if (!arquivo) return;

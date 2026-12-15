@@ -31,6 +31,7 @@ from apps.filiais import services as filiais_services
 from apps.filiais.models import Filial
 from apps.financeiro import services as financeiro_services
 from apps.financeiro.models import Caixa, ContaReceber, StatusConta
+from apps.importacao.models import Importacao, OrigemImportacao, StatusImportacao, TipoImportacao
 from apps.locacoes.models import Locacao
 from apps.plataforma.models import Empresa, FaturaAssinatura, Plano, TipoFatura
 from apps.plataforma.services import (
@@ -438,6 +439,9 @@ def carregar_negocio(
         if alinhados["sem_preco"] or alinhados["com_preco"]:
             criado.append("veículos sem preço alinhados")
     _configuracao()
+    with transaction.atomic():
+        if _importacao_da_implantacao(pessoas):
+            criado.append("importação da frota na implantação")
     if not Caixa.objects.exists():
         with transaction.atomic():
             financeiro_do_seed.carregar(centro, pessoas, relogio)
@@ -462,6 +466,32 @@ def _configuracao() -> None:
     mais tela nem locação nova que os leia; um banco antigo fica com os seus."""
     for passo in PASSOS_FEITOS_NO_DEV:
         registrar_passo_implantacao(passo)
+
+
+def _importacao_da_implantacao(pessoas: dict[str, Usuario]) -> bool:
+    """IMP-15 (T-542, CA-542-23): a frota veio da planilha no assistente, em 07 out, pela
+    Mariana. Fica nas "Importações anteriores" de veículos, sem as linhas (saíram com os 30 dias
+    da limpeza) e fora do prazo de desfazer. Só o registro: os veículos são os da frota."""
+    if Importacao.objects.filter(tipo=TipoImportacao.VEICULOS).exists():
+        return False
+    mariana = pessoas.get("Mariana Costa")
+    quando = datetime(2026, 10, 7, 10, 0, tzinfo=FUSO)
+    Importacao.objects.create(
+        tipo=TipoImportacao.VEICULOS,
+        status=StatusImportacao.CONCLUIDA,
+        origem=OrigemImportacao.IMPLANTACAO,
+        arquivo_nome="frota-moto-rapida.xlsx",
+        linhas=86,
+        importadas=83,
+        com_erro=3,
+        enviada_por_id=mariana.pk if mariana else None,
+        enviada_por_nome=mariana.nome if mariana else "Mariana Costa",
+        enviada_em=quando,
+        importada_em=quando,
+        concluida_em=quando,
+        apagar_em=date(2026, 11, 6),
+    )
+    return True
 
 
 def _bloquear_rafael() -> None:
