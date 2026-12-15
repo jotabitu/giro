@@ -188,6 +188,7 @@ class DesfeitaSerializer(serializers.Serializer[Any]):
     ficaram = serializers.IntegerField()
     completados_desfeitos = serializers.IntegerField()
     mensagem = serializers.CharField(allow_null=True)
+    frase = serializers.CharField(help_text='IMP-15: o que vem depois de "Desfeita:"')
 
 
 class ImportacaoSerializer(serializers.Serializer[Any]):

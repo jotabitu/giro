@@ -186,7 +186,7 @@ Na representação da importação:
   - A frase "Ninguém recebe mensagem agora" é fixa: a importação não manda e-mail nem WhatsApp a ninguém, nem aviso de privacidade (ponto T-542 · 5).
 - **`plano`** e **`tipos`**: como antes (só veículos; `IMP-03`, `IMP-08`).
 - **`desfazer`** (`IMP-15`): `pode` (a tela mostra "Desfazer"), `ate` (24 horas depois de `importada_em`; `null` antes do primeiro "Importar") e `motivo` quando não pode depois de importar: "Não dá mais para desfazer." (passou o prazo) ou `null`.
-- **`desfeita`**: depois do desfazer, `{ "em": "...", "por": "Mariana Costa", "sairam": 21, "ficaram": 1, "completados_desfeitos": 0, "mensagem": "1 veículo ficou porque já tem locação." }` (`mensagem` `null` quando nada ficou).
+- **`desfeita`**: depois do desfazer, `{ "em": "...", "por": "Mariana Costa", "sairam": 21, "ficaram": 1, "completados_desfeitos": 0, "mensagem": "1 veículo ficou porque já tem locação." }` (`mensagem` `null` quando nada ficou). `frase`: o que a lista escreve depois de "Desfeita:", pronta: "21 veículos saíram. 1 veículo ficou porque já tem locação.", "3 cadastros voltaram ao que eram.", "50 clientes saíram e 3 cadastros voltaram ao que eram.", "Nenhum cliente saiu."
 - **`importada_em`**: o primeiro "Importar" desta importação (o começo das 24 horas).
 
 ### Linha
@@ -230,7 +230,7 @@ Cada linha passa pelas mesmas validações do cadastro pela tela, sem gravar:
 - A comparação com quem já é cliente é só pelo CPF ou CNPJ (pelo hash, ADR 0014); nome, celular e e-mail não identificam.
 
 ### GET /api/importacoes/?tipo=veiculos|clientes
-"Importações anteriores" (`IMP-15`): `{ "resultados": [ ...representações... ] }`, as 20 mais recentes do tipo, da mais nova para a mais velha, em qualquer status. Sem `tipo`, as dos dois tipos. A tela mostra "07 out · frota-moto-rapida.xlsx · 83 veículos · Mariana · na implantação" com `enviada_em`, `arquivo`, `contagens.importadas`, `enviada_por`, `origem` e `desfazer`.
+"Importações anteriores" (`IMP-15`): `{ "resultados": [ ...representações... ] }`, primeiro a importação aberta do tipo (`validando`, `validada`, `importando` ou `desfazendo`), que sempre vem; depois, as 20 mais recentes do histórico, da mais nova para a mais velha. A `cancelada` e a `falhou` que não gravaram nada ficam de fora (cada "Trocar" cria uma cancelada, e elas tomavam as vagas). Sem `tipo`, as dos dois tipos. A tela mostra "07 out · frota-moto-rapida.xlsx · 83 veículos · Mariana · na implantação" com `enviada_em`, `arquivo`, `contagens.importadas`, `enviada_por`, `origem` e `desfazer`.
 - **Guardadas depois dos 30 dias:** em `apagar_em`, a tarefa de limpeza apaga o arquivo e as linhas; a importação que gravou algum cadastro fica, sem as linhas, para a lista (contagens, quem e quando). Em clientes, o nome do arquivo vira "planilha de clientes.csv" e cada cabeçalho vira "Coluna N" (as ligações ficam): os dois podem trazer dado pessoal. A que não gravou nada sai inteira, como antes.
 
 ### GET /api/importacoes/{id}/
@@ -275,6 +275,7 @@ Ao terminar: `concluida`, evento `importacao.concluir` com as contagens, passo `
 - Quem sai e quem é só esvaziado vem de `LinhaImportacao.acao` (`criado` ou `completado`), gravado no importar; a exclusão também confere que o cadastro nasceu depois da importação. Linha sem `acao` não exclui nada (revisão da Segurança no #907).
 - O passo Importar dados continua feito (`IMP-07`).
 Ao terminar: `desfeita`, com `desfeita` preenchido e o evento `importacao.desfazer` (categoria `configuracoes`) com `sairam`, `ficaram` e `completados_desfeitos`, sem dado pessoal (`AUD-04`). A importação desfeita não aceita mais correção nem importar.
+- **Textos da auditoria** (`resumo` e `detalhe` de `GET /api/auditoria/eventos/`): "Enviou uma planilha de veículos"; "Conferiu a planilha de clientes" ("53 prontas, 5 com erro"); "Ajustou as colunas da planilha de clientes"; "Começou a importar a planilha de veículos"; "Importou 22 veículos" (as gravadas naquele "Importar"; sem nenhuma, "Concluiu a importação de clientes, sem cadastro novo"); "Pediu para desfazer a importação de veículos"; "Desfez a importação de veículos" (com a `frase` do desfazer); "O desfazer da importação de veículos parou no meio" ("Nada foi desfeito."); "Não deu para ler a planilha de clientes"; "Descartou a planilha de veículos" ("Nada foi importado.").
 - `mensagem` de quem ficou: "1 veículo ficou porque já tem locação.", "2 clientes ficaram porque já têm locação e conta.", com os tipos de histórico achados, na ordem e com os nomes da `VEI-22` e da `CLI-13`; o cliente bloqueado conta como "está bloqueado".
 - Depois das 24 horas: 409 `{ "codigo": "IMP-15", "mensagem": "Passaram 24 horas do primeiro Importar: não dá mais para desfazer." }`. Fora de `concluida`: 409 `importacao_fechada`.
 

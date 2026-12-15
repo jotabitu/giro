@@ -920,9 +920,9 @@ def test_imp_15_lista_sem_o_corte_de_30_dias(moto, relogio, django_capture_on_co
     _rodando(django_capture_on_commit_callbacks, _enviar, api, _xlsx(COLUNAS_VEICULO, _frota(1)))
     assert len(api.get(URL).json()["resultados"]) == 1
     relogio.em("2026-11-07 10:00")
-    assert selectors.anteriores("veiculos").count() == 1
+    assert len(selectors.anteriores("veiculos")) == 1
     services.limpar_vencidas()  # nada importado: sai inteira
-    assert selectors.anteriores("veiculos").count() == 0
+    assert len(selectors.anteriores("veiculos")) == 0
 
 
 def test_cli_01_cpf_ja_cadastrado_sem_dizer_de_quem(moto, django_capture_on_commit_callbacks):

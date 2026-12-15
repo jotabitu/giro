@@ -14832,10 +14832,14 @@ components:
         mensagem:
           type: string
           nullable: true
+        frase:
+          type: string
+          description: 'IMP-15: o que vem depois de "Desfeita:"'
       required:
       - completados_desfeitos
       - em
       - ficaram
+      - frase
       - mensagem
       - por
       - sairam
