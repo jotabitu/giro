@@ -359,3 +359,44 @@ describe("Campo sem coluna na tabela (IMP-11)", () => {
     expect(bloco.querySelector(`input[aria-label="Corrigir e-mail da linha ${numero}"]`)).toBeNull();
   });
 });
+
+describe("Outras linhas afetadas pela correção (IMP-11, T-542)", () => {
+  it("corrigir o chassi da linha 6 para o da linha 8 deixa a 8 com 'chassi repetido na linha 6', sem recarregar a tabela nem tirar o foco; voltar desfaz", async () => {
+    await abrir("veiculos", "lote-honda-dezembro.csv");
+    // O bloco do celular (md:hidden) também existe no DOM e repete os rótulos: aqui só interessa a tabela.
+    const campo = (rotulo: string) => recipiente.querySelector<HTMLInputElement>(`section[aria-label="Conferir"] input[aria-label="${rotulo}"]`);
+    await act(async () => {
+      [...recipiente.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Todas"))!.click();
+    });
+    await esperar(() => Boolean(campo("Corrigir chassi da linha 8")), "linha 8 na tabela");
+    const linha = (n: number) => [...recipiente.querySelectorAll("tbody tr")].find((tr) => tr.querySelector("td")?.textContent === String(n))!;
+    const chassiDa8 = campo("Corrigir chassi da linha 8")!;
+    const chassiDa6 = campo("Corrigir chassi da linha 6")!;
+    const linhas = recipiente.querySelectorAll("tbody tr").length;
+    expect(linha(8).textContent).toContain("pronto");
+    const valorDa8 = chassiDa8.value;
+
+    chassiDa6.focus();
+    await digitar(chassiDa6, valorDa8);
+    await act(async () => {
+      chassiDa6.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await esperar(() => linha(8).textContent!.includes("chassi repetido na linha 6"), "linha 8 com erro de chassi repetido");
+    // Sem recarregar: mesma tabela, mesmos campos, foco e texto onde estavam.
+    expect(recipiente.querySelectorAll("tbody tr").length).toBe(linhas);
+    expect(campo("Corrigir chassi da linha 8")).toBe(chassiDa8);
+    expect(campo("Corrigir chassi da linha 6")).toBe(chassiDa6);
+    expect(document.activeElement).toBe(chassiDa6);
+    expect(chassiDa6.value).toBe(valorDa8);
+    expect(texto()).not.toContain("Carregando as linhas");
+
+    // Troca o chassi da 6 por outro: a 8 deixa de repetir e volta a ficar pronta.
+    await digitar(chassiDa6, "9C2KC2210PR009999");
+    await act(async () => {
+      chassiDa6.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await esperar(() => linha(8).textContent!.includes("pronto"), "linha 8 pronta de novo");
+    expect(campo("Corrigir chassi da linha 8")).toBe(chassiDa8);
+    expect(document.activeElement).toBe(chassiDa6);
+  });
+});
