@@ -41,6 +41,8 @@ function LinhaNoCelular({ imp, linha, campoDoErro }: { imp: Importacao; linha: L
   const editavel = linhaEditavel(linha);
   const motivo = linha.erros[0]?.resumo ?? linha.situacao;
   const tom = linha.status === "com_erro" ? "bg-critical-soft" : linha.status === "ja_cadastrado" ? "bg-warning-soft" : "bg-surface-sunken";
+  // Campo sem coluna na tabela (Renavam, e-mail...): só a mensagem e "Editar os campos"; a correção é no painel.
+  const naTabela = (campo: string) => COLUNAS_DA_CONFERENCIA[imp.tipo].some((c) => c.campos.includes(campo));
   const rotuloDe = (campo: string) => camposDaImportacao(imp, linha).find((c) => c.campo === campo)?.rotulo ?? maiuscula(rotuloDoCampo(campo));
   return (
     <div className={`flex flex-col gap-2 rounded-md p-3 ${tom}`}>
@@ -50,7 +52,7 @@ function LinhaNoCelular({ imp, linha, campoDoErro }: { imp: Importacao; linha: L
         </b>
         <span className="text-right text-ink-muted">{linha.status === "ja_cadastrado" ? [linha.dados.nome, motivo].filter(Boolean).join(" ") : motivo}</span>
       </div>
-      {campoDoErro && editavel && !aberta && (
+      {campoDoErro && naTabela(campoDoErro) && editavel && !aberta && (
         <>
           <span className="text-caption text-ink-muted">{rotuloDe(campoDoErro)}</span>
           <CampoDaLinha imp={imp} linha={linha} campo={campoDoErro} rotulo={`Corrigir ${rotuloDoCampo(campoDoErro)} da linha ${linha.numero}`} />
@@ -145,13 +147,6 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
     return <span className={`${col.mono ? "wl-mono" : ""} ${erro ? "rounded-sm bg-critical-soft px-1.5 py-0.5 text-critical-ink" : ""}`}>{valorDaCelula(l.dados, col.campos) || "—"}</span>;
   }
 
-  /** Erro numa coluna que a tabela não mostra (e-mail, CEP...): o campo vai junto da situação. */
-  function correcaoExtra(l: LinhaDaImportacao) {
-    const erro = l.status === "com_erro" ? l.erros[0] : undefined;
-    if (!erro || !podeCorrigir || colunas.some((col) => col.campos.includes(erro.campo))) return null;
-    return <CampoDaLinha imp={imp} linha={l} campo={erro.campo} largura={160} rotulo={`Corrigir ${rotuloDoCampo(erro.campo)} da linha ${l.numero}`} />;
-  }
-
   const alternar = (n: number) => setAbertas((x) => (x.includes(n) ? x.filter((y) => y !== n) : [...x, n]));
 
   return (
@@ -194,7 +189,6 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
               <tbody>
                 {mostradas.map((l) => {
                   const aberta = abertas.includes(l.numero);
-                  const extra = correcaoExtra(l);
                   return (
                     <Fragment key={l.numero}>
                       <tr className={`border-b border-line ${l.status === "com_erro" ? "bg-critical-soft/40" : l.status === "ja_cadastrado" || l.avisos.length > 0 ? "bg-warning-soft/40" : ""}`}>
@@ -206,7 +200,7 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
                         ))}
                         <td className="min-w-[168px] px-2.5 py-2.5">
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                            <span className="inline-block max-w-[176px] truncate align-middle" title={l.situacao}>
+                            <span className="inline-block max-w-[220px] align-middle [&_.wl-badge]:h-auto [&_.wl-badge]:min-h-[26px] [&_.wl-badge]:rounded-[14px] [&_.wl-badge]:py-1 [&_.wl-badge]:whitespace-normal">
                               <StatusBadge tom={tomDaLinha(l)}>{l.situacao}</StatusBadge>
                             </span>
                             <EstadoDaLinha numero={l.numero} />
@@ -216,7 +210,6 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
                               </button>
                             )}
                           </div>
-                          {extra && <div className="mt-1">{extra}</div>}
                         </td>
                       </tr>
                       {aberta && podeCorrigir && linhaEditavel(l) && (
