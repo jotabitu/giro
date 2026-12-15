@@ -1,4 +1,6 @@
 <!doctype html>
+<!-- ajustada no repositório: 14/12/2026, T-542 -->
+<!-- T-542: o botão de importar desta tela só aparece para o administrador (IMP-09); gerente, vendedor e os demais perfis não veem. -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -74,7 +76,8 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
 <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px;">
 <div><h1 style="margin: 0; font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.02em;">Clientes</h1><p style="margin: 6px 0 0; color: var(--ink-muted);">612 clientes · Filial Centro</p></div>
-<div style="margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;"><label class="wl-search" style="width: 280px;"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg><input type="search" placeholder="Nome, CPF ou telefone" aria-label="Nome, CPF ou telefone"></label><button class="wl-btn"><svg class="wl-i" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"></path></svg>Exportar</button><a href="Cliente-Desktop.dc.html" class="wl-btn wl-btn--solid" style="text-decoration: none;"><svg class="wl-i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>Novo cliente</a></div>
+<div style="margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;"><label class="wl-search" style="width: 280px;"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg><input type="search" placeholder="Nome, CPF ou telefone" aria-label="Nome, CPF ou telefone"></label><button class="wl-btn"><svg class="wl-i" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"></path></svg>Exportar</button><a href="Importar-Clientes-Desktop.dc.html" class="wl-btn" style="text-decoration: none;"><svg class="wl-i" viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"></path></svg>Importar clientes</a>
+<a href="Cliente-Desktop.dc.html" class="wl-btn wl-btn--solid" style="text-decoration: none;"><svg class="wl-i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>Novo cliente</a></div>
 </header>
 <section class="wl-kpis" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));"><div class="wl-kpi wl-kpi--solid"><div class="wl-kpi__label">Clientes</div><div class="wl-kpi__value">612</div><div class="wl-kpi__meta">38 novos em setembro</div></div><div class="wl-kpi"><div class="wl-kpi__label">Com locação ativa</div><div class="wl-kpi__value">42</div><div class="wl-kpi__meta">7% da base</div></div><div class="wl-kpi"><div class="wl-kpi__label">Com pagamento em aberto</div><div class="wl-kpi__value">2</div><div class="wl-kpi__meta">R$ 1.646,40</div></div><div class="wl-kpi"><div class="wl-kpi__label">Cadastro incompleto</div><div class="wl-kpi__value">3</div><div class="wl-kpi__meta">faltam documentos</div></div></section>
 <section class="wl-panel">
