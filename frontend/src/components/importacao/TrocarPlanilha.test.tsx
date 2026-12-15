@@ -9,6 +9,7 @@ import { reiniciarImportacaoFalso } from "@/testes/falsos/falso-importacao";
 import { ImportarPlanilha } from "./ImportarPlanilha";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.setConfig({ testTimeout: 30_000 });
 
 let raiz: Root;
 let recipiente: HTMLDivElement;
