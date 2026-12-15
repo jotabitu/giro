@@ -252,7 +252,11 @@ function reconferirRepetidas(e: Estado, alterada: LinhaDaImportacao, chaveAntiga
 export const importacaoFalso = {
   async listar(tipo?: TipoDeImportacao): Promise<Importacao[]> {
     await pausa(40);
-    return estados.filter((e) => !tipo || e.imp.tipo === tipo).map(copia);
+    // Contrato do GET /api/importacoes/?tipo= (IMP-15): a aberta sempre na frente; depois as 20 mais recentes do histórico, sem as canceladas nem as que falharam sem gravar nada.
+    const doTipo = estados.filter((e) => !tipo || e.imp.tipo === tipo);
+    const aberta = (e: Estado) => ["validando", "validada", "importando", "desfazendo"].includes(e.imp.status);
+    const historico = doTipo.filter((e) => !aberta(e) && e.imp.status !== "cancelada" && e.imp.status !== "falhou").slice(0, 20);
+    return [...doTipo.filter(aberta), ...historico].map(copia);
   },
 
   async obter(id: number): Promise<Importacao> {
@@ -268,6 +272,8 @@ export const importacaoFalso = {
     if (corpo.tipo === "veiculos" && !filial) throw new ErroApi(400, "validacao", "Confira os campos destacados", undefined, { filial_id: "Escolha a filial dos veículos." });
     const e = montar(corpo.tipo, corpo.arquivo.name, corpo.tipo === "veiculos" ? "lote" : "indicacoes", corpo.origem ?? "tela");
     if (filial && corpo.tipo === "veiculos") e.imp = { ...e.imp, filial_padrao: filial };
+    // Planilha que não dá para ler: falha na hora, sem gravar nada (a API não a lista depois).
+    if (/ilegivel/i.test(corpo.arquivo.name)) e.imp = { ...e.imp, status: "falhou" };
     estados = [e, ...estados];
     return copia(e);
   },
