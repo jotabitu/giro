@@ -70,6 +70,24 @@ Critérios: `docs/qa/criterios/T-538.md` (CA-538-01 a 29) e `docs/qa/criterios/T
 | CA-525-34 | de acordo | "Frota grande" criado ("Plano Frota grande criado."), por último, fora da venda, `plano.criar`; "profissional" repetido: "Já existe um plano com esse nome."; nome de 41 letras recusado |
 | CA-525-35 | de acordo | "Começar de" traz a cópia com os valores do Profissional; criado sem empresas, fora da venda e sem selo, `plano.duplicar`; salvar com a tela velha: 409 `plano_mudou` com a frase. (Gravar sem mudar nada não muda o `atualizado_em`: com a tela velha e sem mudança o salvar passa; só mudança real dá o 409) |
 
+## 2ª rodada (15 dez 2026): correções dos PRs 899, 900, 901, 902 e 904
+
+Stack local na `develop` `39fb4a65`, base recriada com o seed novo e depois atualizada para o PR 907 sem mudar o que foi conferido. Relógio em 07 out e em 08 out (com `aut_21_parcelas_atrasadas` rodada pelo Orquestrador). Roteiros: `rodada2.spec.ts`, `r2-agrupado.mjs`, `r2-evento.mjs` e `r2-evento-leitura.mjs`, em 1440 px e 390 px. Capturas `r2-*` em `tarefas/handoffs/anexos/T-538/`. **Resultado: os 5 pontos de acordo, sem defeito novo.**
+
+| Ponto | Resultado | Como foi visto |
+| --- | --- | --- |
+| 1. Agrupamento acima de 5 (CA-538-28 b, PR 900) | de acordo | Em 08 out, Rodrigo e Mariana têm **um aviso só**, "6 parcelas atrasadas hoje", no lugar das 6 linhas. Tocar nele abre `/financeiro/receber?aba=atrasadas` com "Em atraso" marcada e o marca como lido (de 9 para 8 não lidas, Rodrigo). `r2-receber-em-atraso-desktop.png`, `r2-sino-*-08out-desktop.png` |
+| 2. Cartão "Gerente · Filial Centro" (PR 901) | de acordo | Pé do menu do Rodrigo. O cabeçalho do Meu perfil mostra "Gerente" e "Centro" (nome curto), que o CA-538-04 não fixa. `r2-perfil-rodrigo-desktop.png` |
+| 3. Texto do evento `usuario.editar_meus_dados` (PR 901) | de acordo | Na auditoria da Mariana: "Editou os próprios dados" com detalhe "Como prefere ser chamada, Celular", sem valores. Na atividade do Rodrigo: "editou os próprios dados". Para gerar o evento, o Rodrigo editou apelido e celular e voltou ao original (celular vazio de novo) |
+| 4. Mariana: celular e atividade (PRs 901, 902, 904) | de acordo | Celular "(85) 99812-4410". Atividade em 07 out, 3 linhas na ordem do `dados-de-teste.md`: "Hoje, 08:55 · entrou pelo Edge", "Ontem, 16:20 · definiu as filiais de João Silva", "Ontem, 16:20 · convidou João Silva" (mesma hora, a das filiais em cima). `r2-perfil-mariana-desktop.png` e `-celular.png` |
+| 5. Datas pela data simulada (PR 899) | de acordo | Mariana: senha "trocada há 2 meses · 07 ago" (celular, "trocada em 07 ago"). Rodrigo: "trocada hoje · 07 out"; aparelho "agora". Sino em 07 out: "agora", "05 out", "02 out", "15 set"; em 08 out, "ontem, 09:00" e "ontem, 07:00". O aviso novo diz "há 56 min" (hora real do relógio). Some o "há 4 meses" e o "11 DEZ" da 1ª rodada |
+
+**Sem conferir:** os casos (a), (c) e (d) do CA-538-28 (5 parcelas, segunda filial, execução perdida): o seed não tem esses dados, e ficam com `test_aut_21_agrupa_ate_5`, `test_aut_21_agrupa_por_pessoa` e `test_aut_21_agrupa_execucao_perdida`. Os achados 1 a 5 da 1ª rodada passam a corrigidos, exceto o caso (a), (c) e (d) acima.
+
+**Duas observações, sem defeito:** (1) em 08 out o sino do Rodrigo traz também a parcela individual da LOC-2841 (30/09), do aviso de 07 out, e ela entra nas não lidas; (2) a atividade da Mariana em 08 out começa com duas linhas "mudou as configurações" de hoje, do preparo do ambiente. A Mariana em 08 out entra no topo como "Hoje, 10:17 · entrou pelo Edge".
+
+**Banco depois da 2ª rodada:** relógio em 08 out; Rodrigo com os dados originais.
+
 ## O que não foi conferido, e por quê
 
 - **Modo suporte** (CA-538-03, 27): exige o Dono entrar em suporte pelo painel; não montei.
