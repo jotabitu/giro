@@ -66,6 +66,7 @@ def avisar(
     urgente (tarefa urgente da AUT-06) chega sempre. Devolve quantos foram criados."""
     criados = 0
     novos: list[int] = []
+    gravados: list[int] = []
     alvo = set(destinatarios)
     link = link_interno(link)  # AUT-22: só caminho interno da locadora
     cobertas = sorted(set(cobre))
@@ -80,7 +81,7 @@ def avisar(
     with transaction.atomic():
         for destinatario_id in alvo:
             if chave:
-                _, novo = Notificacao.objects.get_or_create(
+                aviso, novo = Notificacao.objects.get_or_create(
                     destinatario_id=destinatario_id,
                     chave=chave,
                     defaults={
@@ -92,7 +93,7 @@ def avisar(
                     },
                 )
             else:
-                Notificacao.objects.create(
+                aviso = Notificacao.objects.create(
                     destinatario_id=destinatario_id,
                     tipo=tipo,
                     titulo=titulo,
@@ -104,6 +105,11 @@ def avisar(
             criados += int(novo)
             if novo:
                 novos.append(destinatario_id)
+                gravados.append(aviso.pk)
+        if gravados:
+            # A hora do aviso é a do relógio do Giro (a data simulada no desenvolvimento), não a
+            # da gravação: `criado_em` é `auto_now_add` (achado 2 da conferência da T-538).
+            Notificacao.objects.filter(pk__in=gravados).update(criado_em=relogio.agora())
         if por_email and novos:
             # A empresa de agora: o commit pode chegar com a conexão já em outro schema (T-420).
             empresa = conexao().tenant

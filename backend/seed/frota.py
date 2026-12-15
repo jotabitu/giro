@@ -20,7 +20,7 @@ from apps.plataforma.services import recalcular_uso
 from apps.veiculos import services as veiculos_services
 from apps.veiculos.models import Veiculo
 
-from .ator import administradora, como
+from .ator import administradora, como, gerente
 from .relogio import RelogioDoSeed
 
 # Tabela de preços da Filial Centro (T-013), por grupo da tabela:
@@ -285,7 +285,7 @@ def cadastrar_veiculo(
     )
     if not com_precos:
         return veiculo
-    with como(administradora()):
+    with como(gerente()):  # o gerente preenche os preços em 07 out (achado 4 da T-538)
         veiculos_services.salvar_precos(veiculo, planos_do_grupo(grupo))
     if status != "disponivel":
         veiculos_services.transicionar(veiculo, status, origem=ORIGEM, motivo="Importação do seed")
