@@ -1,0 +1,116 @@
+import { Cli, carregar, check, fim, SP, sleep } from "./lib.mjs";
+import { totp } from "./util.mjs";
+const c = carregar();
+const M = c.mariana, R = c.rodrigo, B = c.bruna, J = c.joao, L = c.lucia;
+const eu = async (x) => (await x.get("/api/auth/eu/")).json;
+const evs = async (acao, ator) => ((await M.get(`/api/auditoria/eventos/?${ator ? "ator=" + ator : ""}`)).json?.resultados ?? []).filter((x) => x.acao === acao);
+const segredo = (j) => (j?.chave ?? "").replace(/ /g, "") || (j?.otpauth_uri ?? "").match(/secret=([A-Z2-7]+)/)?.[1];
+
+let r = await R.patch("/api/auth/eu/", { perfil: "administrador" });
+check("05", "PATCH perfil do Rodrigo recusado ou ignorado", r.status === 400 || (r.status === 200 && r.json?.rotulo_perfil === "Gerente"), `${r.status} ${r.txt.slice(0, 150)}`);
+r = await R.patch("/api/auth/eu/", { filiais: [] });
+check("05", "PATCH filiais do Rodrigo recusado ou ignorado", r.status === 400 || (r.status === 200 && r.json?.rotulo_filiais === "Centro"), `${r.status} ${r.txt.slice(0, 150)}`);
+r = await R.patch("/api/auth/eu/", { email: "x@y.com" });
+check("04", "PATCH e-mail direto recusado", r.status === 400, `${r.status} ${r.txt.slice(0, 120)}`);
+
+r = await M.patch("/api/auth/eu/", { nome: "   " });
+check("07", "nome em branco", r.status === 400 && /Informe o nome\./.test(r.txt), `${r.status} ${r.txt.slice(0, 150)}`);
+r = await M.patch("/api/auth/eu/", { celular: "859981244" });
+check("07", "celular 9 dígitos", r.status === 400 && /Informe o celular com DDD\./.test(r.txt), `${r.status} ${r.txt.slice(0, 150)}`);
+r = await M.patch("/api/auth/eu/", { apelido: "x".repeat(31) });
+check("07", "apelido 31", r.status === 400, `${r.status} ${r.txt.slice(0, 150)}`);
+let e = await eu(M);
+check("07", "nada gravado", e.apelido === "Mariana" && e.celular == null, JSON.stringify([e.apelido, e.celular]));
+
+const antes = (await evs("usuario.editar_meus_dados", 1)).length;
+r = await M.patch("/api/auth/eu/", { apelido: "Mari", celular: "(85) 98888-0000" });
+check("06", "salva apelido e celular", r.status === 200 && r.json?.como_chamar === "Mari", `${r.status} ${JSON.stringify([r.json?.como_chamar, r.json?.celular])}`);
+let ev = await evs("usuario.editar_meus_dados", 1);
+check("06", "evento usuario.editar_meus_dados novo", ev.length === antes + 1, JSON.stringify(ev[0]?.resumo + " | " + ev[0]?.detalhe));
+check("06", "evento sem os valores", ev[0] && !/Mari\b|98888/.test(ev[0].resumo + ev[0].detalhe), JSON.stringify(ev[0]?.detalhe));
+r = await M.patch("/api/auth/eu/", { apelido: "" });
+check("06", "apelido vazio volta à 1ª palavra", r.json?.como_chamar === "Mariana", JSON.stringify(r.json?.como_chamar));
+await M.patch("/api/auth/eu/", { apelido: "Mariana", celular: "" });
+
+r = await M.patch("/api/auth/eu/", { forma_de_tratamento: "masculino" });
+check("25", "Mariana masculino: Administrador", r.json?.rotulo_perfil === "Administrador" && r.json?.cartao?.linha === "Administrador", JSON.stringify([r.json?.rotulo_perfil, r.json?.cartao?.linha]));
+ev = await evs("usuario.editar_meus_dados", 1);
+check("25", "evento cita Forma de tratamento sem o valor", /Forma de tratamento/i.test(ev[0]?.detalhe + ev[0]?.resumo) && !/masculino/i.test(ev[0]?.detalhe + ev[0]?.resumo), JSON.stringify([ev[0]?.resumo, ev[0]?.detalhe]));
+r = await M.patch("/api/auth/eu/", { forma_de_tratamento: "" });
+check("25", "sem escolha: Administrador", r.json?.rotulo_perfil === "Administrador", JSON.stringify(r.json?.rotulo_perfil));
+r = await M.patch("/api/auth/eu/", { forma_de_tratamento: "x" });
+check("25", "valor inválido 400", r.status === 400, r.status);
+r = await M.patch("/api/auth/eu/", { forma_de_tratamento: "feminino" });
+check("25", "volta feminino: Administradora", r.json?.rotulo_perfil === "Administradora", r.json?.rotulo_perfil);
+const us = (await M.get("/api/usuarios/")).json.resultados;
+check("25", "Usuários mostra o perfil do cadastro (administrador)", us.find((u) => u.nome === "Mariana Costa")?.perfil === "administrador");
+const bid = us.find((u) => u.nome === "Bruna Alves").id;
+r = await M.patch(`/api/usuarios/${bid}/`, { forma_de_tratamento: "masculino" });
+const bf = (await eu(B)).forma_de_tratamento;
+check("25", "administrador não muda a forma de outra pessoa", bf === "feminino", `${r.status} ${r.txt.slice(0, 120)} forma da Bruna depois: ${bf}`);
+
+r = await L.patch("/api/auth/eu/", { nome: "Lúcia Fernanda de Freitas" });
+check("02", "nome longo da Lúcia: iniciais LF e cartão com o nome inteiro", r.json?.iniciais === "LF" && r.json?.cartao?.nome === "Lúcia Fernanda de Freitas", JSON.stringify([r.status, r.json?.iniciais, r.json?.cartao?.nome]));
+await L.patch("/api/auth/eu/", { nome: "Lúcia Freitas" });
+
+r = await M.patch("/api/auth/eu/tema/", { tema: "escuro" });
+check("17", "tema escuro", r.status === 200 && r.json?.tema === "escuro", `${r.status} ${r.txt}`);
+check("17", "tema vale na 2ª sessão (celular)", (await eu(c["mariana-iphone"])).tema === "escuro");
+check("17", "tema do Rodrigo não mudou", (await eu(R)).tema === "claro");
+r = await M.patch("/api/auth/eu/tema/", { tema: "sistema" });
+check("17", "tema sistema", r.json?.tema === "sistema");
+r = await M.patch("/api/auth/eu/tema/", { tema: "roxo" });
+check("17", "tema inválido 400", r.status === 400);
+await M.patch("/api/auth/eu/tema/", { tema: "claro" });
+
+r = await M.patch("/api/auth/eu/avisos/", { grupo: "resumo_do_dia", ligado: true });
+check("18", "liga e desliga o resumo", r.json?.resultados?.find((x) => x.grupo === "resumo_do_dia")?.ligado === true, r.txt.slice(0, 200));
+await M.patch("/api/auth/eu/avisos/", { grupo: "resumo_do_dia", ligado: false });
+r = await M.patch("/api/auth/eu/avisos/", { grupo: "manutencao_chegando", ligado: false });
+check("18", "manutencao_chegando recusada até haver preventivas", r.status === 400, `${r.status} ${r.txt.slice(0, 120)}`);
+r = await B.patch("/api/auth/eu/avisos/", { grupo: "aprovacao_pedida", ligado: false });
+check("18", "Bruna sem permissão extra: grupo recusado", r.status === 400, `${r.status} ${r.txt.slice(0, 120)}`);
+r = await J.patch("/api/auth/eu/avisos/", { grupo: "parcela_atrasada", ligado: false });
+check("18", "João: grupo recusado", r.status === 400, `${r.status}`);
+r = await L.patch("/api/auth/eu/avisos/", { grupo: "documento_vencendo", ligado: false });
+check("18", "Lúcia: documento_vencendo recusado", r.status === 400, `${r.status}`);
+
+r = await M.post("/api/auth/2fa/desativar/", { senha: "giro-dev-2026" });
+check("12", "Mariana não desliga as 2 etapas", r.status >= 400, `${r.status} ${r.txt.slice(0, 200)}`);
+r = await L.post("/api/auth/2fa/desativar/", { senha: "giro-dev-2026" });
+check("12", "Lúcia não desliga as 2 etapas", r.status >= 400, `${r.status} ${r.txt.slice(0, 200)}`);
+
+r = await R.post("/api/auth/2fa/configurar/", {});
+console.log("INFO configurar", r.status, JSON.stringify(r.json).slice(0, 250));
+const seg = segredo(r.json);
+if (seg) {
+  let a = await R.post("/api/auth/2fa/ativar/", { codigo: totp(seg) });
+  check("12", "Rodrigo liga as 2 etapas", a.status === 200, `${a.status} ${a.txt.slice(0, 200)}`);
+  if (a.json?.access) R.access = a.json.access;
+  const e2 = await eu(R);
+  check("12", "Rodrigo: 2FA ativa e não obrigatória", e2.dois_fatores?.ativo === true && e2.dois_fatores?.obrigatorio === false, JSON.stringify(e2.dois_fatores));
+  const t = await R.post("/api/auth/2fa/configurar/", {});
+  const seg2 = segredo(t.json);
+  check("24", "troca de aparelho: configurar com 2 etapas recentes", t.status === 200 && !!seg2, `${t.status} ${t.txt.slice(0, 120)}`);
+  const tmp = new Cli("rodrigo", "rod-teste");
+  const log1 = await tmp.post("/api/auth/entrar/", { email: "rodrigo@motorapida.com.br", senha: "giro-dev-2026", aparelho: "desktop" }, { semAuth: true });
+  check("24", "antes de confirmar o novo, o login pede o código", log1.json?.etapa === "verificar_2fa", JSON.stringify(log1.json).slice(0, 100));
+  const v1 = await tmp.post("/api/auth/2fa/verificar/", { codigo: totp(seg) }, { semAuth: true, headers: { Authorization: `Bearer ${log1.json?.token_pre_2fa}` } });
+  check("24", "aparelho antigo ainda entra até confirmar o novo", v1.status === 200, `${v1.status} ${v1.txt.slice(0, 100)}`);
+  const sessAntes = (await R.get("/api/auth/sessoes/")).json.resultados.length;
+  let at = await R.post("/api/auth/2fa/ativar/", { codigo: totp(seg2) });
+  check("24", "confirma o aparelho novo e recebe 8 códigos", at.status === 200 && at.json?.codigos_recuperacao?.length === 8, `${at.status} ${at.txt.slice(0, 160)}`);
+  if (at.json?.access) R.access = at.json.access;
+  const ev2 = await evs("usuario.trocar_autenticador");
+  check("24", "auditoria usuario.trocar_autenticador", ev2.length >= 1 && /aparelho das 2 etapas/i.test(ev2[0]?.resumo), JSON.stringify(ev2[0]?.resumo));
+  const sessDepois = (await R.get("/api/auth/sessoes/")).json.resultados.length;
+  check("24", "as outras sessões foram encerradas", sessDepois === 1, `antes ${sessAntes}, depois ${sessDepois}`);
+  const log2 = await new Cli("rodrigo", "rod-teste2").post("/api/auth/entrar/", { email: "rodrigo@motorapida.com.br", senha: "giro-dev-2026" }, { semAuth: true });
+  const v2 = await new Cli("rodrigo", "x").post("/api/auth/2fa/verificar/", { codigo: totp(seg, Date.now() + 30000) }, { semAuth: true, headers: { Authorization: `Bearer ${log2.json?.token_pre_2fa}` } });
+  check("24", "o aparelho antigo deixa de valer", v2.status !== 200, `${v2.status}`);
+  r = await R.post("/api/auth/2fa/desativar/", { senha: "giro-dev-2026" });
+  check("12", "Rodrigo desliga as 2 etapas", r.status === 200 || r.status === 204, `${r.status} ${r.txt.slice(0, 200)}`);
+  const evA = await evs("usuario.ativar_2fa"), evD = await evs("usuario.desativar_2fa");
+  check("12", "auditoria ativar_2fa e desativar_2fa", evA.length >= 1 && evD.length >= 1, `${evA.length}/${evD.length}`);
+} else check("12", "segredo do configurar achado", false, JSON.stringify(r.json).slice(0, 200));
+fim(`${SP}/rodada1.json`);
