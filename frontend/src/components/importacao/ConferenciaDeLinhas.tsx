@@ -14,7 +14,9 @@ const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Os campos da planilha, na ordem do modelo: `colunas.opcoes` da API (rótulo e chave). Importação antiga sem `colunas` usa as chaves da própria linha. */
 function camposDaImportacao(imp: Importacao, linha: LinhaDaImportacao): { campo: string; rotulo: string }[] {
-  const opcoes = imp.colunas?.opcoes ?? [];
+  // Só os campos que a planilha trouxe (chaves de `dados`, colunas ligadas) e os obrigatórios: coluna composta ("Ano de fabricação / modelo") e campo sem coluna não se editam aqui.
+  const ligados = new Set((imp.colunas?.ligacoes ?? []).map((l) => l.campo));
+  const opcoes = (imp.colunas?.opcoes ?? []).filter((o) => o.obrigatoria || o.campo in linha.dados || ligados.has(o.campo));
   if (opcoes.length > 0) return opcoes.map((o) => ({ campo: o.campo, rotulo: o.rotulo }));
   return Object.keys(linha.dados).map((campo) => ({ campo, rotulo: maiuscula(rotuloDoCampo(campo)) }));
 }
@@ -46,7 +48,7 @@ function LinhaNoCelular({ imp, linha, campoDoErro }: { imp: Importacao; linha: L
         <b className="text-body font-semibold text-ink">Linha {linha.numero}</b>
         <span className="text-right text-ink-muted">{linha.status === "ja_cadastrado" ? [linha.dados.nome, motivo].filter(Boolean).join(" ") : motivo}</span>
       </div>
-      {campoDoErro && editavel && (
+      {campoDoErro && editavel && !aberta && (
         <>
           <span className="text-caption text-ink-muted">{rotuloDe(campoDoErro)}</span>
           <CampoDaLinha imp={imp} linha={linha} campo={campoDoErro} rotulo={`Corrigir ${rotuloDoCampo(campoDoErro)} da linha ${linha.numero}`} />
