@@ -298,5 +298,5 @@ def test_aud_02_usuario_entrou_e_destravou(db):
     )
     assert _texto("usuario.editar_meus_dados", depois={"nome": "x", "celular": "y"}) == (
         "Editou os próprios dados",
-        "nome, celular",
+        "Nome, Celular",
     )

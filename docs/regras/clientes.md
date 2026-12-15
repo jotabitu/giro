@@ -10,6 +10,8 @@ O cliente é da empresa (compartilhado entre filiais) e tem 4 estados: `incomple
 - Pessoa jurídica: razão social, CNPJ, responsável (com os dados de pessoa física e CNH do condutor).
 - Documentos: foto da CNH (frente e verso), selfie com documento, comprovante de residência.
 - Consentimento para uso dos dados em locação e cobrança, com data e hora (LGPD).
+- Observações: texto livre da locadora, até 500 caracteres, opcional (`IMP-09`).
+- Importação por planilha, quem já é cliente e CNH vencida na importação: `IMP-09` a `IMP-15`.
 
 **Regras**
 

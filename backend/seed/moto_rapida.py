@@ -53,6 +53,7 @@ from integracoes.pagamentos.falso import PagamentosFalso, simular_pagamento
 
 from . import avisos_da_equipe, carteira, estoque, fotos, frota, precos, vitrine
 from . import financeiro as financeiro_do_seed
+from .ator import como
 from .relogio import FUSO, RelogioDoSeed
 
 SUBDOMINIO = "motorapida"
@@ -293,15 +294,32 @@ def _empresa(relogio: RelogioDoSeed, criado: list[str], existente: list[str]) ->
     return empresa
 
 
-def _pessoas(mariana: Usuario, centro: Filial, criado: list[str]) -> dict[str, Usuario]:
+# "Meu perfil da Mariana em 07 out" (`dados-de-teste.md`): a atividade dela traz "Ontem, {hora} ·
+# convidou João Silva", o convite de 06 out (achado 4 da conferência da T-538).
+CONVITE_DO_JOAO = "2026-10-06 16:20"
+
+
+def _pessoas(
+    mariana: Usuario, centro: Filial, criado: list[str], relogio: RelogioDoSeed
+) -> dict[str, Usuario]:
     pessoas = {"Mariana Costa": mariana}
     for nome, (email, perfil) in list(PESSOAS.items())[1:]:
         usuario = Usuario.objects.filter(email=email).first()
         if usuario is None:
-            usuario = contas_services.convidar(
-                email=email, perfil=perfil, filiais=[centro.pk], nome=nome, por=mariana
-            )
-            _ativar(usuario)
+            if nome == "João Silva":
+                volta = relogio.agora
+                relogio.em(CONVITE_DO_JOAO)
+                with como(mariana):
+                    usuario = contas_services.convidar(
+                        email=email, perfil=perfil, filiais=[centro.pk], nome=nome, por=mariana
+                    )
+                _ativar(usuario)
+                relogio.em(volta.isoformat())
+            else:
+                usuario = contas_services.convidar(
+                    email=email, perfil=perfil, filiais=[centro.pk], nome=nome, por=mariana
+                )
+                _ativar(usuario)
             criado.append(nome)
         pessoas[nome] = usuario
     return pessoas
@@ -316,6 +334,7 @@ FORMAS_DE_TRATAMENTO = {
     "Lúcia Freitas": "feminino",
 }
 SENHA_DA_MARIANA_TROCADA_EM = "2026-08-07 10:00"
+CELULAR_DA_MARIANA = "85998124410"  # (85) 99812-4410, fictício (CA-538-04)
 
 
 def _meu_perfil(pessoas: dict[str, Usuario], criado: list[str]) -> None:
@@ -329,6 +348,7 @@ def _meu_perfil(pessoas: dict[str, Usuario], criado: list[str]) -> None:
         campos: dict[str, Any] = {"forma_de_tratamento": forma}
         if nome == "Mariana Costa":
             campos["apelido"] = "Mariana"
+            campos["celular"] = CELULAR_DA_MARIANA
             campos["senha_trocada_em"] = datetime.fromisoformat(
                 SENHA_DA_MARIANA_TROCADA_EM
             ).replace(tzinfo=FUSO)
@@ -355,7 +375,7 @@ def semear() -> Resultado:
                 if centro is None:
                     centro = filiais_services.criar_filial(CENTRO, mariana)
                     criado.append("filial")
-                pessoas = _pessoas(mariana, centro, criado)
+                pessoas = _pessoas(mariana, centro, criado, relogio)
                 _meu_perfil(pessoas, criado)
             carregar_negocio(empresa, centro, pessoas, relogio, criado, existente)
         # O resumo do painel com as locações do seed (`locacoes_total`, IMP-05, T-525).

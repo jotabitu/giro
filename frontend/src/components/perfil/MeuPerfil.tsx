@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Avatar, Button, Icone, LigaDesliga, LinhaDeLista, ListaDeLinhas, SeletorDeTema, StatusBadge, TextField } from "@/design-system";
 import type { AparelhoConectado, Eu, FormaDeTratamento, TemaDaPessoa } from "@/lib/api";
 import { mensagemDoErro, campoDoErro } from "@/lib/erros";
+import { useAgora } from "@/lib/ambiente";
 import { mascaraCelular, soDigitos } from "@/lib/formatos";
 import { linhaDaSenha, linhaDasDuasEtapas, linhaDoAparelho, nomeDoAparelho, nomeNoCelular, opcoesDaForma, perfilDaTela, quandoDaAtividade, rotuloDoApelido } from "@/lib/perfil";
 import { Confirmacao } from "@/components/financeiro/Comuns";
@@ -108,7 +109,8 @@ function MeuPerfilDaFonte() {
   const roteador = useRouter();
   const cliente = useQueryClient();
   const p = perfilDaTela(eu);
-  const [agora] = useState(() => new Date());
+  // O "agora" da tela: a data de referência da API (a faixa "Data simulada") com a hora do navegador (ADR 0021), não só o relógio dele.
+  const agora = useAgora();
 
   const [nome, setNome] = useState(eu.nome);
   const [apelido, setApelido] = useState(p.apelido);

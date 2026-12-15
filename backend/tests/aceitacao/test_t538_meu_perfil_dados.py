@@ -208,7 +208,7 @@ def test_usr_11_patch_eu_apelido_nome_120_e_evento_sem_valor(equipe):
     assert evento.categoria == Categoria.SEGURANCA
     texto = textos_da_auditoria.texto(evento, {})
     assert texto.resumo == "Editou os próprios dados"
-    assert texto.detalhe == "primeiro nome ou apelido, celular"
+    assert texto.detalhe == "Como prefere ser chamada, Celular"
     # Nada mudado: 200 sem evento.
     assert _pedir(api, "patch", EU, {"apelido": "Mari"}).status_code == 200
     assert len(equipe.eventos("usuario.editar_meus_dados")) == 1
@@ -246,7 +246,7 @@ def test_usr_11_patch_eu_forma_de_tratamento(equipe):
     assert resposta.json()["forma_de_tratamento"] == "feminino"
     [evento] = equipe.eventos("usuario.editar_meus_dados")
     assert evento.depois == {"forma_de_tratamento": {"alterado": True}}
-    assert textos_da_auditoria.texto(evento, {}).detalhe == "forma de tratamento"
+    assert textos_da_auditoria.texto(evento, {}).detalhe == "Forma de tratamento"
     resposta = _pedir(equipe.api(), "patch", EU, {"forma_de_tratamento": ""})
     assert resposta.json()["forma_de_tratamento"] == ""
     assert _pedir(equipe.api(), "patch", EU, {"forma_de_tratamento": "outra"}).status_code == 400

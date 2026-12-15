@@ -11,6 +11,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.utils import timezone
 from django_tenants.utils import tenant_context
 
 from apps.auditoria.models import EventoAuditoria
@@ -159,7 +160,7 @@ def test_seed_138_01_reservado_tem_locacao_aguardando_retirada(semeado):
         assert reservados.count() == 9
         for veiculo in reservados:
             locacao = Locacao.objects.get(veiculo=veiculo, status="aguardando_retirada")
-            assert locacao.inicio.date().isoformat() > "2026-10-07"
+            assert timezone.localtime(locacao.inicio).date().isoformat() > "2026-10-07"
         assert Locacao.objects.get(veiculo__placa="RHT9F02").codigo == "LOC-2857"
         assert Locacao.objects.filter(status="aguardando_retirada").count() == 9
 

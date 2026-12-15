@@ -31,6 +31,10 @@ Contrato da API: `docs/api/notificacoes.md` (escrito pelo arquiteto antes da imp
   linha, o padrão (`USR-17`: os quatro avisos ligados, o resumo do dia desligado).
 - `avisar(..., grupo=)`: tira quem desligou o grupo antes de gravar o aviso e o e-mail, numa
   consulta só. `urgente=True` ignora a preferência. Sem `grupo`, chega sempre.
+- `avisar(..., cobre=)` e `ja_avisados(pessoas, chaves)`: o aviso agrupado guarda em
+  `Notificacao.chaves_cobertas` as chaves que ele junta; `avisar` com uma `chave` coberta não
+  grava de novo para quem já a recebeu agrupada (AUT-21, T-538 · 6, B: acima de 5 parcelas por
+  pessoa numa execução, "{N} parcelas atrasadas hoje").
 - `GET`/`PATCH /api/auth/eu/avisos/` (`api/`): só os grupos que o perfil recebe
   (`selectors.recebe`); `manutencao_chegando` fica fora até o módulo de manutenção ter as
   preventivas (decisão do dono de 08 dez 2026). 403 `PLT-07` ao suporte, sem auditoria.

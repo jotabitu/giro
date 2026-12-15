@@ -3,6 +3,7 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from django.utils import timezone
 
 from apps.plataforma import selectors, services
 from apps.plataforma.models import Empresa, Plano, UsoEmpresa
@@ -105,7 +106,7 @@ def test_imp_05_passo_da_implantacao_move_o_funil(empresa_a, relogio):
     services.registrar_passo_implantacao("ramo")  # não é etapa do funil: a etapa fica
     empresa_a.refresh_from_db()
     assert empresa_a.etapa_implantacao == "marca"
-    assert empresa_a.etapa_implantacao_desde.date() == date(2026, 10, 7)
+    assert timezone.localtime(empresa_a.etapa_implantacao_desde).date() == date(2026, 10, 7)
 
 
 def test_registrar_acesso_escreve_no_maximo_a_cada_5_minutos(empresa_a, relogio):

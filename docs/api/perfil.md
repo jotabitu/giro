@@ -247,7 +247,7 @@ Corpo: `{ "grupo": "resumo_do_dia", "ligado": true }` (uma chave por clique; mud
 | --- | --- | --- |
 | `documento_vencendo` | `veiculos` avisa 30 dias antes (`AUT-06`) | passar `grupo` |
 | `aprovacao_pedida` | só `financeiro.despesa_para_aprovar` | passar `grupo`; e o aviso novo do pedido de aprovação (`aprovacoes`, ao criar o pedido, a quem pode aprovar menos quem pediu, `APR-09`), tipo `aprovacao_pedida`, link para Aprovações |
-| `parcela_atrasada` | não existe | tarefa `financeiro.avisar_parcelas_atrasadas` (`AUT-21`), 09:00, uma vez por parcela pela `chave` `parcela_atrasada:<id>`, à equipe da regra no escopo da filial da conta; execução perdida avisa na próxima |
+| `parcela_atrasada` | não existe | tarefa `financeiro.avisar_parcelas_atrasadas` (`AUT-21`), 09:00, uma vez por parcela pela `chave` `parcela_atrasada:<id>`, à equipe da regra no escopo da filial da conta; execução perdida avisa na próxima. **Agrupamento** (T-538 · 6, B): por pessoa, acima de 5 parcelas ainda não avisadas a ela na execução, um aviso só, tipo `parcela_atrasada`, `titulo` "{N} parcelas atrasadas hoje", `link` `/financeiro/receber?aba=atrasadas`, `chave` `parcela_atrasada:dia:<aaaa-mm-dd>`; ele guarda as chaves das parcelas em `chaves_cobertas` (campo interno, fora da API), e nenhuma delas gera aviso próprio para aquela pessoa depois |
 | `manutencao_chegando` | não existe: o app `manutencao` ainda não tem preventivas (`MAN-03`, `AUT-07`) | o aviso entra com o módulo de manutenção, já com o `grupo`; até lá a chave não aparece (`USR-17`). O enum já tem o valor, para não pedir migração depois |
 | `resumo_do_dia` | não existe | `AUT-20`, abaixo |
 

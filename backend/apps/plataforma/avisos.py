@@ -111,18 +111,22 @@ def avisar_equipe(
                 usuario_id__in=alvo, grupo=grupo, ligado=False
             ).values_list("usuario_id", flat=True)
             alvo -= set(desligados)
-        criados = 0
+        gravados: list[int] = []
         for destinatario_id in sorted(alvo):
             dados = {"tipo": grupo, "titulo": titulo[:200], "link": link, "urgente": urgente}
             if chave:
-                _, novo = AvisoEquipe.objects.get_or_create(
+                aviso, novo = AvisoEquipe.objects.get_or_create(
                     destinatario_id=destinatario_id, chave=chave, defaults=dados
                 )
             else:
-                AvisoEquipe.objects.create(destinatario_id=destinatario_id, **dados)
+                aviso = AvisoEquipe.objects.create(destinatario_id=destinatario_id, **dados)
                 novo = True
-            criados += int(novo)
-    return criados
+            if novo:
+                gravados.append(aviso.pk)
+        if gravados:
+            # A hora do relógio do Giro (a data simulada), não a da gravação (`auto_now_add`).
+            AvisoEquipe.objects.filter(pk__in=gravados).update(criado_em=relogio.agora())
+    return len(gravados)
 
 
 # --- Os avisos da PLT-23 ---
