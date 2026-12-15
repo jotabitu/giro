@@ -90,8 +90,8 @@ describe("passo Importar dados (Onboarding-Importar, IMP-16)", () => {
   it("CA-542-28: contratos em andamento não entram por planilha; desfazer por 24 horas", async () => {
     await entrar("mariana@motorapida.com.br");
     const t = texto(await assistente());
-    expect(t).toContain("Contratos em andamento não entram por planilha: cadastre cada um em Nova locação para gerar as parcelas certas. Prefere que a gente faça? Mande as planilhas pelo suporte e importamos em até 1 dia útil.");
-    expect(t).toContain("Dá para desfazer por 24 horas na tela de importação de cada lista");
+    expect(t).toContain("Contratos em andamento não entram por planilha: cadastre cada um em |Nova locação| para gerar as parcelas certas. Prefere que a gente faça? Mande as planilhas pelo suporte e importamos em até 1 dia útil.");
+    expect(t).toContain("Contratos em andamento não entram por planilha: cadastre cada um em Nova locação. Planilhas grandes ficam mais fáceis no computador.");
   });
 
   it("CA-027-22: frota enviada pelo assistente mostra a aba com 86 linhas · 83 prontos · 3 com erro e as linhas com erro", async () => {
@@ -155,6 +155,37 @@ describe("Importar veículos (Importar-Veiculos)", () => {
     expect(t).toContain("Dá para desfazer por 24 horas em “Importações anteriores”");
   });
 
+  it("T-542 (fidelidade): ordem dos blocos, cartão da filial e barra fixa do celular", async () => {
+    await entrar("mariana@motorapida.com.br");
+    await importacao.enviar({ tipo: "veiculos", arquivo: planilha("lote-honda-dezembro.csv") });
+    const h = await paginaDoTipo("veiculos");
+    const t = texto(h);
+    // Desktop: 1 Modelo, Filial, 2 Planilha enviada, 3 Conferir, Veículo de cada modelo.
+    const ordem = ["1 · Planilha modelo de veículos", "Filial dos veículos", "2 · Planilha enviada", "3 · Conferir", "Veículo de cada modelo"].map((x) => t.indexOf(x));
+    expect(ordem.every((n) => n >= 0)).toBe(true);
+    expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
+    // Celular: cartão "Planilha de veículos" com "Baixar modelo" e a barra fixa com Cancelar e Importar.
+    expect(t).toContain("Planilha de veículos");
+    expect(h).toContain("md:hidden bottom-[88px]");
+    expect(h).toContain('href="/veiculos">Cancelar</a><button type="button" class="wl-btn wl-btn--solid min-w-0 flex-1">Importar 22 veículos</button>');
+    // As colunas reconhecidas mostram só as primeiras, com "Ver todas".
+    expect(t).toContain("Ver todas (");
+  });
+
+  it("T-542 (fidelidade): assistente em duas colunas, com a barra Pular e Importar no celular", async () => {
+    reiniciarImportacaoFalso({ veiculosEnviados: true });
+    await entrar("mariana@motorapida.com.br");
+    const h = await assistente();
+    expect(h).toContain("md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]");
+    expect(h).toContain("md:hidden bottom-4");
+    expect(h).toContain('>Pular</a><button type="button" class="wl-btn wl-btn--solid min-w-0 flex-1">Importar ');
+    const t = texto(h);
+    expect(t).toContain("Duas importações separadas, cada uma com a sua planilha.");
+    expect(t).toContain("83 prontos · 3 erros");
+    expect(t).toContain("Dá para desfazer por 24 horas na tela de importação de cada lista");
+    expect(t).not.toContain("Importações anteriores");
+  });
+
   it("CA-542-23: importações anteriores com data, arquivo, quantidade, quem e origem", async () => {
     reiniciarImportacaoFalso({ anteriores: true });
     await entrar("mariana@motorapida.com.br");
@@ -181,7 +212,7 @@ describe("Importar veículos (Importar-Veiculos)", () => {
     await entrar("mariana@motorapida.com.br");
     const h = await paginaDoTipo("veiculos");
     expect(texto(h)).toContain("Os veículos entram na Filial Centro.");
-    expect(h).not.toContain("Filial dos veículos");
+    expect(h).not.toContain("Escolha a filial");
   });
 
   it("só o administrador abre a tela e a rota (IMP-09)", async () => {
@@ -205,7 +236,7 @@ describe("Importar clientes (Importar-Clientes)", () => {
     expect(h).toContain('href="/modelos/modelo-clientes.csv"');
     expect(t).toContain("9 de 10 colunas reconhecidas · “INDICOU” vai para Observações");
     expect(t).toContain("WHATSAPP|→|Celular");
-    expect(t).toContain("VALIDADE|→|CNH · validade");
+    expect(t).toContain("Ver todas (10)");
     for (const f of ["Todas · 58", "Prontas · 53", "Com erro · 2", "Já cadastrados · 3"]) expect(t, f).toContain(f);
     expect(t).toContain("CPF inválido");
     expect(t).toContain("sem celular");

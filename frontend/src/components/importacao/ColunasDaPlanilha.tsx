@@ -7,12 +7,14 @@ import { importacao, ErroApi, type Importacao } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 
 const NAO_IMPORTAR = "__nao__";
+const PRIMEIRAS = 4;
 
 /** IMP-10: "NOME → Nome", "9 de 10 colunas reconhecidas" e o "Ajustar". Tudo vem de `colunas` da API. */
 export function ColunasDaPlanilha({ imp, podeAjustar }: { imp: Importacao; podeAjustar: boolean }) {
   const cliente = useQueryClient();
   const colunas = imp.colunas;
   const [ajustando, setAjustando] = useState(false);
+  const [verTodas, setVerTodas] = useState(false);
   const [escolhas, setEscolhas] = useState<Record<number, string>>({});
   const ajustar = useMutation({
     mutationFn: () => {
@@ -39,12 +41,16 @@ export function ColunasDaPlanilha({ imp, podeAjustar }: { imp: Importacao; podeA
   const erroDasLigacoes = ajustar.error instanceof ErroApi ? ajustar.error.campos?.ligacoes : undefined;
   const valorDe = (indice: number, campo: string | null) => escolhas[indice] ?? campo ?? NAO_IMPORTAR;
 
+  // No celular a tabela some (a referência só diz "colunas reconhecidas"); a frase fica quando há algo a avisar ou ajustar.
+  const tudoCerto = colunas.reconhecidas === colunas.total && colunas.para_observacoes.length === 0 && colunas.parecem_documento.length === 0 && colunas.problemas.length === 0;
+  const aparecem = verTodas ? reconhecidas : reconhecidas.slice(0, PRIMEIRAS);
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="text-caption text-ink-muted">Colunas reconhecidas</div>
-      <table className="w-full border-collapse overflow-hidden rounded-md bg-surface text-caption">
+      <div className="hidden text-caption text-ink-muted md:block">Colunas reconhecidas</div>
+      <table className="hidden w-full border-collapse overflow-hidden rounded-md bg-surface text-caption md:table">
         <tbody>
-          {reconhecidas.map((l) => (
+          {aparecem.map((l) => (
             <tr key={l.indice} className="border-b border-line last:border-b-0">
               <td className="wl-mono px-3 py-2">{l.cabecalho}</td>
               <td className="w-6 text-center text-ink-muted" aria-hidden="true">
@@ -55,7 +61,12 @@ export function ColunasDaPlanilha({ imp, podeAjustar }: { imp: Importacao; podeA
           ))}
         </tbody>
       </table>
-      <p className="m-0 text-caption text-ink-muted">
+      {reconhecidas.length > PRIMEIRAS && (
+        <button type="button" className="hidden self-start text-caption underline md:block" aria-expanded={verTodas} onClick={() => setVerTodas((x) => !x)}>
+          {verTodas ? "Ver só as primeiras" : `Ver todas (${reconhecidas.length})`}
+        </button>
+      )}
+      <p className={`m-0 text-caption text-ink-muted ${tudoCerto ? "hidden md:block" : ""}`}>
         {frase}
         {colunas.pode_ajustar && podeAjustar && (
           <>

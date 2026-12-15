@@ -42,7 +42,7 @@ export function PaginaDeImportacao({ tipo }: { tipo: TipoDeImportacao }) {
           Cancelar
         </Link>
       </header>
-      <ImportarPlanilha tipo={tipo} origem="tela" />
+      <ImportarPlanilha tipo={tipo} origem="tela" barra={{ href: t.lista, rotulo: "Cancelar" }} />
     </div>
   );
 }
