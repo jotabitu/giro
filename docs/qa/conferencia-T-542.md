@@ -75,6 +75,30 @@ Na lista de "Importações anteriores" de clientes, a importação cujo "Complet
 - **Coluna que parece documento:** "CPF do cônjuge", "RG" e "Chave PIX" saíram em `parecem_documento` e em "Não importar".
 - **Desfazer em 24 h** e **assistente com as abas:** acima. A aba "Clientes" do assistente e o resumo por aba ficaram sem conferir.
 
+## 2ª rodada (15 dez 2026): D1, D2, D3 e o "Excluir" da linha
+
+Conferido na develop `0358c30b` (inclui os PRs 916 a 921), stack local na `giro/`, relógio em 07 out, Mariana (API e tela em Edge, 1440px, e o diálogo no celular de 390px). Planilhas novas: `r2-base.csv`, `r2-completar.csv`, `r2-excluir.csv` (clientes) e `r2-veic.csv`, `r2-mini0..2.csv` (veículos). A `t-542-qa` está sobre a develop atual (1 commit meu à frente).
+
+| Item | Resultado | O que vi |
+| --- | --- | --- |
+| **D1** · lista de importações | **corrigido** | `GET /api/importacoes/?tipo=veiculos` não traz mais `cancelada`. Fiz 24 envios seguidos, cada um cancelado: a lista continuou com as concluídas e desfeitas, a importação aberta ficou em primeiro e a planilha nova (`lote-honda-dezembro.csv`) apareceu em primeiro. Na tela de veículos, "Importações anteriores" agora lista as anteriores (concluída, desfeitas e a linha "frota-moto-rapida.xlsx · na implantação" de 07 out, CA-542-23, que aparece como "Desfeita: Nenhum veículo saiu."; não investiguei por que esse registro do banco local está desfeito) e o envio leva à conferência. Ao reabrir `/clientes/importar` com uma planilha aberta, a tela retoma a conferência dela. |
+| **D2** · auditoria | **corrigido** | Os eventos saem como "Enviou uma planilha de clientes", "Conferiu a planilha de clientes", "Começou a importar a planilha de clientes", "Importou 3 clientes", "Pediu para desfazer a importação de clientes", "Desfez a importação de clientes" (com "3 clientes saíram." no detalhe) e "Descartou a planilha de veículos" ("Nada foi importado."). O "Completar" grava "Editou o cliente · Importação de planilha", sem `cnh_hash` em nenhum evento. |
+| **D3** · frase do desfazer | **corrigido** | `completar` de 3 cadastros, importar e desfazer: `desfeita.frase` = "3 cadastros voltaram ao que eram." (`sairam: 0`, `completados_desfeitos: 3`), na importação e na lista da tela ("Desfeita: 3 cadastros voltaram ao que eram."). Importação que criou 3 clientes: "3 clientes saíram." A que fez as duas coisas: "53 clientes saíram e 3 cadastros voltaram ao que eram." |
+| **Excluir** · diálogo | passa | Desktop e celular: "Excluir a linha N da importação?", "Ela não entra no cadastro e não volta para esta importação.", botões "Voltar" e "Excluir". "Voltar" não exclui. A palavra "Ignorar" não aparece em nenhuma tela. Toda linha ainda não importada tem "Editar · Excluir" (pronta, com erro, já é cliente). |
+| **Excluir** · contagens | passa | Clientes: de "Todas · 5" para "Todas · 4" e depois "Todas · 3"; "Prontas", "Com erro" e "Já cadastrados" acompanham, e o botão e o resumo passam de "Importar 3 clientes" para "Importar 2 clientes". Veículos: "Todas · 4" para "Todas · 3". A API devolve `ignoradas` e tira a linha de `linhas`. |
+| **Excluir** · repetida volta a pronta | passa | Clientes: excluir a linha 2 (CPF original) deixa a linha 3 ("CPF repetido na linha 2") como "pronto". Veículos: excluir a linha 2 deixa a 3 (chassi repetido) e a 4 (placa repetida) prontas. Ao importar, entrou só a "Rita Repetida"; a excluída não entrou. |
+| **Excluir** · linha "já é cliente" | passa | Excluí a linha da "Xenia" (cliente existente, com "Completar" marcado) pela tela e pela API real: o cadastro dela ficou igual (nome e e-mail antes e depois). Depois de importar o resto, continuou igual. |
+| **Excluir** · permissão e estado | passa | Gerente e vendedora: 403 em `POST .../linhas/N/ignorar/`. Importação já concluída: 409 `linha_fechada` ("Esta linha não pode mais ser mudada."). Linha com erro excluída ("CPF inválido") sai da conta de erros. |
+
+### Achados novos da 2ª rodada (nenhum trava)
+- **N1 (baixo) · "Cliente: excluir" na auditoria.** Ao desfazer uma importação de clientes, os eventos de cada cliente que saiu aparecem na auditoria como "Cliente: excluir", sem detalhe. É o mesmo tipo de rótulo cru do D2, em outro evento (`cliente.excluir`). Esperado: "Excluiu o cliente", com o motivo "Importação desfeita", como o "Editou o cliente · Importação desfeita" já faz. Reprodução: importe `r2-base.csv`, desfaça e abra `GET /api/auditoria/eventos/?limite=20`.
+- **N2 (nit) · erro fica na linha excluída.** Na API, a linha excluída com erro continua com `erros: [cpf_cnpj]` e `status: ignorada`. Não aparece na tela nem entra na conta; só vale saber se alguém ler o JSON.
+- **N3 (nit) · concordância.** No resumo da tela, "1 cliente novo entram com o cadastro incompleto" (singular com verbo no plural).
+
+Capturas em `tarefas/handoffs/anexos/T-542/`: `r2-cli-dialogo.png`, `r2-cli-depois-excluir.png`, `r2-cli-ja-cliente-excluida.png`, `r2-cli-celular-dialogo.png`, `r2-vei-inicio.png`, `r2-vei-dialogo.png`, `r2-vei-depois.png`.
+
+Resíduos desta rodada: as planilhas de teste foram canceladas ou desfeitas; ficam no banco local clientes e veículos excluídos (marcados, sem dados pessoais) e as importações `desfeita` e `cancelada` dos testes.
+
 ## Lacunas e o que ficou no ambiente
 
 - Suporte Giro (CA-542-02), retirada recusada (CA-542-20), plano Essencial (CA-542-22), assistente de uma empresa nova com os resumos das duas abas (CA-542-27) e o e-mail do cliente importado (CA-542-29): não conferi. Os testes de aceitação do backend (`test_t542_importacao.py`) cobrem os mesmos critérios; não os rodei.
