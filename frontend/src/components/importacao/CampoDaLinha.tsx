@@ -13,7 +13,15 @@ export const salvamento = { atrasoMs: 1000, salvoVisivelMs: 2500 };
 
 /** Troca a linha devolvida pela API em todas as listas de linhas já em cache, sem refazer a consulta: a tabela não pisca e o foco fica onde está. */
 export function guardarLinha(cliente: QueryClient, importacaoId: number, nova: LinhaDaImportacao): void {
-  cliente.setQueriesData<LinhaDaImportacao[]>({ queryKey: ["importacao", "linhas", importacaoId] }, (lista) => (Array.isArray(lista) ? lista.map((x) => (x.numero === nova.numero ? nova : x)) : lista));
+  for (const [chave, lista] of cliente.getQueriesData<LinhaDaImportacao[]>({ queryKey: ["importacao", "linhas", importacaoId] })) {
+    if (!Array.isArray(lista)) continue;
+    if (lista.some((x) => x.numero === nova.numero)) {
+      cliente.setQueryData(chave, lista.map((x) => (x.numero === nova.numero ? nova : x)));
+    } else if (chave[3] === "celular" && chave[4] === nova.status) {
+      // Linha que acabou de passar a erro (ou a "já cadastrado") entra na lista do celular, no lugar certo.
+      cliente.setQueryData(chave, [...lista, nova].sort((a, b) => a.numero - b.numero));
+    }
+  }
 }
 
 type Marcas = { ocupados: Record<number, string[]>; salvo: Record<number, boolean> };

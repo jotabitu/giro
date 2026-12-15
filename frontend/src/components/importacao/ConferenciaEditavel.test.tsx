@@ -327,3 +327,35 @@ describe("Salvamento automático do campo (IMP-11)", () => {
     expect(texto()).toContain("Edite qualquer célula direto na tabela. A linha é conferida de novo quando você para de digitar.");
   });
 });
+
+describe("Campo sem coluna na tabela (IMP-11)", () => {
+  it("o erro de um campo que não tem coluna (e-mail) mostra só o selo com a mensagem e o Editar, na tabela e no celular", async () => {
+    await abrir("clientes", "clientes-indicacoes.csv");
+    const chip = (inicio: string) => [...recipiente.querySelectorAll("button")].find((b) => b.textContent?.startsWith(inicio))!;
+    await act(async () => chip("Prontas").click());
+    const prontaDaLista = () => [...recipiente.querySelectorAll("tbody tr")].find((tr) => /pronto/.test(tr.querySelector("td:last-child")?.textContent ?? "") && tr.querySelector("button[aria-label^=\"Editar todos\"]"));
+    await esperar(() => Boolean(prontaDaLista()), "linhas prontas");
+    const botao = prontaDaLista()!.querySelector<HTMLButtonElement>("button[aria-label^=\"Editar todos\"]")!;
+    const numero = Number(botao.getAttribute("aria-label")!.replace(/\D/g, ""));
+    await act(async () => botao.click());
+    const email = campo(`E-mail da linha ${numero}`)!;
+    expect(email).not.toBeNull();
+    email.focus();
+    await digitar(email, "semarroba");
+    await sair(email);
+    const linha = () => [...recipiente.querySelectorAll("tbody tr")].find((tr) => tr.querySelector(".wl-mono")?.textContent === String(numero))!;
+    await esperar(() => (linha()?.textContent ?? "").includes("e-mail inválido"), `selo com a mensagem de e-mail inválido; linha ${numero}: ${linha()?.textContent}`);
+    // Fecha o painel: sobra só o selo com a mensagem e o Editar, sem campo para corrigir embaixo.
+    await act(async () => recipiente.querySelector<HTMLButtonElement>(`button[aria-label="Fechar todos os campos da linha ${numero}"]`)!.click());
+    const situacao = linha().querySelector("td:last-child")!;
+    expect(situacao.textContent).toContain("e-mail inválido");
+    expect(situacao.querySelector("input")).toBeNull();
+    expect(situacao.querySelector('button[aria-label^="Editar todos os campos"]')).not.toBeNull();
+    expect(campo(`Corrigir e-mail da linha ${numero}`)).toBeNull();
+    // Celular: o bloco da linha mostra a mensagem e "Editar os campos", sem o campo do e-mail à mostra.
+    await esperar(() => Boolean(recipiente.querySelector('section[aria-label="Para ver"]')?.textContent?.includes("e-mail inválido")), "bloco no celular");
+    const bloco = recipiente.querySelector('section[aria-label="Para ver"]')!;
+    expect(bloco.textContent).toContain("Editar os campos");
+    expect(bloco.querySelector(`input[aria-label="Corrigir e-mail da linha ${numero}"]`)).toBeNull();
+  });
+});

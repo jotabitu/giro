@@ -229,6 +229,7 @@ function conferirLinha(e: Estado, l: LinhaDaImportacao): LinhaDaImportacao {
     const digitos = (d.cpf_cnpj ?? "").replace(/\D/g, "");
     if (digitos.length !== 11 || digitos.endsWith("00")) erro = { campo: "cpf_cnpj", codigo: "CLI-01", mensagem: "CPF inválido", resumo: "CPF inválido" };
     else if (!d.celular || d.celular.trim() === "") erro = { campo: "celular", codigo: "validacao", mensagem: "Informe o celular", resumo: "sem celular" };
+    else if (d.email && !d.email.includes("@")) erro = { campo: "email", codigo: "validacao", mensagem: "E-mail inválido", resumo: "e-mail inválido" };
   }
   return erro ? { ...l, status: "com_erro", situacao: erro.resumo, erros: [comErro(erro)] } : { ...l, status: "pronta", situacao: l.avisos[0]?.mensagem ?? "pronto", erros: [] };
 }
