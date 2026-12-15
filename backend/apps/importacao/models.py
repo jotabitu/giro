@@ -46,6 +46,11 @@ class EscolhaJaCadastrados(models.TextChoices):
     PULAR = "pular", "Pular essas linhas"
 
 
+class AcaoDaLinha(models.TextChoices):
+    CRIADO = "criado", "Criado pela importação"
+    COMPLETADO = "completado", "Completado pela importação"
+
+
 class StatusLinha(models.TextChoices):
     PRONTA = "pronta", "Pronta"
     COM_ERRO = "com_erro", "Com erro"
@@ -156,6 +161,9 @@ class LinhaImportacao(ModeloComCifra, ModeloBase):
     chave_documento = models.CharField(max_length=64, blank=True, default="")
     objeto_tipo = models.CharField(max_length=10, blank=True, default="")
     objeto_id = models.BigIntegerField(null=True, blank=True)
+    # O que a importação fez com o objeto (Segurança no #907, baixo 1): o desfazer só exclui o
+    # `criado`; o `completado` só tem os campos preenchidos esvaziados.
+    acao = models.CharField(max_length=10, choices=AcaoDaLinha.choices, blank=True, default="")
 
     class Meta:
         constraints = [

@@ -147,6 +147,13 @@ class ColunasDaImportacaoSerializer(serializers.Serializer[Any]):
     para_observacoes = serializers.ListField(
         child=serializers.CharField(), help_text='Clientes: "“INDICOU” vai para Observações".'
     )
+    parecem_documento = serializers.ListField(
+        child=serializers.CharField(),
+        help_text=(
+            "Clientes: colunas não reconhecidas que parecem documento (CPF, RG, renda...). Nascem "
+            'em "Não importar"; o "Ajustar" pode mandá-las para Observações.'
+        ),
+    )
     problemas = serializers.ListField(
         child=serializers.CharField(), help_text='"Falta a coluna Celular." Impede importar.'
     )

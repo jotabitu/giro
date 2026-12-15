@@ -42,6 +42,7 @@ from comum.tarefas import ator_para_fila, schema_atual
 from . import colunas, linhas, planilha
 from .models import (
     CONTAGENS,
+    AcaoDaLinha,
     EscolhaJaCadastrados,
     Importacao,
     LinhaImportacao,
@@ -49,7 +50,7 @@ from .models import (
     StatusLinha,
     TipoImportacao,
 )
-from .selectors import celulas_da_linha, prazo_para_desfazer, valores
+from .selectors import celulas_da_linha, nome_generico, prazo_para_desfazer, valores
 
 S = StatusImportacao
 L = StatusLinha
@@ -610,6 +611,7 @@ def _completar(linha: LinhaImportacao, texto: dict[str, str], dados: dict[str, A
         {**texto, linhas.PREENCHIDOS: json.dumps(preenchidos, ensure_ascii=False)},
     )
     linha.status, linha.erros = L.IMPORTADA, []
+    linha.acao = AcaoDaLinha.COMPLETADO
 
 
 def gravar(importacao_id: int) -> None:
@@ -661,6 +663,7 @@ def gravar(importacao_id: int) -> None:
                 else:
                     gravadas += 1
                     linha.status, linha.erros = L.IMPORTADA, []
+                    linha.acao = AcaoDaLinha.CRIADO
                     linha.objeto_tipo = "veiculo" if tipo == TipoImportacao.VEICULOS else "cliente"
                     linha.objeto_id = objeto.pk
             fora += linha.status == L.ACIMA_DO_LIMITE
@@ -739,9 +742,10 @@ def desfazer(importacao: Importacao) -> Importacao:
     return importacao
 
 
-def _excluir_veiculo(veiculo_id: int) -> tuple[bool, list[str]] | None:
-    """`(saiu, histórico achado)`; `None` quando o veículo já não existe."""
-    veiculo = Veiculo.objects.filter(pk=veiculo_id).first()
+def _excluir_veiculo(veiculo_id: int, desde: Any) -> tuple[bool, list[str]] | None:
+    """`(saiu, histórico achado)`; `None` quando o veículo já não existe ou não nasceu desta
+    importação (criado antes dela: nunca se exclui o que a importação não criou)."""
+    veiculo = Veiculo.objects.filter(pk=veiculo_id, criado_em__gte=desde).first()
     if veiculo is None:
         return None
     try:
@@ -752,8 +756,8 @@ def _excluir_veiculo(veiculo_id: int) -> tuple[bool, list[str]] | None:
     return True, []
 
 
-def _excluir_cliente(cliente_id: int) -> tuple[bool, list[str]] | None:
-    cliente = Cliente.objects.filter(pk=cliente_id).first()
+def _excluir_cliente(cliente_id: int, desde: Any) -> tuple[bool, list[str]] | None:
+    cliente = Cliente.objects.filter(pk=cliente_id, criado_em__gte=desde).first()
     if cliente is None:
         return None
     try:
@@ -798,19 +802,23 @@ def executar_desfazer(importacao_id: int) -> None:
         importacao = _travar(importacao)
         sairam = ficaram = completados = 0
         achados: set[str] = set()
+        # Os cadastros desta importação nasceram depois dela (mesmo relógio do banco).
+        desde = importacao.criado_em
         for linha in importacao.itens.filter(status=L.IMPORTADA).order_by("numero"):
-            texto = valores(linha, tipo)
             objeto_id = int(linha.objeto_id or 0)
-            if linhas.PREENCHIDOS in texto:  # IMP-12: só volta o que foi preenchido
-                preenchidos = json.loads(texto[linhas.PREENCHIDOS] or "{}")
+            if linha.acao == AcaoDaLinha.COMPLETADO:  # IMP-12: só volta o que foi preenchido
+                texto = valores(linha, tipo)
+                preenchidos = json.loads(texto.get(linhas.PREENCHIDOS) or "{}")
                 completados += bool(clientes.esvaziar_completados(objeto_id, preenchidos))
                 linha.status = L.DESFEITA
                 linha.save(update_fields=["status", "atualizado_em"])
                 continue
+            if linha.acao != AcaoDaLinha.CRIADO:
+                continue  # sem a ação gravada, nada se exclui (Segurança no #907, baixo 1)
             if tipo == TipoImportacao.VEICULOS:
-                feito = _excluir_veiculo(objeto_id)
+                feito = _excluir_veiculo(objeto_id, desde)
             else:
-                feito = _excluir_cliente(objeto_id)
+                feito = _excluir_cliente(objeto_id, desde)
             if feito is None:
                 continue  # já excluído à mão: fica como está
             saiu, historico = feito
@@ -862,9 +870,35 @@ def limpar_vencidas() -> int:
             importacao.delete()
             limpas += 1
             continue
-        if importacao.itens.exists() or importacao.arquivo_caminho:
+        if importacao.itens.exists() or importacao.arquivo_caminho or _com_nomes(importacao):
             importacao.itens.all().delete()
             importacao.arquivo_caminho = ""
-            importacao.save(update_fields=["arquivo_caminho", "atualizado_em"])
+            if importacao.tipo == TipoImportacao.CLIENTES:
+                _sem_nomes(importacao)
+            importacao.save(
+                update_fields=["arquivo_caminho", "arquivo_nome", "colunas", "atualizado_em"]
+            )
             limpas += 1
     return limpas
+
+
+def _com_nomes(importacao: Importacao) -> bool:
+    """A importação de clientes que ainda tem o nome do arquivo ou os cabeçalhos da planilha."""
+    if importacao.tipo != TipoImportacao.CLIENTES:
+        return False
+    cabecalhos = [lig.get("cabecalho", "") for lig in importacao.colunas or []]
+    return importacao.arquivo_nome != nome_generico(importacao) or any(
+        c and not c.startswith("Coluna ") for c in cabecalhos
+    )
+
+
+def _sem_nomes(importacao: Importacao) -> None:
+    """Segurança no #907 (médio 2): o nome do arquivo e os cabeçalhos de clientes podem trazer
+    dado pessoal (a planilha sem cabeçalho põe a primeira linha ali). Na importação que fica
+    depois dos 30 dias, o arquivo vira "planilha de clientes.csv" e cada cabeçalho, "Coluna N";
+    as ligações (`campo`) ficam."""
+    importacao.arquivo_nome = nome_generico(importacao)
+    importacao.colunas = [
+        {"cabecalho": f"Coluna {indice + 1}" if lig.get("cabecalho") else "", "campo": lig["campo"]}
+        for indice, lig in enumerate(importacao.colunas or [])
+    ]

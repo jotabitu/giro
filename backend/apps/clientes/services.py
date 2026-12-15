@@ -592,6 +592,7 @@ CAMPOS_APAGADOS = (
 def apagar_dados_pessoais(cliente: Cliente, nome: str) -> None:
     """Os cifrados viram vazios com hash aleatório (o CPF fica livre, CLI-01) e nome, contato,
     endereço e referência saem. Quem chama audita e salva (a anonimização e o excluir)."""
+    hash_do_documento = cliente.documento_hash  # antes de virar aleatório
     for campo in CIFRADOS:
         anonimizar_cifrado(cliente, campo)
     cliente.nome = nome
@@ -599,19 +600,23 @@ def apagar_dados_pessoais(cliente: Cliente, nome: str) -> None:
     cliente.nascimento = None
     for campo in CAMPOS_APAGADOS:
         setattr(cliente, campo, "")
-    _limpar_linhas_de_importacao(cliente)
+    _limpar_linhas_de_importacao(cliente, hash_do_documento)
 
 
-def _limpar_linhas_de_importacao(cliente: Cliente) -> None:
+def _limpar_linhas_de_importacao(cliente: Cliente, hash_do_documento: str = "") -> None:
     """T-517 (Segurança no #679, B4): a linha da planilha que criou o cliente guarda CPF e contato
-    (`dados_cifrados`) e o hash do documento até `apagar_em`; saem junto com o cadastro. Pelo
-    registro do app, sem importar `importacao` (ADR 0011, ADR 0017). Dado temporário, sem evento."""
+    (`dados_cifrados`, `celulas`) e o hash do documento até `apagar_em`; saem junto com o
+    cadastro. Também as linhas com o mesmo CPF que não viraram cadastro (com erro, ignoradas, de
+    outra importação), pelo hash do documento (Segurança no #907, baixo 2). Pelo registro do app,
+    sem importar `importacao` (ADR 0011, ADR 0017). Dado temporário, sem evento."""
     from django.apps import apps
+    from django.db.models import Q
 
     linha = apps.get_model("importacao", "LinhaImportacao")
-    linha.objects.filter(objeto_tipo="cliente", objeto_id=cliente.pk).update(
-        dados_cifrados="", celulas="", dados={}, chave_documento=""
-    )
+    filtro = Q(objeto_tipo="cliente", objeto_id=cliente.pk)
+    if hash_do_documento:
+        filtro |= Q(chave_documento=hash_do_documento)
+    linha.objects.filter(filtro).update(dados_cifrados="", celulas="", dados={}, chave_documento="")
 
 
 def soltar_documentos(cliente: Cliente, acao: str, categoria: str, regra: str) -> list[str]:
