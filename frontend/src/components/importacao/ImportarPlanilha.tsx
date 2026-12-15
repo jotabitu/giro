@@ -301,6 +301,9 @@ export function ImportarPlanilha({ tipo, origem, barra, aoMudar }: { tipo: TipoD
   const [recusa, setRecusa] = useState<string | null>(null);
   const [filialId, setFilialId] = useState("");
   const [outra, setOutra] = useState(false);
+  // Importação concluída só segue na tela enquanto for a que a pessoa acabou de fazer; depois ela vira "Importações anteriores" e a tela volta a pedir uma planilha.
+  const [recente, setRecente] = useState<number | null>(null);
+  const daTela = (lista: Importacao[]) => lista.filter((i) => i.id === recente || !["concluida", "desfazendo", "desfeita"].includes(i.status));
 
   const consulta = useQuery({
     queryKey: ["importacao", "lista", tipo],
@@ -312,7 +315,7 @@ export function ImportarPlanilha({ tipo, origem, barra, aoMudar }: { tipo: TipoD
     refetchInterval: (q) => (q.state.data?.some(emAndamento) ? 3_000 : false),
   });
   const lista = consulta.data ?? [];
-  const atual = atualDoTipo(lista, tipo);
+  const atual = atualDoTipo(daTela(lista), tipo);
   const preparo = useQuery({ queryKey: ["importacao", "preparo"], queryFn: () => importacao.preparo(), enabled: veiculos });
   const semFilial = veiculos && preparo.data?.pode_importar === false;
 
@@ -325,7 +328,13 @@ export function ImportarPlanilha({ tipo, origem, barra, aoMudar }: { tipo: TipoD
     },
   });
   const erroDaFilial = enviar.error instanceof ErroApi ? enviar.error.campos?.filial_id : undefined;
-  const importar = useMutation({ mutationFn: () => importacao.importar(atual?.id ?? 0), onSuccess: atualizar });
+  const importar = useMutation({
+    mutationFn: () => importacao.importar(atual?.id ?? 0),
+    onSuccess: async () => {
+      setRecente(atual?.id ?? null);
+      await atualizar();
+    },
+  });
   const cancelar = useMutation({ mutationFn: () => importacao.cancelar(atual?.id ?? 0), onSuccess: atualizar });
 
   function escolher(arquivo: File | undefined) {
