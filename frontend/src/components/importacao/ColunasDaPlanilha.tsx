@@ -66,6 +66,11 @@ export function ColunasDaPlanilha({ imp, podeAjustar }: { imp: Importacao; podeA
           </>
         )}
       </p>
+      {colunas.parecem_documento.length > 0 && (
+        <p role="note" className="m-0 text-caption text-ink-muted">
+          {colunas.parecem_documento.map((n) => `“${n}”`).join(", ")} {colunas.parecem_documento.length === 1 ? "parece documento e não vai" : "parecem documento e não vão"} para Observações. Use “Ajustar” se quiser mandar.
+        </p>
+      )}
       {colunas.problemas.map((p) => (
         <p key={p} role="alert" className="m-0 rounded-md bg-critical-soft p-3 text-caption text-critical-ink">
           {p}
