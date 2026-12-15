@@ -172,6 +172,12 @@ FRASES_CURTAS: dict[str, Callable[[Any, dict[str, Any]], str]] = {
     "usuario.alterar_perfil": _frase_com_nome(
         "alterou o perfil de {nome}", "alterou o perfil de uma pessoa"
     ),
+    # Gravado também pelo convite, no mesmo instante: sem esta frase, a atividade mostrava
+    # "fez uma ação de segurança" ao lado de "convidou {nome}" (achado 4 da conferência da T-538;
+    # opção (a) do Orquestrador: a auditoria não muda, só a frase).
+    "usuario.alterar_filiais": _frase_com_nome(
+        "definiu as filiais de {nome}", "definiu as filiais de uma pessoa"
+    ),
     "usuario.reenviar_convite": _frase_com_nome(
         "reenviou o convite de {nome}", "reenviou um convite"
     ),
