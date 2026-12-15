@@ -8,9 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { importacao, type Importacao } from "@/lib/api";
 import { atualDoTipo } from "@/lib/importacao";
 import { reiniciarImportacaoFalso } from "@/testes/falsos/falso-importacao";
+import { salvamento } from "./CampoDaLinha";
 import { ConferenciaDeLinhas } from "./ConferenciaDeLinhas";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// DOM de verdade e esperas reais: com a máquina carregada 5 s não bastam.
+vi.setConfig({ testTimeout: 30_000 });
 
 const planilha = (nome: string) => new File(["x"], nome);
 
@@ -68,7 +71,11 @@ async function sair(el: HTMLInputElement) {
   });
 }
 
-beforeEach(() => reiniciarImportacaoFalso());
+// Os testes de foco e de "sair da célula" não podem esbarrar no salvamento automático; os do salvamento encurtam o prazo.
+beforeEach(() => {
+  reiniciarImportacaoFalso();
+  salvamento.atrasoMs = 60_000;
+});
 afterEach(async () => {
   await act(async () => raiz.unmount());
   recipiente.remove();
@@ -196,5 +203,127 @@ describe("Conferir editável (IMP-11)", () => {
     await sair(email);
     await esperar(() => corrigir.mock.calls.length === 1, "pedido do e-mail");
     expect(corrigir.mock.calls[0]!.slice(1, 3)).toEqual([numero, { email: "novo@exemplo.com.br" }]);
+  });
+});
+
+const pausa = (ms: number) =>
+  act(async () => {
+    await new Promise((r) => setTimeout(r, ms));
+  });
+
+describe("Salvamento automático do campo (IMP-11)", () => {
+  beforeEach(() => {
+    salvamento.atrasoMs = 150;
+  });
+
+  it("salva sozinho quando a pessoa para de digitar, sem perder o foco nem o cursor, e mostra Salvando… e depois Salvo", async () => {
+    const corrigir = vi.spyOn(importacao, "corrigir");
+    await abrir("veiculos", "lote-honda-dezembro.csv");
+    const entrada = campo("Corrigir placa da linha 6")!;
+    entrada.focus();
+    await digitar(entrada, "TBF1C11");
+    expect(texto()).toContain("Salvando…");
+    expect(corrigir).not.toHaveBeenCalled();
+    await esperar(() => corrigir.mock.calls.length === 1, "salvamento depois da pausa");
+    expect(corrigir.mock.calls[0]!.slice(1, 3)).toEqual([6, { placa: "TBF1C11" }]);
+    await esperar(() => texto().includes("Salvo") && !texto().includes("Salvando…"), "Salvo");
+    await esperar(() => texto().includes("Prontas · 23"), "contagens novas");
+    // Ainda com o foco no mesmo campo, com o texto e o cursor onde estavam.
+    expect(campo("Corrigir placa da linha 6")).toBe(entrada);
+    expect(document.activeElement).toBe(entrada);
+    expect(entrada.value).toBe("TBF1C11");
+    expect(entrada.selectionStart).toBe(7);
+    // Sair do campo depois não manda de novo o que já foi.
+    await sair(entrada);
+    await pausa(250);
+    expect(corrigir).toHaveBeenCalledTimes(1);
+  });
+
+  it("voltar a digitar cancela o envio marcado: só o último texto vai, uma vez", async () => {
+    const corrigir = vi.spyOn(importacao, "corrigir");
+    await abrir("veiculos", "lote-honda-dezembro.csv");
+    salvamento.atrasoMs = 1_000;
+    const entrada = campo("Corrigir placa da linha 6")!;
+    entrada.focus();
+    await digitar(entrada, "TBF1C1");
+    await pausa(400);
+    await digitar(entrada, "TBF1C11");
+    await pausa(400);
+    expect(corrigir).not.toHaveBeenCalled();
+    await esperar(() => corrigir.mock.calls.length === 1, "envio do último texto");
+    expect(corrigir.mock.calls[0]!.slice(1, 3)).toEqual([6, { placa: "TBF1C11" }]);
+    await pausa(1_300);
+    expect(corrigir).toHaveBeenCalledTimes(1);
+  });
+
+  it("sair do campo e o Enter salvam na hora, e o envio marcado não repete", async () => {
+    salvamento.atrasoMs = 5_000;
+    const corrigir = vi.spyOn(importacao, "corrigir");
+    await abrir("veiculos", "lote-honda-dezembro.csv");
+    const entrada = campo("Corrigir placa da linha 6")!;
+    entrada.focus();
+    await digitar(entrada, "TBF1C11");
+    await sair(entrada);
+    await esperar(() => corrigir.mock.calls.length === 1, "envio ao sair");
+    entrada.focus();
+    await digitar(entrada, "TBF1C12");
+    await act(async () => {
+      entrada.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await esperar(() => corrigir.mock.calls.length === 2, "envio no Enter");
+    expect(corrigir.mock.calls[1]!.slice(1, 3)).toEqual([6, { placa: "TBF1C12" }]);
+    await pausa(300);
+    expect(corrigir).toHaveBeenCalledTimes(2);
+  });
+
+  it("um pedido por vez e a resposta atrasada não sobrescreve: o texto mais novo vai depois da resposta do anterior", async () => {
+    const real = importacao.corrigir.bind(importacao);
+    let solta: () => void = () => {};
+    const primeira = new Promise<void>((r) => (solta = r));
+    const corrigir = vi.spyOn(importacao, "corrigir").mockImplementation(async (...args) => {
+      if (corrigir.mock.calls.length === 1) await primeira;
+      return real(...args);
+    });
+    await abrir("veiculos", "lote-honda-dezembro.csv");
+    const entrada = campo("Corrigir placa da linha 6")!;
+    entrada.focus();
+    await digitar(entrada, "TBF1C11");
+    await esperar(() => corrigir.mock.calls.length === 1, "primeiro envio (preso)");
+    await digitar(entrada, "TBF1C12");
+    await pausa(400);
+    // O segundo texto já passou do prazo, mas espera o primeiro pedido terminar.
+    expect(corrigir).toHaveBeenCalledTimes(1);
+    expect(entrada.value).toBe("TBF1C12");
+    solta();
+    await esperar(() => corrigir.mock.calls.length === 2, "segundo envio depois da resposta do primeiro");
+    expect(corrigir.mock.calls[1]!.slice(1, 3)).toEqual([6, { placa: "TBF1C12" }]);
+    await esperar(() => !entrada.hasAttribute("aria-busy"), "fim dos envios");
+    expect(entrada.value).toBe("TBF1C12");
+    expect(document.activeElement).toBe(entrada);
+    const final = (await importacao.linhas((await importacao.listar("veiculos"))[0]!.id)).find((l) => l.numero === 6)!;
+    expect(final.dados.placa).toBe("TBF1C12");
+  });
+
+  it("a cor de erro da célula só aparece ao sair do campo: não pisca no meio da digitação", async () => {
+    const corrigir = vi.spyOn(importacao, "corrigir");
+    await abrir("veiculos", "lote-honda-dezembro.csv");
+    const entrada = campo("Corrigir placa da linha 6")!;
+    expect(entrada.className).toContain("border-critical");
+    entrada.focus();
+    await esperar(() => !entrada.className.includes("border-critical"), "sem cor de erro enquanto está no campo");
+    await digitar(entrada, "TBF1");
+    await esperar(() => corrigir.mock.calls.length === 1, "salvamento do texto ainda incompleto");
+    await esperar(() => !entrada.hasAttribute("aria-busy"), "resposta");
+    // A API ainda diz que a placa está incompleta, mas a célula não muda de cor com a pessoa digitando nela.
+    expect(entrada.className).not.toContain("border-critical");
+    expect(entrada.getAttribute("aria-invalid")).toBeNull();
+    await sair(entrada);
+    await esperar(() => entrada.className.includes("border-critical"), "cor de erro ao sair");
+    expect(entrada.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("o texto da tela avisa do salvamento", async () => {
+    await abrir("veiculos", "lote-honda-dezembro.csv");
+    expect(texto()).toContain("Edite qualquer célula direto na tabela. A linha é conferida de novo quando você para de digitar.");
   });
 });

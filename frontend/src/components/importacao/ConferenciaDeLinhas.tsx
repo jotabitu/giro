@@ -6,7 +6,7 @@ import { StatusBadge } from "@/design-system";
 import { importacao, type Importacao, type LinhaDaImportacao } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { COLUNAS_DA_CONFERENCIA, filtrosDaImportacao, rotuloDoCampo, valorDaCelula, type FiltroDeLinhas } from "@/lib/importacao";
-import { CampoDaLinha, linhaEditavel } from "./CampoDaLinha";
+import { CampoDaLinha, EstadoDaLinha, EstadoDasLinhas, linhaEditavel } from "./CampoDaLinha";
 
 const tomDaLinha = (l: LinhaDaImportacao) => (l.status === "com_erro" ? "critico" : l.status === "ja_cadastrado" || l.avisos.length > 0 ? "alerta" : l.status === "pronta" || l.status === "importada" ? "sucesso" : "neutro");
 
@@ -45,7 +45,9 @@ function LinhaNoCelular({ imp, linha, campoDoErro }: { imp: Importacao; linha: L
   return (
     <div className={`flex flex-col gap-2 rounded-md p-3 ${tom}`}>
       <div className="flex items-baseline justify-between gap-3 text-caption">
-        <b className="text-body font-semibold text-ink">Linha {linha.numero}</b>
+        <b className="text-body font-semibold text-ink">
+          Linha {linha.numero} <span className="font-normal"><EstadoDaLinha numero={linha.numero} /></span>
+        </b>
         <span className="text-right text-ink-muted">{linha.status === "ja_cadastrado" ? [linha.dados.nome, motivo].filter(Boolean).join(" ") : motivo}</span>
       </div>
       {campoDoErro && editavel && !aberta && (
@@ -153,7 +155,7 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
   const alternar = (n: number) => setAbertas((x) => (x.includes(n) ? x.filter((y) => y !== n) : [...x, n]));
 
   return (
-    <>
+    <EstadoDasLinhas>
       {podeCorrigir && <CorrigirNoCelular imp={imp} />}
       {podeCorrigir && <ProntasNoCelular imp={imp} />}
       <section aria-label="Conferir" className="hidden flex-col gap-4 md:flex">
@@ -205,6 +207,7 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
                         <td className="px-3 py-2.5 whitespace-nowrap">
                           <div className="flex items-center gap-3">
                             <StatusBadge tom={tomDaLinha(l)}>{l.situacao}</StatusBadge>
+                            <EstadoDaLinha numero={l.numero} />
                             {podeCorrigir && linhaEditavel(l) && (
                               <button type="button" className="text-caption text-ink underline" aria-expanded={aberta} aria-label={`${aberta ? "Fechar" : "Editar"} todos os campos da linha ${l.numero}`} onClick={() => alternar(l.numero)}>
                                 {aberta ? "Fechar" : "Editar"}
@@ -229,9 +232,9 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
           </div>
         )}
         {linhas.data && linhas.data.length > mostradas.length && <p className="m-0 text-caption text-ink-muted">{`Mostrando as primeiras ${mostradas.length} de ${linhas.data.length} linhas. Use os filtros para ver as outras.`}</p>}
-        {podeCorrigir && <p className="m-0 text-caption text-ink-muted">Edite qualquer célula direto na tabela. A linha é conferida de novo quando você sai da célula. “Editar” abre todos os campos da linha.</p>}
+        {podeCorrigir && <p className="m-0 text-caption text-ink-muted">Edite qualquer célula direto na tabela. A linha é conferida de novo quando você para de digitar. “Editar” abre todos os campos da linha.</p>}
         {imp.tipo === "veiculos" && <p className="m-0 text-caption text-ink-muted">Placa ou chassi que já existe na frota é tratado como erro: veículo não se atualiza por planilha, para não mexer em locações em andamento.</p>}
       </section>
-    </>
+    </EstadoDasLinhas>
   );
 }
