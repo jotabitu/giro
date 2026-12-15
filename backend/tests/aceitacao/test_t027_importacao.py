@@ -15,7 +15,7 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django_tenants.utils import schema_context
-from openpyxl import Workbook, load_workbook
+from openpyxl import Workbook
 
 from apps.auditoria.models import EventoAuditoria
 from apps.clientes.models import Cliente
@@ -58,6 +58,28 @@ TIPO_DO_MODELO = {modelo: tipo for _, modelo, _, tipo in MODELOS}
 COLUNAS_CLIENTE = ["nome", "documento", "celular", "email", "nascimento", "cnh_numero"]
 JULIANA = ["Juliana Alves", "052.218.330-18", "(85) 99812-3344", "", "14/03/1998", "04512345678"]
 MARCOS = ["Marcos Lima", "529.982.247-25", "(85) 98877-1122", "", "", ""]
+# T-542: as contagens dos filtros (IMP-11, IMP-16), zeradas.
+ZERADAS = {
+    "linhas": 0,
+    "prontas": 0,
+    "com_erro": 0,
+    "ja_cadastrados": 0,
+    "com_aviso": 0,
+    "para_ver": 0,
+    "importadas": 0,
+    "acima_do_limite": 0,
+    "ignoradas": 0,
+    "desfeitas": 0,
+}
+
+
+def erro(campo: str, codigo: str, mensagem: str, resumo: str) -> dict[str, str]:
+    """Um erro da linha: a frase completa e a curta, a "situação" da tela (IMP-11)."""
+    return {"campo": campo, "codigo": codigo, "mensagem": mensagem, "resumo": resumo}
+
+
+def _sem_resumo(erros: list[dict[str, str]]) -> list[dict[str, str]]:
+    return [{k: v for k, v in e.items() if k != "resumo"} for e in erros]
 
 
 @pytest.fixture
@@ -190,23 +212,39 @@ def test_imp_02_83_prontos_3_com_erro_e_86_depois_de_corrigir(
     assert corpo["arquivo"] == "frota-moto-rapida.xlsx"
     assert corpo["filial_padrao"] == {"id": moto.filial.pk, "nome": "Filial Centro"}
     assert corpo["contagens"] == {
+        **ZERADAS,
         "linhas": 86,
         "prontas": 83,
         "com_erro": 3,
-        "importadas": 0,
-        "acima_do_limite": 0,
+        "para_ver": 3,
     }
     assert corpo["plano"] == {"usado": 0, "limite": 150, "cabem": 150}
     assert corpo["enviada_por"] == "Mariana"
     assert corpo["apagar_em"] == "2026-11-06"
 
     com_erro = _linhas(api, imp, "com_erro")
-    assert [(li["numero"], li["erros"]) for li in com_erro] == [
-        (14, [{"campo": "placa", "codigo": "VEI-01", "mensagem": "Placa QXA4B2 está incompleta"}]),
-        (37, [{"campo": "chassi", "codigo": "VEI-01", "mensagem": "Chassi repetido na linha 12"}]),
+    assert [(li["numero"], li["situacao"], li["erros"]) for li in com_erro] == [
+        (
+            14,
+            "placa incompleta",
+            [erro("placa", "VEI-01", "Placa QXA4B2 está incompleta", "placa incompleta")],
+        ),
+        (
+            37,
+            "chassi igual ao da linha 12",
+            [
+                erro(
+                    "chassi",
+                    "VEI-01",
+                    "Chassi repetido na linha 12",
+                    "chassi igual ao da linha 12",
+                )
+            ],
+        ),
         (
             52,
-            [{"campo": "ano_modelo", "codigo": "validacao", "mensagem": "Ano do modelo em branco"}],
+            "ano em branco",
+            [erro("ano_modelo", "validacao", "Ano do modelo em branco", "ano em branco")],
         ),
     ]
     assert Veiculo.objects.count() == 0  # validar não grava nada
@@ -234,13 +272,7 @@ def test_imp_02_83_prontos_3_com_erro_e_86_depois_de_corrigir(
 
     _importar(api, django_capture_on_commit_callbacks, imp)
     corpo = api.get(f"{URL}{imp}/").json()
-    assert corpo["contagens"] == {
-        "linhas": 86,
-        "prontas": 0,
-        "com_erro": 0,
-        "importadas": 86,
-        "acima_do_limite": 0,
-    }
+    assert corpo["contagens"] == {**ZERADAS, "linhas": 86, "importadas": 86}
     assert Veiculo.objects.count() == 86
     # IMP-08: o Veículo escolhido por modelo; IMP-08 e VEI-15: todos nascem sem preço.
     assert Veiculo.objects.filter(tipo_veiculo="carro").count() == 6
@@ -274,7 +306,7 @@ def test_imp_02_correcao_que_ainda_tem_erro_continua_com_erro(
     resposta = api.patch(f"{URL}{imp}/linhas/14/", {"dados": {"placa": "QAA0002"}}, format="json")
     assert resposta.json()["status"] == "com_erro"
     assert resposta.json()["erros"] == [
-        {"campo": "placa", "codigo": "VEI-01", "mensagem": "Placa repetida na linha 4"}
+        erro("placa", "VEI-01", "Placa repetida na linha 4", "placa igual à da linha 4")
     ]
     # Linha importada não aceita correção.
     _importar(api, django_capture_on_commit_callbacks, imp)
@@ -294,19 +326,14 @@ def test_imp_02_ja_cadastrado_e_erro_nao_atualizacao(moto, django_capture_on_com
     ).json()["id"]
     erros = [li["erros"] for li in _linhas(api, imp, "com_erro")]
     assert erros == [
+        [erro("placa", "VEI-01", "Placa GEN-0001 já cadastrada", "placa já cadastrada")],
         [
-            {
-                "campo": "placa",
-                "codigo": "VEI-01",
-                "mensagem": "Placa GEN-0001 já cadastrada",
-            }
-        ],
-        [
-            {
-                "campo": "chassi",
-                "codigo": "VEI-01",
-                "mensagem": f"Chassi {existente.chassi} já cadastrado",
-            }
+            erro(
+                "chassi",
+                "VEI-01",
+                f"Chassi {existente.chassi} já cadastrado",
+                "chassi já é da GEN-0001",  # IMP-11: de quem é o chassi
+            )
         ],
     ]
     _importar(api, django_capture_on_commit_callbacks, imp)
@@ -371,7 +398,7 @@ def test_imp_02_numeros_e_colunas_antigas_ignoradas(moto, django_capture_on_comm
     assert [e["mensagem"] for e in todas[1]["erros"]] == [
         "Ano de fabricação precisa ser um número",
         "Km precisa ser um número",
-        "Data de compra inválida",
+        "Data da compra inválida",
     ]
     assert todas[2]["status"] == "pronta", todas[2]
     _importar(api, django_capture_on_commit_callbacks, imp)
@@ -461,21 +488,30 @@ def test_cli_01_clientes_validados_cifrados_e_incompletos(moto, django_capture_o
     todas = _linhas(api, imp)
     assert [li["status"] for li in todas] == ["pronta", "com_erro", "com_erro", "pronta"]
     assert todas[1]["erros"] == [
-        {"campo": "nascimento", "codigo": "validacao", "mensagem": "Nascimento inválida"},
-        {"campo": "documento", "codigo": "CLI-01", "mensagem": "CPF inválido"},
-        {"campo": "email", "codigo": "validacao", "mensagem": "E-mail inválido"},
+        erro(
+            "data_nascimento",
+            "validacao",
+            "Data de nascimento inválida",
+            "data de nascimento inválida",
+        ),
+        erro("cpf_cnpj", "CLI-01", "CPF inválido", "CPF inválido"),
+        erro("email", "validacao", "E-mail inválido", "e-mail inválido"),
     ]
+    # IMP-12: o mesmo CPF duas vezes na planilha.
     assert todas[2]["erros"] == [
-        {"campo": "documento", "codigo": "CLI-01", "mensagem": "CPF já cadastrado (linha 2)"}
+        erro("cpf_cnpj", "CLI-01", "CPF repetido na linha 2", "CPF repetido na linha 2")
     ]
     # O administrador vê a linha inteira.
-    assert todas[0]["dados"]["documento"] == "052.218.330-18"
+    assert todas[0]["dados"]["cpf_cnpj"] == "052.218.330-18"
     # Os erros não carregam dado pessoal; as linhas ficam cifradas no banco.
     texto_dos_erros = str([li["erros"] for li in todas])
     for aberto in ("123.456.789-00", "pedro@", "05221833018"):
         assert aberto not in texto_dos_erros
     guardada = LinhaImportacao.objects.get(importacao_id=imp, numero=2)
     assert guardada.dados == {} and "Juliana" not in guardada.dados_cifrados
+    # T-542: as células da planilha, guardadas para o "Ajustar", também cifradas.
+    assert guardada.celulas and "Juliana" not in guardada.celulas
+    assert "Juliana" in guardada.celulas_claro()
 
     _importar(api, django_capture_on_commit_callbacks, imp)
     juliana = Cliente.objects.get(nome="Juliana Alves")
@@ -621,16 +657,10 @@ def test_importacao_conteudo_extensao_tamanho_e_cabecalho(moto):
         resposta = _enviar(api, conteudo, nome)
         assert resposta.status_code == 400, nome
         assert resposta.json()["campos"] == {"arquivo": [mensagem]}, nome
+    # T-542 (IMP-10): a coluna obrigatória que falta não recusa o envio; vira problema das
+    # colunas, que o "Ajustar" resolve (test_imp_10_ajustar_colunas).
     sem_colunas = _enviar(api, _xlsx(["Placa", "Chassi", "Marca"], [["QAA0001", "x", "Honda"]]))
-    assert sem_colunas.status_code == 400
-    assert sem_colunas.json()["codigo"] == "validacao"
-    assert sem_colunas.json()["detalhes"]["colunas_faltando"] == [
-        "modelo",
-        "ano_fabricacao",
-        "ano_modelo",
-        "cor",  # T-164: obrigatória
-        "km",
-    ]
+    assert sem_colunas.status_code == 202
     linhas = [[f"QAA{i:04d}", "", "", "", "", "", "", ""] for i in range(5001)]
     grande = _enviar(api, _xlsx(COLUNAS_VEICULO, linhas))
     assert grande.json()["campos"] == {"arquivo": ["A planilha passa de 5.000 linhas."]}
@@ -693,7 +723,7 @@ def test_importacao_celula_longa_no_xlsx_deixa_a_linha_com_erro(
         django_capture_on_commit_callbacks, _enviar, api, _xlsx(COLUNAS_VEICULO, linhas)
     ).json()["id"]
     linha = _linhas(api, imp)[0]
-    assert linha["erros"] == [
+    assert _sem_resumo(linha["erros"]) == [
         {"campo": "cor", "codigo": "validacao", "mensagem": "Célula com mais de 1.000 caracteres"}
     ]
 
@@ -742,7 +772,7 @@ def test_imp_02_celula_longa_no_csv_deixa_a_linha_com_erro(
     assert _contagens(api, imp) == (2, 1)
     com_erro = _linhas(api, imp, "com_erro")
     assert [linha["numero"] for linha in com_erro] == [3]
-    assert com_erro[0]["erros"] == LONGA
+    assert _sem_resumo(com_erro[0]["erros"]) == LONGA
     assert com_erro[0]["dados"]["modelo"] == "y" * 1000  # guardada cortada, para corrigir
 
 
@@ -758,7 +788,7 @@ def test_imp_02_celula_longa_igual_no_xlsx_e_no_csv(moto, django_capture_on_comm
         ]
         com_erro = _linhas(api, imp, "com_erro")
         resultados.append(
-            (_contagens(api, imp), [(lin["numero"], lin["erros"]) for lin in com_erro])
+            (_contagens(api, imp), [(lin["numero"], _sem_resumo(lin["erros"])) for lin in com_erro])
         )
     assert resultados[0] == resultados[1] == ((2, 1), [(3, LONGA)])
 
@@ -795,14 +825,13 @@ def test_imp_02_celula_longa_em_coluna_descartada_nao_da_erro(
 
 
 def test_importacao_modelo_para_baixar(moto):
-    for tipo, primeira in (("veiculos", "placa"), ("clientes", "tipo")):
+    for tipo, primeira in (("veiculos", "placa"), ("clientes", "nome")):
         resposta = moto.api().get(f"{URL}modelo/?tipo={tipo}")
         assert resposta.status_code == 200
-        livro = load_workbook(io.BytesIO(resposta.content))
-        assert livro.sheetnames[1] == "Instruções"
-        folha = livro.worksheets[0]
-        assert folha["A1"].value == primeira
-        assert folha.max_row == 2  # cabeçalho e a linha de exemplo
+        # T-542 (IMP-09): .csv; o conteúdo exato está em test_imp_09_modelos_csv.
+        texto = resposta.content.decode()
+        assert texto.split(";", 1)[0] == primeira
+        assert len(texto.splitlines()) == 2  # cabeçalho e a linha de exemplo
     assert moto.api().get(f"{URL}modelo/?tipo=outro").status_code == 400
 
 
@@ -885,12 +914,15 @@ def test_importacao_isolada_por_empresa(moto, empresa_b, django_capture_on_commi
     connection.set_tenant(moto.empresa)
 
 
-def test_importacao_lista_dos_ultimos_30_dias(moto, relogio, django_capture_on_commit_callbacks):
+def test_imp_15_lista_sem_o_corte_de_30_dias(moto, relogio, django_capture_on_commit_callbacks):
+    """T-542: a lista é das "Importações anteriores"; quem sai dela é a limpeza."""
     api = moto.api()
     _rodando(django_capture_on_commit_callbacks, _enviar, api, _xlsx(COLUNAS_VEICULO, _frota(1)))
     assert len(api.get(URL).json()["resultados"]) == 1
     relogio.em("2026-11-07 10:00")
-    assert not selectors.recentes().exists()
+    assert selectors.anteriores("veiculos").count() == 1
+    services.limpar_vencidas()  # nada importado: sai inteira
+    assert selectors.anteriores("veiculos").count() == 0
 
 
 def test_cli_01_cpf_ja_cadastrado_sem_dizer_de_quem(moto, django_capture_on_commit_callbacks):
@@ -913,9 +945,13 @@ def test_cli_01_cpf_ja_cadastrado_sem_dizer_de_quem(moto, django_capture_on_comm
         "clientes-juliana.xlsx",
         "clientes",
     ).json()["id"]
-    assert _linhas(api, imp)[0]["erros"] == [
-        {"campo": "documento", "codigo": "CLI-01", "mensagem": "CPF já cadastrado"}
-    ]
+    # T-542 (IMP-12): quem já é cliente não é erro; a linha fica "já é cliente".
+    linha = _linhas(api, imp)[0]
+    assert (linha["status"], linha["situacao"], linha["erros"]) == (
+        "ja_cadastrado",
+        "já é cliente",
+        [],
+    )
     # Nenhum evento guarda o nome do arquivo nem o conteúdo das linhas (ADR 0014).
     for evento in EventoAuditoria.objects.filter(objeto_tipo="importacao"):
         assert "clientes-juliana" not in str(evento.depois) + str(evento.antes)

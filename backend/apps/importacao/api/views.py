@@ -1,8 +1,9 @@
 """Views finas da importação por planilha (docs/api/importacao.md).
 
-Só o administrador (é parte da Administração e do assistente de implantação). O suporte Giro
-entra com o alcance de um administrador: lê nos dois modos e importa com "ver e editar"
-(PLT-07); as linhas de clientes saem resumidas para ele (AUD-09).
+Só o administrador (IMP-09, ponto T-542 · 4: é parte da Administração e do assistente de
+implantação). O suporte Giro entra com o alcance de um administrador: lê nos dois modos e
+importa, corrige e desfaz com "ver e editar" (PLT-07); as linhas de clientes saem resumidas
+para ele (AUD-09).
 """
 
 from typing import Any
@@ -23,10 +24,12 @@ from comum.erros import ErroDeValidacao
 from comum.paginacao import PaginacaoPorCursor, envelope_sem_paginas
 from comum.permissoes import com_padrao, exige_perfil
 
-from .. import planilha, selectors, services
-from ..models import Importacao, TipoImportacao
+from .. import colunas, selectors, services
+from ..models import Importacao, StatusLinha, TipoImportacao
 from .serializers import (
+    AjusteDeColunasSerializer,
     CorrecaoSerializer,
+    EdicaoDaImportacaoSerializer,
     EnvioSerializer,
     EscolhaDeTiposSerializer,
     ImportacaoSerializer,
@@ -37,7 +40,7 @@ from .serializers import (
 )
 
 ADMINISTRADOR: list[type[BasePermission]] = com_padrao(exige_perfil("administrador"))
-XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+CSV = "text/csv; charset=utf-8"
 
 
 def _entrada(classe: type[Serializer[Any]], request: Request) -> dict[str, Any]:
@@ -53,9 +56,11 @@ def _importacao(pk: int) -> Importacao:
     return importacao
 
 
-def _representacao(importacao: Importacao, codigo: int = status.HTTP_200_OK) -> Response:
+def _representacao(
+    request: Request, importacao: Importacao, codigo: int = status.HTTP_200_OK
+) -> Response:
     importacao = _importacao(importacao.pk)
-    dados = selectors.representacao(importacao)
+    dados = selectors.representacao(importacao, request.user)
     return Response(ImportacaoSerializer(dados).data, status=codigo)
 
 
@@ -77,36 +82,40 @@ class ImportacoesView(Leitura):
 
     @extend_schema(
         responses=ListaDeImportacoesSerializer,
+        parameters=[OpenApiParameter("tipo", enum=list(TipoImportacao.values))],
         operation_id="importacoes_list",
-        summary="Importações dos últimos 30 dias",
+        summary="Importações anteriores (IMP-15): as 20 mais recentes do tipo",
     )
     def get(self, request: Request) -> Response:
-        dados = [selectors.representacao(i) for i in selectors.recentes().order_by("-enviada_em")]
+        tipo = request.query_params.get("tipo") or None
+        dados = [selectors.representacao(i, request.user) for i in selectors.anteriores(tipo)]
         return envelope_sem_paginas(ImportacaoSerializer(dados, many=True).data)
 
     @extend_schema(
         request={"multipart/form-data": EnvioSerializer},
         responses={202: ImportacaoSerializer},
-        summary="Enviar planilha (IMP-02): valida as linhas em segundo plano",
+        summary="Enviar planilha (IMP-02, IMP-10): liga as colunas e confere em segundo plano",
     )
     def post(self, request: Request) -> Response:
         dados = _entrada(EnvioSerializer, request)
-        importacao = services.enviar(dados["tipo"], dados["arquivo"], dados.get("filial_id"))
-        return _representacao(importacao, status.HTTP_202_ACCEPTED)
+        importacao = services.enviar(
+            dados["tipo"], dados["arquivo"], dados.get("filial_id"), origem=dados["origem"]
+        )
+        return _representacao(request, importacao, status.HTTP_202_ACCEPTED)
 
 
 class ModeloView(Leitura):
     @extend_schema(
         parameters=[OpenApiParameter("tipo", enum=list(TipoImportacao.values), required=True)],
-        responses={(200, XLSX): OpenApiTypes.BINARY},
-        summary="Planilha modelo, com uma linha de exemplo e a aba Instruções",
+        responses={(200, "text/csv"): OpenApiTypes.BINARY},
+        summary="Modelo .csv separado por ponto e vírgula, com uma linha de exemplo (IMP-09)",
     )
     def get(self, request: Request) -> HttpResponse:
         tipo = request.query_params.get("tipo", "")
         if tipo not in TipoImportacao.values:
             raise ErroDeValidacao({"tipo": ["Use veiculos ou clientes."]})
-        resposta = HttpResponse(planilha.modelo(tipo), content_type=XLSX)
-        resposta["Content-Disposition"] = f'attachment; filename="modelo-{tipo}.xlsx"'
+        resposta = HttpResponse(colunas.modelo_csv(tipo), content_type=CSV)
+        resposta["Content-Disposition"] = f'attachment; filename="modelo-{tipo}.csv"'
         resposta["X-Content-Type-Options"] = "nosniff"
         return resposta
 
@@ -114,20 +123,31 @@ class ModeloView(Leitura):
 class ImportacaoView(Leitura):
     @extend_schema(responses=ImportacaoSerializer, summary="Importação")
     def get(self, request: Request, pk: int) -> Response:
-        return _representacao(_importacao(pk))
+        return _representacao(request, _importacao(pk))
+
+    @extend_schema(
+        request=EdicaoDaImportacaoSerializer,
+        responses=ImportacaoSerializer,
+        summary='Quem já é cliente: "Completar o cadastro" ou "Pular" (IMP-12)',
+    )
+    def patch(self, request: Request, pk: int) -> Response:
+        # Escrita: o suporte "só ver" recebe 403 PLT-07 na autenticação (só lê aqui).
+        dados = _entrada(EdicaoDaImportacaoSerializer, request)
+        importacao = services.escolher_ja_cadastrados(_importacao(pk), dados["ja_cadastrados"])
+        return _representacao(request, importacao)
 
 
 class LinhasView(Leitura):
     @extend_schema(
         responses=ListaDeLinhasSerializer,
-        parameters=[OpenApiParameter("status", enum=list(selectors.FILTROS_DE_LINHA))],
-        summary="Linhas da planilha, na ordem da planilha",
+        parameters=[OpenApiParameter("status", enum=list(StatusLinha.values))],
+        summary="Linhas da planilha, na ordem da planilha (IMP-11)",
     )
     def get(self, request: Request, pk: int) -> Response:
         importacao = _importacao(pk)
         linhas = importacao.itens.all()
         filtro = request.query_params.get("status")
-        if filtro in selectors.FILTROS_DE_LINHA:
+        if filtro in StatusLinha.values:
             linhas = linhas.filter(status=filtro)
         paginacao = PaginacaoPorCursor()
         paginacao.ordering = ("numero",)  # type: ignore[assignment]
@@ -140,7 +160,7 @@ class LinhaView(Administrador):
     @extend_schema(
         request=CorrecaoSerializer,
         responses=LinhaSerializer,
-        summary='"Corrigir aqui": revalida a linha na hora (IMP-02)',
+        summary="Corrigir na célula: confere a linha na hora (IMP-11)",
     )
     def patch(self, request: Request, pk: int, numero: int) -> Response:
         dados = _entrada(CorrecaoSerializer, request)
@@ -155,6 +175,18 @@ class LinhaView(Administrador):
         return _linha(request, importacao, linha)
 
 
+class ColunasView(Administrador):
+    @extend_schema(
+        request=AjusteDeColunasSerializer,
+        responses={202: ImportacaoSerializer},
+        summary='"Ajustar": muda as ligações das colunas e refaz a conferência (IMP-10)',
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        dados = _entrada(AjusteDeColunasSerializer, request)
+        importacao = services.ajustar_colunas(_importacao(pk), dados["ligacoes"])
+        return _representacao(request, importacao, status.HTTP_202_ACCEPTED)
+
+
 class TiposView(Administrador):
     @extend_schema(
         request=EscolhaDeTiposSerializer,
@@ -164,7 +196,7 @@ class TiposView(Administrador):
     def post(self, request: Request, pk: int) -> Response:
         dados = _entrada(EscolhaDeTiposSerializer, request)
         importacao = services.escolher_tipos(_importacao(pk), dados["modelos"])
-        return _representacao(importacao)
+        return _representacao(request, importacao)
 
 
 class PreparoView(Leitura):
@@ -190,14 +222,25 @@ class ImportarView(Administrador):
     @extend_schema(
         request=None,
         responses={202: ImportacaoSerializer},
-        summary="Importar as linhas prontas, até o limite do plano (IMP-03)",
+        summary="Importar as prontas (até o limite do plano, IMP-03) e completar (IMP-12)",
     )
     def post(self, request: Request, pk: int) -> Response:
         importacao = services.importar(_importacao(pk))
-        return _representacao(importacao, status.HTTP_202_ACCEPTED)
+        return _representacao(request, importacao, status.HTTP_202_ACCEPTED)
+
+
+class DesfazerView(Administrador):
+    @extend_schema(
+        request=None,
+        responses={202: ImportacaoSerializer},
+        summary="Desfazer a importação, até 24 horas do primeiro Importar (IMP-15)",
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        importacao = services.desfazer(_importacao(pk))
+        return _representacao(request, importacao, status.HTTP_202_ACCEPTED)
 
 
 class CancelarView(Administrador):
     @extend_schema(request=None, responses=ImportacaoSerializer, summary="Cancelar")
     def post(self, request: Request, pk: int) -> Response:
-        return _representacao(services.cancelar(_importacao(pk)))
+        return _representacao(request, services.cancelar(_importacao(pk)))

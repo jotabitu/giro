@@ -426,6 +426,7 @@ def completa(cliente: Cliente) -> dict[str, Any]:
         "idade": _idade(cliente.nascimento, hoje),
         "email": cliente.email,
         "profissao": cliente.profissao,
+        "observacoes": cliente.observacoes,
         "cnh": cnh,
         "responsavel": responsavel,
         "endereco": _ou_nulo(
@@ -608,3 +609,16 @@ def pelo_celular(celular: str) -> Cliente | None:
         if achado is not None:
             return achado
     return None
+
+
+def id_pelo_documento(documento: str) -> int | None:
+    """IMP-12: o cliente da empresa com esse CPF ou CNPJ (só dígitos), pelo hash (ADR 0014), sem
+    o excluído (CLI-13). `None` quando não há."""
+    if not documento:
+        return None
+    achado = (
+        Cliente.objects.filter(documento_hash=buscar_por_hash(documento))
+        .values_list("pk", flat=True)
+        .first()
+    )
+    return int(achado) if achado is not None else None
