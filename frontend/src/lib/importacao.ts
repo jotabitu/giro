@@ -47,7 +47,7 @@ export const COLUNAS_DO_MODELO: Record<TipoDeImportacao, { obrigatorias: string[
   },
   clientes: {
     obrigatorias: ["Nome", "CPF ou CNPJ", "Celular"],
-    opcionais: ["E-mail", "Data de nascimento", "CNH · número", "CNH · categoria", "CNH · validade", "CEP", "Endereço", "Número", "Bairro", "Cidade", "UF", "Observações"],
+    opcionais: ["E-mail", "Nascimento", "CNH: número, categoria e validade", "Endereço com CEP", "Observações"],
   },
 };
 
