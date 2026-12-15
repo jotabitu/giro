@@ -25,8 +25,12 @@ urlpatterns: list[URLPattern] = [
         views.TiposView.as_view(),
         name="importacao-tipos",
     ),
+    path("importacoes/<int:pk>/colunas/", views.ColunasView.as_view(), name="importacao-colunas"),
     path(
         "importacoes/<int:pk>/importar/", views.ImportarView.as_view(), name="importacao-importar"
+    ),
+    path(
+        "importacoes/<int:pk>/desfazer/", views.DesfazerView.as_view(), name="importacao-desfazer"
     ),
     path(
         "importacoes/<int:pk>/cancelar/", views.CancelarView.as_view(), name="importacao-cancelar"

@@ -1,4 +1,4 @@
-"""Tarefas da importação (docs/api/importacao.md). Recebem só ids; as duas primeiras entram
+"""Tarefas da importação (docs/api/importacao.md). Recebem só ids; as três primeiras entram
 com o ator de quem pediu (`na_empresa(schema, ator=...)`), para a auditoria e os cadastros
 ficarem em nome do administrador ou do "Suporte Giro" (AUD-03), nunca do Sistema."""
 
@@ -41,3 +41,14 @@ def importacao_limpar(schema_name: str) -> int:
 def importacao_limpar_de_todas(**_: Any) -> int:
     """Chamada pelo Beat, uma vez por dia: uma tarefa por empresa que opera."""
     return para_cada_empresa(importacao_limpar)
+
+
+@shared_task(name="importacao_desfazer", soft_time_limit=900, time_limit=960)
+@tarefa_de_empresa
+def importacao_desfazer(schema_name: str, importacao_id: int) -> None:
+    """IMP-15: tira o que a importação criou e ainda não tem histórico, e esvazia o que o
+    "Completar" preencheu. Passou do tempo, nada sai e a importação volta para `concluida`."""
+    try:
+        services.executar_desfazer(importacao_id)
+    except SoftTimeLimitExceeded:
+        services.interromper_desfazer(importacao_id)
