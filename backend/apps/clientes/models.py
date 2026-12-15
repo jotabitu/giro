@@ -65,6 +65,8 @@ class Cliente(ModeloComCifra, MaquinaDeEstados, ModeloBase):
     celular = models.CharField(max_length=13)
     email = models.EmailField(blank=True, default="")
     profissao = models.CharField(max_length=80, blank=True, default="")
+    # IMP-09 (T-542): texto livre da locadora. Sai com os dados pessoais (AUD-06, CLI-13).
+    observacoes = models.CharField(max_length=500, blank=True, default="")
     # CNH do PF ou do condutor responsável na PJ (CLI-02).
     cnh_numero = CampoCifrado()
     cnh_hash = CampoHashBusca(de="cnh_numero", db_index=True)
@@ -115,6 +117,8 @@ class Cliente(ModeloComCifra, MaquinaDeEstados, ModeloBase):
     # ADR 0014, item 3: cifrados e hashes omitidos sozinhos; o resto pessoal, mascarado. Cidade,
     # UF e parentesco vão inteiros (endereço do cliente aparece só com cidade e UF).
     CAMPOS_AUDITORIA: ClassVar[dict[str, Any]] = {
+        # Texto livre: pode trazer qualquer dado pessoal; o evento só diz que mudou.
+        "omitir": ["observacoes"],
         "mascarar": {
             "nome": "nome",
             "nascimento": "nascimento",
