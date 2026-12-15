@@ -36,6 +36,7 @@ from .planilha import MAX_CELULA, normalizar_nome
 Erro = dict[str, str]
 # (campo, chave) → número da outra linha da planilha com a mesma chave, ou None.
 Repetida = Callable[[str, str], int | None]
+LONGA = "célula longa demais"  # resumo do erro da célula com mais de 1.000 caracteres
 
 OBRIGATORIAS_VEICULO = (
     "placa",
@@ -406,8 +407,7 @@ def validar(
     clientes, o documento de quem já é cliente vai em `existente_id`, e não é erro (IMP-12)."""
     r = converter(tipo, valores, contexto)
     r.erros = [
-        erro(c, "Célula com mais de 1.000 caracteres", resumo="célula longa demais")
-        for c in longas or []
+        erro(c, "Célula com mais de 1.000 caracteres", resumo=LONGA) for c in longas or []
     ] + r.erros
     if tipo == TipoImportacao.VEICULOS:
         dono = veiculos.validar_novo(r.dados)
