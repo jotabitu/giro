@@ -101,7 +101,7 @@ function colunasDe(caso: Caso): ColunasDaImportacao | null {
   const ligacoes = veiculos
     ? [lig(0, "PLACA", "placa", "Placa"), lig(1, "CHASSI", "chassi", "Chassi"), lig(2, "MARCA", "marca", "Marca"), lig(3, "MODELO", "modelo", "Modelo"), lig(4, "ANO", "ano_fabricacao_modelo", "Ano de fabricação / modelo"), lig(5, "KM", "km_atual", "Km atual"), lig(6, "COR", "cor", "Cor"), lig(7, "RENAVAM", "renavam", "Renavam"), lig(8, "VALOR NF", "valor_compra", "Valor de compra"), lig(9, "LOJA", null, null), lig(10, "TABELA", null, null)]
     : [lig(0, "NOME", "nome", "Nome"), lig(1, "CPF", "cpf_cnpj", "CPF ou CNPJ"), lig(2, "WHATSAPP", "celular", "Celular"), lig(3, "E-MAIL", "email", "E-mail"), lig(4, "NASCIMENTO", "data_nascimento", "Data de nascimento"), lig(5, "CNH", "cnh_numero", "CNH · número"), lig(6, "CATEGORIA", "cnh_categoria", "CNH · categoria"), lig(7, "VALIDADE", "cnh_validade", "CNH · validade"), lig(8, "CEP", "cep", "CEP"), lig(9, "INDICOU", "observacoes", "Observações", false)];
-  return refazerColunas({ ligacoes, reconhecidas: 0, total: ligacoes.length, para_observacoes: [], problemas: [], opcoes, pode_ajustar: true });
+  return refazerColunas({ ligacoes, reconhecidas: 0, total: ligacoes.length, para_observacoes: [], parecem_documento: [], problemas: [], opcoes, pode_ajustar: true });
 }
 
 function refazerColunas(c: ColunasDaImportacao): ColunasDaImportacao {
