@@ -21,7 +21,7 @@ function CampoDeCorrecao({ imp, linha, campo }: { imp: Importacao; linha: LinhaD
   return (
     <>
       <input
-        className="wl-input wl-mono !h-[34px] !w-[140px] !border-critical !px-2.5 !text-[14px] max-md:!h-[44px] max-md:!w-full"
+        className="wl-input wl-mono !h-[34px] !w-[104px] !border-critical !px-2.5 !text-[14px] max-md:!h-[44px] max-md:!w-full"
         aria-label={`Corrigir ${rotuloDoCampo(campo)} da linha ${linha.numero}`}
         value={valor}
         disabled={corrigir.isPending}
