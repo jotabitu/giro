@@ -200,13 +200,15 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
                       <tr className={`border-b border-line ${l.status === "com_erro" ? "bg-critical-soft/40" : l.status === "ja_cadastrado" || l.avisos.length > 0 ? "bg-warning-soft/40" : ""}`}>
                         <td className="wl-mono px-2.5 py-2.5">{l.numero}</td>
                         {colunas.map((col) => (
-                          <td key={col.titulo} className="px-2.5 py-2.5">
+                          <td key={col.titulo} className="px-2.5 py-2.5 whitespace-nowrap">
                             {celula(l, col)}
                           </td>
                         ))}
-                        <td className="min-w-[184px] px-2.5 py-2.5">
+                        <td className="min-w-[168px] px-2.5 py-2.5">
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                            <StatusBadge tom={tomDaLinha(l)}>{l.situacao}</StatusBadge>
+                            <span className="inline-block max-w-[176px] truncate align-middle" title={l.situacao}>
+                              <StatusBadge tom={tomDaLinha(l)}>{l.situacao}</StatusBadge>
+                            </span>
                             <EstadoDaLinha numero={l.numero} />
                             {podeCorrigir && linhaEditavel(l) && (
                               <button type="button" className="text-caption text-ink underline" aria-expanded={aberta} aria-label={`${aberta ? "Fechar" : "Editar"} todos os campos da linha ${l.numero}`} onClick={() => alternar(l.numero)}>

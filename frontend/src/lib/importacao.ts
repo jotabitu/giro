@@ -69,7 +69,7 @@ export const COLUNAS_DA_CONFERENCIA: Record<TipoDeImportacao, { titulo: string; 
   veiculos: [
     { titulo: "Placa", campos: ["placa"], mono: true, largura: 100 },
     { titulo: "Modelo", campos: ["marca", "modelo"] },
-    { titulo: "Chassi", campos: ["chassi"], largura: 152 },
+    { titulo: "Chassi", campos: ["chassi"], largura: 144 },
     { titulo: "Ano", campos: ["ano_fabricacao", "ano_modelo"] },
   ],
   clientes: [
