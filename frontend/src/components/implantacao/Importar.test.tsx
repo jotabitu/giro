@@ -233,6 +233,6 @@ describe("apoio da tela", () => {
     expect(emAndamento({ status: "validando" })).toBe(true);
     expect(emAndamento({ status: "validada" })).toBe(false);
     expect(plural(1, "linha", "linhas")).toBe("1 linha");
-    expect(resumoDoArquivo({ arquivo: "frota.xlsx", contagens: { linhas: 86, prontas: 83, com_erro: 3, importadas: 0, acima_do_limite: 0 } })).toBe("frota.xlsx · 86 linhas");
+    expect(resumoDoArquivo({ arquivo: "frota.xlsx", contagens: { linhas: 86, prontas: 83, com_erro: 3, ja_cadastrados: 0, com_aviso: 0, para_ver: 3, importadas: 0, acima_do_limite: 0, ignoradas: 0, desfeitas: 0 } })).toBe("frota.xlsx · 86 linhas");
   });
 });
