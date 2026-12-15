@@ -393,7 +393,7 @@ export const importacaoFalso = {
       ...e.imp,
       status: "desfeita",
       desfazer: { pode: false, ate: null, motivo: null },
-      desfeita: { em: "2026-10-07T15:00:00Z", por: "Mariana Costa", sairam: sairam.length, ficaram: ficam, completados_desfeitos: 0, mensagem: ficam ? "1 veículo ficou porque já tem locação." : null },
+      desfeita: { em: "2026-10-07T15:00:00Z", por: "Mariana Costa", sairam: sairam.length, ficaram: ficam, completados_desfeitos: 0, mensagem: ficam ? "1 veículo ficou porque já tem locação." : null, frase: `${sairam.length} veículos saíram.${ficam ? " 1 veículo ficou porque já tem locação." : ""}` },
     };
     return copia(e);
   },

@@ -203,12 +203,22 @@ def representar(eventos: Iterable[EventoAuditoria]) -> list[dict[str, Any]]:
     return resultado
 
 
+def _sem_chaves_internas(valores: Any) -> Any:
+    """O hash de busca (`documento_hash`, `cnh_hash`) só repete o campo cifrado, que já vem
+    como "alterado": é chave interna, e a tela de Auditoria não a mostra (conferência da T-542,
+    D2). O evento gravado fica como está (AUD-01)."""
+    if not isinstance(valores, dict):
+        return valores
+    return {chave: valor for chave, valor in valores.items() if not chave.endswith("_hash")}
+
+
 def detalhar(evento: EventoAuditoria) -> dict[str, Any]:
-    """`antes` e `depois` como foram gravados: já classificados (ADR 0014, CA-018-06)."""
+    """`antes` e `depois` como foram gravados: já classificados (ADR 0014, CA-018-06), sem as
+    chaves internas de busca."""
     return {
         **representar([evento])[0],
-        "antes": evento.antes,
-        "depois": evento.depois,
+        "antes": _sem_chaves_internas(evento.antes),
+        "depois": _sem_chaves_internas(evento.depois),
         "ip": evento.ip,
         "aparelho": evento.aparelho,
     }
