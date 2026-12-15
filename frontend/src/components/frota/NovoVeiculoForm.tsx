@@ -276,9 +276,11 @@ export function NovoVeiculoForm() {
           <h1 className="text-title md:mt-1 md:text-display">Cadastrar veículo</h1>
         </div>
         <div className="flex w-full flex-wrap items-center gap-3 md:ml-auto md:w-auto">
-          <button type="button" disabled title="Em breve" className="wl-btn hidden md:inline-flex">
-            Importar planilha
-          </button>
+          {eu.pode.administracao && (
+            <Link href="/veiculos/importar" className="wl-btn hidden md:inline-flex">
+              Importar planilha
+            </Link>
+          )}
         </div>
       </header>
 

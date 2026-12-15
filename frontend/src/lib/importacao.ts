@@ -9,7 +9,7 @@ export const TIPOS_DE_IMPORTACAO: { tipo: TipoDeImportacao; titulo: string; apoi
 export const TAMANHO_MAXIMO_DA_PLANILHA = 5 * 1024 * 1024;
 
 /** A importação ainda está sendo conferida ou gravada: a tela atualiza sozinha. */
-export const emAndamento = (i: Pick<Importacao, "status">): boolean => i.status === "validando" || i.status === "importando";
+export const emAndamento = (i: Pick<Importacao, "status">): boolean => i.status === "validando" || i.status === "importando" || i.status === "desfazendo";
 
 /** A mais recente do tipo que não foi cancelada. */
 export function atualDoTipo(lista: Importacao[], tipo: TipoDeImportacao): Importacao | null {
@@ -33,4 +33,59 @@ export const OPCOES_DE_VEICULO: { valor: TipoVeiculo; rotulo: string }[] = [
   { valor: "carro", rotulo: "Carro" },
 ];
 
-export const rotuloDoVeiculo = (t: TipoVeiculo): string => OPCOES_DE_VEICULO.find((o) => o.valor === t)?.rotulo ?? t;
+/** IMP-09: os modelos .csv ficam em public/modelos (copiados de docs/telas/html/exports). */
+export const MODELO_PARA_BAIXAR: Record<TipoDeImportacao, { href: string; arquivo: string }> = {
+  veiculos: { href: "/modelos/modelo-veiculos.csv", arquivo: "modelo-veiculos.csv" },
+  clientes: { href: "/modelos/modelo-clientes.csv", arquivo: "modelo-clientes.csv" },
+};
+
+/** IMP-09: as colunas que a tela lista antes do envio. Depois do envio, o que vale é `colunas.opcoes` da API. */
+export const COLUNAS_DO_MODELO: Record<TipoDeImportacao, { obrigatorias: string[]; opcionais: string[] }> = {
+  veiculos: {
+    obrigatorias: ["Placa", "Chassi", "Marca", "Modelo", "Ano de fabricação", "Ano do modelo", "Km atual", "Cor"],
+    opcionais: ["Renavam", "Valor de compra", "Data da compra", "IMEI do rastreador"],
+  },
+  clientes: {
+    obrigatorias: ["Nome", "CPF ou CNPJ", "Celular"],
+    opcionais: ["E-mail", "Nascimento", "CNH: número, categoria e validade", "Endereço com CEP", "Observações"],
+  },
+};
+
+export type FiltroDeLinhas = "todas" | "pronta" | "com_erro" | "ja_cadastrado";
+
+/** "Todas · 24": o número vem de `contagens` da API. */
+export function filtrosDaImportacao(i: Pick<Importacao, "tipo" | "contagens">): { valor: FiltroDeLinhas; rotulo: string }[] {
+  const c = i.contagens;
+  const base = [
+    { valor: "todas" as const, rotulo: `Todas · ${c.linhas}` },
+    { valor: "pronta" as const, rotulo: `Prontas · ${c.prontas}` },
+    { valor: "com_erro" as const, rotulo: `Com erro · ${c.com_erro}` },
+  ];
+  return i.tipo === "clientes" ? [...base, { valor: "ja_cadastrado" as const, rotulo: `Já cadastrados · ${c.ja_cadastrados}` }] : base;
+}
+
+/** As colunas da tabela de conferência: título, campo(s) de `dados` e o campo que a correção edita. */
+export const COLUNAS_DA_CONFERENCIA: Record<TipoDeImportacao, { titulo: string; campos: string[]; mono?: boolean }[]> = {
+  veiculos: [
+    { titulo: "Placa", campos: ["placa"], mono: true },
+    { titulo: "Modelo", campos: ["marca", "modelo"] },
+    { titulo: "Chassi", campos: ["chassi"] },
+    { titulo: "Ano", campos: ["ano_fabricacao", "ano_modelo"] },
+  ],
+  clientes: [
+    { titulo: "Nome", campos: ["nome"] },
+    { titulo: "CPF", campos: ["cpf_cnpj"], mono: true },
+    { titulo: "Celular", campos: ["celular"] },
+    { titulo: "CNH", campos: ["cnh_categoria", "cnh_validade"] },
+  ],
+};
+
+export function valorDaCelula(dados: Record<string, string>, campos: string[]): string {
+  if (campos.length === 2 && campos[0] === "ano_fabricacao") return [dados.ano_fabricacao, dados.ano_modelo].filter(Boolean).join("/");
+  if (campos[0] === "cnh_categoria") return [dados.cnh_categoria, dados.cnh_validade].filter(Boolean).join(" · ");
+  return campos.map((c) => dados[c]).filter(Boolean).join(" ");
+}
+
+
+
+export const rotuloDoVeiculo =(t: TipoVeiculo): string => OPCOES_DE_VEICULO.find((o) => o.valor === t)?.rotulo ?? t;
