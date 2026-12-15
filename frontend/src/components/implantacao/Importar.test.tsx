@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { contas, implantacao, importacao, type Eu, type Importacao, type TipoDeImportacao } from "@/lib/api";
-import { atualDoTipo, emAndamento, filtrosDaImportacao, nomeDoModelo, plural, resumoDoArquivo } from "@/lib/importacao";
+import { atualDoTipo, emAndamento, filtrosDaImportacao, fraseDaDesfeita, nomeDoModelo, plural, resumoDoArquivo } from "@/lib/importacao";
 import { rotaPermitida } from "@/lib/menu";
 import { expirarDesfazerFalso, reiniciarImportacaoFalso } from "@/testes/falsos/falso-importacao";
 
@@ -375,6 +375,16 @@ describe("fluxo na API falsa (importacao.md)", () => {
 });
 
 describe("apoio da tela", () => {
+  it("D3 (QA): a frase da importação desfeita diz o que saiu e o que voltou ao que era", () => {
+    const d = { sairam: 0, completados_desfeitos: 3, mensagem: null };
+    expect(fraseDaDesfeita(d)).toBe("Desfeita: 3 cadastros voltaram ao que eram.");
+    expect(fraseDaDesfeita(d)).not.toContain("0 saíram");
+    expect(fraseDaDesfeita({ ...d, completados_desfeitos: 1 })).toBe("Desfeita: 1 cadastro voltou ao que era.");
+    expect(fraseDaDesfeita({ sairam: 21, completados_desfeitos: 3, mensagem: "1 veículo ficou porque já tem locação." })).toBe("Desfeita: 21 saíram e 3 cadastros voltaram ao que eram. 1 veículo ficou porque já tem locação.");
+    expect(fraseDaDesfeita({ sairam: 1, completados_desfeitos: 0, mensagem: null })).toBe("Desfeita: 1 saiu.");
+    expect(fraseDaDesfeita({ sairam: 0, completados_desfeitos: 0, mensagem: null })).toBe("Desfeita.");
+  });
+
   it("em andamento, plural, resumo do arquivo e nome do modelo", () => {
     expect(emAndamento({ status: "validando" })).toBe(true);
     expect(emAndamento({ status: "desfazendo" })).toBe(true);
