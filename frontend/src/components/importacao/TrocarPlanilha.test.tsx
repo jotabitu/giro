@@ -83,4 +83,14 @@ describe("Trocar a planilha (IMP-02)", () => {
     await esperar(dropzone, "volta ao envio");
     expect(recipiente.querySelector('[role="alert"]')).toBeNull();
   });
+
+  it("D1 (QA): planilha que não dá para ler sai da lista da API, e a tela avisa e continua pedindo o envio", async () => {
+    const entrada = recipiente.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(async () => {
+      Object.defineProperty(entrada, "files", { value: [new File(["x"], "ilegivel.csv")], configurable: true });
+      entrada.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await esperar(() => (recipiente.textContent ?? "").includes("Não conseguimos ler esta planilha"), "aviso de planilha ilegível");
+    expect(dropzone()).toBe(true);
+  });
 });
