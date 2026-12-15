@@ -8,7 +8,7 @@ import { Button, Dialogo, Icone, LinhaDeLista, ListaDeLinhas, SelectField } from
 import { ErroApi, importacao, type Importacao, type TipoDeImportacao, type TipoVeiculo } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { dataCurta } from "@/lib/formatos";
-import { atualDoTipo, COLUNAS_DO_MODELO, emAndamento, MODELO_PARA_BAIXAR, nomeDoModelo, OPCOES_DE_VEICULO, plural, TAMANHO_MAXIMO_DA_PLANILHA, TIPOS_DE_IMPORTACAO } from "@/lib/importacao";
+import { atualDoTipo, COLUNAS_DO_MODELO, emAndamento, fraseDaDesfeita, MODELO_PARA_BAIXAR, nomeDoModelo, OPCOES_DE_VEICULO, plural, TAMANHO_MAXIMO_DA_PLANILHA, TIPOS_DE_IMPORTACAO } from "@/lib/importacao";
 import { ColunasDaPlanilha } from "./ColunasDaPlanilha";
 import { ConferenciaDeLinhas } from "./ConferenciaDeLinhas";
 
@@ -249,7 +249,7 @@ function ImportacoesAnteriores({ tipo, lista }: { tipo: TipoDeImportacao; lista:
             </span>
             {i.status === "desfeita" && i.desfeita && (
               <span className="mt-1 block text-ink-muted">
-                Desfeita: {plural(i.desfeita.sairam, "saiu", "saíram")}. {i.desfeita.mensagem}
+                {fraseDaDesfeita(i.desfeita)}
               </span>
             )}
           </span>
