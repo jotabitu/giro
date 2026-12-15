@@ -144,7 +144,7 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
     const erro = l.status === "com_erro" ? l.erros.find((e) => col.campos.includes(e.campo)) : undefined;
     if (editavel && col.campos.length === 1) return <CampoDaLinha imp={imp} linha={l} campo={col.campos[0]!} largura={col.largura ?? 112} rotulo={`Corrigir ${rotuloDoCampo(col.campos[0]!)} da linha ${l.numero}`} />;
     if (editavel && erro) return <CampoDaLinha imp={imp} linha={l} campo={erro.campo} largura={col.largura ?? 112} rotulo={`Corrigir ${rotuloDoCampo(erro.campo)} da linha ${l.numero}`} />;
-    return <span className={`${col.mono ? "wl-mono" : ""} ${erro ? "rounded-sm bg-critical-soft px-1.5 py-0.5 text-critical-ink" : ""}`}>{valorDaCelula(l.dados, col.campos) || "—"}</span>;
+    return <span className={`${col.mono ? "wl-mono" : ""} ${col.titulo === "Ano" ? "whitespace-nowrap" : ""} ${erro ? "rounded-sm bg-critical-soft px-1.5 py-0.5 text-critical-ink" : ""}`}>{valorDaCelula(l.dados, col.campos) || "—"}</span>;
   }
 
   const alternar = (n: number) => setAbertas((x) => (x.includes(n) ? x.filter((y) => y !== n) : [...x, n]));
@@ -177,13 +177,13 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
             <table className="w-full border-collapse text-caption">
               <thead>
                 <tr className="bg-surface-sunken text-left text-ink-muted">
-                  <th className="rounded-l-md px-2.5 py-2.5 font-normal">Linha</th>
+                  <th className="rounded-l-md px-2 py-2.5 font-normal">Linha</th>
                   {colunas.map((col) => (
-                    <th key={col.titulo} className="px-2.5 py-2.5 font-normal">
+                    <th key={col.titulo} className="px-2 py-2.5 font-normal">
                       {col.titulo}
                     </th>
                   ))}
-                  <th className="rounded-r-md px-2.5 py-2.5 font-normal">Situação</th>
+                  <th className="rounded-r-md px-2 py-2.5 font-normal">Situação</th>
                 </tr>
               </thead>
               <tbody>
@@ -192,15 +192,15 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
                   return (
                     <Fragment key={l.numero}>
                       <tr className={`border-b border-line ${l.status === "com_erro" ? "bg-critical-soft/40" : l.status === "ja_cadastrado" || l.avisos.length > 0 ? "bg-warning-soft/40" : ""}`}>
-                        <td className="wl-mono px-2.5 py-2.5">{l.numero}</td>
+                        <td className="wl-mono px-2 py-2.5">{l.numero}</td>
                         {colunas.map((col) => (
-                          <td key={col.titulo} className="px-2.5 py-2.5 whitespace-nowrap">
+                          <td key={col.titulo} className="px-2 py-2.5">
                             {celula(l, col)}
                           </td>
                         ))}
-                        <td className="min-w-[168px] px-2.5 py-2.5">
+                        <td className="min-w-[148px] px-2 py-2.5">
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                            <span className="inline-block max-w-[220px] align-middle [&_.wl-badge]:h-auto [&_.wl-badge]:min-h-[26px] [&_.wl-badge]:rounded-[14px] [&_.wl-badge]:py-1 [&_.wl-badge]:whitespace-normal">
+                            <span className="inline-block max-w-[156px] align-middle [&_.wl-badge]:h-auto [&_.wl-badge]:min-h-[26px] [&_.wl-badge]:rounded-[14px] [&_.wl-badge]:py-1 [&_.wl-badge]:whitespace-normal">
                               <StatusBadge tom={tomDaLinha(l)}>{l.situacao}</StatusBadge>
                             </span>
                             <EstadoDaLinha numero={l.numero} />
