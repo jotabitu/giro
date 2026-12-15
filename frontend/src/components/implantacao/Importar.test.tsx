@@ -43,7 +43,7 @@ async function preparar(cache: QueryClient, lista: Importacao[]) {
   for (const i of lista) {
     const c = i.contagens;
     const filtro = c.com_erro > 0 ? "com_erro" : c.ja_cadastrados > 0 ? "ja_cadastrado" : "todas";
-    cache.setQueryData(["importacao", "linhas", i.id, filtro, c.prontas, c.com_erro, c.ja_cadastrados, c.ignoradas, c.importadas], await importacao.linhas(i.id, filtro === "todas" ? undefined : filtro));
+    cache.setQueryData(["importacao", "linhas", i.id, filtro], await importacao.linhas(i.id, filtro === "todas" ? undefined : filtro));
   }
 }
 

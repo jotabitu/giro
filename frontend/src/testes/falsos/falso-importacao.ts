@@ -224,6 +224,7 @@ function conferirLinha(e: Estado, l: LinhaDaImportacao): LinhaDaImportacao {
     if ("placa" in d && d.placa!.replace(/\W/g, "").length !== 7) erro = { campo: "placa", codigo: "VEI-01", mensagem: "Placa incompleta", resumo: "placa incompleta" };
     else if (d.placa === "QXA-4B21" || d.placa === "QXA4B21") erro = { campo: "placa", codigo: "VEI-01", mensagem: "Placa já cadastrada na frota", resumo: "placa já cadastrada" };
     else if (d.ano_modelo === "") erro = { campo: "ano_modelo", codigo: "validacao", mensagem: "Ano do modelo em branco", resumo: "ano em branco" };
+    else if ("modelo" in d && d.modelo!.trim() === "") erro = { campo: "modelo", codigo: "validacao", mensagem: "Modelo em branco", resumo: "modelo em branco" };
   } else {
     const digitos = (d.cpf_cnpj ?? "").replace(/\D/g, "");
     if (digitos.length !== 11 || digitos.endsWith("00")) erro = { campo: "cpf_cnpj", codigo: "CLI-01", mensagem: "CPF inválido", resumo: "CPF inválido" };

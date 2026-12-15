@@ -1,57 +1,82 @@
 "use client";
 
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { Fragment, useRef, useState } from "react";
 import { StatusBadge } from "@/design-system";
 import { importacao, type Importacao, type LinhaDaImportacao } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { COLUNAS_DA_CONFERENCIA, filtrosDaImportacao, rotuloDoCampo, valorDaCelula, type FiltroDeLinhas } from "@/lib/importacao";
+import { CampoDaLinha, linhaEditavel } from "./CampoDaLinha";
 
 const tomDaLinha = (l: LinhaDaImportacao) => (l.status === "com_erro" ? "critico" : l.status === "ja_cadastrado" || l.avisos.length > 0 ? "alerta" : l.status === "pronta" || l.status === "importada" ? "sucesso" : "neutro");
 
-/** IMP-11: a célula com erro vira campo; ao sair dela, a API confere a linha na hora. */
-function CampoDeCorrecao({ imp, linha, campo }: { imp: Importacao; linha: LinhaDaImportacao; campo: string }) {
-  const cliente = useQueryClient();
-  const original = linha.dados[campo] ?? "";
-  const [valor, setValor] = useState(original);
-  const corrigir = useMutation({
-    mutationFn: (v: string) => importacao.corrigir(imp.id, linha.numero, { [campo]: v.trim() }),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ["importacao"] }),
-  });
+const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Os campos da planilha, na ordem do modelo: `colunas.opcoes` da API (rótulo e chave). Importação antiga sem `colunas` usa as chaves da própria linha. */
+function camposDaImportacao(imp: Importacao, linha: LinhaDaImportacao): { campo: string; rotulo: string }[] {
+  const opcoes = imp.colunas?.opcoes ?? [];
+  if (opcoes.length > 0) return opcoes.map((o) => ({ campo: o.campo, rotulo: o.rotulo }));
+  return Object.keys(linha.dados).map((campo) => ({ campo, rotulo: maiuscula(rotuloDoCampo(campo)) }));
+}
+
+/** Todos os campos de uma linha, cada um com o rótulo (IMP-11: qualquer campo de qualquer linha corrigível). */
+function PainelDaLinha({ imp, linha }: { imp: Importacao; linha: LinhaDaImportacao }) {
   return (
-    <>
-      <input
-        className="wl-input wl-mono !h-[34px] !w-[104px] !border-critical !px-2.5 !text-[14px] max-md:!h-[44px] max-md:!w-full"
-        aria-label={`Corrigir ${rotuloDoCampo(campo)} da linha ${linha.numero}`}
-        value={valor}
-        disabled={corrigir.isPending}
-        onChange={(e) => setValor(e.target.value)}
-        onBlur={() => valor.trim() !== original.trim() && corrigir.mutate(valor)}
-      />
-      {corrigir.isError && (
-        <span role="alert" className="mt-1 block text-caption text-critical-ink">
-          {mensagemDoErro(corrigir.error)}
-        </span>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label={`Todos os campos da linha ${linha.numero}`}>
+      {camposDaImportacao(imp, linha).map((c) => (
+        <label key={c.campo} className="flex flex-col gap-1 text-caption text-ink-muted">
+          {c.rotulo}
+          <CampoDaLinha imp={imp} linha={linha} campo={c.campo} variante="painel" rotulo={`${c.rotulo} da linha ${linha.numero}`} />
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Uma linha no celular: o motivo, o campo com erro à mostra e "Editar os campos" para o resto. */
+function LinhaNoCelular({ imp, linha, campoDoErro }: { imp: Importacao; linha: LinhaDaImportacao; campoDoErro?: string }) {
+  const [aberta, setAberta] = useState(false);
+  const editavel = linhaEditavel(linha);
+  const motivo = linha.erros[0]?.resumo ?? linha.situacao;
+  const tom = linha.status === "com_erro" ? "bg-critical-soft" : linha.status === "ja_cadastrado" ? "bg-warning-soft" : "bg-surface-sunken";
+  const rotuloDe = (campo: string) => camposDaImportacao(imp, linha).find((c) => c.campo === campo)?.rotulo ?? maiuscula(rotuloDoCampo(campo));
+  return (
+    <div className={`flex flex-col gap-2 rounded-md p-3 ${tom}`}>
+      <div className="flex items-baseline justify-between gap-3 text-caption">
+        <b className="text-body font-semibold text-ink">Linha {linha.numero}</b>
+        <span className="text-right text-ink-muted">{linha.status === "ja_cadastrado" ? [linha.dados.nome, motivo].filter(Boolean).join(" ") : motivo}</span>
+      </div>
+      {campoDoErro && editavel && (
+        <>
+          <span className="text-caption text-ink-muted">{rotuloDe(campoDoErro)}</span>
+          <CampoDaLinha imp={imp} linha={linha} campo={campoDoErro} rotulo={`Corrigir ${rotuloDoCampo(campoDoErro)} da linha ${linha.numero}`} />
+        </>
       )}
-    </>
+      {editavel && (
+        <button type="button" className="min-h-[44px] self-start text-caption text-ink underline" aria-expanded={aberta} onClick={() => setAberta((x) => !x)}>
+          {aberta ? "Fechar os campos" : "Editar os campos"}
+        </button>
+      )}
+      {aberta && editavel && <PainelDaLinha imp={imp} linha={linha} />}
+    </div>
   );
 }
 
 /** "Corrigir 2 linhas" no celular (e "Para ver · 5" em clientes): um bloco por linha, com o campo largo. Os números e os motivos vêm da API. */
-function CorrigirNoCelular({ imp, podeCorrigir }: { imp: Importacao; podeCorrigir: boolean }) {
+function CorrigirNoCelular({ imp }: { imp: Importacao }) {
   const clientes = imp.tipo === "clientes";
   const c = imp.contagens;
   const total = clientes ? c.para_ver : c.com_erro;
   const status = clientes ? (["com_erro", "ja_cadastrado"] as const) : (["com_erro"] as const);
+  // A chave não leva as contagens: corrigir uma linha troca só aquela linha (guardarLinha), sem refazer a lista nem piscar.
   const consultas = useQueries({
-    queries: status.map((s) => ({ queryKey: ["importacao", "linhas", imp.id, "celular", s, c.prontas, c.com_erro, c.ja_cadastrados], queryFn: () => importacao.linhas(imp.id, s), enabled: total > 0 })),
+    queries: status.map((s) => ({ queryKey: ["importacao", "linhas", imp.id, "celular", s], queryFn: () => importacao.linhas(imp.id, s), enabled: total > 0, placeholderData: keepPreviousData })),
   });
+  // Quem tinha erro continua na lista depois de corrigida (agora pronta) e guarda o campo que tinha erro.
+  const campos = useRef<Record<number, string>>({});
   const linhas = consultas.flatMap((q) => q.data ?? []).sort((a, b) => a.numero - b.numero);
-  if (total === 0) return null;
-  const rotuloDe = (campo: string) => {
-    const r = imp.colunas?.opcoes.find((o) => o.campo === campo)?.rotulo ?? rotuloDoCampo(campo);
-    return r.charAt(0).toUpperCase() + r.slice(1);
-  };
+  for (const l of linhas) if (l.erros[0]) campos.current[l.numero] = l.erros[0].campo;
+  if (total === 0 && linhas.length === 0) return null;
   return (
     <section aria-label={clientes ? "Para ver" : "Corrigir linhas"} className="flex flex-col gap-3 rounded-[28px] bg-surface p-5 md:hidden max-md:order-3">
       <div className="flex items-baseline justify-between gap-2">
@@ -59,27 +84,35 @@ function CorrigirNoCelular({ imp, podeCorrigir }: { imp: Importacao; podeCorrigi
         <span className="text-caption text-ink-muted">{c.prontas === 1 ? "1 já pronta" : `${c.prontas} já prontas`}</span>
       </div>
       {consultas.some((q) => q.isPending) && <p className="m-0 text-caption text-ink-muted">Carregando as linhas…</p>}
-      {linhas.map((l) => {
-        const erro = l.status === "com_erro" ? l.erros[0] : undefined;
-        const motivo = erro?.resumo ?? l.situacao;
-        if (!erro)
-          return (
-            <div key={l.numero} className="flex items-center justify-between gap-3 rounded-md bg-warning-soft p-3 text-caption text-warning-ink">
-              <b className="text-body font-semibold text-ink">Linha {l.numero}</b>
-              <span className="text-right">{[l.dados.nome, motivo].filter(Boolean).join(" ")}</span>
-            </div>
-          );
-        return (
-          <div key={l.numero} className="flex flex-col gap-2 rounded-md bg-critical-soft p-3">
-            <div className="flex items-baseline justify-between gap-3 text-caption">
-              <b className="text-body font-semibold text-ink">Linha {l.numero}</b>
-              <span className="text-right text-ink-muted">{motivo}</span>
-            </div>
-            <span className="text-caption text-ink-muted">{rotuloDe(erro.campo)}</span>
-            {podeCorrigir ? <CampoDeCorrecao imp={imp} linha={l} campo={erro.campo} /> : <span className="wl-mono">{l.dados[erro.campo] || "—"}</span>}
+      {linhas.map((l) => (
+        <LinhaNoCelular key={l.numero} imp={imp} linha={l} campoDoErro={campos.current[l.numero]} />
+      ))}
+    </section>
+  );
+}
+
+/** As linhas prontas no celular, fechadas até a pessoa querer ver ou editar alguma. */
+function ProntasNoCelular({ imp }: { imp: Importacao }) {
+  const [aberta, setAberta] = useState(false);
+  const colunas = COLUNAS_DA_CONFERENCIA[imp.tipo];
+  const prontas = useQuery({ queryKey: ["importacao", "linhas", imp.id, "celular", "pronta"], queryFn: () => importacao.linhas(imp.id, "pronta"), enabled: aberta, placeholderData: keepPreviousData });
+  if (imp.contagens.prontas === 0) return null;
+  return (
+    <section aria-label="Linhas prontas" className="flex flex-col gap-3 rounded-[28px] bg-surface p-5 md:hidden max-md:order-5">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="m-0 text-body font-semibold">{`Prontas · ${imp.contagens.prontas}`}</h3>
+        <button type="button" className="min-h-[44px] text-caption text-ink underline" aria-expanded={aberta} onClick={() => setAberta((x) => !x)}>
+          {aberta ? "Esconder" : "Ver e editar"}
+        </button>
+      </div>
+      {aberta && prontas.isPending && <p className="m-0 text-caption text-ink-muted">Carregando as linhas…</p>}
+      {aberta &&
+        (prontas.data ?? []).slice(0, 200).map((l) => (
+          <div key={l.numero} className="flex flex-col gap-1">
+            <span className="text-caption text-ink-muted">{[valorDaCelula(l.dados, colunas[0]!.campos), valorDaCelula(l.dados, colunas[1]!.campos)].filter(Boolean).join(" · ")}</span>
+            <LinhaNoCelular imp={imp} linha={l} />
           </div>
-        );
-      })}
+        ))}
     </section>
   );
 }
@@ -87,19 +120,24 @@ function CorrigirNoCelular({ imp, podeCorrigir }: { imp: Importacao; podeCorrigi
 /** "3 · Conferir": os filtros e as linhas que a API devolve. A tela não conta nem decide status de linha. */
 export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; podeCorrigir: boolean }) {
   const [filtro, setFiltro] = useState<FiltroDeLinhas | null>(null);
+  const [abertas, setAbertas] = useState<number[]>([]);
   const padrao: FiltroDeLinhas = imp.contagens.com_erro > 0 ? "com_erro" : imp.contagens.ja_cadastrados > 0 ? "ja_cadastrado" : "todas";
   const ativo = filtro ?? padrao;
   const c = imp.contagens;
+  // A chave só muda com o filtro: corrigir uma linha atualiza as contagens, mas não refaz a tabela (nada de "Carregando…" nem foco perdido).
   const linhas = useQuery({
-    queryKey: ["importacao", "linhas", imp.id, ativo, c.prontas, c.com_erro, c.ja_cadastrados, c.ignoradas, c.importadas],
+    queryKey: ["importacao", "linhas", imp.id, ativo],
     queryFn: () => importacao.linhas(imp.id, ativo === "todas" ? undefined : ativo),
+    placeholderData: keepPreviousData,
   });
   const colunas = COLUNAS_DA_CONFERENCIA[imp.tipo];
   const mostradas = (linhas.data ?? []).slice(0, 200);
 
   function celula(l: LinhaDaImportacao, col: (typeof colunas)[number]) {
+    const editavel = podeCorrigir && linhaEditavel(l);
     const erro = l.status === "com_erro" ? l.erros.find((e) => col.campos.includes(e.campo)) : undefined;
-    if (erro && podeCorrigir) return <CampoDeCorrecao imp={imp} linha={l} campo={erro.campo} />;
+    if (editavel && col.campos.length === 1) return <CampoDaLinha imp={imp} linha={l} campo={col.campos[0]!} largura={col.largura ?? 112} rotulo={`Corrigir ${rotuloDoCampo(col.campos[0]!)} da linha ${l.numero}`} />;
+    if (editavel && erro) return <CampoDaLinha imp={imp} linha={l} campo={erro.campo} largura={col.largura ?? 112} rotulo={`Corrigir ${rotuloDoCampo(erro.campo)} da linha ${l.numero}`} />;
     return <span className={`${col.mono ? "wl-mono" : ""} ${erro ? "rounded-sm bg-critical-soft px-1.5 py-0.5 text-critical-ink" : ""}`}>{valorDaCelula(l.dados, col.campos) || "—"}</span>;
   }
 
@@ -107,12 +145,15 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
   function correcaoExtra(l: LinhaDaImportacao) {
     const erro = l.status === "com_erro" ? l.erros[0] : undefined;
     if (!erro || !podeCorrigir || colunas.some((col) => col.campos.includes(erro.campo))) return null;
-    return <CampoDeCorrecao imp={imp} linha={l} campo={erro.campo} />;
+    return <CampoDaLinha imp={imp} linha={l} campo={erro.campo} largura={160} rotulo={`Corrigir ${rotuloDoCampo(erro.campo)} da linha ${l.numero}`} />;
   }
+
+  const alternar = (n: number) => setAbertas((x) => (x.includes(n) ? x.filter((y) => y !== n) : [...x, n]));
 
   return (
     <>
-      <CorrigirNoCelular imp={imp} podeCorrigir={podeCorrigir} />
+      {podeCorrigir && <CorrigirNoCelular imp={imp} />}
+      {podeCorrigir && <ProntasNoCelular imp={imp} />}
       <section aria-label="Conferir" className="hidden flex-col gap-4 md:flex">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h3 className="m-0 text-body font-semibold">3 · Conferir</h3>
@@ -147,26 +188,46 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
                 </tr>
               </thead>
               <tbody>
-                {mostradas.map((l) => (
-                  <tr key={l.numero} className={`border-b border-line ${l.status === "com_erro" ? "bg-critical-soft/40" : l.status === "ja_cadastrado" || l.avisos.length > 0 ? "bg-warning-soft/40" : ""}`}>
-                    <td className="wl-mono px-3 py-2.5">{l.numero}</td>
-                    {colunas.map((col) => (
-                      <td key={col.titulo} className="px-3 py-2.5 whitespace-nowrap">
-                        {celula(l, col)}
-                      </td>
-                    ))}
-                    <td className="px-3 py-2.5 whitespace-nowrap">
-                      <StatusBadge tom={tomDaLinha(l)}>{l.situacao}</StatusBadge>
-                      {correcaoExtra(l) && <div className="mt-1">{correcaoExtra(l)}</div>}
-                    </td>
-                  </tr>
-                ))}
+                {mostradas.map((l) => {
+                  const aberta = abertas.includes(l.numero);
+                  const extra = correcaoExtra(l);
+                  return (
+                    <Fragment key={l.numero}>
+                      <tr className={`border-b border-line ${l.status === "com_erro" ? "bg-critical-soft/40" : l.status === "ja_cadastrado" || l.avisos.length > 0 ? "bg-warning-soft/40" : ""}`}>
+                        <td className="wl-mono px-3 py-2.5">{l.numero}</td>
+                        {colunas.map((col) => (
+                          <td key={col.titulo} className="px-3 py-2.5 whitespace-nowrap">
+                            {celula(l, col)}
+                          </td>
+                        ))}
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <div className="flex items-center gap-3">
+                            <StatusBadge tom={tomDaLinha(l)}>{l.situacao}</StatusBadge>
+                            {podeCorrigir && linhaEditavel(l) && (
+                              <button type="button" className="text-caption text-ink underline" aria-expanded={aberta} aria-label={`${aberta ? "Fechar" : "Editar"} todos os campos da linha ${l.numero}`} onClick={() => alternar(l.numero)}>
+                                {aberta ? "Fechar" : "Editar"}
+                              </button>
+                            )}
+                          </div>
+                          {extra && <div className="mt-1">{extra}</div>}
+                        </td>
+                      </tr>
+                      {aberta && podeCorrigir && linhaEditavel(l) && (
+                        <tr className="border-b border-line bg-surface-sunken/60">
+                          <td colSpan={colunas.length + 2} className="px-3 py-3 whitespace-normal">
+                            <PainelDaLinha imp={imp} linha={l} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
         {linhas.data && linhas.data.length > mostradas.length && <p className="m-0 text-caption text-ink-muted">{`Mostrando as primeiras ${mostradas.length} de ${linhas.data.length} linhas. Use os filtros para ver as outras.`}</p>}
-        {podeCorrigir && c.com_erro > 0 && <p className="m-0 text-caption text-ink-muted">Corrija direto na célula vermelha. A linha passa para pronta na hora.</p>}
+        {podeCorrigir && <p className="m-0 text-caption text-ink-muted">Edite qualquer célula direto na tabela. A linha é conferida de novo quando você sai da célula. “Editar” abre todos os campos da linha.</p>}
         {imp.tipo === "veiculos" && <p className="m-0 text-caption text-ink-muted">Placa ou chassi que já existe na frota é tratado como erro: veículo não se atualiza por planilha, para não mexer em locações em andamento.</p>}
       </section>
     </>
