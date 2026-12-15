@@ -177,7 +177,7 @@ Na representação da importação:
 `status`: `validando`, `validada`, `importando`, `concluida` (importou o que estava pronto; pode haver linhas com erro esperando correção), `desfazendo`, `desfeita`, `falhou` (arquivo ilegível), `cancelada`.
 
 - **`origem`**: `tela` ou `implantacao` (veio do assistente; a lista mostra "na implantação", `IMP-15`). Vem do envio.
-- **`contagens`** (`IMP-11`, `IMP-16`): os filtros da tela. "Todas" = `linhas`; "Prontas" = `prontas` (a linha com aviso conta aqui); "Com erro" = `com_erro`; "Já cadastrados" = `ja_cadastrados` (só clientes). `com_aviso`: prontas com aviso (CNH vencida). `para_ver` = `com_erro` + `ja_cadastrados` (o "14 para ver" do assistente). `desfeitas`: o que saiu no desfazer.
+- **`contagens`** (`IMP-11`, `IMP-16`): os filtros da tela. "Todas" = `linhas`, sem as linhas excluídas da importação (`ignoradas`, que ficam só em `ignoradas`; CA-542-09d); "Prontas" = `prontas` (a linha com aviso conta aqui); "Com erro" = `com_erro`; "Já cadastrados" = `ja_cadastrados` (só clientes). `com_aviso`: prontas com aviso (CNH vencida). `para_ver` = `com_erro` + `ja_cadastrados` (o "14 para ver" do assistente). `desfeitas`: o que saiu no desfazer.
 - **`ja_cadastrados`** (`IMP-12`): `completar` (como abre) ou `pular`; `null` em veículos. Muda pelo `PATCH`.
 - **`resumo`** (`IMP-14`, "O que vai acontecer"): os números da tela antes de "Importar", calculados pela API.
   - `a_importar`: o número do botão ("Importar 22 veículos", "Importar 56 clientes"). Veículos: `prontas` + `acima_do_limite`. Clientes: os novos e, com `completar`, os já cadastrados (com `pular`, "Importar 53 clientes").
