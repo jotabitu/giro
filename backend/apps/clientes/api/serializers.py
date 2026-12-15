@@ -63,6 +63,10 @@ class ClienteEdicaoSerializer(serializers.Serializer[Any]):
     profissao = serializers.CharField(
         max_length=80, required=False, allow_blank=True, allow_null=True
     )
+    # IMP-09 (T-542): texto livre da locadora; o limite de 500 é conferido no serviço.
+    observacoes = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, trim_whitespace=True
+    )
     cnh = CnhEntradaClienteSerializer(required=False, allow_null=True)
     responsavel = ResponsavelEntradaClienteSerializer(required=False, allow_null=True)
     endereco = EnderecoEntradaClienteSerializer(required=False, allow_null=True)
@@ -223,6 +227,7 @@ class ClienteDetalheSerializer(ClienteSerializer):
     idade = serializers.IntegerField(allow_null=True)
     email = serializers.CharField()
     profissao = serializers.CharField()
+    observacoes = serializers.CharField()
     cnh = CnhClienteSerializer(allow_null=True)
     responsavel = ResponsavelClienteSerializer(allow_null=True)
     endereco = EnderecoClienteSerializer(allow_null=True)
