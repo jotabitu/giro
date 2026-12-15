@@ -224,12 +224,29 @@ function conferirLinha(e: Estado, l: LinhaDaImportacao): LinhaDaImportacao {
     if ("placa" in d && d.placa!.replace(/\W/g, "").length !== 7) erro = { campo: "placa", codigo: "VEI-01", mensagem: "Placa incompleta", resumo: "placa incompleta" };
     else if (d.placa === "QXA-4B21" || d.placa === "QXA4B21") erro = { campo: "placa", codigo: "VEI-01", mensagem: "Placa já cadastrada na frota", resumo: "placa já cadastrada" };
     else if (d.ano_modelo === "") erro = { campo: "ano_modelo", codigo: "validacao", mensagem: "Ano do modelo em branco", resumo: "ano em branco" };
+    else if ("modelo" in d && d.modelo!.trim() === "") erro = { campo: "modelo", codigo: "validacao", mensagem: "Modelo em branco", resumo: "modelo em branco" };
   } else {
     const digitos = (d.cpf_cnpj ?? "").replace(/\D/g, "");
     if (digitos.length !== 11 || digitos.endsWith("00")) erro = { campo: "cpf_cnpj", codigo: "CLI-01", mensagem: "CPF inválido", resumo: "CPF inválido" };
     else if (!d.celular || d.celular.trim() === "") erro = { campo: "celular", codigo: "validacao", mensagem: "Informe o celular", resumo: "sem celular" };
+    else if (d.email && !d.email.includes("@")) erro = { campo: "email", codigo: "validacao", mensagem: "E-mail inválido", resumo: "e-mail inválido" };
   }
   return erro ? { ...l, status: "com_erro", situacao: erro.resumo, erros: [comErro(erro)] } : { ...l, status: "pronta", situacao: l.avisos[0]?.mensagem ?? "pronto", erros: [] };
+}
+
+/** A API reconfere as outras linhas com o mesmo chassi (e placa, CPF) a cada correção: a repetida passa a "repetido na linha N", e quem deixou de repetir volta a ser conferida. */
+function reconferirRepetidas(e: Estado, alterada: LinhaDaImportacao, chaveAntiga: string | undefined) {
+  if (e.imp.tipo !== "veiculos") return;
+  e.linhas = e.linhas.map((l) => {
+    if (l.numero === alterada.numero || !["pronta", "com_erro"].includes(l.status)) return l;
+    const repete = Boolean(alterada.dados.chassi) && l.dados.chassi === alterada.dados.chassi;
+    if (repete) {
+      const resumo = `chassi repetido na linha ${alterada.numero}`;
+      return { ...l, status: "com_erro" as const, situacao: resumo, erros: [comErro({ campo: "chassi", codigo: "VEI-01", mensagem: resumo, resumo })] };
+    }
+    if (chaveAntiga && l.dados.chassi === chaveAntiga && l.erros[0]?.resumo.startsWith("chassi repetido")) return conferirLinha(e, l);
+    return l;
+  });
 }
 
 export const importacaoFalso = {
@@ -271,6 +288,7 @@ export const importacaoFalso = {
       nova = { ...nova, tipo_veiculo: proprio ? (veiculo?.tipo_veiculo ?? l.tipo_veiculo ?? "moto") : tipoDoModelo(e, chave(nova.dados.marca, nova.dados.modelo)), tipo_proprio: proprio };
     }
     e.linhas = e.linhas.map((x) => (x.numero === numero ? nova : x));
+    reconferirRepetidas(e, nova, l.dados.chassi);
     recontar(e);
     return structuredClone(nova);
   },
