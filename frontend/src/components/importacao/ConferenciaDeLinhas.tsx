@@ -1,12 +1,15 @@
 "use client";
 
-import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
-import { Fragment, useRef, useState } from "react";
-import { StatusBadge } from "@/design-system";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, Fragment, useContext, useRef, useState } from "react";
+import { Button, Dialogo, StatusBadge } from "@/design-system";
 import { importacao, type Importacao, type LinhaDaImportacao } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { COLUNAS_DA_CONFERENCIA, filtrosDaImportacao, rotuloDoCampo, valorDaCelula, type FiltroDeLinhas } from "@/lib/importacao";
-import { CampoDaLinha, EstadoDaLinha, EstadoDasLinhas, linhaEditavel } from "./CampoDaLinha";
+import { atualizarLinhasEmSegundoPlano, CampoDaLinha, EstadoDaLinha, EstadoDasLinhas, linhaEditavel, removerLinha } from "./CampoDaLinha";
+
+/** Quem pode tirar uma linha da importação (a ação é a mesma na tabela e no celular): `ignorar` da API, em linha pronta, com erro ou já cadastrada, nunca em linha já importada. */
+const PedirExclusao = createContext<(linha: LinhaDaImportacao) => void>(() => {});
 
 const tomDaLinha = (l: LinhaDaImportacao) => (l.status === "com_erro" ? "critico" : l.status === "ja_cadastrado" || l.avisos.length > 0 ? "alerta" : l.status === "pronta" || l.status === "importada" ? "sucesso" : "neutro");
 
@@ -38,6 +41,7 @@ function PainelDaLinha({ imp, linha }: { imp: Importacao; linha: LinhaDaImportac
 /** Uma linha no celular: o motivo, o campo com erro à mostra e "Editar os campos" para o resto. */
 function LinhaNoCelular({ imp, linha, campoDoErro }: { imp: Importacao; linha: LinhaDaImportacao; campoDoErro?: string }) {
   const [aberta, setAberta] = useState(false);
+  const pedirExclusao = useContext(PedirExclusao);
   const editavel = linhaEditavel(linha);
   const motivo = linha.erros[0]?.resumo ?? linha.situacao;
   const tom = linha.status === "com_erro" ? "bg-critical-soft" : linha.status === "ja_cadastrado" ? "bg-warning-soft" : "bg-surface-sunken";
@@ -59,9 +63,14 @@ function LinhaNoCelular({ imp, linha, campoDoErro }: { imp: Importacao; linha: L
         </>
       )}
       {editavel && (
-        <button type="button" className="min-h-[44px] self-start text-caption text-ink underline" aria-expanded={aberta} onClick={() => setAberta((x) => !x)}>
-          {aberta ? "Fechar os campos" : "Editar os campos"}
-        </button>
+        <div className="flex flex-wrap items-center gap-x-4">
+          <button type="button" className="min-h-[44px] text-caption text-ink underline" aria-expanded={aberta} onClick={() => setAberta((x) => !x)}>
+            {aberta ? "Fechar os campos" : "Editar os campos"}
+          </button>
+          <button type="button" className="min-h-[44px] text-caption text-ink underline" aria-label={`Excluir a linha ${linha.numero} da importação`} onClick={() => pedirExclusao(linha)}>
+            Excluir
+          </button>
+        </div>
       )}
       {aberta && editavel && <PainelDaLinha imp={imp} linha={linha} />}
     </div>
@@ -80,7 +89,7 @@ function CorrigirNoCelular({ imp }: { imp: Importacao }) {
   });
   // Quem tinha erro continua na lista depois de corrigida (agora pronta) e guarda o campo que tinha erro.
   const campos = useRef<Record<number, string>>({});
-  const linhas = consultas.flatMap((q) => q.data ?? []).sort((a, b) => a.numero - b.numero);
+  const linhas = consultas.flatMap((q) => q.data ?? []).filter((l) => l.status !== "ignorada").sort((a, b) => a.numero - b.numero);
   for (const l of linhas) if (l.erros[0]) campos.current[l.numero] = l.erros[0].campo;
   if (total === 0 && linhas.length === 0) return null;
   return (
@@ -113,7 +122,7 @@ function ProntasNoCelular({ imp }: { imp: Importacao }) {
       </div>
       {aberta && prontas.isPending && <p className="m-0 text-caption text-ink-muted">Carregando as linhas…</p>}
       {aberta &&
-        (prontas.data ?? []).slice(0, 200).map((l) => (
+        (prontas.data ?? []).filter((l) => l.status !== "ignorada").slice(0, 200).map((l) => (
           <div key={l.numero} className="flex flex-col gap-1">
             <span className="text-caption text-ink-muted">{[valorDaCelula(l.dados, colunas[0]!.campos), valorDaCelula(l.dados, colunas[1]!.campos)].filter(Boolean).join(" · ")}</span>
             <LinhaNoCelular imp={imp} linha={l} />
@@ -137,7 +146,20 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
     placeholderData: keepPreviousData,
   });
   const colunas = COLUNAS_DA_CONFERENCIA[imp.tipo];
-  const mostradas = (linhas.data ?? []).slice(0, 200);
+  const mostradas = (linhas.data ?? []).filter((l) => l.status !== "ignorada").slice(0, 200);
+  const cliente = useQueryClient();
+  const [excluindo, setExcluindo] = useState<LinhaDaImportacao | null>(null);
+  // A linha sai da tabela na hora (sem refazer a consulta); contagens e resumo recarregam, e as repetidas que dependiam dela se atualizam como depois de uma correção.
+  const excluir = useMutation({
+    mutationFn: (numero: number) => importacao.ignorar(imp.id, numero),
+    onSuccess: async (_, numero) => {
+      removerLinha(cliente, imp.id, numero);
+      setAbertas((x) => x.filter((n) => n !== numero));
+      setExcluindo(null);
+      await cliente.invalidateQueries({ queryKey: ["importacao"], predicate: (q) => q.queryKey[1] !== "linhas" });
+      void atualizarLinhasEmSegundoPlano(cliente, imp.id);
+    },
+  });
 
   function celula(l: LinhaDaImportacao, col: (typeof colunas)[number]) {
     const editavel = podeCorrigir && linhaEditavel(l);
@@ -151,6 +173,7 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
 
   return (
     <EstadoDasLinhas>
+      <PedirExclusao.Provider value={setExcluindo}>
       {podeCorrigir && <CorrigirNoCelular imp={imp} />}
       {podeCorrigir && <ProntasNoCelular imp={imp} />}
       <section aria-label="Conferir" className="hidden flex-col gap-4 md:flex">
@@ -209,6 +232,11 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
                                 {aberta ? "Fechar" : "Editar"}
                               </button>
                             )}
+                            {podeCorrigir && linhaEditavel(l) && (
+                              <button type="button" className="text-caption text-ink underline" aria-label={`Excluir a linha ${l.numero} da importação`} onClick={() => setExcluindo(l)}>
+                                Excluir
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -230,6 +258,38 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
         {podeCorrigir && <p className="m-0 text-caption text-ink-muted">Edite qualquer célula direto na tabela. A linha é conferida de novo quando você para de digitar. “Editar” abre todos os campos da linha.</p>}
         {imp.tipo === "veiculos" && <p className="m-0 text-caption text-ink-muted">Placa ou chassi que já existe na frota é tratado como erro: veículo não se atualiza por planilha, para não mexer em locações em andamento.</p>}
       </section>
+      </PedirExclusao.Provider>
+      <Dialogo
+        aberto={excluindo !== null}
+        aoFechar={() => {
+          excluir.reset();
+          setExcluindo(null);
+        }}
+        titulo={excluindo ? `Tirar a linha ${excluindo.numero} da importação?` : "Tirar a linha da importação?"}
+        descricao={excluindo ? `${imp.tipo === "veiculos" ? "O veículo" : "O cliente"} da linha ${excluindo.numero} não entra na importação.` : undefined}
+        acoes={
+          <>
+            <Button
+              variante="quieto"
+              onClick={() => {
+                excluir.reset();
+                setExcluindo(null);
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button variante="critico" disabled={excluir.isPending} onClick={() => excluindo && excluir.mutate(excluindo.numero)}>
+              {excluir.isPending ? "Excluindo…" : "Excluir"}
+            </Button>
+          </>
+        }
+      >
+        {excluir.isError && (
+          <p role="alert" className="m-0 text-caption text-critical-ink">
+            {mensagemDoErro(excluir.error)}
+          </p>
+        )}
+      </Dialogo>
     </EstadoDasLinhas>
   );
 }

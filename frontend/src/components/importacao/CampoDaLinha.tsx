@@ -24,6 +24,13 @@ export function guardarLinha(cliente: QueryClient, importacaoId: number, nova: L
   }
 }
 
+/** A linha tirada da importação sai de todas as listas em cache (a tabela e os blocos do celular), sem refazer nenhuma consulta. */
+export function removerLinha(cliente: QueryClient, importacaoId: number, numero: number): void {
+  for (const [chave, lista] of cliente.getQueriesData<LinhaDaImportacao[]>({ queryKey: ["importacao", "linhas", importacaoId] })) {
+    if (Array.isArray(lista)) cliente.setQueryData(chave, lista.filter((x) => x.numero !== numero));
+  }
+}
+
 /** Quantos salvamentos estão em andamento (em toda a tela): o refresh em segundo plano espera todos terminarem para não passar por cima de uma resposta mais nova. */
 let emVoo = 0;
 
@@ -54,7 +61,8 @@ export async function atualizarLinhasEmSegundoPlano(cliente: QueryClient, import
           // Só troca a linha que mudou de verdade: o objeto igual fica como está e a linha não renderiza de novo.
           return nova && JSON.stringify(nova) !== JSON.stringify(a) ? nova : a;
         });
-        for (const n of novas) if (!tinha.has(n.numero)) mesclada.push(n);
+        // Linha tirada da importação (`ignorada`) não volta para a tabela.
+        for (const n of novas) if (!tinha.has(n.numero) && n.status !== "ignorada") mesclada.push(n);
         return mesclada.sort((a, b) => a.numero - b.numero);
       });
     }),
