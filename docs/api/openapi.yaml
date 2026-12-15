@@ -12981,6 +12981,13 @@ components:
           items:
             type: string
           description: 'Clientes: "“INDICOU” vai para Observações".'
+        parecem_documento:
+          type: array
+          items:
+            type: string
+          description: 'Clientes: colunas não reconhecidas que parecem documento (CPF,
+            RG, renda...). Nascem em "Não importar"; o "Ajustar" pode mandá-las para
+            Observações.'
         problemas:
           type: array
           items:
@@ -12996,6 +13003,7 @@ components:
       - ligacoes
       - opcoes
       - para_observacoes
+      - parecem_documento
       - pode_ajustar
       - problemas
       - reconhecidas
