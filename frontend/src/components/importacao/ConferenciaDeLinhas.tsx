@@ -228,24 +228,23 @@ export function ConferenciaDeLinhas({ imp, podeCorrigir }: { imp: Importacao; po
                             </span>
                             <EstadoDaLinha numero={l.numero} />
                             {podeCorrigir && linhaEditavel(l) && (
-                              <span aria-hidden="true" className="-mx-1 text-caption text-ink-muted">
-                                ·
-                              </span>
-                            )}
-                            {podeCorrigir && linhaEditavel(l) && (
-                              <button type="button" className="text-caption text-ink underline" aria-expanded={aberta} aria-label={`${aberta ? "Fechar" : "Editar"} todos os campos da linha ${l.numero}`} onClick={() => alternar(l.numero)}>
-                                {aberta ? "Fechar" : "Editar"}
-                              </button>
-                            )}
-                            {podeCorrigir && linhaEditavel(l) && (
-                              <span aria-hidden="true" className="-mx-1 text-caption text-ink-muted">
-                                ·
-                              </span>
-                            )}
-                            {podeCorrigir && linhaEditavel(l) && (
-                              <button type="button" className="text-caption text-ink underline" aria-label={`Excluir a linha ${l.numero} da importação`} onClick={() => setExcluindo(l)}>
-                                Excluir
-                              </button>
+                              <>
+                                {/* "pronto · Editar · Excluir": o primeiro ponto só vale na leitura; Editar e Excluir ficam juntos, na linha de baixo se faltar largura. */}
+                                <span aria-hidden="true" className="hidden">
+                                  ·
+                                </span>
+                                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                                  <button type="button" className="text-caption text-ink underline" aria-expanded={aberta} aria-label={`${aberta ? "Fechar" : "Editar"} todos os campos da linha ${l.numero}`} onClick={() => alternar(l.numero)}>
+                                    {aberta ? "Fechar" : "Editar"}
+                                  </button>
+                                  <span aria-hidden="true" className="text-caption text-ink-muted">
+                                    ·
+                                  </span>
+                                  <button type="button" className="text-caption text-ink underline" aria-label={`Excluir a linha ${l.numero} da importação`} onClick={() => setExcluindo(l)}>
+                                    Excluir
+                                  </button>
+                                </span>
+                              </>
                             )}
                           </div>
                         </td>
