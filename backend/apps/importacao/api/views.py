@@ -24,7 +24,7 @@ from comum.erros import ErroDeValidacao
 from comum.paginacao import PaginacaoPorCursor, envelope_sem_paginas
 from comum.permissoes import com_padrao, exige_perfil
 
-from .. import planilha, selectors, services
+from .. import colunas, selectors, services
 from ..models import Importacao, StatusLinha, TipoImportacao
 from .serializers import (
     AjusteDeColunasSerializer,
@@ -112,7 +112,7 @@ class ModeloView(Leitura):
         tipo = request.query_params.get("tipo", "")
         if tipo not in TipoImportacao.values:
             raise ErroDeValidacao({"tipo": ["Use veiculos ou clientes."]})
-        resposta = HttpResponse(planilha.modelo(tipo), content_type=CSV)
+        resposta = HttpResponse(colunas.modelo_csv(tipo), content_type=CSV)
         resposta["Content-Disposition"] = f'attachment; filename="modelo-{tipo}.csv"'
         resposta["X-Content-Type-Options"] = "nosniff"
         return resposta

@@ -34,7 +34,8 @@ from .models import (
 S = StatusCliente
 DIAS_PARA_BLOQUEIO = 15  # CLI-05, LOC-07
 
-CAMPOS_SIMPLES = ("nome", "celular", "email", "profissao", "nascimento")
+CAMPOS_SIMPLES = ("nome", "celular", "email", "profissao", "nascimento", "observacoes")
+MAX_OBSERVACOES = 500  # IMP-09 (T-542)
 CAMPOS_ENDERECO = ("cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf")
 CAMPOS_REFERENCIA = {"nome": "referencia_nome", "parentesco": "referencia_parentesco"}
 CAMPOS_REFERENCIA_TELEFONE = ("telefone", "referencia_telefone")
@@ -121,9 +122,11 @@ def _limpar(tipo: str, dados: dict[str, Any]) -> dict[str, Any]:
         erros["nome"] = ["Informe o nome."]
     if tipo == TipoCliente.PJ:
         limpos.pop("nascimento", None)  # não se aplica à PJ
-    for campo in ("email", "profissao"):
+    for campo in ("email", "profissao", "observacoes"):
         if campo in limpos and limpos[campo] is None:
             limpos[campo] = ""
+    if len(limpos.get("observacoes") or "") > MAX_OBSERVACOES:
+        erros["observacoes"] = ["Use até 500 caracteres."]
     if "documento" in dados:
         limpos["documento"] = _documento(tipo, dados["documento"] or "", erros)
 
@@ -570,6 +573,7 @@ NOME_EXCLUIDO = "Cliente excluído"
 CAMPOS_APAGADOS = (
     "email",
     "profissao",
+    "observacoes",  # IMP-09: texto livre, pode trazer dado pessoal
     "responsavel_nome",
     "responsavel_celular",
     "cep",
@@ -606,7 +610,7 @@ def _limpar_linhas_de_importacao(cliente: Cliente) -> None:
 
     linha = apps.get_model("importacao", "LinhaImportacao")
     linha.objects.filter(objeto_tipo="cliente", objeto_id=cliente.pk).update(
-        dados_cifrados="", dados={}, chave_documento=""
+        dados_cifrados="", celulas="", dados={}, chave_documento=""
     )
 
 
@@ -672,3 +676,104 @@ def excluir(cliente: Cliente) -> Cliente:
         # uma tarefa com nova tentativa; a resposta não depende dela (T-517, Segurança no #679, B3).
         apagar_depois_do_commit(caminhos)
     return travado
+
+
+# --- Completar pela importação (IMP-12) e o desfazer (IMP-15), T-542 ---
+
+# A CNH e o endereço entram em bloco: só com o bloco inteiro vazio no cadastro, para não
+# misturar dois endereços (IMP-12). Referência e responsável, do mesmo jeito.
+BLOCOS_DO_COMPLETAR: dict[str, tuple[str, ...]] = {
+    "cnh": ("cnh_numero", "cnh_categoria", "cnh_validade", "cnh_primeira_habilitacao"),
+    "endereco": CAMPOS_ENDERECO,
+    "referencia": ("referencia_nome", "referencia_parentesco", "referencia_telefone"),
+    "responsavel": ("responsavel_nome", "responsavel_cpf", "responsavel_celular"),
+}
+_EM_BLOCO = {campo for campos in BLOCOS_DO_COMPLETAR.values() for campo in campos}
+_DATAS = ("nascimento", "cnh_validade", "cnh_primeira_habilitacao")
+MOTIVO_IMPORTACAO = "Importação de planilha"
+MOTIVO_IMPORTACAO_DESFEITA = "Importação desfeita"
+
+
+def _valor_atual(cliente: Cliente, campo: str) -> Any:
+    if campo in CIFRADOS:
+        return getattr(cliente, f"{campo}_claro")() or ""
+    return getattr(cliente, campo)
+
+
+def _vazio(valor: Any) -> bool:
+    return valor is None or valor == ""
+
+
+def _em_json(valor: Any) -> Any:
+    return valor.isoformat() if isinstance(valor, date) else valor
+
+
+def completar_cadastro(cliente_id: int, dados: dict[str, Any]) -> dict[str, Any]:
+    """IMP-12, "Completar o cadastro": cada campo vazio do cliente recebe o valor de `dados` (o
+    corpo do POST, já conferido pela importação); o campo com valor fica. CNH, endereço,
+    referência e responsável entram em bloco. A situação segue a CLI-03 (bloqueado e inativo
+    não mudam). Grava o evento `cliente.editar` com o antes e o depois e o motivo "Importação de
+    planilha"; sem nada a preencher, nenhum evento. Devolve o que preencheu (campo do model →
+    valor em JSON), para o desfazer. 404 no cliente excluído."""
+    with transaction.atomic():
+        try:
+            travado = _travar_id(cliente_id)
+        except Cliente.DoesNotExist as erro:
+            raise NaoEncontrado("nao_encontrado", "Cliente não encontrado.") from erro
+        limpos = _limpar(travado.tipo, dados)
+        limpos.pop("documento", None)
+        preencher = {
+            campo: valor
+            for campo, valor in limpos.items()
+            if campo not in _EM_BLOCO and not _vazio(valor) and _vazio(_valor_atual(travado, campo))
+        }
+        for campos in BLOCOS_DO_COMPLETAR.values():
+            if all(_vazio(_valor_atual(travado, campo)) for campo in campos):
+                preencher.update(
+                    {c: limpos[c] for c in campos if c in limpos and not _vazio(limpos[c])}
+                )
+        if not preencher:
+            return {}
+        with auditar(
+            travado,
+            "cliente.editar",
+            CategoriaAuditoria.OPERACAO,
+            motivo=MOTIVO_IMPORTACAO,
+            regra="IMP-12",
+        ):
+            _aplicar(travado, preencher)
+            _gravar_unico(travado)
+        acertar_cadastro(travado)
+    return {campo: _em_json(valor) for campo, valor in preencher.items()}
+
+
+def esvaziar_completados(cliente_id: int, preenchidos: dict[str, Any]) -> list[str]:
+    """IMP-15: os campos que o "Completar" preencheu voltam a vazio, se ainda têm o valor da
+    planilha; o campo mudado depois fica. Evento `cliente.editar` com o motivo "Importação
+    desfeita". Cliente excluído: nada. Devolve os campos esvaziados."""
+    with transaction.atomic():
+        travado: Cliente | None = Cliente.objects.select_for_update().filter(pk=cliente_id).first()
+        if travado is None:
+            return []
+        esvaziar = [
+            campo
+            for campo, valor in preenchidos.items()
+            if _em_json(_valor_atual(travado, campo)) == valor
+        ]
+        if not esvaziar:
+            return []
+        with auditar(
+            travado,
+            "cliente.editar",
+            CategoriaAuditoria.OPERACAO,
+            motivo=MOTIVO_IMPORTACAO_DESFEITA,
+            regra="IMP-15",
+        ):
+            for campo in esvaziar:
+                if campo in CIFRADOS:
+                    getattr(travado, f"definir_{campo}")("")
+                else:
+                    setattr(travado, campo, None if campo in _DATAS else "")
+            travado.save()
+        acertar_cadastro(travado)
+    return esvaziar

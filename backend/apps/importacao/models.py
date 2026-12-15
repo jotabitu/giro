@@ -85,7 +85,7 @@ class Importacao(MaquinaDeEstados, ModeloBase):
     CAMPOS_AUDITORIA: ClassVar[dict[str, Any]] = {
         # O nome do arquivo e os cabeçalhos de clientes podem trazer dado pessoal (ADR 0014).
         "omitir": ["arquivo_caminho", "arquivo_nome", "colunas"],
-        "mascarar": {"enviada_por_nome": "nome"},
+        "mascarar": {"enviada_por_nome": "nome", "desfeita_por_nome": "nome"},
     }
 
     tipo = models.CharField(max_length=10, choices=TipoImportacao.choices)
@@ -120,8 +120,9 @@ class Importacao(MaquinaDeEstados, ModeloBase):
     enviada_em = models.DateTimeField()
     importada_em = models.DateTimeField(null=True, blank=True)  # o primeiro "Importar" (IMP-15)
     concluida_em = models.DateTimeField(null=True, blank=True)
-    # IMP-15: {"em", "por", "sairam", "ficaram", "completados_desfeitos", "mensagem"}.
+    # IMP-15: {"em", "sairam", "ficaram", "completados_desfeitos", "mensagem"}, sem dado pessoal.
     resultado_desfazer = models.JSONField(null=True, blank=True)
+    desfeita_por_nome = models.CharField(max_length=150, blank=True, default="")
     apagar_em = models.DateField()
 
     class Meta:

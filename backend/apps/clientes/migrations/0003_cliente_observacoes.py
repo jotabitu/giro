@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('clientes', '0002_excluido'),
+        ("clientes", "0002_excluido"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='cliente',
-            name='observacoes',
-            field=models.CharField(blank=True, default='', max_length=500),
+            model_name="cliente",
+            name="observacoes",
+            field=models.CharField(blank=True, default="", max_length=500),
         ),
     ]

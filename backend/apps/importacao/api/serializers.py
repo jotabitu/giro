@@ -26,7 +26,7 @@ class EnvioSerializer(serializers.Serializer[Any]):
         choices=OrigemImportacao.choices,
         required=False,
         default=OrigemImportacao.TELA,
-        help_text="`implantacao` quando vem do assistente (IMP-15, \"na implantação\").",
+        help_text='`implantacao` quando vem do assistente (IMP-15, "na implantação").',
     )
 
 
