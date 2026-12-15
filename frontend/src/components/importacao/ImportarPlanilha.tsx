@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileSpreadsheet, Info, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Dialogo, Icone, LinhaDeLista, ListaDeLinhas, SelectField } from "@/design-system";
 import { ErroApi, importacao, type Importacao, type TipoDeImportacao, type TipoVeiculo } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
@@ -335,7 +335,21 @@ export function ImportarPlanilha({ tipo, origem, barra, aoMudar }: { tipo: TipoD
       await atualizar();
     },
   });
-  const cancelar = useMutation({ mutationFn: () => importacao.cancelar(atual?.id ?? 0), onSuccess: atualizar });
+  // O id vai como variável do clique: "Trocar" cancela sempre a importação do cartão em que foi apertado, nunca uma que ficou na memória.
+  // 409 aqui quer dizer que ela já não está mais para conferir (cancelada em outra aba, por exemplo): a tela só recarrega e volta ao envio.
+  const cancelar = useMutation({
+    mutationFn: (id: number) => importacao.cancelar(id),
+    onSuccess: atualizar,
+    onError: async (e) => {
+      if (e instanceof ErroApi && e.status === 409) await atualizar();
+    },
+  });
+  const { reset: limparCancelar } = cancelar;
+  const falhaAoCancelar = cancelar.isError && !(cancelar.error instanceof ErroApi && cancelar.error.status === 409) ? cancelar.error : null;
+  // Erro de uma troca anterior não pode ficar na tela da próxima planilha.
+  useEffect(() => {
+    limparCancelar();
+  }, [atual?.id, limparCancelar]);
 
   function escolher(arquivo: File | undefined) {
     if (!arquivo) return;
@@ -465,7 +479,7 @@ export function ImportarPlanilha({ tipo, origem, barra, aoMudar }: { tipo: TipoD
             </span>
           </span>
           {atual.status === "validada" && (
-            <Button compacto variante="quieto" disabled={cancelar.isPending} onClick={() => cancelar.mutate()}>
+            <Button compacto variante="quieto" disabled={cancelar.isPending} onClick={() => cancelar.mutate(atual.id)}>
               Trocar
             </Button>
           )}
@@ -481,7 +495,7 @@ export function ImportarPlanilha({ tipo, origem, barra, aoMudar }: { tipo: TipoD
           </p>
         )}
         {emConferencia && <ColunasDaPlanilha imp={atual} podeAjustar={atual.status === "validada"} />}
-        {cancelar.isError && <Falha erro={cancelar.error} />}
+        {falhaAoCancelar && <Falha erro={falhaAoCancelar} />}
       </Etapa>
     ) : null;
 
