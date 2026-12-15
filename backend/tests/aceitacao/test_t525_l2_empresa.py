@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from django.core import mail
 from django.db import connection, transaction
+from django.utils import timezone
 
 from apps.auditoria.models import EventoAuditoria
 from apps.plataforma import compra, services, tasks
@@ -607,7 +608,9 @@ def test_plt_01_criar_pelo_painel_com_data_simulada(
     assert resposta.status_code == 202, resposta.content
     pedido = PedidoCompra.objects.get(chave=resposta.json()["pedido"]["chave"])
     assert pedido.solicitado_em is not None and pedido.solicitado_verificado_em is not None
-    assert pedido.solicitado_em.date() == date(2026, 10, 7)
+    # A data local: o relógio de referência leva a hora real, e depois das 21h em São Paulo o
+    # `.date()` em UTC já seria 08 out (o CI do #901 rodou às 21:09).
+    assert timezone.localtime(pedido.solicitado_em).date() == date(2026, 10, 7)
     assert compra._recusa_do_painel(pedido) is None
     assert compra._solicitante_valido(pedido)
 

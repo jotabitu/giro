@@ -5,6 +5,7 @@
 
 from typing import ClassVar
 
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
 from comum.models import ModeloBase
@@ -21,6 +22,9 @@ class Notificacao(ModeloBase):
     urgente = models.BooleanField(default=False)
     # Idempotência: o mesmo aviso, com a mesma chave, chega uma vez só a cada pessoa.
     chave = models.CharField(max_length=80, blank=True, default="")
+    # AUT-21 (T-538 · 6, B): o aviso agrupado vale pelas chaves das parcelas que ele junta; quem
+    # o recebeu não recebe depois o aviso próprio de nenhuma delas.
+    chaves_cobertas = ArrayField(models.CharField(max_length=80), blank=True, default=list)
     lida_em = models.DateTimeField(null=True, blank=True)
 
     # "chave" aqui é a de idempotência (ex.: aut06-alerta-9), não segredo.

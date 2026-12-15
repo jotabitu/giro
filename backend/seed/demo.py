@@ -28,6 +28,7 @@ from apps.filiais import services as filiais_services
 from apps.filiais.models import Filial
 from apps.financeiro.models import Caixa, ContaReceber, Despesa
 from apps.locacoes.models import Locacao
+from apps.notificacoes.models import Notificacao
 from apps.plataforma.models import Empresa
 from apps.veiculos.models import Veiculo
 from comum import relogio as relogio_do_giro
@@ -40,6 +41,9 @@ from .relogio import FUSO, RelogioDoSeed
 
 ACAO_MARCA = "demo.carregada"
 REFERENCIA = date(2026, 10, 7)
+# O aviso do sino nasce na hora do relógio do Giro (`avisar`, achado 2 da conferência da T-538),
+# que na carga é a da história: anda junto com as outras datas.
+DA_HISTORIA_DA_DEMO: frozenset[tuple[Any, str]] = frozenset({(Notificacao, "criado_em")})
 # O que, se já existir sem a marca, mostra que a empresa tem dados de verdade.
 DADOS_DE_NEGOCIO: tuple[type[models.Model], ...] = (
     Filial,
@@ -97,7 +101,7 @@ def carregar(subdominio: str, confirmar: str) -> ResultadoDemo:
                 moto_rapida.carregar_negocio(
                     empresa, centro, pessoas, relogio, resultado.criado, []
                 )
-            deslocar_datas(resultado.dias, antes)
+            deslocar_datas(resultado.dias, antes, DA_HISTORIA_DA_DEMO)
             with como(administrador):
                 registrar_evento(
                     ACAO_MARCA,

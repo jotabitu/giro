@@ -13,7 +13,7 @@
   semanal, 104 parcelas, sem entrada, juros de 1,00% ao mês → parcela R$ 135,05, recebe no
   contrato R$ 14.045,20, lucro R$ 145,20 e o alerta da venda abaixo do pago (`VEI-16`).
 
-Tudo pelos serviços de domínio (`cadastrar`, `lancar_despesa`, `salvar_precos`), como a Mariana
+Tudo pelos serviços de domínio (`cadastrar`, `lancar_despesa`, `salvar_precos`), como o Rodrigo
 faria na tela de preços. A caução da compra da Pop é a da Urbana (R$ 300,00), o valor que a
 migração daria (ADR 0041, item 3, passo 4); a do QXA-4B21, que não tem compra ligada, fica R$ 0,00.
 Idempotente: o veículo que já tem plano de compra fica como está.
@@ -29,7 +29,7 @@ from apps.plataforma.services import recalcular_uso
 from apps.veiculos import services as veiculos_services
 from apps.veiculos.models import PlanoCompraVeiculo, Veiculo
 
-from .ator import administradora, como
+from .ator import como, gerente
 from .estoque import _lancar_e_pagar
 from .frota import PRECOS_SEED, cadastrar_veiculo
 from .relogio import RelogioDoSeed
@@ -103,9 +103,9 @@ def _pop(centro: Filial, lucia: Usuario, relogio: RelogioDoSeed) -> bool:
     )
     descricao, valor, dia = POP_DESPESA
     _lancar_e_pagar(pop, lucia, lucia, centro, relogio, descricao, valor, dia)
-    # A tabela da Urbana vale desde 01 out: a Mariana preenche os preços da moto em 07 out.
+    # A tabela da Urbana vale desde 01 out: o Rodrigo preenche os preços da moto em 07 out.
     relogio.em("2026-10-07 07:30")
-    with como(administradora()):
+    with como(gerente()):
         veiculos_services.salvar_precos(
             pop,
             {
@@ -123,7 +123,7 @@ def _qxa(relogio: RelogioDoSeed) -> bool:
     if qxa is None or PlanoCompraVeiculo.objects.filter(veiculo=qxa).exists():
         return False
     relogio.em("2026-10-07 07:30")
-    with como(administradora()):
+    with como(gerente()):
         if qxa.valor_compra_centavos is None:
             veiculos_services.editar(qxa, {"valor_compra_centavos": QXA_COMPRA_CENTAVOS})
         veiculos_services.salvar_precos(
