@@ -143,11 +143,12 @@ def _resumo(importacao: Importacao, plano: dict[str, Any] | None) -> dict[str, A
     }
 
 
-def _colunas(importacao: Importacao) -> dict[str, Any] | None:
+def _colunas(importacao: Importacao, usuario: Any) -> dict[str, Any] | None:
     if importacao.colunas is None:
         return None
     pode = importacao.status == StatusImportacao.VALIDADA and importacao.importada_em is None
-    return colunas.representacao(importacao.tipo, importacao.colunas, pode)
+    resumida = importacao.tipo == TipoImportacao.CLIENTES and getattr(usuario, "e_suporte", False)
+    return colunas.representacao(importacao.tipo, importacao.colunas, pode, resumida=resumida)
 
 
 def _tipos(importacao: Importacao) -> list[dict[str, Any]] | None:
@@ -189,18 +190,18 @@ def preparo(filial_id: int | None) -> dict[str, Any]:
     }
 
 
-def representacao(importacao: Importacao) -> dict[str, Any]:
+def representacao(importacao: Importacao, usuario: Any = None) -> dict[str, Any]:
     filial = importacao.filial_padrao
     plano = _plano(importacao)
     clientes = importacao.tipo == TipoImportacao.CLIENTES
     return {
         "id": importacao.pk,
         "tipo": importacao.tipo,
-        "arquivo": importacao.arquivo_nome,
+        "arquivo": _arquivo(importacao, usuario),
         "status": importacao.status,
         "origem": importacao.origem,
         "filial_padrao": {"id": filial.pk, "nome": filial.nome} if filial else None,
-        "colunas": _colunas(importacao),
+        "colunas": _colunas(importacao, usuario),
         "contagens": {
             "linhas": importacao.linhas,
             "prontas": importacao.prontas,
@@ -281,3 +282,18 @@ def linha(item: LinhaImportacao, tipo: str, usuario: Any) -> dict[str, Any]:
         "avisos": item.avisos or [],
         "objeto": {"tipo": item.objeto_tipo, "id": item.objeto_id} if item.objeto_id else None,
     }
+
+
+def nome_generico(importacao: Importacao) -> str:
+    """O nome de arquivo que não identifica ninguém: "planilha de clientes.csv"."""
+    nome = importacao.arquivo_nome
+    extensao = nome.rsplit(".", 1)[-1].lower() if "." in nome else "csv"
+    return f"planilha de {importacao.tipo}.{extensao}"
+
+
+def _arquivo(importacao: Importacao, usuario: Any) -> str:
+    """Segurança no #907 (médio 2): o nome do arquivo de clientes pode trazer o nome de uma
+    pessoa; o suporte vê o nome genérico (AUD-09)."""
+    if importacao.tipo == TipoImportacao.CLIENTES and getattr(usuario, "e_suporte", False):
+        return nome_generico(importacao)
+    return importacao.arquivo_nome

@@ -112,6 +112,10 @@ Cada coluna da planilha se liga a um campo pelo nome do cabeçalho, sem diferenc
 
 **Coluna não reconhecida** (ponto T-542 · 6): em clientes, vai para Observações com o nome da coluna antes do valor ("INDICOU: Maria Souza"), juntando-se ao que a coluna `observacoes` trouxer, separado por "; ". Se a soma passar de 500 caracteres, a linha fica com erro em `observacoes` ("Observações com mais de 500 caracteres"). Em veículos, fica de fora.
 
+**Coluna que parece documento** (revisão da Segurança no #907; AUD-04 e minimização da LGPD): a coluna de clientes não reconhecida cujo cabeçalho tem `cpf`, `cnpj`, `documento`, `senha`, `cartao`, `pix`, `renda`, `salario` ou `passaporte`, ou as palavras `RG`, `CNH`, `conta`, `agência`, `banco` ("CPF do responsável", "RG", "Chave PIX", "Renda"), nasce em "Não importar", e não em Observações, e vem em `colunas.parecem_documento`. O "Ajustar" pode mandá-la para Observações. Em qualquer caso, o CPF ou CNPJ válido que chega a Observações entra mascarado ("CPF CÔNJUGE: ***.218.330-**").
+
+**Planilha sem cabeçalho:** cabeçalho com e-mail, CPF ou CNPJ válido ou telefone é a primeira linha de dados no lugar do cabeçalho; `colunas.problemas` começa com "A primeira linha parece ser de dados. Inclua o cabeçalho e envie de novo." e o importar fica travado.
+
 Na representação da importação:
 
 ```json
@@ -123,6 +127,7 @@ Na representação da importação:
   ],
   "reconhecidas": 9, "total": 10,
   "para_observacoes": ["INDICOU"],
+  "parecem_documento": [],
   "problemas": [],
   "opcoes": [ { "campo": "nome", "rotulo": "Nome", "obrigatoria": true }, "..." ],
   "pode_ajustar": true
@@ -130,6 +135,8 @@ Na representação da importação:
 ```
 - `ligacoes`: uma por coluna com cabeçalho, na ordem da planilha. `campo: null` é "Não importar".
 - `reconhecida`: a coluna está ligada a um campo e não é uma sobra mandada para Observações. Coluna de clientes ligada a `observacoes` cujo cabeçalho não é de observações ("INDICOU") é sobra: `reconhecida: false`, entra em `para_observacoes` e o valor vai com o nome da coluna antes. `reconhecidas` conta as `reconhecida: true`; `total`, as colunas com cabeçalho. Ligar "INDICOU" a "Não importar" deixa "9 de 10" e tira o nome de `para_observacoes`.
+- `parecem_documento`: as colunas de clientes não reconhecidas que parecem documento e ficaram em "Não importar" (acima). A tela pode dizer "“RG” parece documento e não vai para Observações".
+- **Para o suporte, em clientes** (`AUD-09`): `cabecalho`, `para_observacoes` e `parecem_documento` trazem o rótulo do campo ou "Coluna N" no lugar do texto da planilha, e `arquivo` vem como "planilha de clientes.csv".
 - `problemas`: as frases que impedem importar: "Falta a coluna Celular." (obrigatória sem ligação). Com `problemas`, as linhas são conferidas assim mesmo (a coluna que falta dá "sem celular" em todas), e `importar` responde 422 `ajustar_colunas`.
 - `opcoes`: os campos que a tela oferece no "Ajustar", na ordem das tabelas acima (os "planilha antiga" no fim), com `obrigatoria`. Em clientes, `observacoes` é a opção "Observações". "Não importar" é `null`, e não vem na lista.
 - `pode_ajustar`: `true` em `validada` antes do primeiro "Importar"; `false` depois (as linhas já gravadas vieram das ligações de então) e nas importações anteriores à T-542, que não guardaram as células.
@@ -224,7 +231,7 @@ Cada linha passa pelas mesmas validações do cadastro pela tela, sem gravar:
 
 ### GET /api/importacoes/?tipo=veiculos|clientes
 "Importações anteriores" (`IMP-15`): `{ "resultados": [ ...representações... ] }`, as 20 mais recentes do tipo, da mais nova para a mais velha, em qualquer status. Sem `tipo`, as dos dois tipos. A tela mostra "07 out · frota-moto-rapida.xlsx · 83 veículos · Mariana · na implantação" com `enviada_em`, `arquivo`, `contagens.importadas`, `enviada_por`, `origem` e `desfazer`.
-- **Guardadas depois dos 30 dias:** em `apagar_em`, a tarefa de limpeza apaga o arquivo e as linhas; a importação que gravou algum cadastro fica, sem as linhas, para a lista (nome do arquivo, contagens, quem e quando). A que não gravou nada sai inteira, como antes.
+- **Guardadas depois dos 30 dias:** em `apagar_em`, a tarefa de limpeza apaga o arquivo e as linhas; a importação que gravou algum cadastro fica, sem as linhas, para a lista (contagens, quem e quando). Em clientes, o nome do arquivo vira "planilha de clientes.csv" e cada cabeçalho vira "Coluna N" (as ligações ficam): os dois podem trazer dado pessoal. A que não gravou nada sai inteira, como antes.
 
 ### GET /api/importacoes/{id}/
 200: representação.
@@ -265,6 +272,7 @@ Ao terminar: `concluida`, evento `importacao.concluir` com as contagens, passo `
 - O que tem histórico (pela `VEI-22` e pela `CLI-13`) ou o cliente bloqueado fica, e a linha continua `importada`.
 - Os campos preenchidos por "Completar" voltam a vazio, se ainda têm o valor da planilha; o campo mudado depois fica. Evento `cliente.editar` com `motivo` "Importação desfeita" (regra `IMP-15`). A linha fica `desfeita`.
 - O que já tinha sido excluído à mão fica como está.
+- Quem sai e quem é só esvaziado vem de `LinhaImportacao.acao` (`criado` ou `completado`), gravado no importar; a exclusão também confere que o cadastro nasceu depois da importação. Linha sem `acao` não exclui nada (revisão da Segurança no #907).
 - O passo Importar dados continua feito (`IMP-07`).
 Ao terminar: `desfeita`, com `desfeita` preenchido e o evento `importacao.desfazer` (categoria `configuracoes`) com `sairam`, `ficaram` e `completados_desfeitos`, sem dado pessoal (`AUD-04`). A importação desfeita não aceita mais correção nem importar.
 - `mensagem` de quem ficou: "1 veículo ficou porque já tem locação.", "2 clientes ficaram porque já têm locação e conta.", com os tipos de histórico achados, na ordem e com os nomes da `VEI-22` e da `CLI-13`; o cliente bloqueado conta como "está bloqueado".
@@ -281,7 +289,8 @@ Só `validada`. 200 `cancelada`; nada é gravado nos cadastros.
 - `LinhaImportacao.celulas` (as células da planilha, para o "Ajustar") é cifrado nos dois tipos (`CampoCifrado`, ADR 0014). `LinhaImportacao.dados` de clientes, também (`dados_cifrados`), com o que o "Completar" preencheu. Nas respostas, CPF e CNH saem mascarados para o suporte (`AUD-09`) e completos só para o administrador.
 - Os cabeçalhos ficam em `Importacao.colunas`, fora da auditoria (como o nome do arquivo).
 - `erros`, `avisos` e `situacao` nunca levam valor de célula de cliente.
-- Excluir ou anonimizar um cliente limpa a linha da planilha que o criou ou completou (T-517, B4).
+- Excluir ou anonimizar um cliente limpa a linha da planilha que o criou ou completou (T-517, B4) e as linhas com o mesmo CPF que não viraram cadastro, pelo hash do documento (Segurança no #907).
+- **Fórmulas** (registro da Segurança no #907): as células entram só como texto (`=HYPERLINK(...)` vira o valor do campo, nada é calculado). Toda exportação futura de clientes ou veículos para planilha precisa neutralizar o início perigoso (`=`, `+`, `-`, `@`, tab), como a exportação da auditoria já faz (`INICIOS_PERIGOSOS`).
 - O tipo é conferido pelo **conteúdo**, não pela extensão; `.xlsx` com limites de zip e `defusedxml`, `.csv` com `csv.field_size_limit` de 5 MB (T-044, T-164). A planilha nunca é executada.
 - As tasks têm limite de tempo (validar: 5 min; importar e desfazer: 15 min). Passou do tempo, nada fica gravado e a importação volta para `validada` (importar) ou `concluida` (desfazer).
 - A auditoria não guarda o conteúdo das linhas (ADR 0014).

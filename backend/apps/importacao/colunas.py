@@ -7,13 +7,33 @@ veículos. As ligações ficam em `Importacao.colunas` (`[{"cabecalho", "campo"}
 = "Não importar") e se refazem no "Ajustar".
 """
 
+import re
 import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
+from comum.documentos import cnpj_valido, cpf_valido
+
 from .models import TipoImportacao
 
 OBSERVACOES = "observacoes"
+# Segurança no #907: cabeçalho com estas palavras (inteiras) ou trechos parece documento.
+PALAVRAS_DE_DOCUMENTO = frozenset({"rg", "cnh", "conta", "agencia", "banco", "cartao"})
+TRECHOS_DE_DOCUMENTO = (
+    "cpf",
+    "cnpj",
+    "documento",
+    "senha",
+    "cartao",
+    "pix",
+    "renda",
+    "salario",
+    "passaporte",
+)
+SEM_CABECALHO = "A primeira linha parece ser de dados. Inclua o cabeçalho e envie de novo."
+_TELEFONE = re.compile(r"[\d\s().+-]{10,20}")
+# 11 ou 14 dígitos, com ou sem pontuação, sem dígito colado antes ou depois.
+_DOCUMENTO = re.compile(r"(?<!\d)(?:\d[.\-/\s]?){10}\d(?:(?:[.\-/\s]?\d){3})?(?!\d)")
 ANO_JUNTO = "ano_fabricacao_modelo"  # "ANO FAB/MOD": preenche os dois anos (IMP-10)
 MAX_OBSERVACOES = 500
 SEPARADOR_OBSERVACOES = "; "
@@ -212,16 +232,32 @@ def reconhecer(tipo: str, cabecalho: str) -> str:
     return _nomes(tipo).get(chave(cabecalho), "")
 
 
+def parece_documento(cabecalho: str) -> bool:
+    """Segurança no #907 (médio 1, AUD-04, LGPD art. 6º, III): cabeçalho não reconhecido que
+    parece documento ou dado financeiro ("CPF do responsável", "RG", "Renda", "Chave PIX") não
+    vai sozinho para Observações, que é texto em claro: nasce em "Não importar"."""
+    sem_acento = unicodedata.normalize("NFKD", cabecalho).encode("ascii", "ignore").decode()
+    palavras = set(re.split(r"[^a-z0-9]+", sem_acento.lower()))
+    junto = chave(cabecalho)
+    return bool(palavras & PALAVRAS_DE_DOCUMENTO) or any(t in junto for t in TRECHOS_DE_DOCUMENTO)
+
+
 def ligar(tipo: str, cabecalhos: list[str]) -> list[dict[str, str]]:
     """IMP-10: a ligação de cada coluna. Duas colunas no mesmo campo: a primeira fica com ele, a
-    segunda vai para "Não importar". A não reconhecida de clientes vai para Observações."""
+    segunda vai para "Não importar". A não reconhecida de clientes vai para Observações, menos a
+    que parece documento, que vai para "Não importar" (o "Ajustar" pode mandar para lá)."""
     ligacoes: list[dict[str, str]] = []
     usados: set[str] = set()
     for cabecalho in cabecalhos:
         campo = reconhecer(tipo, cabecalho) if cabecalho else ""
         if campo and campo != OBSERVACOES and campo in usados:
             campo = ""
-        elif not campo and cabecalho and tipo == TipoImportacao.CLIENTES:
+        elif (
+            not campo
+            and cabecalho
+            and tipo == TipoImportacao.CLIENTES
+            and not parece_documento(cabecalho)
+        ):
             campo = OBSERVACOES
         usados.add(campo)
         ligacoes.append({"cabecalho": cabecalho, "campo": campo})
@@ -244,7 +280,20 @@ def problemas(tipo: str, ligacoes: list[dict[str, str]]) -> list[str]:
         if campo.nome in ("ano_fabricacao", "ano_modelo") and ANO_JUNTO in ligados:
             continue
         faltando.append(f"Falta a coluna {campo.rotulo}.")
+    if any(parece_dado(lig["cabecalho"]) for lig in ligacoes):
+        faltando.insert(0, SEM_CABECALHO)
     return faltando
+
+
+def parece_dado(cabecalho: str) -> bool:
+    """Segurança no #907 (médio 2, item 3): a planilha sem cabeçalho põe a primeira linha de
+    dados no lugar dele. Cabeçalho com e-mail, CPF ou CNPJ válido ou telefone não segue."""
+    if "@" in cabecalho:
+        return True
+    digitos = "".join(c for c in cabecalho if c.isdigit())
+    if len(digitos) in (11, 14) and (cpf_valido(digitos) or cnpj_valido(digitos)):
+        return True
+    return bool(_TELEFONE.fullmatch(cabecalho.strip()))
 
 
 def repetidas(tipo: str, ligacoes: list[dict[str, str]]) -> list[str]:
@@ -293,24 +342,53 @@ def valores(tipo: str, ligacoes: list[dict[str, str]], celulas: list[str]) -> di
         saida.setdefault("ano_fabricacao", fabricacao)
         saida.setdefault("ano_modelo", modelo)
     if observacoes:
-        saida[OBSERVACOES] = SEPARADOR_OBSERVACOES.join(observacoes)
+        saida[OBSERVACOES] = mascarar_documentos(SEPARADOR_OBSERVACOES.join(observacoes))
     return saida
 
 
-def representacao(tipo: str, ligacoes: list[dict[str, str]], pode_ajustar: bool) -> dict[str, Any]:
+def _mascara(achado: re.Match[str]) -> str:
+    digitos = "".join(c for c in achado.group(0) if c.isdigit())
+    if len(digitos) == 11 and cpf_valido(digitos):
+        return f"***.{digitos[3:6]}.{digitos[6:9]}-**"
+    if len(digitos) == 14 and cnpj_valido(digitos):
+        return f"**.{digitos[2:5]}.{digitos[5:8]}/****-**"
+    return achado.group(0)
+
+
+def mascarar_documentos(texto: str) -> str:
+    """Segurança no #907 (médio 1, item 2): CPF ou CNPJ válido que chega a Observações (texto
+    em claro) entra mascarado: "CPF CÔNJUGE: ***.218.330-**"."""
+    return _DOCUMENTO.sub(_mascara, texto)
+
+
+def representacao(
+    tipo: str, ligacoes: list[dict[str, str]], pode_ajustar: bool, *, resumida: bool = False
+) -> dict[str, Any]:
+    """`resumida` (o suporte, em clientes; AUD-09 e Segurança no #907, médio 2): o cabeçalho
+    pode trazer dado pessoal (a planilha sem cabeçalho põe a primeira linha ali). O suporte vê o
+    rótulo do campo, ou "Coluna N" na coluna não reconhecida."""
     nomes = por_nome(tipo)
     itens = []
+    nomes_na_tela: dict[int, str] = {}
     for indice, lig in enumerate(ligacoes):
         if not lig["cabecalho"]:
             continue
         campo = lig["campo"] or None
+        reconhecida = bool(campo) and not e_sobra(tipo, lig)
+        rotulo_do_campo = nomes[campo].rotulo if campo in nomes else None
+        if resumida:
+            nomes_na_tela[indice] = (
+                rotulo_do_campo if reconhecida and rotulo_do_campo else f"Coluna {indice + 1}"
+            )
+        else:
+            nomes_na_tela[indice] = lig["cabecalho"]
         itens.append(
             {
                 "indice": indice,
-                "cabecalho": lig["cabecalho"],
+                "cabecalho": nomes_na_tela[indice],
                 "campo": campo,
-                "rotulo": nomes[campo].rotulo if campo in nomes else None,
-                "reconhecida": bool(campo) and not e_sobra(tipo, lig),
+                "rotulo": rotulo_do_campo,
+                "reconhecida": reconhecida,
             }
         )
     ordem = sorted(CAMPOS[tipo], key=lambda c: not c.modelo)  # estável: as antigas no fim
@@ -319,7 +397,18 @@ def representacao(tipo: str, ligacoes: list[dict[str, str]], pode_ajustar: bool)
         "reconhecidas": sum(1 for i in itens if i["reconhecida"]),
         "total": len(itens),
         "para_observacoes": [
-            lig["cabecalho"] for lig in ligacoes if lig["cabecalho"] and e_sobra(tipo, lig)
+            nomes_na_tela[i]
+            for i, lig in enumerate(ligacoes)
+            if i in nomes_na_tela and e_sobra(tipo, lig)
+        ],
+        "parecem_documento": [
+            nomes_na_tela[i]
+            for i, lig in enumerate(ligacoes)
+            if i in nomes_na_tela
+            and tipo == TipoImportacao.CLIENTES
+            and not lig["campo"]
+            and not reconhecer(tipo, lig["cabecalho"])
+            and parece_documento(lig["cabecalho"])
         ],
         "problemas": problemas(tipo, ligacoes) + repetidas(tipo, ligacoes),
         "opcoes": [
