@@ -39,6 +39,7 @@ OBJETOS: dict[str, tuple[str, str]] = {
     "exportacao": ("a", "exportação"),
     "filial": ("a", "filial"),
     "implantacao": ("a", "implantação"),
+    "importacao": ("a", "importação"),
     "locacao": ("a", "locação"),
     "movimento_caixa": ("o", "movimento do caixa"),
     "pedido_aprovacao": ("o", "pedido de aprovação"),
