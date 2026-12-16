@@ -146,18 +146,22 @@ function OQueVaiAcontecer({ imp, aoImportar, importando, assistente }: { imp: Im
   const r = imp.resumo;
   const veiculos = imp.tipo === "veiculos";
   const itens: { tom: string; texto: React.ReactNode }[] = [];
+  // Concordância (conferência da T-542, N3): "1 cliente novo entra", "2 clientes novos entram".
+  const verbo = (n: number, um: string, varios: string) => (n === 1 ? um : varios);
   if (veiculos) {
-    itens.push({ tom: "bg-warning", texto: <><b>{plural(r.novos, "veículo", "veículos")}</b> entram como Indisponível “sem preço”. Você liga os planos de cada um na ficha</> });
+    itens.push({ tom: "bg-warning", texto: <><b>{plural(r.novos, "veículo", "veículos")}</b> {verbo(r.novos, "entra", "entram")} como Indisponível “sem preço”. Você liga os planos de cada um na ficha</> });
   } else {
-    itens.push({ tom: "bg-success", texto: <><b>{plural(r.novos, "cliente novo", "clientes novos")}</b> entram com o cadastro incompleto: as fotos dos documentos e o consentimento se completam na ficha</> });
-    if (r.ja_cadastrados > 0)
-      itens.push({ tom: "bg-ink-muted", texto: imp.ja_cadastrados === "pular" ? <><b>{r.ja_cadastrados} já cadastrados</b> ficam como estão</> : <><b>{r.ja_cadastrados} já cadastrados</b> têm o cadastro completado (pelo CPF)</> });
-    if (r.cnh_vencida > 0) itens.push({ tom: "bg-warning", texto: <><b>{r.cnh_vencida} com CNH vencida</b> entra com aviso; com a CNH vencida há mais de 30 dias, não retira veículo até atualizar</> });
+    itens.push({ tom: "bg-success", texto: <><b>{plural(r.novos, "cliente novo", "clientes novos")}</b> {verbo(r.novos, "entra", "entram")} com o cadastro incompleto: as fotos dos documentos e o consentimento se completam na ficha</> });
+    if (r.ja_cadastrados > 0) {
+      const ja = <b>{plural(r.ja_cadastrados, "já cadastrado", "já cadastrados")}</b>;
+      itens.push({ tom: "bg-ink-muted", texto: imp.ja_cadastrados === "pular" ? <>{ja} {verbo(r.ja_cadastrados, "fica como está", "ficam como estão")}</> : <>{ja} {verbo(r.ja_cadastrados, "tem", "têm")} o cadastro completado (pelo CPF)</> });
+    }
+    if (r.cnh_vencida > 0) itens.push({ tom: "bg-warning", texto: <><b>{r.cnh_vencida} com CNH vencida</b> {verbo(r.cnh_vencida, "entra", "entram")} com aviso; com a CNH vencida há mais de 30 dias, não retira veículo até atualizar</> });
   }
-  if (r.com_erro > 0) itens.push({ tom: "bg-critical", texto: <><b>{plural(r.com_erro, "linha com erro", "linhas com erro")}</b> {r.com_erro === 1 ? "fica" : "ficam"} de fora até você corrigir</> });
+  if (r.com_erro > 0) itens.push({ tom: "bg-critical", texto: <><b>{plural(r.com_erro, "linha com erro", "linhas com erro")}</b> {verbo(r.com_erro, "fica", "ficam")} de fora até você corrigir</> });
   if (veiculos && r.frota_antes !== null && r.frota_depois !== null)
     itens.push({ tom: "bg-ink-muted", texto: <>Frota passa de {r.frota_antes} para <b>{r.frota_depois}</b>{r.limite !== null ? ` de ${r.limite} veículos do plano` : " veículos"}</> });
-  if (veiculos && r.acima_do_limite > 0) itens.push({ tom: "bg-warning", texto: <><b>{plural(r.acima_do_limite, "veículo", "veículos")}</b> ficam acima do limite do plano</> });
+  if (veiculos && r.acima_do_limite > 0) itens.push({ tom: "bg-warning", texto: <><b>{plural(r.acima_do_limite, "veículo", "veículos")}</b> {verbo(r.acima_do_limite, "fica", "ficam")} acima do limite do plano</> });
   if (!veiculos) itens.push({ tom: "bg-ink-muted", texto: <>Ninguém recebe mensagem agora</> });
 
   const pronta = imp.status === "validada" || imp.status === "concluida";

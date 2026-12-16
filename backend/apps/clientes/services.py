@@ -636,7 +636,7 @@ def soltar_documentos(cliente: Cliente, acao: str, categoria: str, regra: str) -
 # --- Excluir (CLI-13, T-515) ---
 
 
-def excluir(cliente: Cliente) -> Cliente:
+def excluir(cliente: Cliente, motivo: str = "") -> Cliente:
     """O cadastro feito por engano, sem histórico (CLI-13). Fica guardado e marcado, sem os dados
     pessoais (apagados como na AUD-06) e sem os arquivos dos documentos; some de tudo para a
     empresa (o manager padrão tira o excluído). O histórico é conferido com o cliente travado.
@@ -676,6 +676,7 @@ def excluir(cliente: Cliente) -> Cliente:
             antes=antes,
             depois={"excluido_em": agora.isoformat(), "excluido_por": quem},
             regra="CLI-13",
+            motivo=motivo,  # "Importação desfeita" no desfazer (IMP-15)
         )
         # Depois do commit (se algo antes falhar, nenhum arquivo some sem o registro mudar), por
         # uma tarefa com nova tentativa; a resposta não depende dela (T-517, Segurança no #679, B3).

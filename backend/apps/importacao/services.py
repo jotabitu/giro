@@ -803,7 +803,7 @@ def _excluir_veiculo(veiculo_id: int, desde: Any) -> tuple[bool, list[str]] | No
         return None
     try:
         with transaction.atomic():
-            veiculos.excluir(veiculo)
+            veiculos.excluir(veiculo, clientes.MOTIVO_IMPORTACAO_DESFEITA)
     except Conflito as problema:
         return False, list((problema.detalhes or {}).get("historico") or [])
     return True, []
@@ -815,7 +815,7 @@ def _excluir_cliente(cliente_id: int, desde: Any) -> tuple[bool, list[str]] | No
         return None
     try:
         with transaction.atomic():
-            clientes.excluir(cliente)
+            clientes.excluir(cliente, clientes.MOTIVO_IMPORTACAO_DESFEITA)
     except Conflito as problema:
         historico = list((problema.detalhes or {}).get("historico") or [])
         return False, historico or ["bloqueado"]
