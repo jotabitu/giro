@@ -34,6 +34,7 @@ OBJETOS: dict[str, tuple[str, str]] = {
     "contrato": ("o", "contrato"),
     "credencial": ("a", "credencial"),
     "despesa": ("a", "despesa"),
+    "documento_cliente": ("o", "documento do cliente"),
     "devolucao": ("a", "devolução"),
     "empresa": ("a", "empresa"),
     "exportacao": ("a", "exportação"),
@@ -79,6 +80,7 @@ VERBOS: dict[str, str] = {
     "editar": "Editou",
     "encerrar": "Encerrou",
     "estornar": "Estornou",
+    "excluir": "Excluiu",  # cliente.excluir (CLI-13), documento_cliente.excluir
     "fechar": "Fechou",
     "inativar": "Inativou",
     "iniciar": "Iniciou",

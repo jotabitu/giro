@@ -195,3 +195,38 @@ def test_imp_11_todas_sem_o_ja_cadastrado_excluido(moto, django_capture_on_commi
     _excluir(api, capturar, imp, 45)  # "já é cliente"
     contagens = _importacao(api, imp)["contagens"]
     assert (contagens["linhas"], contagens["ja_cadastrados"], contagens["ignoradas"]) == (57, 2, 1)
+
+
+# --- 2ª rodada do QA: N1, o "Excluir" do desfazer em português (IMP-15, CLI-13, VEI-22) ---
+
+
+def _textos(acao: str) -> set[tuple[str, str]]:
+    return {
+        (t.resumo, t.detalhe)
+        for t in (
+            textos_da_auditoria.texto(e, {}) for e in EventoAuditoria.objects.filter(acao=acao)
+        )
+    }
+
+
+def test_imp_15_cli_13_desfazer_clientes_exclui_com_frase(moto, django_capture_on_commit_callbacks):
+    capturar = django_capture_on_commit_callbacks
+    api = moto.api()
+    imp, _ = _indicacoes_enviada(moto, capturar)
+    _importar(api, capturar, imp)
+    assert _desfazer(api, capturar, imp).status_code == 202
+    assert _textos("cliente.excluir") == {("Excluiu o cliente", "Importação desfeita")}
+
+
+def test_imp_15_vei_22_desfazer_veiculos_exclui_com_o_motivo(
+    moto, django_capture_on_commit_callbacks
+):
+    capturar = django_capture_on_commit_callbacks
+    api = moto.api()
+    imp = _lote_enviado(moto, capturar)
+    _importar(api, capturar, imp)
+    assert _desfazer(api, capturar, imp).status_code == 202
+    textos = _textos("veiculo.excluir")
+    assert len(textos) == 22
+    assert {detalhe for _, detalhe in textos} == {"Importação desfeita"}
+    assert ("Excluiu o veículo TBF-0000", "Importação desfeita") in textos

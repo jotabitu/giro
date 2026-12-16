@@ -355,7 +355,7 @@ CAMPOS_DO_EXCLUIDO = (
 )
 
 
-def excluir(veiculo: Veiculo) -> Veiculo:
+def excluir(veiculo: Veiculo, motivo: str = "") -> Veiculo:
     """O cadastro feito por engano, sem histórico (VEI-22). Fica guardado e marcado; some de tudo
     para a empresa (o manager padrão tira o excluído). Planos e preços desligam, documentos e fotos
     ficam guardados inativos, como a foto apagada (VEI-10), e o veículo deixa de contar no plano
@@ -395,6 +395,7 @@ def excluir(veiculo: Veiculo) -> Veiculo:
             antes=antes,
             depois={"excluido_em": agora.isoformat(), "excluido_por": quem},
             regra="VEI-22",
+            motivo=motivo,  # "Importação desfeita" no desfazer (IMP-15)
             codigo=placa_com_hifen(travado.placa),
         )
         if travado.status not in FORA_DA_FROTA:
