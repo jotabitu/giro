@@ -31,6 +31,7 @@ from apps.filiais import services as filiais_services
 from apps.filiais.models import Filial
 from apps.financeiro import services as financeiro_services
 from apps.financeiro.models import Caixa, ContaReceber, StatusConta
+from apps.importacao.models import Importacao, OrigemImportacao, StatusImportacao, TipoImportacao
 from apps.locacoes.models import Locacao
 from apps.plataforma.models import Empresa, FaturaAssinatura, Plano, TipoFatura
 from apps.plataforma.services import (
@@ -53,6 +54,7 @@ from integracoes.pagamentos.falso import PagamentosFalso, simular_pagamento
 
 from . import avisos_da_equipe, carteira, estoque, fotos, frota, precos, vitrine
 from . import financeiro as financeiro_do_seed
+from .ator import como
 from .relogio import FUSO, RelogioDoSeed
 
 SUBDOMINIO = "motorapida"
@@ -293,15 +295,32 @@ def _empresa(relogio: RelogioDoSeed, criado: list[str], existente: list[str]) ->
     return empresa
 
 
-def _pessoas(mariana: Usuario, centro: Filial, criado: list[str]) -> dict[str, Usuario]:
+# "Meu perfil da Mariana em 07 out" (`dados-de-teste.md`): a atividade dela traz "Ontem, {hora} ·
+# convidou João Silva", o convite de 06 out (achado 4 da conferência da T-538).
+CONVITE_DO_JOAO = "2026-10-06 16:20"
+
+
+def _pessoas(
+    mariana: Usuario, centro: Filial, criado: list[str], relogio: RelogioDoSeed
+) -> dict[str, Usuario]:
     pessoas = {"Mariana Costa": mariana}
     for nome, (email, perfil) in list(PESSOAS.items())[1:]:
         usuario = Usuario.objects.filter(email=email).first()
         if usuario is None:
-            usuario = contas_services.convidar(
-                email=email, perfil=perfil, filiais=[centro.pk], nome=nome, por=mariana
-            )
-            _ativar(usuario)
+            if nome == "João Silva":
+                volta = relogio.agora
+                relogio.em(CONVITE_DO_JOAO)
+                with como(mariana):
+                    usuario = contas_services.convidar(
+                        email=email, perfil=perfil, filiais=[centro.pk], nome=nome, por=mariana
+                    )
+                _ativar(usuario)
+                relogio.em(volta.isoformat())
+            else:
+                usuario = contas_services.convidar(
+                    email=email, perfil=perfil, filiais=[centro.pk], nome=nome, por=mariana
+                )
+                _ativar(usuario)
             criado.append(nome)
         pessoas[nome] = usuario
     return pessoas
@@ -316,6 +335,7 @@ FORMAS_DE_TRATAMENTO = {
     "Lúcia Freitas": "feminino",
 }
 SENHA_DA_MARIANA_TROCADA_EM = "2026-08-07 10:00"
+CELULAR_DA_MARIANA = "85998124410"  # (85) 99812-4410, fictício (CA-538-04)
 
 
 def _meu_perfil(pessoas: dict[str, Usuario], criado: list[str]) -> None:
@@ -329,6 +349,7 @@ def _meu_perfil(pessoas: dict[str, Usuario], criado: list[str]) -> None:
         campos: dict[str, Any] = {"forma_de_tratamento": forma}
         if nome == "Mariana Costa":
             campos["apelido"] = "Mariana"
+            campos["celular"] = CELULAR_DA_MARIANA
             campos["senha_trocada_em"] = datetime.fromisoformat(
                 SENHA_DA_MARIANA_TROCADA_EM
             ).replace(tzinfo=FUSO)
@@ -355,7 +376,7 @@ def semear() -> Resultado:
                 if centro is None:
                     centro = filiais_services.criar_filial(CENTRO, mariana)
                     criado.append("filial")
-                pessoas = _pessoas(mariana, centro, criado)
+                pessoas = _pessoas(mariana, centro, criado, relogio)
                 _meu_perfil(pessoas, criado)
             carregar_negocio(empresa, centro, pessoas, relogio, criado, existente)
         # O resumo do painel com as locações do seed (`locacoes_total`, IMP-05, T-525).
@@ -418,6 +439,9 @@ def carregar_negocio(
         if alinhados["sem_preco"] or alinhados["com_preco"]:
             criado.append("veículos sem preço alinhados")
     _configuracao()
+    with transaction.atomic():
+        if _importacao_da_implantacao(pessoas):
+            criado.append("importação da frota na implantação")
     if not Caixa.objects.exists():
         with transaction.atomic():
             financeiro_do_seed.carregar(centro, pessoas, relogio)
@@ -442,6 +466,32 @@ def _configuracao() -> None:
     mais tela nem locação nova que os leia; um banco antigo fica com os seus."""
     for passo in PASSOS_FEITOS_NO_DEV:
         registrar_passo_implantacao(passo)
+
+
+def _importacao_da_implantacao(pessoas: dict[str, Usuario]) -> bool:
+    """IMP-15 (T-542, CA-542-23): a frota veio da planilha no assistente, em 07 out, pela
+    Mariana. Fica nas "Importações anteriores" de veículos, sem as linhas (saíram com os 30 dias
+    da limpeza) e fora do prazo de desfazer. Só o registro: os veículos são os da frota."""
+    if Importacao.objects.filter(tipo=TipoImportacao.VEICULOS).exists():
+        return False
+    mariana = pessoas.get("Mariana Costa")
+    quando = datetime(2026, 10, 7, 10, 0, tzinfo=FUSO)
+    Importacao.objects.create(
+        tipo=TipoImportacao.VEICULOS,
+        status=StatusImportacao.CONCLUIDA,
+        origem=OrigemImportacao.IMPLANTACAO,
+        arquivo_nome="frota-moto-rapida.xlsx",
+        linhas=86,
+        importadas=83,
+        com_erro=3,
+        enviada_por_id=mariana.pk if mariana else None,
+        enviada_por_nome=mariana.nome if mariana else "Mariana Costa",
+        enviada_em=quando,
+        importada_em=quando,
+        concluida_em=quando,
+        apagar_em=date(2026, 11, 6),
+    )
+    return True
 
 
 def _bloquear_rafael() -> None:

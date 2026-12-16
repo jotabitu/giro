@@ -1,8 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { Check } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Icone } from "@/design-system";
 import { implantacao, type AndamentoDoAssistente } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { passoDe, passoTemTela, rotaDoPasso, vizinhos } from "@/lib/implantacao";
@@ -84,7 +86,7 @@ export function CascaDoAssistente({ passo, semPermissao = "Só o administrador f
                 const classes = `flex min-h-[44px] items-center gap-3 rounded-pill px-3 text-body ${agora ? "bg-solid text-on-solid" : p.feito ? "text-ink" : "text-ink-muted"}`;
                 const miolo = (
                   <>
-                    <span className={`grid size-[26px] shrink-0 place-items-center rounded-full text-caption font-medium ${agora ? "bg-brand text-on-brand" : "bg-surface-sunken text-ink"}`}>{p.numero}</span>
+                    <span className={`grid size-[26px] shrink-0 place-items-center rounded-full text-caption font-medium ${agora ? "text-on-solid" : p.feito ? "bg-success-soft text-success-ink" : "bg-surface-sunken text-ink"}`}>{p.feito && !agora ? <Icone de={Check} /> : p.numero}</span>
                     {p.rotulo}
                     {p.feito && !agora && <span className="sr-only"> (feito)</span>}
                   </>

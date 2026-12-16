@@ -1,0 +1,132 @@
+<!doctype html>
+<!-- ajustada no repositório: 16/12/2026, T-542 (IMP-11: botão Excluir em toda linha ainda não importada e diálogo de confirmação, regra no PR #918) -->
+<!-- origem: canvas, 14/12/2026, T-542 -->
+<!-- ajustada no repositório: 14/12/2026, T-542 (decisões do dono de 14/12: sem modelo de preço, filial escolhida na tela, só o administrador importa, sem aviso de privacidade próprio) -->
+<!-- ajustada no repositório: 15/12/2026, T-542 (IMP-11: qualquer célula se edita; texto "Edite qualquer célula direto na tabela...", ajustado no PR #913) -->
+<!-- ajustada no repositório: 16/12/2026, T-542 (IMP-11: botão Editar em toda linha da tabela e "Editar os campos" no celular; frase "“Editar” abre todos os campos da linha.") -->
+<!-- Botões de importar: só o administrador vê (IMP-09). Gerente, vendedor e os demais perfis não veem; a API responde 403. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Assistente · importar clientes · celular</title>
+<link rel="stylesheet" href="../../design-system/wl-theme.css">
+<link rel="stylesheet" href="../../design-system/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:var(--ink)}a:hover{color:var(--ink-muted)}
+.lbl{font-size:13px;color:var(--ink-muted)}
+.card{padding:16px;border-radius:24px;background:var(--surface)}
+.h2{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv:last-child{border-bottom:0}
+.kv span:first-child{color:var(--ink-muted)}
+.kv span:last-child{font-weight:500;text-align:right}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row small{display:block;font-size:13px;line-height:18px;color:var(--ink-muted)}
+.big{height:16px;border-radius:999px;background:var(--surface-sunken);overflow:hidden;position:relative}
+.big i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--solid)}
+.marks{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-muted);margin-top:6px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.steps li{display:flex;gap:14px;align-items:flex-start;padding:10px 0}
+.steps .d{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;background:var(--surface-sunken);font-size:13px;font-weight:600}
+.steps li.ok .d{background:var(--success-soft);color:var(--success-ink)}
+.steps li.now .d{background:var(--solid);color:var(--on-solid)}
+.steps small{display:block;color:var(--ink-muted);font-size:13px;line-height:18px}
+.split{display:flex;height:10px;border-radius:999px;overflow:hidden}
+.split i{display:block;height:100%}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.steps li{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:999px;font-size:15px;color:var(--ink-muted)}
+.steps li .n{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;background:var(--surface-sunken);font-size:13px;font-weight:500;color:var(--ink)}
+.steps li.ok{color:var(--ink)}
+.steps li.ok .n{background:var(--success-soft);color:var(--success-ink)}
+.steps li.now{background:var(--solid);color:var(--on-solid)}
+.steps li.now .n{background:var(--brand);color:var(--on-brand)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tab{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:22px;background:var(--surface-sunken);color:var(--ink);text-decoration:none;border:2px solid transparent}
+.tab:hover{color:var(--ink)}
+.tab[aria-current="page"]{background:var(--surface);border-color:var(--ink)}
+.tab .ic{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:16px;background:var(--surface)}
+.tab[aria-current="page"] .ic{background:var(--solid);color:var(--on-solid)}
+.tab b{display:block;font-size:18px;font-weight:600}
+.tab small{display:block;font-size:14px;line-height:20px;color:var(--ink-muted)}
+.flow{display:flex;gap:8px;flex-wrap:wrap}
+.flow span{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 6px;border-radius:999px;background:var(--surface-sunken);font-size:14px;color:var(--ink-muted)}
+.flow i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--surface);font-style:normal;font-size:12px;font-weight:600;color:var(--ink)}
+.flow .ok{color:var(--ink)}.flow .ok i{background:var(--success-soft);color:var(--success-ink)}
+.flow .now{background:var(--solid);color:var(--on-solid)}.flow .now i{background:var(--brand);color:var(--on-brand)}
+.cols{display:flex;flex-wrap:wrap;gap:6px}
+.cols span{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:999px;background:var(--surface);font-size:13px}
+.cols .opt{color:var(--ink-muted);background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.sub{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:22px;background:var(--surface-sunken)}
+.sub h3{margin:0;font-size:16px;font-weight:600}
+.file{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--surface)}
+.file .ic{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:var(--success-soft);color:var(--success-ink)}
+.map{width:100%;border-collapse:collapse;font-size:14px;background:var(--surface);border-radius:16px;overflow:hidden}
+.map td{padding:8px 12px;border-bottom:1px solid var(--line)}
+.map tr:last-child td{border-bottom:0}
+.map td:nth-child(2){color:var(--ink-muted);width:24px;text-align:center}
+.prev{width:100%;border-collapse:collapse;font-size:14px}
+.prev th{text-align:left;font-weight:400;color:var(--ink-muted);padding:10px 12px;background:var(--surface-sunken);white-space:nowrap}
+.prev th:first-child{border-radius:14px 0 0 14px}.prev th:last-child{border-radius:0 14px 14px 0}
+.prev td{padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.prev tr.bad td{background:var(--critical-soft)}
+.prev tr.dup td{background:var(--warning-soft)}
+.prev td .wl-input{height:34px;padding:0 10px;font-size:14px;width:120px;border-color:var(--critical)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border:0;border-radius:999px;background:var(--surface-sunken);color:var(--ink);font:inherit;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--solid);color:var(--on-solid)}
+.res{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:20px}
+.res:last-child{border-bottom:0}
+.res .d{width:10px;height:10px;margin-top:5px;flex:none;border-radius:50%}
+.opt2{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:var(--surface);font-size:14px;line-height:20px;box-shadow:inset 0 0 0 1px var(--line)}
+.opt2.on{box-shadow:inset 0 0 0 2px var(--ink)}
+.opt2 input{margin:3px 0 0;accent-color:var(--solid)}
+.opt2 small{display:block;color:var(--ink-muted);font-size:13px}
+.mt{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:20px;background:var(--surface)}
+.mt a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:16px;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px}
+.mt a small{font-weight:400;font-size:12px;color:var(--ink-muted)}
+.mt a[aria-current="page"]{background:var(--solid);color:var(--on-solid)}
+.mt a[aria-current="page"] small{color:var(--on-solid-muted)}
+.mc{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:24px;background:var(--surface)}
+.mc h3{margin:0;font-size:16px;font-weight:600}
+.er{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:var(--critical-soft)}
+.er.w{background:var(--warning-soft)}
+.er .t{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.er .wl-input{height:40px;font-size:14px;width:100%;border-color:var(--critical)}
+</style>
+</helmet>
+<div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; position: relative; width: 390px; height: 1630px; box-sizing: border-box; padding: 16px 16px 120px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
+<header style="display: flex; align-items: center; gap: 10px; padding-top: 8px;"><div class="wl-logo-slot" style="width: 34px; height: 34px; border-radius: 10px; font-size: 13px;">MR</div><span style="flex: 1; font-size: 15px; font-weight: 600;">Moto Rápida</span><a class="wl-btn wl-btn--sm" href="Pos-Dashboard-Mobile.dc.html" style="text-decoration: none;">Sair</a></header>
+<div><div style="display: flex; justify-content: space-between; font-size: 14px; color: var(--ink-muted);"><span>Passo 6 de 7</span><span>Convidar equipe a seguir</span></div><div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 8px;"><div style="height: 6px; border-radius: 999px; background: var(--solid);"></div><div style="height: 6px; border-radius: 999px; background: var(--solid);"></div><div style="height: 6px; border-radius: 999px; background: var(--solid);"></div><div style="height: 6px; border-radius: 999px; background: var(--solid);"></div><div style="height: 6px; border-radius: 999px; background: var(--solid);"></div><div style="height: 6px; border-radius: 999px; background: var(--brand);"></div><div style="height: 6px; border-radius: 999px; background: var(--line);"></div></div></div>
+<div style="padding: 4px 4px 0;"><h1 style="margin: 0; font-size: 28px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">Traga sua frota e seus clientes</h1><p style="margin: 8px 0 0; font-size: 15px; line-height: 22px; color: var(--ink-muted);">Duas importações separadas, cada uma com a sua planilha.</p></div>
+<nav class="mt" aria-label="O que importar"><a href="Onboarding-Importar-Mobile.dc.html">Veículos<small>83 prontos · 3 erros</small></a><a href="Onboarding-Importar-Clientes-Mobile.dc.html" aria-current="page">Clientes<small>398 prontos · 14 para ver</small></a></nav>
+<section class="mc"><div style="display: flex; justify-content: space-between; align-items: center;"><h3>Planilha de clientes</h3><a href="exports/modelo-clientes.csv" download style="font-size: 14px; font-weight: 500;">Baixar modelo</a></div><div class="file" style="background: var(--surface-sunken);"><span class="ic"><svg class="wl-i" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"></rect><path d="M4 9h16M4 15h16M10 3v18"></path></svg></span><span style="flex: 1; min-width: 0;"><span style="display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">clientes-moto-rapida.csv</span><span class="lbl">412 linhas · colunas reconhecidas</span></span><button class="wl-btn wl-btn--sm" style="background: var(--surface);">Trocar</button></div></section>
+<section class="mc"><div style="display: flex; justify-content: space-between; align-items: baseline;"><h3>Para ver · 14</h3><span class="lbl">398 já prontos</span></div><div class="er"><div class="t"><b>Linha 8</b><span class="lbl">CPF inválido</span></div><label class="wl-field" style="gap: 4px;"><span class="wl-field__label" style="font-size: 13px;">CPF</span><input class="wl-input wl-mono" value="123.456.789-00" placeholder=""></label><a href="#" style="font-size: 13px; color: var(--ink);">Editar os campos</a> <a href="#" style="font-size: 13px; color: var(--critical);">Excluir</a></div><div class="er"><div class="t"><b>Linha 41</b><span class="lbl">sem celular</span></div><label class="wl-field" style="gap: 4px;"><span class="wl-field__label" style="font-size: 13px;">Celular</span><input class="wl-input wl-mono" value="" placeholder="(85) 9____-____"></label><a href="#" style="font-size: 13px; color: var(--ink);">Editar os campos</a> <a href="#" style="font-size: 13px; color: var(--critical);">Excluir</a></div><div role="dialog" aria-modal="true" aria-label="Excluir a linha 19 da importação?" style="display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 28px; background: var(--surface); box-shadow: var(--shadow-pop); border: 1px solid var(--line); max-width: 100%;"><b style="font-size: 17px;">Excluir a linha 19 da importação?</b><p style="margin: 0; font-size: 14px;">Ela não entra no cadastro e não volta para esta importação.</p><div style="display: flex; gap: 8px; justify-content: flex-end;"><button class="wl-btn wl-btn--quiet">Voltar</button><button class="wl-btn" style="background: var(--critical); color: #fff;">Excluir</button></div></div><div class="er w"><div class="t"><b>Linha 133</b><span class="lbl">Carlos Menezes já é cliente</span></div></div><a href="Onboarding-Importar-Clientes-Desktop.dc.html" style="font-size: 14px; font-weight: 500; text-align: center;">Ver as outras 11 no computador</a><span class="lbl" style="font-size: 13px;">Edite qualquer célula direto na tabela. A linha é conferida de novo quando você para de digitar.</span></section>
+<section class="mc"><h3>Quem já é cliente (5)</h3><label class="opt2 on"><input type="radio" name="dupm" checked><span>Completar o cadastro<small>Só preenche o que está vazio</small></span></label><label class="opt2"><input type="radio" name="dupm"><span>Pular essas linhas</span></label></section>
+<section class="mc"><h3>O que vai acontecer</h3><div class="res"><span class="d" style="background: var(--success);"></span><span><b>398</b> clientes novos entram com o cadastro incompleto</span></div><div class="res"><span class="d" style="background: var(--warning);"></span><span><b>5</b> já cadastrados são completados</span></div><div class="res"><span class="d" style="background: var(--warning);"></span><span><b>2</b> com CNH vencida entram com aviso</span></div><div class="res"><span class="d" style="background: var(--critical);"></span><span><b>9</b> com erro ficam de fora</span></div></section>
+<p style="margin: 0 4px; font-size: 13px; line-height: 18px; color: var(--ink-muted);">Contratos em andamento não entram por planilha: cadastre em Nova locação. Planilhas grandes ficam mais fáceis no computador.</p>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; padding: 14px 16px 28px; background: var(--canvas); border-top: 1px solid var(--line);"><a class="wl-btn" href="Onboarding-Equipe-Mobile.dc.html" style="height: 56px; text-decoration: none;">Pular</a><button class="wl-btn wl-btn--solid" style="flex: 1; height: 56px;">Importar 403 clientes</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":390,"height":1630}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var b = String(this.props.brand || '#c8f04a').replace('#', '');
+    if (b.length === 3) { b = b.charAt(0) + b.charAt(0) + b.charAt(1) + b.charAt(1) + b.charAt(2) + b.charAt(2); }
+    var r = parseInt(b.slice(0, 2), 16), g = parseInt(b.slice(2, 4), 16), bl = parseInt(b.slice(4, 6), 16);
+    function lin(c) { c = c / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+    var L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(bl);
+    var onBrand = (L + 0.05) / 0.0555 >= 1.05 / (L + 0.05) ? '#111114' : '#ffffff';
+    function mix(c) { return Math.round(c + (255 - c) * 0.82); }
+    return { brand: '#' + b, onBrand: onBrand, brandSoft: 'rgb(' + mix(r) + ',' + mix(g) + ',' + mix(bl) + ')' };
+  }
+}
+</script>
+</body>
+</html>

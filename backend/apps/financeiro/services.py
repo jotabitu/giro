@@ -32,7 +32,7 @@ from apps.clientes import services as clientes_services
 from apps.filiais.models import Filial
 from apps.filiais.selectors import gerentes
 from apps.notificacoes.models import GrupoAviso
-from apps.notificacoes.services import avisar
+from apps.notificacoes.services import avisar, ja_avisados, quem_recebe
 from apps.plataforma.models import ContaPagamento, StatusContaPagamento
 from comum import aprovacoes, arquivos, estados, relogio
 from comum.auditoria import Categoria, TipoAtor, ator_atual, auditar, registrar_evento
@@ -1694,11 +1694,24 @@ def _quem_ve_a_parcela(filial_id: int, cache: dict[int, list[int]]) -> list[int]
     return cache[filial_id]
 
 
+# AUT-21, agrupamento (decisão do dono de 08 dez 2026, T-538 · 6, B): até 5 parcelas numa
+# execução, um aviso por parcela; acima, um aviso só para a pessoa.
+LIMITE_DE_AVISOS_POR_PARCELA = 5
+LINK_DO_AVISO_AGRUPADO = "/financeiro/receber?aba=atrasadas"  # FIN-02, aba "Em atraso"
+
+
+def _chave_da_parcela(conta: ContaReceber) -> str:
+    return f"parcela_atrasada:{conta.pk}"
+
+
 def avisar_parcelas_atrasadas(hoje: date) -> int:
-    """AUT-21, às 09:00: um aviso por parcela que venceu e segue em aberto, uma vez (a `chave`
-    da parcela), no grupo "Parcela atrasada". A caução não entra, nem a conta à espera da
-    retirada (`q_atrasada`). Devolve quantos avisos criou."""
-    contas = (
+    """AUT-21, às 09:00: as parcelas que venceram e seguem em aberto, uma vez por pessoa, no
+    grupo "Parcela atrasada". A caução não entra, nem a conta à espera da retirada
+    (`q_atrasada`). Para cada pessoa, conta as parcelas ainda não avisadas a ela, no escopo de
+    filiais dela e com a chave ligada: até 5, um aviso por parcela (a `chave` da parcela);
+    acima, um aviso só, "{N} parcelas atrasadas hoje", que cobre as chaves delas. Devolve quantos
+    avisos criou."""
+    contas = list(
         ContaReceber.objects.filter(
             selectors.q_atrasada(hoje),
             vencimento__gte=hoje - timedelta(days=JANELA_DO_AVISO_DE_ATRASO),
@@ -1706,22 +1719,50 @@ def avisar_parcelas_atrasadas(hoje: date) -> int:
         .exclude(tipo=TipoConta.CAUCAO)
         .order_by("vencimento", "id")
     )
-    destinatarios: dict[int, list[int]] = {}
-    criados = 0
+    if not contas:
+        return 0
+    cache: dict[int, list[int]] = {}
+    quem_ve = {conta.pk: set(_quem_ve_a_parcela(conta.filial_id, cache)) for conta in contas}
+    pessoas = quem_recebe(set().union(*quem_ve.values()), GrupoAviso.PARCELA_ATRASADA)
+    avisadas = ja_avisados(pessoas, [_chave_da_parcela(conta) for conta in contas])
+    pendentes: dict[int, list[ContaReceber]] = {pessoa: [] for pessoa in pessoas}
     for conta in contas:
+        for pessoa in quem_ve[conta.pk] & pessoas:
+            if _chave_da_parcela(conta) not in avisadas[pessoa]:
+                pendentes[pessoa].append(conta)
+
+    criados = 0
+    uma_a_uma: dict[int, set[int]] = {}
+    for pessoa, suas in pendentes.items():
+        if len(suas) <= LIMITE_DE_AVISOS_POR_PARCELA:
+            for conta in suas:
+                uma_a_uma.setdefault(conta.pk, set()).add(pessoa)
+            continue
+        criados += avisar(
+            [pessoa],
+            tipo="parcela_atrasada",
+            titulo=f"{len(suas)} parcelas atrasadas hoje",
+            link=LINK_DO_AVISO_AGRUPADO,
+            chave=f"parcela_atrasada:dia:{hoje.isoformat()}",
+            cobre=[_chave_da_parcela(conta) for conta in suas],
+            grupo=GrupoAviso.PARCELA_ATRASADA,
+        )
+    for conta in contas:
+        if conta.pk not in uma_a_uma:
+            continue
         parcela = "Parcela"
         if conta.numero_parcela and conta.total_parcelas:
             parcela = f"Parcela {conta.numero_parcela}/{conta.total_parcelas}"
         de_onde = f" da {conta.origem_codigo}" if conta.origem_codigo else ""
         criados += avisar(
-            _quem_ve_a_parcela(conta.filial_id, destinatarios),
+            uma_a_uma[conta.pk],
             tipo="parcela_atrasada",
             titulo=(
                 f"{parcela}{de_onde} de {formatar_reais(conta.valor_centavos)} venceu em "
                 f"{conta.vencimento:%d/%m} e segue em aberto"
             )[:200],
             link=f"/financeiro/receber?conta={conta.pk}",
-            chave=f"parcela_atrasada:{conta.pk}",
+            chave=_chave_da_parcela(conta),
             grupo=GrupoAviso.PARCELA_ATRASADA,
         )
     return criados

@@ -3577,7 +3577,15 @@ paths:
   /api/importacoes/:
     get:
       operationId: importacoes_list
-      summary: Importações dos últimos 30 dias
+      summary: 'Importações anteriores (IMP-15): as 20 mais recentes do tipo'
+      parameters:
+      - in: query
+        name: tipo
+        schema:
+          type: string
+          enum:
+          - clientes
+          - veiculos
       tags:
       - importacoes
       security:
@@ -3591,7 +3599,8 @@ paths:
           description: ''
     post:
       operationId: importacoes_create
-      summary: 'Enviar planilha (IMP-02): valida as linhas em segundo plano'
+      summary: 'Enviar planilha (IMP-02, IMP-10): liga as colunas e confere em segundo
+        plano'
       tags:
       - importacoes
       requestBody:
@@ -3630,6 +3639,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/Importacao'
           description: ''
+    patch:
+      operationId: importacoes_partial_update
+      summary: 'Quem já é cliente: "Completar o cadastro" ou "Pular" (IMP-12)'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - importacoes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEdicaoDaImportacao'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedEdicaoDaImportacao'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedEdicaoDaImportacao'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Importacao'
+          description: ''
   /api/importacoes/{id}/cancelar/:
     post:
       operationId: importacoes_cancelar_create
@@ -3651,10 +3691,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/Importacao'
           description: ''
+  /api/importacoes/{id}/colunas/:
+    post:
+      operationId: importacoes_colunas_create
+      summary: '"Ajustar": muda as ligações das colunas e refaz a conferência (IMP-10)'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - importacoes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AjusteDeColunas'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AjusteDeColunas'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AjusteDeColunas'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Importacao'
+          description: ''
+  /api/importacoes/{id}/desfazer/:
+    post:
+      operationId: importacoes_desfazer_create
+      summary: Desfazer a importação, até 24 horas do primeiro Importar (IMP-15)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - importacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Importacao'
+          description: ''
   /api/importacoes/{id}/importar/:
     post:
       operationId: importacoes_importar_create
-      summary: Importar as linhas prontas, até o limite do plano (IMP-03)
+      summary: Importar as prontas (até o limite do plano, IMP-03) e completar (IMP-12)
       parameters:
       - in: path
         name: id
@@ -3675,7 +3769,7 @@ paths:
   /api/importacoes/{id}/linhas/:
     get:
       operationId: importacoes_linhas_retrieve
-      summary: Linhas da planilha, na ordem da planilha
+      summary: Linhas da planilha, na ordem da planilha (IMP-11)
       parameters:
       - in: path
         name: id
@@ -3689,7 +3783,10 @@ paths:
           enum:
           - acima_do_limite
           - com_erro
+          - desfeita
+          - ignorada
           - importada
+          - ja_cadastrado
           - pronta
       tags:
       - importacoes
@@ -3705,7 +3802,7 @@ paths:
   /api/importacoes/{id}/linhas/{numero}/:
     patch:
       operationId: importacoes_linhas_partial_update
-      summary: '"Corrigir aqui": revalida a linha na hora (IMP-02)'
+      summary: 'Corrigir na célula: confere a linha na hora (IMP-11)'
       parameters:
       - in: path
         name: id
@@ -3801,7 +3898,8 @@ paths:
   /api/importacoes/modelo/:
     get:
       operationId: importacoes_modelo_retrieve
-      summary: Planilha modelo, com uma linha de exemplo e a aba Instruções
+      summary: Modelo .csv separado por ponto e vírgula, com uma linha de exemplo
+        (IMP-09)
       parameters:
       - in: query
         name: tipo
@@ -3818,7 +3916,7 @@ paths:
       responses:
         '200':
           content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            text/csv:
               schema:
                 type: string
                 format: binary
@@ -10668,6 +10766,15 @@ components:
       required:
       - a_partir_de
       - valor_centavos
+    AjusteDeColunas:
+      type: object
+      properties:
+        ligacoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/LigacaoEntrada'
+      required:
+      - ligacoes
     AlertaDePreco:
       type: object
       properties:
@@ -11288,6 +11395,21 @@ components:
         mensagem:
           type: string
       required:
+      - codigo
+      - mensagem
+    AvisoDaLinha:
+      type: object
+      properties:
+        campo:
+          type: string
+        codigo:
+          type: string
+          description: '`IMP-13`.'
+        mensagem:
+          type: string
+          description: '"CNH vencida em 02/2026".'
+      required:
+      - campo
       - codigo
       - mensagem
     AvisoDoSino:
@@ -12420,6 +12542,8 @@ components:
           type: string
         profissao:
           type: string
+        observacoes:
+          type: string
         cnh:
           allOf:
           - $ref: '#/components/schemas/CnhCliente'
@@ -12476,6 +12600,7 @@ components:
       - locacao_atual
       - nascimento
       - nome
+      - observacoes
       - pendencias
       - profissao
       - referencia
@@ -12512,6 +12637,9 @@ components:
           type: string
           nullable: true
           maxLength: 80
+        observacoes:
+          type: string
+          nullable: true
         cnh:
           allOf:
           - $ref: '#/components/schemas/CnhEntradaCliente'
@@ -12837,6 +12965,49 @@ components:
         * `em_transito` - em_transito
         * `no_local` - no_local
         * `concluida` - concluida
+    ColunasDaImportacao:
+      type: object
+      properties:
+        ligacoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ligacao'
+        reconhecidas:
+          type: integer
+        total:
+          type: integer
+        para_observacoes:
+          type: array
+          items:
+            type: string
+          description: 'Clientes: "“INDICOU” vai para Observações".'
+        parecem_documento:
+          type: array
+          items:
+            type: string
+          description: 'Clientes: colunas não reconhecidas que parecem documento (CPF,
+            RG, renda...). Nascem em "Não importar"; o "Ajustar" pode mandá-las para
+            Observações.'
+        problemas:
+          type: array
+          items:
+            type: string
+          description: '"Falta a coluna Celular." Impede importar.'
+        opcoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpcaoDeColuna'
+        pode_ajustar:
+          type: boolean
+      required:
+      - ligacoes
+      - opcoes
+      - para_observacoes
+      - parecem_documento
+      - pode_ajustar
+      - problemas
+      - reconhecidas
+      - total
     CombustivelComparado:
       type: object
       properties:
@@ -13782,19 +13953,41 @@ components:
       properties:
         linhas:
           type: integer
+          description: '"Todas".'
         prontas:
           type: integer
+          description: '"Prontas"; a linha com aviso conta aqui.'
         com_erro:
           type: integer
+          description: '"Com erro".'
+        ja_cadastrados:
+          type: integer
+          description: '"Já cadastrados" (clientes, IMP-12).'
+        com_aviso:
+          type: integer
+          description: Prontas com aviso (CNH vencida, IMP-13).
+        para_ver:
+          type: integer
+          description: Com erro + já cadastrados (IMP-16).
         importadas:
           type: integer
         acima_do_limite:
           type: integer
+        ignoradas:
+          type: integer
+        desfeitas:
+          type: integer
+          description: Saíram no desfazer (IMP-15).
       required:
       - acima_do_limite
+      - com_aviso
       - com_erro
+      - desfeitas
+      - ignoradas
       - importadas
+      - ja_cadastrados
       - linhas
+      - para_ver
       - prontas
     ContagensDePedidos:
       type: object
@@ -14606,6 +14799,50 @@ components:
       - quantidade
       - titulo
       - valor_centavos
+    Desfazer:
+      type: object
+      properties:
+        pode:
+          type: boolean
+        ate:
+          type: string
+          format: date-time
+          nullable: true
+        motivo:
+          type: string
+          nullable: true
+      required:
+      - ate
+      - motivo
+      - pode
+    Desfeita:
+      type: object
+      properties:
+        em:
+          type: string
+          format: date-time
+        por:
+          type: string
+        sairam:
+          type: integer
+        ficaram:
+          type: integer
+        completados_desfeitos:
+          type: integer
+        mensagem:
+          type: string
+          nullable: true
+        frase:
+          type: string
+          description: 'IMP-15: o que vem depois de "Desfeita:"'
+      required:
+      - completados_desfeitos
+      - em
+      - ficaram
+      - frase
+      - mensagem
+      - por
+      - sairam
     Despesa:
       type: object
       properties:
@@ -15806,6 +16043,15 @@ components:
         filial_id:
           type: integer
           nullable: true
+        origem:
+          allOf:
+          - $ref: '#/components/schemas/OrigemImportacaoEnum'
+          default: tela
+          description: |-
+            `implantacao` quando vem do assistente (IMP-15, "na implantação").
+
+            * `tela` - Tela de importação
+            * `implantacao` - Assistente de implantação
       required:
       - arquivo
       - tipo
@@ -15814,15 +16060,20 @@ components:
       properties:
         campo:
           type: string
+          description: A célula em vermelho.
         codigo:
           type: string
           description: '`VEI-01`, `CLI-01` ou `validacao`.'
         mensagem:
           type: string
+        resumo:
+          type: string
+          description: 'A forma curta: "placa incompleta".'
       required:
       - campo
       - codigo
       - mensagem
+      - resumo
     Escolha:
       type: object
       properties:
@@ -18288,12 +18539,31 @@ components:
           description: Nome original do arquivo; exiba escapado.
         status:
           $ref: '#/components/schemas/StatusImportacaoEnum'
+        origem:
+          $ref: '#/components/schemas/OrigemImportacaoEnum'
         filial_padrao:
           allOf:
           - $ref: '#/components/schemas/FilialDaImportacao'
           nullable: true
+        colunas:
+          allOf:
+          - $ref: '#/components/schemas/ColunasDaImportacao'
+          nullable: true
+          description: IMP-10. `null` nas importações anteriores à T-542.
         contagens:
           $ref: '#/components/schemas/ContagensDaImportacao'
+        ja_cadastrados:
+          nullable: true
+          description: |-
+            Só clientes (IMP-12).
+
+            * `completar` - Completar o cadastro
+            * `pular` - Pular essas linhas
+          oneOf:
+          - $ref: '#/components/schemas/JaCadastradosEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        resumo:
+          $ref: '#/components/schemas/ResumoDaImportacao'
         plano:
           allOf:
           - $ref: '#/components/schemas/PlanoDaImportacao'
@@ -18309,11 +18579,22 @@ components:
           allOf:
           - $ref: '#/components/schemas/Aviso'
           nullable: true
+        desfazer:
+          $ref: '#/components/schemas/Desfazer'
+        desfeita:
+          allOf:
+          - $ref: '#/components/schemas/Desfeita'
+          nullable: true
         enviada_por:
           type: string
         enviada_em:
           type: string
           format: date-time
+        importada_em:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'O primeiro Importar: começo das 24 horas do desfazer.'
         concluida_em:
           type: string
           format: date-time
@@ -18325,13 +18606,20 @@ components:
       - apagar_em
       - arquivo
       - aviso
+      - colunas
       - concluida_em
       - contagens
+      - desfazer
+      - desfeita
       - enviada_em
       - enviada_por
       - filial_padrao
       - id
+      - importada_em
+      - ja_cadastrados
+      - origem
       - plano
+      - resumo
       - status
       - tipo
       - tipos
@@ -19113,6 +19401,14 @@ components:
       - observacao
       - ok
       - rotulo
+    JaCadastradosEnum:
+      enum:
+      - completar
+      - pular
+      type: string
+      description: |-
+        * `completar` - Completar o cadastro
+        * `pular` - Pular essas linhas
     JaFoiCliente:
       type: object
       properties:
@@ -19342,6 +19638,44 @@ components:
       required:
       - em
       - km
+    Ligacao:
+      type: object
+      properties:
+        indice:
+          type: integer
+          description: A posição da coluna na planilha, a partir de 0.
+        cabecalho:
+          type: string
+          description: O nome da coluna na planilha; exiba escapado.
+        campo:
+          type: string
+          nullable: true
+          description: '`null`: "Não importar".'
+        rotulo:
+          type: string
+          nullable: true
+        reconhecida:
+          type: boolean
+          description: Ligada a um campo, e não sobra mandada para Observações (IMP-10).
+      required:
+      - cabecalho
+      - campo
+      - indice
+      - reconhecida
+      - rotulo
+    LigacaoEntrada:
+      type: object
+      properties:
+        indice:
+          type: integer
+          minimum: 0
+        campo:
+          type: string
+          nullable: true
+          description: Um campo de `colunas.opcoes`; `null` é "Não importar".
+      required:
+      - campo
+      - indice
     LigarPlano:
       type: object
       properties:
@@ -19398,16 +19732,24 @@ components:
           type: integer
         status:
           $ref: '#/components/schemas/StatusLinhaImportacaoEnum'
+        situacao:
+          type: string
+          description: 'O que a tela escreve na linha: "pronto", "placa incompleta",
+            "já é cliente".'
         dados:
           type: object
           additionalProperties:
             type: string
-          description: 'Os valores das colunas reconhecidas. Para o suporte, linha
-            de cliente resumida (AUD-09): nome, tipo, documento_mascarado e celular.'
+          description: 'Os valores dos campos ligados. Para o suporte, linha de cliente
+            resumida (AUD-09): nome, tipo, documento_mascarado e celular.'
         erros:
           type: array
           items:
             $ref: '#/components/schemas/ErroDaLinha'
+        avisos:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvisoDaLinha'
         objeto:
           allOf:
           - $ref: '#/components/schemas/ObjetoDaLinha'
@@ -19424,10 +19766,12 @@ components:
           type: boolean
           description: A linha é exceção do modelo (IMP-08). Só em veículos.
       required:
+      - avisos
       - dados
       - erros
       - numero
       - objeto
+      - situacao
       - status
     LinhaDaMovimentacao:
       type: object
@@ -21691,6 +22035,19 @@ components:
       - itens
       - plano
       - titulo
+    OpcaoDeColuna:
+      type: object
+      properties:
+        campo:
+          type: string
+        rotulo:
+          type: string
+        obrigatoria:
+          type: boolean
+      required:
+      - campo
+      - obrigatoria
+      - rotulo
     OpcaoDeEstender:
       type: object
       properties:
@@ -21918,6 +22275,14 @@ components:
       description: |-
         * `nacional` - Nacional
         * `local` - Local
+    OrigemImportacaoEnum:
+      enum:
+      - tela
+      - implantacao
+      type: string
+      description: |-
+        * `tela` - Tela de importação
+        * `implantacao` - Assistente de implantação
     OrigemSite:
       type: object
       properties:
@@ -22535,6 +22900,9 @@ components:
           type: string
           nullable: true
           maxLength: 80
+        observacoes:
+          type: string
+          nullable: true
         cnh:
           allOf:
           - $ref: '#/components/schemas/CnhEntradaCliente'
@@ -22579,7 +22947,7 @@ components:
           additionalProperties:
             type: string
             nullable: true
-          description: Só os campos corrigidos, com os nomes das colunas da planilha.
+          description: Só os campos corrigidos, com as chaves de `campo` (IMP-11).
         tipo_veiculo:
           nullable: true
           description: |-
@@ -22608,6 +22976,17 @@ components:
         vistoria_rapida:
           type: boolean
           default: false
+    PatchedEdicaoDaImportacao:
+      type: object
+      properties:
+        ja_cadastrados:
+          allOf:
+          - $ref: '#/components/schemas/JaCadastradosEnum'
+          description: |-
+            IMP-12: "Completar o cadastro" ou "Pular essas linhas". Só clientes.
+
+            * `completar` - Completar o cadastro
+            * `pular` - Pular essas linhas
     PatchedEditarEu:
       type: object
       description: 'USR-11: e-mail, perfil e filiais não mudam por aqui (400 no campo).'
@@ -25817,6 +26196,42 @@ components:
       - nova_tentativa_amanha
       - recebido_centavos
       - suspendem_em_3_dias
+    ResumoDaImportacao:
+      type: object
+      description: 'IMP-14, "O que vai acontecer": os números da tela antes de "Importar".'
+      properties:
+        a_importar:
+          type: integer
+          description: O número do botão "Importar N".
+        novos:
+          type: integer
+        ja_cadastrados:
+          type: integer
+        cnh_vencida:
+          type: integer
+        com_erro:
+          type: integer
+        frota_antes:
+          type: integer
+          nullable: true
+        frota_depois:
+          type: integer
+          nullable: true
+        limite:
+          type: integer
+          nullable: true
+        acima_do_limite:
+          type: integer
+      required:
+      - a_importar
+      - acima_do_limite
+      - cnh_vencida
+      - com_erro
+      - frota_antes
+      - frota_depois
+      - ja_cadastrados
+      - limite
+      - novos
     ResumoDeVendas:
       type: object
       properties:
@@ -26675,6 +27090,8 @@ components:
       - validada
       - importando
       - concluida
+      - desfazendo
+      - desfeita
       - falhou
       - cancelada
       type: string
@@ -26683,22 +27100,28 @@ components:
         * `validada` - Validada
         * `importando` - Importando
         * `concluida` - Concluída
+        * `desfazendo` - Desfazendo
+        * `desfeita` - Desfeita
         * `falhou` - Falhou
         * `cancelada` - Cancelada
     StatusLinhaImportacaoEnum:
       enum:
       - pronta
       - com_erro
+      - ja_cadastrado
       - importada
       - acima_do_limite
       - ignorada
+      - desfeita
       type: string
       description: |-
         * `pronta` - Pronta
         * `com_erro` - Com erro
+        * `ja_cadastrado` - Já cadastrado
         * `importada` - Importada
         * `acima_do_limite` - Acima do limite
         * `ignorada` - Ignorada
+        * `desfeita` - Desfeita
     StatusModeloContratoEnum:
       enum:
       - publicado

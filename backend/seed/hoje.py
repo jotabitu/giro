@@ -26,6 +26,7 @@ from django.db import transaction
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from apps.aprovacoes.models import PedidoAprovacao
+from apps.notificacoes.models import Notificacao
 from apps.plataforma.models import AvisoEquipe, Empresa, FotoMensalPlataforma
 from comum.erros import ErroDeNegocio
 
@@ -36,7 +37,7 @@ from .relogio import eventos_deslocados
 # Os `auto_now_add` que o relógio do seed carimba com a data da história (`relogio.CARIMBADOS`,
 # fora o evento de auditoria, que já nasce deslocado).
 DA_HISTORIA: frozenset[tuple[Any, str]] = frozenset(
-    {(PedidoAprovacao, "criado_em"), (AvisoEquipe, "criado_em")}
+    {(PedidoAprovacao, "criado_em"), (AvisoEquipe, "criado_em"), (Notificacao, "criado_em")}
 )
 
 BASE_USADA = (

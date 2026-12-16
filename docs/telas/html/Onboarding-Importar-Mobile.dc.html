@@ -1,11 +1,17 @@
 <!doctype html>
+<!-- ajustada no repositório: 16/12/2026, T-542 (IMP-11: botão Excluir em toda linha ainda não importada e diálogo de confirmação, regra no PR #918) -->
 <!-- ajustada no repositório: 09/11/2026, T-440 -->
 <!-- ajustada no repositório: 24/11/2026, T-507 -->
 <!-- ajustada no repositório: 28/11/2026, T-522 -->
+<!-- ajustada no repositório: 14/12/2026, T-542 -->
+<!-- ajustada no repositório: 14/12/2026, T-542 (decisões do dono de 14/12: sem modelo de preço, filial escolhida na tela, só o administrador importa, sem aviso de privacidade próprio) -->
+<!-- ajustada no repositório: 15/12/2026, T-542 (IMP-11: qualquer célula se edita; texto "Edite qualquer célula direto na tabela...", ajustado no PR #913) -->
+<!-- ajustada no repositório: 16/12/2026, T-542 (IMP-11: botão Editar em toda linha da tabela e "Editar os campos" no celular; frase "“Editar” abre todos os campos da linha.") -->
+<!-- Botões de importar: só o administrador vê (IMP-09). Gerente, vendedor e os demais perfis não veem; a API responde 403. -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Assistente · importar dados · celular</title>
+<title>Assistente · importar veículos · celular</title>
 <link rel="stylesheet" href="../../design-system/wl-theme.css">
 <link rel="stylesheet" href="../../design-system/components/bundle.css">
 </head>
@@ -16,96 +22,107 @@
 <style>
 body{margin:0}
 a{color:var(--ink)}a:hover{color:var(--ink-muted)}
-.card{display:flex;flex-direction:column;gap:12px;padding:18px 16px;border-radius:24px;background:var(--surface)}
-.head{display:flex;align-items:center;gap:12px}
-.head .ic{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:14px;background:var(--surface-sunken)}
-.err{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:20px}
-.err:last-child{border-bottom:0}
-.modelo{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:20px}
+.lbl{font-size:13px;color:var(--ink-muted)}
+.card{padding:16px;border-radius:24px;background:var(--surface)}
+.h2{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv:last-child{border-bottom:0}
+.kv span:first-child{color:var(--ink-muted)}
+.kv span:last-child{font-weight:500;text-align:right}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row small{display:block;font-size:13px;line-height:18px;color:var(--ink-muted)}
+.big{height:16px;border-radius:999px;background:var(--surface-sunken);overflow:hidden;position:relative}
+.big i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--solid)}
+.marks{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-muted);margin-top:6px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.steps li{display:flex;gap:14px;align-items:flex-start;padding:10px 0}
+.steps .d{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;background:var(--surface-sunken);font-size:13px;font-weight:600}
+.steps li.ok .d{background:var(--success-soft);color:var(--success-ink)}
+.steps li.now .d{background:var(--solid);color:var(--on-solid)}
+.steps small{display:block;color:var(--ink-muted);font-size:13px;line-height:18px}
+.split{display:flex;height:10px;border-radius:999px;overflow:hidden}
+.split i{display:block;height:100%}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.steps li{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:999px;font-size:15px;color:var(--ink-muted)}
+.steps li .n{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;background:var(--surface-sunken);font-size:13px;font-weight:500;color:var(--ink)}
+.steps li.ok{color:var(--ink)}
+.steps li.ok .n{background:var(--success-soft);color:var(--success-ink)}
+.steps li.now{background:var(--solid);color:var(--on-solid)}
+.steps li.now .n{background:var(--brand);color:var(--on-brand)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tab{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:22px;background:var(--surface-sunken);color:var(--ink);text-decoration:none;border:2px solid transparent}
+.tab:hover{color:var(--ink)}
+.tab[aria-current="page"]{background:var(--surface);border-color:var(--ink)}
+.tab .ic{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:16px;background:var(--surface)}
+.tab[aria-current="page"] .ic{background:var(--solid);color:var(--on-solid)}
+.tab b{display:block;font-size:18px;font-weight:600}
+.tab small{display:block;font-size:14px;line-height:20px;color:var(--ink-muted)}
+.flow{display:flex;gap:8px;flex-wrap:wrap}
+.flow span{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 6px;border-radius:999px;background:var(--surface-sunken);font-size:14px;color:var(--ink-muted)}
+.flow i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--surface);font-style:normal;font-size:12px;font-weight:600;color:var(--ink)}
+.flow .ok{color:var(--ink)}.flow .ok i{background:var(--success-soft);color:var(--success-ink)}
+.flow .now{background:var(--solid);color:var(--on-solid)}.flow .now i{background:var(--brand);color:var(--on-brand)}
+.cols{display:flex;flex-wrap:wrap;gap:6px}
+.cols span{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:999px;background:var(--surface);font-size:13px}
+.cols .opt{color:var(--ink-muted);background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.sub{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:22px;background:var(--surface-sunken)}
+.sub h3{margin:0;font-size:16px;font-weight:600}
+.file{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--surface)}
+.file .ic{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:var(--success-soft);color:var(--success-ink)}
+.map{width:100%;border-collapse:collapse;font-size:14px;background:var(--surface);border-radius:16px;overflow:hidden}
+.map td{padding:8px 12px;border-bottom:1px solid var(--line)}
+.map tr:last-child td{border-bottom:0}
+.map td:nth-child(2){color:var(--ink-muted);width:24px;text-align:center}
+.prev{width:100%;border-collapse:collapse;font-size:14px}
+.prev th{text-align:left;font-weight:400;color:var(--ink-muted);padding:10px 12px;background:var(--surface-sunken);white-space:nowrap}
+.prev th:first-child{border-radius:14px 0 0 14px}.prev th:last-child{border-radius:0 14px 14px 0}
+.prev td{padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.prev tr.bad td{background:var(--critical-soft)}
+.prev tr.dup td{background:var(--warning-soft)}
+.prev td .wl-input{height:34px;padding:0 10px;font-size:14px;width:120px;border-color:var(--critical)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border:0;border-radius:999px;background:var(--surface-sunken);color:var(--ink);font:inherit;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--solid);color:var(--on-solid)}
+.res{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:20px}
+.res:last-child{border-bottom:0}
+.res .d{width:10px;height:10px;margin-top:5px;flex:none;border-radius:50%}
+.opt2{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:var(--surface);font-size:14px;line-height:20px;box-shadow:inset 0 0 0 1px var(--line)}
+.opt2.on{box-shadow:inset 0 0 0 2px var(--ink)}
+.opt2 input{margin:3px 0 0;accent-color:var(--solid)}
+.opt2 small{display:block;color:var(--ink-muted);font-size:13px}
+.mt{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:20px;background:var(--surface)}
+.mt a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:16px;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px}
+.mt a small{font-weight:400;font-size:12px;color:var(--ink-muted)}
+.mt a[aria-current="page"]{background:var(--solid);color:var(--on-solid)}
+.mt a[aria-current="page"] small{color:var(--on-solid-muted)}
+.mc{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:24px;background:var(--surface)}
+.mc h3{margin:0;font-size:16px;font-weight:600}
+.er{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:var(--critical-soft)}
+.er.w{background:var(--warning-soft)}
+.er .t{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.er .wl-input{height:40px;font-size:14px;width:100%;border-color:var(--critical)}
+.nota{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:20px;color:var(--ink-muted)}
+.modelo{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
 .modelo:last-child{border-bottom:0}
+.modelo select.wl-input{width:130px;height:40px;flex:none}
 </style>
 </helmet>
-<div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; position: relative; width: 390px; height: 2900px; box-sizing: border-box; padding: 16px 16px 120px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
-
-<header style="display: flex; align-items: center; gap: 10px; padding-top: 8px;">
-<div class="wl-logo-slot" style="width: 34px; height: 34px; border-radius: 10px; font-size: 13px;">MR</div>
-<span style="flex: 1; font-size: 15px; font-weight: 600;">Moto Rápida</span>
-<button class="wl-btn wl-btn--sm">Sair</button>
-</header>
-
-<div>
-<div style="display: flex; justify-content: space-between; font-size: 14px; color: var(--ink-muted);"><span>Passo 6 de 7</span><span>Convidar equipe a seguir</span></div>
-<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 8px;">
-<div style="height: 6px; border-radius: 999px; background: var(--brand);"></div>
-<div style="height: 6px; border-radius: 999px; background: var(--brand);"></div>
-<div style="height: 6px; border-radius: 999px; background: var(--brand);"></div>
-<div style="height: 6px; border-radius: 999px; background: var(--brand);"></div>
-<div style="height: 6px; border-radius: 999px; background: var(--brand);"></div>
-<div style="height: 6px; border-radius: 999px; background: var(--brand);"></div>
-<div style="height: 6px; border-radius: 999px; background: var(--line);"></div>
-</div>
-</div>
-
-<div style="padding: 4px 4px 0;">
-<h1 style="margin: 0; font-size: 28px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">Traga sua frota e seus clientes</h1>
-<p style="margin: 8px 0 0; font-size: 15px; line-height: 22px; color: var(--ink-muted);">Envie a planilha modelo preenchida. Conferimos linha por linha.</p>
-</div>
-
-<section class="card">
-<div class="head"><div class="ic"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div><div style="font-weight: 600;">Veículos</div><div style="font-size: 13px; color: var(--ink-muted);">frota-moto-rapida.xlsx · 86 linhas</div></div></div>
-<div style="display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 20px; color: var(--ink-muted);"><svg class="wl-i" viewBox="0 0 24 24" style="flex: none; width: 18px; height: 18px; color: var(--ink);"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8v.5"></path></svg><span>Os veículos entram na Filial Centro.</span></div>
-<a href="#" style="font-size: 14px; font-weight: 500;">Baixar planilha modelo de veículos</a>
-<div style="display: flex; gap: 8px;"><span class="wl-badge wl-badge--sm wl-badge--success">83 prontos</span><span class="wl-badge wl-badge--sm wl-badge--critical">3 com erro</span></div>
-<div style="padding: 0 12px; border-radius: 16px; background: var(--surface-sunken);">
-<div class="err"><span class="wl-mono" style="color: var(--ink-muted); flex: none;">L14</span>Placa QXA4B2 incompleta<button class="wl-btn wl-btn--quiet wl-btn--sm" style="margin-left: auto; height: 28px; padding: 0 10px; font-size: 13px; flex: none;">Corrigir</button></div>
-<div class="err"><span class="wl-mono" style="color: var(--ink-muted); flex: none;">L37</span>Chassi repetido na linha 12<button class="wl-btn wl-btn--quiet wl-btn--sm" style="margin-left: auto; height: 28px; padding: 0 10px; font-size: 13px; flex: none;">Corrigir</button></div>
-<div class="err"><span class="wl-mono" style="color: var(--ink-muted); flex: none;">L52</span>Ano do modelo em branco<button class="wl-btn wl-btn--quiet wl-btn--sm" style="margin-left: auto; height: 28px; padding: 0 10px; font-size: 13px; flex: none;">Corrigir</button></div>
-</div>
-<div style="padding: 12px 12px 0; border-radius: 16px; background: var(--surface-sunken);">
-<div style="font-weight: 600;">Veículo de cada modelo</div>
-<div style="font-size: 13px; line-height: 18px; color: var(--ink-muted); margin-top: 2px;">7 modelos · 83 veículos prontos. Todos do mesmo modelo entram com o Veículo escolhido.</div>
-<div style="margin-top: 6px;">
-<div class="modelo"><div style="display: flex; justify-content: space-between; gap: 8px;"><span style="font-weight: 500;">Honda Pop 110i</span><span style="color: var(--ink-muted);">21 veículos</span></div><select class="wl-input" aria-label="Veículo de Honda Pop 110i" style="width: 100%; height: 48px;"><option selected>Moto</option><option>Carro</option></select></div>
-<div class="modelo"><div style="display: flex; justify-content: space-between; gap: 8px;"><span style="font-weight: 500;">Honda Biz 125</span><span style="color: var(--ink-muted);">19 veículos</span></div><select class="wl-input" aria-label="Veículo de Honda Biz 125" style="width: 100%; height: 48px;"><option selected>Moto</option><option>Carro</option></select></div>
-<div class="modelo"><div style="display: flex; justify-content: space-between; gap: 8px;"><span style="font-weight: 500;">Honda CG 160 Fan</span><span style="color: var(--ink-muted);">17 veículos</span></div><select class="wl-input" aria-label="Veículo de Honda CG 160 Fan" style="width: 100%; height: 48px;"><option selected>Moto</option><option>Carro</option></select></div>
-<div class="modelo"><div style="display: flex; justify-content: space-between; gap: 8px;"><span style="font-weight: 500;">Yamaha Factor 150</span><span style="color: var(--ink-muted);">14 veículos</span></div><select class="wl-input" aria-label="Veículo de Yamaha Factor 150" style="width: 100%; height: 48px;"><option selected>Moto</option><option>Carro</option></select></div>
-<div class="modelo"><div style="display: flex; justify-content: space-between; gap: 8px;"><span style="font-weight: 500;">Yamaha NMax 160</span><span style="color: var(--ink-muted);">6 veículos</span></div><select class="wl-input" aria-label="Veículo de Yamaha NMax 160" style="width: 100%; height: 48px;"><option selected>Moto</option><option>Carro</option></select></div>
-<div class="modelo"><div style="display: flex; justify-content: space-between; gap: 8px;"><span style="font-weight: 500;">Renault Kwid</span><span style="color: var(--ink-muted);">3 veículos</span></div><select class="wl-input" aria-label="Veículo de Renault Kwid" style="width: 100%; height: 48px;"><option selected>Moto</option><option>Carro</option></select></div>
-<div class="modelo"><div style="display: flex; justify-content: space-between; gap: 8px;"><span style="font-weight: 500;">Fiat Mobi</span><span style="color: var(--ink-muted);">3 veículos</span></div><select class="wl-input" aria-label="Veículo de Fiat Mobi" style="width: 100%; height: 48px;"><option selected>Moto</option><option>Carro</option></select></div>
-</div>
-</div>
-<button class="wl-btn wl-btn--solid wl-btn--sm">Importar 83</button>
-</section>
-
-<section class="card">
-<div class="head"><div class="ic"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"></path></svg></div><div><div style="font-weight: 600;">Clientes</div><div style="font-size: 13px; color: var(--ink-muted);">Nome, CPF, CNH, telefone e endereço</div></div></div>
-<button class="wl-btn" style="width: 100%; border: 1.5px dashed var(--line);"><svg class="wl-i" viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"></path></svg>Escolher planilha</button>
-<a href="#" style="font-size: 14px; font-weight: 500; text-align: center;">Baixar planilha modelo</a>
-</section>
-
-<p style="margin: 0 4px; font-size: 13px; line-height: 18px; color: var(--ink-muted);">Planilhas grandes ficam mais fáceis no computador. Você pode continuar por lá com o mesmo login.</p>
-
-<section class="card">
-<div style="font-weight: 600;">Outros estados desta etapa</div>
-<div style="font-size: 14px; color: var(--ink-muted);">Com mais de uma filial</div>
-<label class="wl-field"><span class="wl-field__label">Filial dos veículos</span><select class="wl-input"><option value="">Escolha a filial</option><option>Filial Centro</option><option>Filial Messejana</option></select><span class="wl-field__hint">Todos os veículos da planilha entram nela.</span></label>
-<p role="alert" style="margin: 0; font-size: 14px; line-height: 20px; color: var(--critical-ink);">Escolha a filial dos veículos.</p>
-<div style="font-size: 14px; color: var(--ink-muted); padding-top: 6px; border-top: 1px solid var(--line);">Corrigir aqui · linha 52</div>
-<label class="wl-field"><span class="wl-field__label">Ano do modelo</span><input class="wl-input" placeholder="Ex.: 2024"></label>
-<label class="wl-field"><span class="wl-field__label">Veículo desta linha</span><select class="wl-input"><option selected>Segue o modelo: Moto</option><option>Moto</option><option>Carro</option></select><span class="wl-field__hint">Escolha outra só se for uma exceção do modelo.</span></label>
-<div style="display: flex; gap: 8px;"><button class="wl-btn wl-btn--solid wl-btn--sm">Salvar linha</button><button class="wl-btn wl-btn--quiet wl-btn--sm">Cancelar</button></div>
-<div style="font-size: 14px; color: var(--ink-muted); padding-top: 6px; border-top: 1px solid var(--line);">Modelo que só aparece na correção</div>
-<div class="modelo"><div style="display: flex; justify-content: space-between; gap: 8px;"><span style="font-weight: 500;">Fiat Argo</span><span style="color: var(--ink-muted);">1 veículo</span></div><select class="wl-input" aria-label="Veículo de Fiat Argo" style="width: 100%; height: 48px;"><option selected>Moto</option><option>Carro</option></select></div>
-<button class="wl-btn wl-btn--solid wl-btn--sm" disabled>Importar 84</button>
-</section>
-
-<div style="position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; padding: 14px 16px 28px; background: var(--canvas); border-top: 1px solid var(--line);">
-<a class="wl-btn" href="Onboarding-Equipe-Mobile.dc.html" style="height: 56px; text-decoration: none;">Depois</a>
-<a class="wl-btn wl-btn--solid" href="Onboarding-Equipe-Mobile.dc.html" style="flex: 1; height: 56px; text-decoration: none;">Continuar</a>
-</div>
+<div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; position: relative; width: 390px; height: 2080px; box-sizing: border-box; padding: 16px 16px 120px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
+<header style="display: flex; align-items: center; gap: 10px; padding-top: 8px;"><div class="wl-logo-slot" style="width: 34px; height: 34px; border-radius: 10px; font-size: 13px;">MR</div><span style="flex: 1; font-size: 15px; font-weight: 600;">Moto Rápida</span><a class="wl-btn wl-btn--sm" href="Pos-Dashboard-Mobile.dc.html" style="text-decoration: none;">Sair</a></header>
+<div><div style="display: flex; justify-content: space-between; font-size: 14px; color: var(--ink-muted);"><span>Passo 6 de 7</span><span>Convidar equipe a seguir</span></div><div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 8px;"><div style="height: 6px; border-radius: 999px; background: var(--solid);"></div><div style="height: 6px; border-radius: 999px; background: var(--solid);"></div><div style="height: 6px; border-radius: 999px; background: var(--solid);"></div><div style="height: 6px; border-radius: 999px; background: var(--solid);"></div><div style="height: 6px; border-radius: 999px; background: var(--solid);"></div><div style="height: 6px; border-radius: 999px; background: var(--brand);"></div><div style="height: 6px; border-radius: 999px; background: var(--line);"></div></div></div>
+<div style="padding: 4px 4px 0;"><h1 style="margin: 0; font-size: 28px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">Traga sua frota e seus clientes</h1><p style="margin: 8px 0 0; font-size: 15px; line-height: 22px; color: var(--ink-muted);">Duas importações separadas, cada uma com a sua planilha.</p></div>
+<nav class="mt" aria-label="O que importar"><a href="Onboarding-Importar-Mobile.dc.html" aria-current="page">Veículos<small>83 prontos · 3 erros</small></a><a href="Onboarding-Importar-Clientes-Mobile.dc.html">Clientes<small>398 prontos · 14 para ver</small></a></nav>
+<section class="mc"><div style="display: flex; justify-content: space-between; align-items: center;"><h3>Planilha de veículos</h3><a href="exports/modelo-veiculos.csv" download style="font-size: 14px; font-weight: 500;">Baixar modelo</a></div><div class="file" style="background: var(--surface-sunken);"><span class="ic"><svg class="wl-i" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"></rect><path d="M4 9h16M4 15h16M10 3v18"></path></svg></span><span style="flex: 1; min-width: 0;"><span style="display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">frota-moto-rapida.xlsx</span><span class="lbl">86 linhas · colunas reconhecidas</span></span><button class="wl-btn wl-btn--sm" style="background: var(--surface);">Trocar</button></div></section>
+<section class="mc"><h3>Filial dos veículos</h3><div class="nota"><svg class="wl-i" viewBox="0 0 24 24" style="flex: none; color: var(--ink);"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><span>Os veículos entram na Filial Centro.</span></div></section>
+<section class="mc"><div style="display: flex; justify-content: space-between; align-items: baseline;"><h3>Corrigir 3 linhas</h3><span class="lbl">83 já prontas</span></div><div class="er"><div class="t"><b>Linha 14</b><span class="lbl">placa incompleta</span></div><label class="wl-field" style="gap: 4px;"><span class="wl-field__label" style="font-size: 13px;">Placa</span><input class="wl-input wl-mono" value="QXA4B2" placeholder=""></label><a href="#" style="font-size: 13px; color: var(--ink);">Editar os campos</a> <a href="#" style="font-size: 13px; color: var(--critical);">Excluir</a></div><div class="er"><div class="t"><b>Linha 37</b><span class="lbl">chassi igual ao da linha 12</span></div><label class="wl-field" style="gap: 4px;"><span class="wl-field__label" style="font-size: 13px;">Chassi</span><input class="wl-input wl-mono" value="9C2KC2210PR004417" placeholder=""></label><a href="#" style="font-size: 13px; color: var(--ink);">Editar os campos</a> <a href="#" style="font-size: 13px; color: var(--critical);">Excluir</a></div><div class="er"><div class="t"><b>Linha 52</b><span class="lbl">ano em branco</span></div><label class="wl-field" style="gap: 4px;"><span class="wl-field__label" style="font-size: 13px;">Ano fab./modelo</span><input class="wl-input wl-mono" value="" placeholder="aaaa/aaaa"></label><a href="#" style="font-size: 13px; color: var(--ink);">Editar os campos</a> <a href="#" style="font-size: 13px; color: var(--critical);">Excluir</a></div><div role="dialog" aria-modal="true" aria-label="Excluir a linha 19 da importação?" style="display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 28px; background: var(--surface); box-shadow: var(--shadow-pop); border: 1px solid var(--line); max-width: 100%;"><b style="font-size: 17px;">Excluir a linha 19 da importação?</b><p style="margin: 0; font-size: 14px;">Ela não entra no cadastro e não volta para esta importação.</p><div style="display: flex; gap: 8px; justify-content: flex-end;"><button class="wl-btn wl-btn--quiet">Voltar</button><button class="wl-btn" style="background: var(--critical); color: #fff;">Excluir</button></div></div><span class="lbl" style="font-size: 13px;">Edite qualquer célula direto na tabela. A linha é conferida de novo quando você para de digitar.</span></section>
+<section class="mc"><div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px;"><h3>Veículo de cada modelo</h3><span class="lbl">7 modelos · 83 veículos</span></div><div class="lbl" style="font-size: 13px;">Todos os veículos do mesmo modelo entram com o Veículo que você escolher.</div><div><div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Pop 110i</div><div class="lbl">21 veículos</div></div><select class="wl-input" aria-label="Veículo de Honda Pop 110i"><option selected>Moto</option><option>Carro</option></select></div><div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Biz 125</div><div class="lbl">19 veículos</div></div><select class="wl-input" aria-label="Veículo de Honda Biz 125"><option selected>Moto</option><option>Carro</option></select></div><div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda CG 160 Fan</div><div class="lbl">17 veículos</div></div><select class="wl-input" aria-label="Veículo de Honda CG 160 Fan"><option selected>Moto</option><option>Carro</option></select></div><div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Yamaha Factor 150</div><div class="lbl">14 veículos</div></div><select class="wl-input" aria-label="Veículo de Yamaha Factor 150"><option selected>Moto</option><option>Carro</option></select></div><div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Yamaha NMax 160</div><div class="lbl">6 veículos</div></div><select class="wl-input" aria-label="Veículo de Yamaha NMax 160"><option selected>Moto</option><option>Carro</option></select></div><div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Renault Kwid</div><div class="lbl">3 veículos</div></div><select class="wl-input" aria-label="Veículo de Renault Kwid"><option>Moto</option><option selected>Carro</option></select></div><div class="modelo"><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Fiat Mobi</div><div class="lbl">3 veículos</div></div><select class="wl-input" aria-label="Veículo de Fiat Mobi"><option>Moto</option><option selected>Carro</option></select></div></div></section>
+<section class="mc"><h3>O que vai acontecer</h3><div class="res"><span class="d" style="background: var(--warning);"></span><span><b>83</b> entram como Indisponível “sem preço”. Você liga os planos de cada um na ficha</span></div><div class="res"><span class="d" style="background: var(--critical);"></span><span><b>3</b> com erro ficam de fora até corrigir</span></div></section>
+<p style="margin: 0 4px; font-size: 13px; line-height: 18px; color: var(--ink-muted);">Contratos em andamento não entram por planilha: cadastre em Nova locação. Planilhas grandes ficam mais fáceis no computador.</p>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; padding: 14px 16px 28px; background: var(--canvas); border-top: 1px solid var(--line);"><a class="wl-btn" href="Onboarding-Equipe-Mobile.dc.html" style="height: 56px; text-decoration: none;">Pular</a><button class="wl-btn wl-btn--solid" style="flex: 1; height: 56px;">Importar 83 veículos</button></div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":390,"height":2900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":390,"height":2080}}'>
 class Component extends DCLogic {
   renderVals() {
     var b = String(this.props.brand || '#c8f04a').replace('#', '');

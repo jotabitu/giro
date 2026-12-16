@@ -168,6 +168,11 @@ export function ListaClientes() {
         </div>
         <div className="flex w-full flex-wrap items-center gap-3 md:ml-auto md:w-auto">
           <SearchField placeholder="Nome, CPF ou telefone" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          {eu.pode.administracao && (
+            <Link href="/clientes/importar" className="wl-btn">
+              Importar clientes
+            </Link>
+          )}
           {eu.pode.clientes_cadastrar && (
             <Link href="/clientes/novo" className="wl-btn wl-btn--solid">
               <Icone de={Plus} />

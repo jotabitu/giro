@@ -1323,3 +1323,10 @@ def representacao_documento(documento: DocumentoVeiculo, hoje: date) -> dict[str
         "ativo": documento.ativo,
         "arquivo": arquivo,
     }
+
+
+def placa_do_chassi(chassi: str) -> str | None:
+    """IMP-11: a placa (com hífen) do veículo da frota com esse chassi, para "chassi já é da
+    QXA-4B21". Sem o excluído (VEI-22). `None` quando não há."""
+    placa = Veiculo.objects.filter(chassi=chassi).values_list("placa", flat=True).first()
+    return placa_com_hifen(placa) if placa else None

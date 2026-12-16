@@ -203,6 +203,11 @@ export function ListaVeiculos() {
         </div>
         <div className="flex w-full flex-wrap items-center gap-3 md:ml-auto md:w-auto">
           <SearchField placeholder="Buscar placa, modelo ou chassi" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          {eu.pode.administracao && (
+            <Link href="/veiculos/importar" className="wl-btn">
+              Importar veículos
+            </Link>
+          )}
           {eu.pode.veiculos === "editar" && (
             <Link href="/veiculos/novo" className="wl-btn wl-btn--solid">
               <Icone de={Plus} />
