@@ -1,5 +1,6 @@
 <!doctype html>
 <!-- ajustada no repositório: 12/11/2026, T-420 -->
+<!-- ajustada no repositório: 17/12/2026, T-543: tela do rascunho antigo: a Nova locação já não oferece o tipo "Com intenção de compra"; o rascunho abre com o aviso e a saída para Comum ou descartar [LOC-16] -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -48,8 +49,9 @@ select.wl-input{appearance:none;background-image:linear-gradient(45deg,transpare
 </ol>
 
 <section class="card">
-<h2 class="h2">Tipo de locação</h2>
-<div class="wl-seg" role="group" aria-label="Tipo de locação" style="display: flex;"><button aria-pressed="false" style="flex: 1;">Comum</button><button aria-pressed="true" style="flex: 1; padding: 0 8px;">Com intenção de compra</button></div>
+<h2 class="h2">Rascunho com intenção de compra</h2>
+<div class="wl-note" role="note">A locação com intenção de compra agora começa em Vendas. Mude para Comum ou descarte este rascunho.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;"><button class="wl-btn wl-btn--solid">Mudar para Comum</button><button class="wl-btn wl-btn--quiet">Descartar rascunho</button></div>
 </section>
 
 <section class="card">

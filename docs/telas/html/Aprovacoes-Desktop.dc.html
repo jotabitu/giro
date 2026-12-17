@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- ajustada no repositório: 17/12/2026, T-543: estado com o pedido de desconto de uma venda com o preço de tabela digitado [VEN-01, APR-01] -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -97,6 +98,19 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 </section>
 </aside>
 </div>
+<section class="wl-panel">
+<div class="wl-panel__head"><div><h2 class="wl-panel__title">Estados desta tela</h2><p class="wl-panel__sub">Caso da VEN-01. Na tela real, aparece um de cada vez.</p></div></div>
+<h3 style="margin: 0 0 12px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-muted);">Desconto em venda com o preço de tabela digitado na proposta</h3>
+<div style="max-width: 640px;">
+<article class="req"><div class="top"><span class="wl-badge wl-badge--sm">Desconto</span><span class="lbl wl-mono">APR-01</span><span class="wl-badge wl-badge--sm wl-badge--warning"><svg class="wl-i" viewBox="0 0 24 24" style="width: 16px; height: 16px;"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg>Mais antigo</span></div>
+<div><div style="font-size: 19px; font-weight: 600; letter-spacing: -0.01em;">Desconto de 8% na venda para Mateus Oliveira</div><div class="who">Bruna Alves · vendedora · há 20 min · VEN-0181</div></div>
+<div class="grid3"><div class="cell"><small>Preço de tabela</small><b>R$ 12.480,00</b></div><div class="cell"><small>Com desconto</small><b>R$ 11.481,60</b></div><div class="cell"><small>Desconto</small><b>R$ 998,40 · 8%</b></div><div class="cell"><small>Pagamento</small><b>À vista · Pix</b></div></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-muted);">O limite da Bruna é 5%. A comissão prevista é R$ 344,45 (3%).</p>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--ink);">Preço de tabela digitado por Bruna Alves</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;"><a href="Venda-Desktop.dc.html" class="wl-btn wl-btn--sm" style="text-decoration: none; background: var(--surface);">Ver proposta</a><span style="flex: 1;"></span><button class="wl-btn wl-btn--sm" style="background: var(--surface);"><svg class="wl-i" viewBox="0 0 24 24" style="width: 15px; height: 15px; stroke-width: 2.5;"><path d="M6 6l12 12M18 6 6 18"></path></svg>Recusar</button><button class="wl-btn wl-btn--solid wl-btn--sm"><svg class="wl-i" viewBox="0 0 24 24" style="width: 15px; height: 15px; stroke-width: 2.5;"><path d="m5 12 5 5 9-10"></path></svg>Aprovar</button></div></article>
+</div>
+<span class="lbl" style="display: block; margin-top: 12px;">A linha "Preço de tabela digitado por…" só aparece quando o preço não veio de Planos e preços, para o gerente conferir de onde veio a base do desconto (VEN-01, APR-01).</span>
+</section>
 </main>
 </div>
 </x-dc>
