@@ -447,19 +447,6 @@ def test_vei_15_bloqueio_nao_volta_sozinho(moto, frota) -> None:
     assert (sak.status, sak.motivo_status) == ("indisponivel", "Pneu furado")
 
 
-def test_vei_15_colocar_a_venda_sem_plano(moto, frota) -> None:
-    """Veículo `disponivel` sem nenhum plano (tabela não preenchida, como na migração de uma
-    categoria sem preço): "Colocar à venda" responde 409 `VEI-15` (VEN-01)."""
-    sak = criar_veiculo(905, "Street 150–160", frota.centro)
-    assert sak.status == "disponivel" and not services.tem_plano_ligado(sak)
-    resposta = moto.api("Rodrigo").post(
-        f"{VEICULOS}{sak.pk}/colocar-a-venda/", {"valor_venda_centavos": 1500000}, format="json"
-    )
-    assert resposta.status_code == 409
-    assert resposta.json()["codigo"] == "VEI-15"
-    assert resposta.json()["mensagem"] == AVISO
-
-
 def test_vei_15_volta_do_alugado_sem_plano_vai_para_indisponivel(moto, frota) -> None:
     """O QXA-4B21 alugado fica alugado ao perder o último plano; na volta, vai para
     `indisponivel` "sem preço", e não para `disponivel`."""
@@ -517,30 +504,6 @@ def test_vei_15_desbloquear_sem_plano_fica_sem_preco(moto, frota) -> None:
     assert _ligado(moto, sak, _plano(sak, "semanal"), True).status_code == 200
     sak.refresh_from_db()
     assert (sak.status, sak.motivo_status) == ("disponivel", "")
-
-
-def test_vei_15_voltar_para_a_frota_sem_plano_fica_sem_preco(moto, frota) -> None:
-    """VEI-15 (PR #630): o veículo à venda que perdeu o último plano volta da venda para
-    `indisponivel` "sem preço", e não para `disponivel`. Bloquear o veículo à venda continua
-    recusado: a ida `a_venda` → `indisponivel` existe só pela volta sem preço."""
-    sak = frota.veiculos["SAK1D39"]
-    venda = {"valor_venda_centavos": 1650000}
-    resposta = moto.api("Rodrigo").post(
-        f"{VEICULOS}{sak.pk}/colocar-a-venda/", venda, format="json"
-    )
-    assert resposta.status_code == 200, resposta.json()
-    _desligar_todos(moto, sak)
-    sak.refresh_from_db()
-    assert sak.status == "a_venda"
-    with pytest.raises(TransicaoInvalida):
-        services.bloquear(sak, "Retrovisor quebrado")
-
-    resposta = moto.api("Rodrigo").post(f"{VEICULOS}{sak.pk}/voltar-para-frota/", {}, format="json")
-    assert resposta.status_code == 200, resposta.json()
-    assert (resposta.json()["status"], resposta.json()["motivo_status"]) == (
-        "indisponivel",
-        services.MOTIVO_SEM_PRECO,
-    )
 
 
 def test_vei_15_compra_ligada_conta_como_preco(moto, frota) -> None:

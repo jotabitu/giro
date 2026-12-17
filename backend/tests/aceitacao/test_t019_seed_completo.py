@@ -331,20 +331,18 @@ def test_vei_01_seed_019_09_frota_de_86(seed):
         por_status[veiculo.status] = por_status.get(veiculo.status, 0) + 1
     assert total == {
         "Urbana 110–125": {
-            "disponivel": 8,
+            "disponivel": 14,  # com os 6 só para venda (T-543 · 6)
             "reservado": 4,
             "alugado": 20,
             "em_manutencao": 4,
-            "a_venda": 6,
         },
         "Street 150–160": {
-            "disponivel": 6,
+            "disponivel": 11,  # com os 5 só para venda
             "reservado": 3,
             "alugado": 16,
             "em_manutencao": 2,
-            "a_venda": 5,
         },
-        "Scooter premium": {"disponivel": 1, "reservado": 1, "alugado": 3, "a_venda": 1},
+        "Scooter premium": {"disponivel": 2, "reservado": 1, "alugado": 3},
         "Carro compacto": {"disponivel": 1, "reservado": 1, "alugado": 3, "em_manutencao": 1},
     }
     assert Veiculo.objects.values("placa").distinct().count() == 86
@@ -908,7 +906,11 @@ def test_loc_09_seed_019_27_troca_de_veiculo_da_loc_2836(seed, relogio):
     )
     assert renovou.status_code == 200, renovou.json()
     _ir_para(seed, relogio, "2026-10-07 18:00")
-    nmax = Veiculo.objects.filter(modelo="NMax 160", status="disponivel").order_by("placa").first()
+    nmax = (
+        Veiculo.objects.filter(modelo="NMax 160", status="disponivel", aluguel_ligado=True)
+        .order_by("placa")
+        .first()
+    )
     assert nmax is not None
     troca = _troca_pedida(seed, juliana.pk, nmax)
     devolucao = _abrir_devolucao(seed, juliana.pk)
@@ -960,7 +962,11 @@ def test_dev_08_km_de_saida_na_troca_e_o_do_veiculo_que_volta(seed, relogio):
     """Na troca (LOC-09), o Factor volta com os 21.870 da saída dele; o NMax, com o km dele."""
     juliana = _loc("LOC-2836")
     _ir_para(seed, relogio, "2026-10-07 18:00")
-    nmax = Veiculo.objects.filter(modelo="NMax 160", status="disponivel").order_by("placa").first()
+    nmax = (
+        Veiculo.objects.filter(modelo="NMax 160", status="disponivel", aluguel_ligado=True)
+        .order_by("placa")
+        .first()
+    )
     assert nmax is not None
     troca = _troca_pedida(seed, juliana.pk, nmax)
     devolucao = _abrir_devolucao(seed, juliana.pk)

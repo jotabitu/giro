@@ -55,7 +55,7 @@ class ConfiguracaoEmpresa(ModeloBase):
     meta_ocupacao_pct = PercentualField(default=Decimal("80.00"))  # painel (VEI-06)
     # VEI-13 (ADR 0041): abaixo dela a margem do plano fica amarela; nulo = nunca fica.
     margem_minima_pct = PercentualField(null=True, blank=True)
-    # VEI-19 (T-486): acima destes dias à venda, o veículo está parado; de 1 a 365.
+    # VEI-19 (T-486): o limite de dias em estoque. Substituída na T-543: fica guardado, sem uso.
     limite_dias_parado = models.PositiveSmallIntegerField(default=30)
     # Ramo (PLT-12, ADR 0024, item 2): muda só por `services.mudar_ramo`.
     atividade = models.CharField(max_length=5, choices=Atividade.choices, default=Atividade.AMBOS)

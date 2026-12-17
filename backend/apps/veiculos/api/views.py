@@ -30,7 +30,6 @@ from ..models import Extra, Veiculo
 from .serializers import (
     BaixarSerializer,
     BloquearVeiculoSerializer,
-    ColocarAVendaSerializer,
     CorrigirIdentificacaoSerializer,
     CorrigirKmSerializer,
     DesbloquearVeiculoSerializer,
@@ -134,6 +133,14 @@ class VeiculosView(APIView):
             OpenApiParameter("em_movimentacao", bool),
             OpenApiParameter("movimentavel", bool),
             OpenApiParameter(
+                "vendavel",
+                bool,
+                description=(
+                    "Nova venda (VEN-01, T-543): os que podem ser vendidos, todo veículo menos o "
+                    "alugado, o reservado, o vendido e o baixado."
+                ),
+            ),
+            OpenApiParameter(
                 "para_locacao",
                 enum=list(selectors.PARA_LOCACAO),
                 description=(
@@ -144,7 +151,7 @@ class VeiculosView(APIView):
                 ),
             ),
         ],
-        summary="Frota (VEI-06, VEI-18)",
+        summary="Frota (VEI-06)",
     )
     def get(self, request: Request) -> Response:
         parametros = request.query_params
@@ -152,11 +159,10 @@ class VeiculosView(APIView):
         da_filial = selectors.do_tipo(da_filial, parametros.get("tipo_veiculo"))
         contagens = selectors.contagens(da_filial)
         qs = selectors.filtrar(
-            selectors.anotar_entrada_no_estoque(
-                selectors.anotar_tem_plano_ligado(da_filial.select_related("filial"))
-            ),
+            selectors.anotar_tem_plano_ligado(da_filial.select_related("filial")),
             status=parametros.get("status"),
             busca=parametros.get("busca"),
+            vendavel=parametros.get("vendavel") == "true",
         )
         qs = selectors.com_movimentacao(
             qs,
@@ -166,19 +172,12 @@ class VeiculosView(APIView):
         )
         qs = selectors.para_locacao(qs, parametros.get("para_locacao"))
         paginacao = PaginacaoPorCursor()
-        # VEI-18: com o filtro "À venda", a ordem de saída é a do tempo em estoque.
-        padrao = "em_estoque" if parametros.get("status") == "a_venda" else "placa"
-        ordem = selectors.ORDENS.get(parametros.get("ordem", ""), selectors.ORDENS[padrao])
-        ordenacao = selectors.ORDEM_EM_ESTOQUE if ordem == "ordem_em_estoque" else (ordem, "id")
-        paginacao.ordering = ordenacao  # type: ignore[assignment]
+        ordem = selectors.ORDENS.get(parametros.get("ordem", ""), selectors.ORDENS["placa"])
+        paginacao.ordering = (ordem, "id")  # type: ignore[assignment]
         pagina = paginacao.paginate_queryset(qs, request, view=self) or []
         hoje = relogio.hoje()
         documentos = selectors.resumos_de_documentos({v.pk for v in pagina}, hoje)
-        limite = selectors.limite_dias_parado()
-        dados = [
-            selectors.representacao(v, request.user, documentos=documentos, limite_parado=limite)
-            for v in pagina
-        ]
+        dados = [selectors.representacao(v, request.user, documentos=documentos) for v in pagina]
         return paginacao.get_paginated_response(
             _para(request, VeiculoSerializer(dados, many=True).data),
             extras={"contagens": contagens},
@@ -357,24 +356,6 @@ class DesbloquearView(APIView):
         return _representacao(veiculo, request)
 
 
-class ColocarAVendaView(APIView):
-    permission_classes = GESTAO
-
-    @extend_schema(
-        request=ColocarAVendaSerializer,
-        responses=VeiculoSerializer,
-        summary="Colocar à venda (VEN-01)",
-    )
-    def post(self, request: Request, pk: int) -> Response:
-        dados = _entrada(ColocarAVendaSerializer, request)
-        veiculo = services.colocar_a_venda(
-            _veiculo(request, pk),
-            dados["valor_venda_centavos"],
-            dados.get("referencia_fipe_centavos"),
-        )
-        return _representacao(veiculo, request)
-
-
 class PrecosDoVeiculoView(APIView):
     """Planos e preços do veículo (VEI-12 a VEI-17, ADR 0041). Ler: quem vê valores, nas suas
     filiais (o vistoriador não vê dinheiro, USR-09); salvar: o administrador (o gerente recebe
@@ -460,14 +441,6 @@ class LigarPlanoView(APIView):
         return Response(
             PrecosDoVeiculoSerializer(selectors.precos_do_veiculo(veiculo, request.user)).data
         )
-
-
-class VoltarParaFrotaView(APIView):
-    permission_classes = GESTAO
-
-    @extend_schema(request=None, responses=VeiculoSerializer, summary="Voltar para a frota")
-    def post(self, request: Request, pk: int) -> Response:
-        return _representacao(services.voltar_para_frota(_veiculo(request, pk)), request)
 
 
 class BaixarView(APIView):

@@ -4,17 +4,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Aviso, CampoDeDinheiro, Dialogo, Gaveta, Icone } from "@/design-system";
+import { Aviso, Dialogo, Gaveta, Icone } from "@/design-system";
 import { ErroApi, veiculos, type MotivoDaBaixa, type Veiculo, type VeiculoDetalhe } from "@/lib/api";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
-import { dinheiro, placa } from "@/lib/formatos";
-import { centavosDoTexto } from "@/lib/veiculos";
+import { placa } from "@/lib/formatos";
 
-// VEI-23 (T-518): Colocar à venda (VEN-01), Voltar para a frota (VEI-15, VEI-18) e Dar baixa (MOV-03) na ficha do veículo.
+// VEI-23 (T-518): Dar baixa (MOV-03) na ficha do veículo. "Colocar à venda" e "Voltar para a frota" saíram na T-543 (VEN-01).
 // Referência: docs/telas/html/Veiculo-Desktop.dc.html e Veiculo-Mobile.dc.html ("Estados desta tela").
 // A API decide quem vê cada ação (`acoes`) e recusa o que não pode; a tela só mostra o que vem e repete a validação da VEI-23.
 
-export type AcaoDeStatus = "colocar_a_venda" | "voltar_para_frota" | "baixar";
+export type AcaoDeStatus = "baixar";
 
 const PERIGO = "wl-btn bg-critical text-on-critical";
 const LIMITE_DA_DESCRICAO = 200;
@@ -32,8 +31,6 @@ export function palavrasDoVeiculo(v: Pick<Veiculo, "tipo_veiculo">) {
   return {
     oVeiculo: moto ? "a moto" : "o carro",
     OVeiculo: moto ? "A moto" : "O carro",
-    ele: moto ? "ela" : "ele",
-    colocado: moto ? "colocada" : "colocado",
     alugado: moto ? "Esta moto está alugada." : "Este carro está alugado.",
   };
 }
@@ -43,17 +40,6 @@ export function textosDaAcao(v: Pick<Veiculo, "placa" | "tipo_veiculo" | "aviso_
   const p = placa(v.placa);
   const w = palavrasDoVeiculo(v);
   return {
-    colocar_a_venda: {
-      titulo: `Colocar a ${p} à venda?`,
-      texto: `${w.OVeiculo} sai da frota de locação e não aparece mais na Nova locação. O estoque à venda começa a contar hoje.`,
-    },
-    voltar_para_frota: {
-      titulo: `Voltar a ${p} para a frota?`,
-      texto: v.aviso_preco
-        ? `${w.OVeiculo} sai do estoque à venda, mas fica indisponível, com o motivo Sem preço · ligue um plano, porque não tem nenhum plano ligado. Ligue um plano em Planos e preços para alugar.`
-        : `${w.OVeiculo} sai do estoque à venda e volta a aparecer na Nova locação. Se ${w.ele} for ${w.colocado} à venda de novo, os dias em estoque recomeçam do zero.`,
-      depoisDaVenda: `Encerre ou marque a venda como perdida antes de voltar ${w.oVeiculo} para a frota.`,
-    },
     baixar: {
       titulo: `Dar baixa na ${p}?`,
       texto: `A baixa não se desfaz. ${w.OVeiculo} sai da frota e das listas e fica só no histórico. Uma movimentação aberta é cancelada.`,
@@ -64,15 +50,13 @@ export function textosDaAcao(v: Pick<Veiculo, "placa" | "tipo_veiculo" | "aviso_
 }
 
 /** O aviso no alto da ficha depois da ação, com o que a API devolveu (VEI-23, "Aviso de sucesso na ficha"). */
-export function avisoDeSucesso(acao: AcaoDeStatus, depois: Pick<Veiculo, "placa" | "status" | "valor_venda_centavos">, motivo?: MotivoDaBaixa): string {
+export function avisoDeSucesso(_acao: AcaoDeStatus, depois: Pick<Veiculo, "placa">, motivo?: MotivoDaBaixa): string {
   const p = placa(depois.placa);
-  if (acao === "colocar_a_venda") return depois.valor_venda_centavos != null ? `A ${p} está à venda por ${dinheiro(depois.valor_venda_centavos)}.` : `A ${p} está à venda.`;
-  if (acao === "voltar_para_frota") return depois.status === "indisponivel" ? `A ${p} voltou para a frota, indisponível: sem preço.` : `A ${p} voltou para a frota.`;
   const rotulo = MOTIVOS.find((m) => m.valor === motivo)?.rotulo;
   return motivo && motivo !== "outro" && rotulo ? `Baixa da ${p} registrada: ${rotulo.toLowerCase()}.` : `Baixa da ${p} registrada.`;
 }
 
-/** O 409 `VEN-10` da trava do estoque, com a venda que o "Ver a venda" abre. */
+/** O 409 `VEN-10` da baixa com venda aberta, com a venda que o "Ver a venda" abre. */
 function vendaAberta(e: unknown): { mensagem: string; vendaId: number | null } | null {
   if (!(e instanceof ErroApi) || e.status !== 409 || e.codigo !== "VEN-10") return null;
   const id = Number(e.detalhes?.venda_id);
@@ -82,7 +66,7 @@ function vendaAberta(e: unknown): { mensagem: string; vendaId: number | null } |
 const recusaDeAlugado = (e: unknown) => e instanceof ErroApi && e.status === 409 && e.codigo === "transicao_veiculo" && e.detalhes?.de === "alugado";
 
 /** Só dos testes (como o `abertoDeInicio` do Excluir): o diálogo já preenchido, conferido ou com a recusa da API, para ver o que ele diz sem clicar. */
-export type EstadoInicial = { valor?: string; fipe?: string; motivo?: MotivoDaBaixa; descricao?: string; conferir?: boolean; erro?: unknown };
+export type EstadoInicial = { motivo?: MotivoDaBaixa; descricao?: string; conferir?: boolean; erro?: unknown };
 
 type Comum = { v: VeiculoDetalhe; celular?: boolean; aoFechar: () => void; aoConcluir: (mensagem: string) => void; inicial?: EstadoInicial };
 
@@ -149,83 +133,6 @@ function JanelaDaVendaAberta({ celular, titulo, venda, depois, aoFechar }: { cel
 function useReler(id: number) {
   const cache = useQueryClient();
   return () => Promise.all([cache.invalidateQueries({ queryKey: ["veiculo", id] }), cache.invalidateQueries({ queryKey: ["veiculos"] }), cache.invalidateQueries({ queryKey: ["contadores"] })]);
-}
-
-/** Colocar à venda (VEN-01): valor de venda obrigatório e referência FIPE opcional, sempre digitável até a rotina da fase 2. */
-export function ColocarAVenda({ v, celular, aoFechar, aoConcluir, inicial }: Comum) {
-  const t = textosDaAcao(v).colocar_a_venda;
-  const reler = useReler(v.id);
-  const [valor, setValor] = useState(inicial?.valor ?? "");
-  const [fipe, setFipe] = useState(inicial?.fipe ?? "");
-  const [faltaValor, setFaltaValor] = useState(Boolean(inicial?.conferir) && !centavosDoTexto(inicial?.valor ?? ""));
-  const enviar = useMutation({
-    mutationFn: (corpo: { valor_venda_centavos: number; referencia_fipe_centavos?: number | null }) => veiculos.colocarAVenda(v.id, corpo),
-    onSuccess: async (depois) => {
-      await reler();
-      aoConcluir(avisoDeSucesso("colocar_a_venda", depois));
-    },
-    onError: (e) => {
-      if (e instanceof ErroApi && e.status === 409) void reler();
-    },
-  });
-  const confirmar = () => {
-    const centavos = centavosDoTexto(valor);
-    if (!centavos) return setFaltaValor(true);
-    setFaltaValor(false);
-    const referencia = fipe.trim() ? centavosDoTexto(fipe) : null;
-    enviar.mutate(referencia ? { valor_venda_centavos: centavos, referencia_fipe_centavos: referencia } : { valor_venda_centavos: centavos });
-  };
-  const erro = enviar.error ?? inicial?.erro ?? null;
-  const doCampo = (c: string) => campoDoErro(erro, c);
-  // VEI-15 e as outras recusas (403, 409) aparecem como a API mandou, no alto do diálogo; os 400 ficam no campo.
-  const recusa = erro && !(erro instanceof ErroApi && erro.status === 400 && erro.campos) ? mensagemDoErro(erro) : null;
-  return (
-    <Janela
-      celular={celular}
-      titulo={t.titulo}
-      aoFechar={aoFechar}
-      travada={enviar.isPending}
-      principal={<Botao solido rotulo="Colocar à venda" rotuloEnviando="Colocando à venda…" enviando={enviar.isPending} aoClicar={confirmar} />}
-      saida={<Botao rotulo="Cancelar" enviando={enviar.isPending} aoClicar={aoFechar} />}
-    >
-      {recusa && <Aviso tom="critico">{recusa}</Aviso>}
-      <Texto>{t.texto}</Texto>
-      <CampoDeDinheiro rotulo="Valor de venda" prefixo mono cheio placeholder="R$ 0,00" value={valor} onChange={(e) => (setValor(e.target.value), setFaltaValor(false))} erro={faltaValor ? "Informe o valor de venda." : doCampo("valor_venda_centavos")} />
-      <CampoDeDinheiro rotulo="Referência FIPE" prefixo mono cheio placeholder="R$ 0,00" value={fipe} onChange={(e) => setFipe(e.target.value)} erro={doCampo("referencia_fipe_centavos")} dica="Opcional. Aparece ao lado do valor de venda." />
-    </Janela>
-  );
-}
-
-/** Voltar para a frota: sem campo; sem plano ligado, o texto da VEI-15. A venda aberta troca o diálogo (409 `VEN-10`). */
-export function VoltarParaFrota({ v, celular, aoFechar, aoConcluir, inicial }: Comum) {
-  const t = textosDaAcao(v).voltar_para_frota;
-  const reler = useReler(v.id);
-  const enviar = useMutation({
-    mutationFn: () => veiculos.voltarParaFrota(v.id),
-    onSuccess: async (depois) => {
-      await reler();
-      aoConcluir(avisoDeSucesso("voltar_para_frota", depois));
-    },
-    onError: (e) => {
-      if (e instanceof ErroApi && e.status === 409) void reler();
-    },
-  });
-  const erro = enviar.error ?? inicial?.erro ?? null;
-  const venda = vendaAberta(erro);
-  if (venda) return <JanelaDaVendaAberta celular={celular} titulo={t.titulo} venda={venda} depois={t.depoisDaVenda} aoFechar={aoFechar} />;
-  return (
-    <Janela
-      celular={celular}
-      titulo={t.titulo}
-      aoFechar={aoFechar}
-      travada={enviar.isPending}
-      principal={<Botao solido rotulo="Voltar para a frota" rotuloEnviando="Voltando…" enviando={enviar.isPending} aoClicar={() => enviar.mutate()} />}
-      saida={<Botao rotulo="Cancelar" enviando={enviar.isPending} aoClicar={aoFechar} />}
-    >
-      {erro != null && <Aviso tom="critico">{mensagemDoErro(erro)}</Aviso>}
-      <Texto>{t.texto}</Texto>
-    </Janela>
-  );
 }
 
 function MotivoDaBaixaEscolha({ valor, aoMudar, erro }: { valor: MotivoDaBaixa | null; aoMudar: (m: MotivoDaBaixa) => void; erro?: string }) {
@@ -344,9 +251,7 @@ export function DarBaixa({ v, celular, aoFechar, aoConcluir, inicial }: Comum) {
 
 /** A janela da ação escolhida. Uma por vez, para as duas árvores da ficha (desktop e celular). */
 export function JanelaDeStatus({ acao, ...comum }: Comum & { acao: AcaoDeStatus }) {
-  if (acao === "colocar_a_venda") return <ColocarAVenda {...comum} />;
-  if (acao === "voltar_para_frota") return <VoltarParaFrota {...comum} />;
-  return <DarBaixa {...comum} />;
+  return acao === "baixar" ? <DarBaixa {...comum} /> : null;
 }
 
 /** O aviso verde no alto da ficha depois da ação (VEI-23). */
@@ -359,8 +264,7 @@ export function AvisoDaAcao({ mensagem }: { mensagem: string }) {
 }
 
 /**
- * Menu "Mais ações" do celular (VEI-23): "Editar"; "Voltar para a frota" (o "Colocar à venda" já é o botão do fim da ficha e não se repete);
- * depois de um separador, "Dar baixa" no tom de perigo. Só o que a API libera em `acoes`. Sem nada para mostrar, o botão não aparece.
+ * Menu "Mais ações" do celular (VEI-23): "Editar"; depois de um separador, "Dar baixa" no tom de perigo. Só o que a API libera em `acoes`. Sem nada para mostrar, o botão não aparece.
  */
 export function MaisAcoesDoCelular({ v, aoEscolher, abertoDeInicio = false }: { v: VeiculoDetalhe; aoEscolher: (a: AcaoDeStatus) => void; abertoDeInicio?: boolean }) {
   const [aberto, setAberto] = useState(abertoDeInicio);
@@ -382,7 +286,7 @@ export function MaisAcoesDoCelular({ v, aoEscolher, abertoDeInicio = false }: { 
     };
   }, [aberto]);
   const a = v.acoes;
-  if (!a.editar && !a.voltar_para_frota && !a.baixar) return null;
+  if (!a.editar && !a.baixar) return null;
   const escolher = (acao: AcaoDeStatus) => {
     setAberto(false);
     aoEscolher(acao);
@@ -400,14 +304,9 @@ export function MaisAcoesDoCelular({ v, aoEscolher, abertoDeInicio = false }: { 
               Editar
             </Link>
           )}
-          {a.voltar_para_frota && (
-            <button role="menuitem" type="button" className={item} onClick={() => escolher("voltar_para_frota")}>
-              Voltar para a frota
-            </button>
-          )}
           {a.baixar && (
             <>
-              {(a.editar || a.voltar_para_frota) && <div role="separator" className="mx-0 my-1 h-px bg-line" />}
+              {a.editar && <div role="separator" className="mx-0 my-1 h-px bg-line" />}
               <button role="menuitem" type="button" className={`${item} text-critical-ink`} onClick={() => escolher("baixar")}>
                 Dar baixa
               </button>

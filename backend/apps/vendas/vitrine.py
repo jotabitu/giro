@@ -21,7 +21,7 @@ from apps.filiais.models import Filial
 from apps.veiculos import fotos as veiculos_fotos
 from apps.veiculos import selectors as veiculos_selectors
 from apps.veiculos import services as veiculos_services
-from apps.veiculos.models import Veiculo
+from apps.veiculos.models import VENDAVEIS, Veiculo
 from comum import enderecos, relogio
 from comum.auditoria import (
     ATOR_SISTEMA,
@@ -46,13 +46,13 @@ from .models import (
     VeiculoNaVitrine,
 )
 
-A_VENDA = "a_venda"
 SEM_CAPA = ("VEN-22", "Envie uma foto do veículo antes de colocá-lo no site.")
+SEM_VALOR_DE_VENDA = ("VEN-22", "Informe o valor de venda do veículo antes de colocá-lo no site.")
 PUBLICAR_INCOMPLETA = ("VEN-22", "Preencha o título e o WhatsApp da vitrine antes de publicar.")
 FORA_DO_AR = ("VEN-21", "A vitrine está fora do ar.")
 NENHUM_NO_SITE = ("VEN-21", "Nenhum dos escolhidos está no site.")
 VEICULO_FORA_DO_SITE = "Este veículo não está no site."
-NAO_ESTA_A_VENDA = NaoEncontrado("nao_encontrado", "Veículo não encontrado no mostruário.")
+NAO_ESTA_NO_MOSTRUARIO = NaoEncontrado("nao_encontrado", "Veículo não encontrado no mostruário.")
 LIMITES_DOS_TEXTOS = {"etiqueta": 40, "titulo": 80, "texto_apoio": 200}
 CAMPOS_DA_CONFIGURACAO = (
     "etiqueta",
@@ -120,11 +120,17 @@ def placa(veiculo: Veiculo) -> str:
     return placa_com_hifen(veiculo.placa)
 
 
-def _travar_a_venda(veiculo: Veiculo) -> Veiculo:
+def _travar_vendavel(veiculo: Veiculo) -> Veiculo:
+    """`VEN-01`, `VEN-22` (T-543): o veículo vendável agora; senão 404, como fora do mostruário."""
     travado = veiculos_services.travar(veiculo)
-    if travado.status != A_VENDA:
-        raise NAO_ESTA_A_VENDA
+    if travado.status not in VENDAVEIS:
+        raise NAO_ESTA_NO_MOSTRUARIO
     return travado
+
+
+def _exigir_valor_de_venda(veiculo: Veiculo) -> None:
+    if not veiculo.valor_venda_centavos:
+        raise Conflito(*SEM_VALOR_DE_VENDA)
 
 
 def _linha(veiculo: Veiculo) -> VeiculoNaVitrine:
@@ -179,12 +185,13 @@ def ligar_no_site(veiculo: Veiculo, ligar: bool) -> VeiculoNaVitrine | None:
     """Liga ou desliga o veículo no site. Ligar pede a capa (409 `VEN-22`). Desligar o destacado
     tira o destaque junto, num evento só. O estado que já está: nada muda, sem evento."""
     with transaction.atomic():
-        travado = _travar_a_venda(veiculo)
+        travado = _travar_vendavel(veiculo)
         atual = VeiculoNaVitrine.objects.select_for_update().filter(veiculo_id=travado.pk).first()
         if (atual.no_site if atual else False) == ligar:
             return atual
         if ligar:
             _exigir_capa(travado)
+            _exigir_valor_de_venda(travado)
         linha = atual if atual is not None else _linha(travado)
         linha.veiculo = travado
         antes = {"no_site": linha.no_site, "destaque": linha.destaque}
@@ -207,11 +214,12 @@ def destacar(veiculo: Veiculo) -> VeiculoNaVitrine:
     """Um destaque por vez na empresa: o anterior (de qualquer filial) sai, e o novo entra no site
     se estava fora. Pede a capa. O que já é destaque: nada muda, sem evento."""
     with transaction.atomic():
-        travado = _travar_a_venda(veiculo)
+        travado = _travar_vendavel(veiculo)
         linha = _linha(travado)
         if linha.destaque:
             return linha
         _exigir_capa(travado)
+        _exigir_valor_de_venda(travado)
         anterior = (
             VeiculoNaVitrine.objects.select_for_update()
             .select_related("veiculo")
@@ -236,8 +244,10 @@ def destacar(veiculo: Veiculo) -> VeiculoNaVitrine:
 
 
 def tirar_da_vitrine_ao_sair(veiculo_id: int, para: str) -> None:
-    """O veículo saiu de `a_venda` (`VEN-22`): sai do site e perde o destaque, em nome do
-    Sistema, em qualquer plano (ADR 0044, itens 4 e 7). Sem linha ou já desligado, nada."""
+    """O veículo vendido ou baixado (`VEN-22`, T-543 · 7) perde o "No site" e o destaque de vez,
+    em nome do Sistema, em qualquer plano (ADR 0044, itens 4 e 7). O que só deixou de ser
+    vendável (alugado, reservado) guarda os dois, e o site o esconde até ele voltar.
+    Sem linha ou já desligado, nada."""
     linha = (
         VeiculoNaVitrine.objects.select_for_update()
         .select_related("veiculo")

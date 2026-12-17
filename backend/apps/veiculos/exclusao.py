@@ -59,14 +59,20 @@ def _e_moto(veiculo: Veiculo) -> bool:
 
 
 def caminho(veiculo: Veiculo, perfil: str) -> str:
-    """O que a locadora pode fazer no lugar (o aviso da ficha)."""
-    quem = "a moto" if _e_moto(veiculo) else "o carro"
-    baixa = (
-        "faça a baixa (perda total, roubo ou sucata)."
-        if perfil == "administrador"
-        else "peça a baixa ao administrador (perda total, roubo ou sucata)."
+    """O que a locadora pode fazer no lugar (o aviso da ficha; VEI-22, T-543: sem o "coloque à
+    venda", o caminho é desativar o aluguel ou dar baixa)."""
+    moto = _e_moto(veiculo)
+    quem, dele, tira = ("a moto", "dela", "tirá-la") if moto else ("o carro", "dele", "tirá-lo")
+    if perfil == "administrador":
+        return (
+            f"Para tirar {quem} do aluguel, desative o aluguel {dele} em Planos e preços. "
+            f"Para {tira} da frota de vez, faça a baixa (perda total, roubo ou sucata)."
+        )
+    return (
+        f"Para tirar {quem} do aluguel, o administrador desativa o aluguel {dele} em Planos e "
+        f"preços. Para {tira} da frota de vez, peça a baixa ao administrador (perda total, roubo "
+        "ou sucata)."
     )
-    return f"Para tirar {quem} da frota, coloque à venda ou {baixa}"
 
 
 def acao(veiculo: Veiculo, usuario: Any) -> dict[str, Any] | None:

@@ -411,7 +411,7 @@ def test_ven_19_perder_com_entrada_paga_so_gerente_e_vira_reembolso(cenario):  #
         "Venda perdida com a entrada paga",
     )
     assert _contrato(venda).status == "cancelado"
-    assert Venda.objects.get(pk=venda.pk).veiculo.status == "a_venda"
+    assert Venda.objects.get(pk=venda.pk).veiculo.status == "disponivel"  # VEN-10, T-543
 
 
 def test_aut_19_venda_assinada_em_proposta_vence(cenario, relogio):  # noqa: F811

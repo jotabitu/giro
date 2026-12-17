@@ -501,7 +501,6 @@ def test_loc_12_so_o_cancelamento_libera_o_veiculo_reservado(cenario):
     cenario.confirmada(inicio="2026-10-08T15:30:00Z")
     sak = Veiculo.objects.get(placa="SAK1D39")
     assert sak.status == "reservado"
-    for acao in (veiculos_services.desbloquear, veiculos_services.voltar_para_frota):
-        with pytest.raises(TransicaoInvalida):
-            acao(sak)
+    with pytest.raises(TransicaoInvalida):
+        veiculos_services.desbloquear(sak)
     assert Veiculo.objects.get(placa="SAK1D39").status == "reservado"

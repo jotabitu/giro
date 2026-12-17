@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowLeftRight, ChevronLeft, Pencil, Tag, Trash2, Truck, Wrench } from "lucide-react";
+import { ArrowDownToLine, ArrowLeftRight, ChevronLeft, Pencil, Trash2, Truck, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { type AcaoDeStatus, AvisoDaAcao, JanelaDeStatus, MaisAcoesDoCelular } from "./AcoesDeStatus";
@@ -27,11 +27,8 @@ import {
   AgoraDesktop,
   FotosEAvarias,
   FotosEAvariasCelular,
-  LimiteDaEmpresa,
   MovimentacoesCelular,
   MovimentacoesDoVeiculo,
-  mostraEstoque,
-  SeloDoEstoque,
   VendasDoVeiculo,
 } from "./FichaBlocos";
 import { GaleriaNaFicha, GaleriaNaFichaCelular } from "./GaleriaNaFicha";
@@ -203,9 +200,9 @@ function HistoricoDeDocumentos({ id }: { id: number }) {
 
 /**
  * VEI-22: "Excluir" para quem `acoes.excluir` vem (administrador e gerente). Sem histórico, a confirmação; com histórico, o aviso com o
- * motivo e o caminho da API, e "Colocar à venda" quando `acoes.colocar_a_venda` vem (T-518): fecha o aviso e abre o diálogo da VEN-01.
+ * motivo e o caminho da API (o "Colocar à venda" do aviso saiu na T-543).
  */
-export function ExcluirVeiculo({ v, celular, abertoDeInicio, aoColocarAVenda, noPainel }: { v: VeiculoDetalhe; celular?: boolean; abertoDeInicio?: boolean; aoColocarAVenda?: () => void; noPainel?: boolean }) {
+export function ExcluirVeiculo({ v, celular, abertoDeInicio, noPainel }: { v: VeiculoDetalhe; celular?: boolean; abertoDeInicio?: boolean; noPainel?: boolean }) {
   const acao = v.acoes.excluir;
   if (!acao) return null;
   return (
@@ -219,22 +216,6 @@ export function ExcluirVeiculo({ v, celular, abertoDeInicio, aoColocarAVenda, no
       chaveDaFicha={["veiculo", v.id]}
       chavesDasListas={[["veiculos"], ["contadores"]]}
       lista="/veiculos"
-      caminho={
-        v.acoes.colocar_a_venda && aoColocarAVenda
-          ? (fechar) => (
-              <Button
-                variante="solido"
-                icone={celular ? undefined : <Icone de={Tag} />}
-                onClick={() => {
-                  fechar();
-                  aoColocarAVenda();
-                }}
-              >
-                Colocar à venda
-              </Button>
-            )
-          : undefined
-      }
       estiloDoBotao={celular ? { height: 48 } : undefined}
       abertoDeInicio={abertoDeInicio}
     />
@@ -284,17 +265,6 @@ function FichaDesktop({ v, docs, locacoes, manutencoes, abrir }: { v: VeiculoDet
               <Icone de={Pencil} />
               Editar
             </Link>
-            {/* VEI-23: só o que `acoes` libera; "Colocar à venda" (disponível) ou "Voltar para a frota" (à venda). */}
-            {v.acoes.colocar_a_venda && (
-              <Button variante="solido" icone={<Icone de={Tag} />} onClick={() => abrir("colocar_a_venda")}>
-                Colocar à venda
-              </Button>
-            )}
-            {v.acoes.voltar_para_frota && (
-              <Button variante="solido" onClick={() => abrir("voltar_para_frota")}>
-                Voltar para a frota
-              </Button>
-            )}
           </div>
         )}
       </header>
@@ -357,7 +327,7 @@ function FichaDesktop({ v, docs, locacoes, manutencoes, abrir }: { v: VeiculoDet
               {(v.acoes.baixar || v.acoes.excluir) && <SeparadorDeAcoes />}
               {/* VEI-23: "Dar baixa" só para o administrador. */}
               {v.acoes.baixar && <LinhaDeAcao perigo rotulo="Dar baixa" detalhe="Tirar da frota de vez" icone={<Icone de={ArrowDownToLine} />} onClick={() => abrir("baixar")} />}
-              <ExcluirVeiculo v={v} noPainel aoColocarAVenda={() => abrir("colocar_a_venda")} />
+              <ExcluirVeiculo v={v} noPainel />
             </PainelDeAcoes>
           )}
           <section className="wl-panel">
@@ -440,16 +410,6 @@ function FichaCelular({ v, docs, manutencoes, abrir }: { v: VeiculoDetalhe; abri
         <KpiTile rotulo="Ocupação" valor={percentual(v.ocupacao.pct)} contexto={`${v.ocupacao.periodo_dias} dias`} />
       </div>
 
-      {!atual && mostraEstoque(v) && (
-        <CartaoDoCelular titulo="Agora" acao={<SeloDoEstoque v={v} />}>
-          {v.dias_em_estoque != null && (
-            <dl>
-              <LimiteDaEmpresa v={v} Linha={Linha} />
-            </dl>
-          )}
-        </CartaoDoCelular>
-      )}
-
       {atual && (
         <CartaoDoCelular
           titulo="Agora"
@@ -529,21 +489,15 @@ function FichaCelular({ v, docs, manutencoes, abrir }: { v: VeiculoDetalhe; abri
       <DespesasDoVeiculo v={v} celular />
 
       {v.acoes.editar && (
-        <div className={`grid ${v.acoes.colocar_a_venda ? "grid-cols-2" : "grid-cols-1"} gap-2`}>
+        <div className="grid grid-cols-1 gap-2">
           <Button disabled title={EM_BREVE}>
             Oficina
           </Button>
-          {/* VEI-23: o "Colocar à venda" do celular fica aqui e não se repete no menu Mais ações. */}
-          {v.acoes.colocar_a_venda && (
-            <Button variante="solido" onClick={() => abrir("colocar_a_venda")}>
-              Colocar à venda
-            </Button>
-          )}
         </div>
       )}
 
       {/* VEI-22: no fim da ficha, depois da última seção, longe das ações do dia a dia. */}
-      <ExcluirVeiculo v={v} celular aoColocarAVenda={() => abrir("colocar_a_venda")} />
+      <ExcluirVeiculo v={v} celular />
     </div>
   );
 }

@@ -58,11 +58,10 @@ USUARIOS_SEED = {
 
 CONTAGENS_FROTA_SEED = {
     "todos": 86,
-    "disponivel": 16,
+    "disponivel": 28,  # com os 12 que estavam `a_venda` (T-543 · 6)
     "alugado": 42,
     "reservado": 9,
     "em_manutencao": 7,
-    "a_venda": 12,
     "indisponivel": 0,
     "em_movimentacao": 0,  # MOV-03 (T-288)
     "motos": 80,

@@ -148,24 +148,24 @@ export function EscolherCliente({ aoEscolher, aoFechar, vazio = "Nenhum cliente 
 }
 
 /**
- * Procura entre os veículos disponíveis (e os reservados que a API aceitar na simulação). Na venda, `aVenda` lista só os
- * veículos à venda (VEN-01). Na Nova locação, `paraLocacao` leva o tipo escolhido e a API filtra pelos planos ligados
+ * Procura entre os veículos disponíveis (e os reservados que a API aceitar na simulação). Na venda, `aVenda` lista os que
+ * podem ser vendidos (VEN-01, T-543: `?vendavel=true`). Na Nova locação, `paraLocacao` leva o tipo escolhido e a API filtra pelos planos ligados
  * do veículo (LOC-18).
  */
 export function EscolherVeiculo({ aoEscolher, aoFechar, aVenda = false, paraLocacao }: { aoEscolher: (v: Veiculo) => void; aoFechar: () => void; aVenda?: boolean; paraLocacao?: "comum" | "intencao_compra" }) {
   const [busca, setBusca] = useState("");
-  const status = aVenda ? "a_venda" : "disponivel";
+  const status = aVenda ? undefined : "disponivel";
   // Sem `placeholderData` entre tipos: a lista de um tipo não pode aparecer no outro, nem por um instante.
   const consulta = useQuery({
     queryKey: ["veiculos", "escolher", status, paraLocacao ?? null, busca],
-    queryFn: () => veiculos.listar({ status, para_locacao: paraLocacao, busca: busca || undefined }),
+    queryFn: () => veiculos.listar({ status, vendavel: aVenda || undefined, para_locacao: paraLocacao, busca: busca || undefined }),
     placeholderData: (a, anterior) => (anterior?.queryKey[3] === (paraLocacao ?? null) ? a : undefined),
   });
   return (
-    <Busca titulo="Escolher o veículo" descricao={aVenda ? "Só os veículos à venda aparecem aqui." : "Só os veículos disponíveis aparecem aqui."} aoFechar={aoFechar} placeholder="Placa ou modelo" texto={busca} setTexto={setBusca}>
+    <Busca titulo="Escolher o veículo" descricao={aVenda ? "Só os veículos que podem ser vendidos aparecem aqui." : "Só os veículos disponíveis aparecem aqui."} aoFechar={aoFechar} placeholder="Placa ou modelo" texto={busca} setTexto={setBusca}>
       {consulta.isError && <p role="alert" className="text-body">{mensagemDoErro(consulta.error)}</p>}
       {consulta.isPending && <p className="text-body text-ink-muted" aria-busy="true">Procurando…</p>}
-      {consulta.data && consulta.data.resultados.length === 0 && <p className="text-body text-ink-muted">{aVenda ? "Nenhum veículo à venda com essa busca." : "Nenhum veículo disponível com essa busca."}</p>}
+      {consulta.data && consulta.data.resultados.length === 0 && <p className="text-body text-ink-muted">{aVenda ? "Nenhum veículo para vender com essa busca." : "Nenhum veículo disponível com essa busca."}</p>}
       <ul className="flex max-h-[320px] flex-col gap-2 overflow-y-auto">
         {consulta.data?.resultados.map((v) => (
           <Opcao key={v.id} aoEscolher={() => aoEscolher(v)} titulo={`${v.marca} ${v.modelo}`} detalhe={`${placa(v.placa)} · ${km(v.km_atual)}`} />

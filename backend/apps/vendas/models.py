@@ -145,6 +145,11 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
         related_name="+",
     )
     entrada_paga_em = models.DateTimeField(null=True, blank=True)
+    # VEN-10 (T-543): o veículo fica `reservado` para a venda com a assinatura preparada; aqui o
+    # estado e o motivo dele antes, para a volta (assinatura cancelada ou venda perdida). Vazio:
+    # a venda não segura o veículo.
+    veiculo_status_antes = models.CharField(max_length=15, blank=True, default="")
+    veiculo_motivo_antes = models.CharField(max_length=200, blank=True, default="")
     vendida_em = models.DateTimeField(null=True, blank=True)
     origem = models.CharField(
         max_length=20, choices=OrigemVenda.choices, default=OrigemVenda.BALCAO

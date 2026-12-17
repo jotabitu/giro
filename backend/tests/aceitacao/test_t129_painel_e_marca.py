@@ -117,7 +117,7 @@ def test_usr_08_geral_administrador(cenario, com_carteira):  # noqa: F811
     assert kpis["receita_locacao"]["contexto"] == "últimos 7 dias"
     assert corpo["frota"]["meta_ocupacao_pct"] == "80.00"
     segmentos = {s["status"]: s["quantidade"] for s in corpo["frota"]["segmentos"]}
-    assert list(segmentos) == ["disponivel", "alugado", "reservado", "em_manutencao", "a_venda"]
+    assert list(segmentos) == ["disponivel", "alugado", "reservado", "em_manutencao"]
     assert segmentos["alugado"] == 42
     linhas = corpo["devolucoes_semana"]["linhas"]
     assert linhas[0]["codigo"] == "LOC-2790"

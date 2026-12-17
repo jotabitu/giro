@@ -105,18 +105,37 @@ class StatusVeiculo(models.TextChoices):
     ALUGADO = "alugado", "Alugado"
     EM_MANUTENCAO = "em_manutencao", "Em manutenção"
     INDISPONIVEL = "indisponivel", "Indisponível"
-    A_VENDA = "a_venda", "À venda"
     VENDIDO = "vendido", "Vendido"
     BAIXADO = "baixado", "Baixado"
     EM_MOVIMENTACAO = "em_movimentacao", "Em movimentação"  # MOV-03, ADR 0028
 
 
 S = StatusVeiculo
+# O `a_venda` saiu na T-543 (VEN-01): os veículos dele migraram, mas o histórico de status de
+# antes guarda o valor, e os dias nele continuam fora da ocupação (VEI-06).
+A_VENDA_ANTIGO = "a_venda"
 # Saíram da empresa: não contam no plano (PLT-03) nem na operação da filial (FIL-06), e só
 # aparecem na frota com o filtro explícito.
 FORA_DA_FROTA = (S.VENDIDO, S.BAIXADO)
 # MOV-03: o que se movimenta (e chega por transferência, MOV-06).
-MOVIMENTAVEIS = frozenset({S.DISPONIVEL, S.INDISPONIVEL, S.EM_MANUTENCAO, S.A_VENDA})
+MOVIMENTAVEIS = frozenset({S.DISPONIVEL, S.INDISPONIVEL, S.EM_MANUTENCAO})
+# VEN-01 (T-543): todo veículo é vendável, menos o `alugado`, o `reservado`, o `vendido` e o
+# `baixado`. O `em_manutencao` e o `em_movimentacao` recebem proposta; a assinatura espera.
+NAO_VENDAVEIS = frozenset({S.ALUGADO, S.RESERVADO, S.VENDIDO, S.BAIXADO})
+VENDAVEIS = frozenset(set(S) - NAO_VENDAVEIS)
+# VEN-20, VEN-25 (T-543 · 7 e 8): no mostruário e no site entra todo veículo vendável com valor de
+# venda, na ordem de marca e modelo, depois a placa.
+Q_NO_MOSTRUARIO = models.Q(status__in=sorted(VENDAVEIS), valor_venda_centavos__gt=0)
+ORDEM_DO_MOSTRUARIO = ("marca", "modelo", "placa", "id")
+
+
+def no_mostruario(veiculo: "Veiculo") -> bool:
+    """O mesmo `Q_NO_MOSTRUARIO`, para um veículo já lido."""
+    return veiculo.status in VENDAVEIS and bool(veiculo.valor_venda_centavos)
+
+
+# VEN-10, VEN-15: de onde a assinatura da venda reserva o veículo.
+RESERVAM_PARA_VENDA = frozenset({S.DISPONIVEL, S.INDISPONIVEL})
 # Seção "Veículos" das regras, "Transições permitidas".
 _BAIXAR = {S.BAIXADO}
 TRANSICOES_VEICULO: dict[str, set[str]] = {
@@ -125,28 +144,30 @@ TRANSICOES_VEICULO: dict[str, set[str]] = {
         S.ALUGADO,
         S.EM_MANUTENCAO,
         S.INDISPONIVEL,
-        S.A_VENDA,
         S.EM_MOVIMENTACAO,
         *_BAIXAR,
     },
-    # DISPONIVEL: reserva cancelada (LOC-12); INDISPONIVEL: a mesma volta sem plano (VEI-15).
-    S.RESERVADO: {S.ALUGADO, S.DISPONIVEL, S.INDISPONIVEL, *_BAIXAR},
+    # DISPONIVEL: reserva cancelada (LOC-12); INDISPONIVEL: a mesma volta sem plano (VEI-15), ou
+    # a volta ao estado de antes da assinatura da venda (VEN-10). VENDIDO: a venda concluída
+    # com o veículo reservado na assinatura (VEN-15, T-543).
+    S.RESERVADO: {S.ALUGADO, S.DISPONIVEL, S.INDISPONIVEL, S.VENDIDO, *_BAIXAR},
     # VENDIDO: quitação da locação com intenção de compra (LOC-16, VEN-11), só por `vendas`.
     # INDISPONIVEL: a volta do veículo sem plano ligado, "sem preço" (VEI-15, ADR 0041, item 4).
     S.ALUGADO: {S.DISPONIVEL, S.EM_MANUTENCAO, S.VENDIDO, S.INDISPONIVEL},
     # INDISPONIVEL: a OS concluída do veículo sem plano ligado (VEI-15, "vale em todo retorno").
     S.EM_MANUTENCAO: {S.DISPONIVEL, S.INDISPONIVEL, *_BAIXAR},
-    S.INDISPONIVEL: {S.DISPONIVEL, *_BAIXAR},
-    # INDISPONIVEL: "Voltar para a frota" sem plano ligado, "sem preço" (VEI-15, PR #630).
-    S.A_VENDA: {S.DISPONIVEL, S.VENDIDO, S.INDISPONIVEL, *_BAIXAR},
-    S.VENDIDO: {S.A_VENDA, S.INDISPONIVEL, *_BAIXAR},
+    # RESERVADO: a assinatura da venda preparada (VEN-10, VEN-15, T-543).
+    S.INDISPONIVEL: {S.DISPONIVEL, S.RESERVADO, *_BAIXAR},
+    # DISPONIVEL: venda cancelada (VEN-07), ou `indisponivel` "sem preço" sem plano ligado
+    # (VEI-15); INDISPONIVEL: também a recompra numa troca (VEN-05, VEI-07).
+    S.VENDIDO: {S.DISPONIVEL, S.INDISPONIVEL, *_BAIXAR},
     S.BAIXADO: set(),
     # Volta pela chegada da movimentação: `indisponivel` com documento vencido (MOV-05).
     S.EM_MOVIMENTACAO: {S.DISPONIVEL, S.INDISPONIVEL, *_BAIXAR},
 }
-# VEI-15: destes, `indisponivel` só pela volta "sem preço" que `services.transicionar` decide;
-# pedido direto (bloquear um alugado, por exemplo) continua recusado com 409.
-SO_PELA_VOLTA_SEM_PRECO = frozenset({S.ALUGADO, S.RESERVADO, S.EM_MANUTENCAO, S.A_VENDA})
+# VEI-15: destes, `indisponivel` só pela volta "sem preço" que `services.transicionar` decide (ou,
+# no `reservado`, a volta da venda, VEN-10); pedido direto (bloquear um alugado) é 409.
+SO_PELA_VOLTA_SEM_PRECO = frozenset({S.ALUGADO, S.RESERVADO, S.EM_MANUTENCAO})
 
 
 class Combustivel(models.TextChoices):
@@ -237,9 +258,6 @@ class Veiculo(MaquinaDeEstados, ModeloBase):
     rastreador_numero = models.CharField(max_length=20, blank=True, default="")
     rastreador_empresa = models.CharField(max_length=60, blank=True, default="")
     anotacoes = models.CharField(max_length=500, blank=True, default="")
-    # AUT-18 (VEI-19, T-486): a entrada no estoque (data e hora da passagem para `a_venda`, VEI-18)
-    # já avisada aos gerentes. Outra entrada pode ser avisada; a mesma, não.
-    estoque_aviso_entrada_em = models.DateTimeField(null=True, blank=True)
     # VEI-21 (T-507): "Oferecer aluguel". Desligado, os planos de aluguel ficam guardados e a
     # Nova locação e a troca não oferecem o veículo para aluguel; o status não muda (padrão A).
     aluguel_ligado = models.BooleanField(default=True)
@@ -664,6 +682,7 @@ class Origem(models.TextChoices):
     APROVACAO = "aprovacao", "Aprovação"
     IMPORTACAO = "importacao", "Importação"
     MOVIMENTACAO = "movimentacao", "Movimentação"  # MOV-03, MOV-05, MOV-06
+    MIGRACAO = "migracao", "Migração"  # T-543: os veículos `a_venda` que voltaram à frota
 
 
 class ComOrigem(models.Model):

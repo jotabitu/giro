@@ -92,7 +92,6 @@ def test_usr_09_vendedor_e_financeiro_nao_escrevem_no_veiculo(moto, frota):
         assert api.patch(_url(sak), {"cor": "preta"}, format="json").status_code == 403, nome
         for acao, corpo in (
             ("bloquear", {"motivo": "Teste"}),
-            ("colocar-a-venda", {}),
             ("km", {"km": sak.km_atual + 10}),
             ("baixar", {"motivo": "Teste"}),
         ):

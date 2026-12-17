@@ -2,8 +2,8 @@
 `docs/api/vendas.md`).
 
 Cenário da T-015: Moto Rápida, Filial Centro, 07 out 2026, 10:00. A CB 300F é um veículo
-`a_venda` da frota com o valor de venda de R$ 22.900,00 (VEN-0177, `dados-de-teste.md`). A Bruna
-(vendedora) vende; o Rodrigo (gerente) decide os descontos.
+só para venda (aluguel desativado, T-543) da frota com o valor de venda de R$ 22.900,00
+(VEN-0177, `dados-de-teste.md`). A Bruna (vendedora) vende; o Rodrigo (gerente) decide os descontos.
 """
 
 from decimal import Decimal
@@ -38,10 +38,11 @@ VEN_0177: dict[str, Any] = {
 
 
 def _cb(cenario: Cenario, indice: int = 0) -> Veiculo:  # noqa: F811
-    """Um veículo `a_venda` do Centro, como a CB 300F de R$ 22.900,00."""
-    veiculo = Veiculo.objects.filter(filial=cenario.frota.centro, status="a_venda").order_by(
-        "placa"
-    )[indice]
+    """Um veículo só para venda do Centro (aluguel desativado, T-543), como a CB 300F de
+    R$ 22.900,00."""
+    veiculo = Veiculo.objects.filter(
+        filial=cenario.frota.centro, status="disponivel", aluguel_ligado=False
+    ).order_by("placa")[indice]
     veiculo.marca, veiculo.modelo, veiculo.valor_venda_centavos = "Honda", "CB 300F", 2290000
     veiculo.save(update_fields=["marca", "modelo", "valor_venda_centavos"])
     return veiculo
@@ -112,9 +113,13 @@ def test_ven_01_proposta_copia_o_preco_de_tabela_e_o_vendedor(cenario, relogio):
     assert (evento.regra, evento.depois["status"]) == ("VEN-13", "proposta")
 
 
-def test_ven_01_veiculo_fora_de_a_venda(cenario):  # noqa: F811
-    disponivel = cenario.veiculo("Urbana 110–125")
-    resposta = _criar(cenario, "enviar", veiculo=disponivel, forma="a_vista")
+def test_ven_01_veiculo_alugado_nao_se_vende(cenario):  # noqa: F811
+    """T-543: todo veículo é vendável, menos o alugado, o reservado, o vendido e o baixado."""
+    alugado = Veiculo.objects.filter(filial=cenario.frota.centro, status="alugado").first()
+    assert alugado is not None
+    alugado.valor_venda_centavos = 2290000
+    alugado.save(update_fields=["valor_venda_centavos"])
+    resposta = _criar(cenario, "enviar", veiculo=alugado, forma="a_vista")
     assert resposta.status_code == 409
     assert resposta.json()["codigo"] == "VEN-01"
 
@@ -415,15 +420,13 @@ def test_ven_10_trava_do_estoque(cenario):  # noqa: F811
     cb = _cb(cenario)
     criada = _criada(cenario, "enviar", veiculo=cb, forma="a_vista")
     with pytest.raises(Conflito) as erro:
-        veiculos_services.voltar_para_frota(cb)
+        veiculos_services.baixar(cb, "roubo", "")
     assert erro.value.codigo == "VEN-10"
     assert erro.value.detalhes == {"venda_id": criada["id"]}
-    with pytest.raises(Conflito):
-        veiculos_services.baixar(cb, "roubo", "")
-    assert Veiculo.objects.get(pk=cb.pk).status == "a_venda"
+    assert Veiculo.objects.get(pk=cb.pk).status == "disponivel"
     _post(cenario, criada["id"], "perder", motivo="Desistiu")
-    veiculos_services.voltar_para_frota(cb)
-    assert Veiculo.objects.get(pk=cb.pk).status in ("disponivel", "indisponivel")
+    veiculos_services.baixar(cb, "roubo", "")
+    assert Veiculo.objects.get(pk=cb.pk).status == "baixado"
 
 
 # --- Juros da empresa (VEN-04) ---
@@ -481,18 +484,16 @@ def test_ven_venda_da_empresa_a_nao_aparece_na_b(cenario):  # noqa: F811
 
 
 def test_vei_23_venda_aberta_leva_a_venda(cenario):  # noqa: F811
-    """VEI-23: o 409 `VEN-10` do voltar para a frota e da baixa traz `detalhes.venda_id`, para o
-    "Ver a venda" do diálogo."""
+    """VEI-23: o 409 `VEN-10` da baixa traz `detalhes.venda_id`, para o "Ver a venda" do
+    diálogo (o "Voltar para a frota" saiu na T-543)."""
     cb = _cb(cenario)
     criada = _criada(cenario, "enviar", veiculo=cb, forma="a_vista")
     url = f"/api/veiculos/{cb.pk}/"
-    voltar = _api(cenario, "Mariana").post(f"{url}voltar-para-frota/", {}, format="json")
-    assert voltar.status_code == 409
-    assert voltar.json() == {
+    baixa = {"motivo": "roubo", "descricao": ""}
+    baixar = _api(cenario, "Mariana").post(f"{url}baixar/", baixa, format="json")
+    assert baixar.status_code == 409
+    assert baixar.json() == {
         "codigo": "VEN-10",
         "mensagem": f"Este veículo tem uma venda em andamento ({criada['codigo']}).",
         "detalhes": {"venda_id": criada["id"]},
     }
-    baixa = {"motivo": "roubo", "descricao": ""}
-    baixar = _api(cenario, "Mariana").post(f"{url}baixar/", baixa, format="json")
-    assert (baixar.status_code, baixar.json()["detalhes"]) == (409, {"venda_id": criada["id"]})

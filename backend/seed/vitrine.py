@@ -65,10 +65,10 @@ def _vitrine(centro: Filial, relogio: RelogioDoSeed) -> bool:
     vitrine.configurar({**CONFIGURACAO, "filial_exibida": centro.pk})
     vitrine.publicar(True)
     for placa in NO_SITE:
-        veiculo = Veiculo.objects.filter(placa=placa, status="a_venda").first()
+        veiculo = Veiculo.objects.filter(placa=placa).first()
         if veiculo is not None:
             vitrine.ligar_no_site(veiculo, True)
-    destaque = Veiculo.objects.filter(placa=DESTAQUE, status="a_venda").first()
+    destaque = Veiculo.objects.filter(placa=DESTAQUE).first()
     if destaque is not None:
         vitrine.destacar(destaque)
     return True

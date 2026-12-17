@@ -1,11 +1,10 @@
 """Estoque à venda parado da Moto Rápida (T-499): os casos das T-486 e T-487 de
 `docs/regras/dados-de-teste.md` ("Dias em estoque em 07 out" e "Estoque à venda em 07 out").
 
-Três veículos da Filial Centro postos à venda em 15 ago, 06 set e 07 set de 2026, pelo serviço de
-domínio com o relógio do seed nessas datas (`VEI-18`), com valor de compra, valor de venda e as
-despesas ligadas ao veículo (`FIN-17`). Os outros 9 `a_venda` do seed entram em 07 out às 07:00,
-na montagem da frota. As vendas concluídas de setembro e outubro (`VEN-12`) ficam fora: ainda não
-há fluxo de venda (`VEN-01` a `VEN-09`).
+Três veículos da Filial Centro com valor de venda gravado em 15 ago, 06 set e 07 set de 2026, pelo
+serviço de domínio com o relógio do seed nessas datas, com valor de compra e as despesas ligadas ao
+veículo (`FIN-17`). Desde a T-543 (ponto 6) não há `a_venda`: eles ficam na frota com o aluguel
+desativado (`VEI-21`), como os outros 9 só para venda da montagem da frota.
 """
 
 from dataclasses import dataclass
@@ -235,7 +234,12 @@ def garantir_estoque_parado(
         relogio.em(f"{dados.entrada_em} 10:00")
         with como(administradora()):
             _preencher_tabela(veiculo, dados.categoria)
-            veiculos_services.colocar_a_venda(veiculo, dados.venda_centavos)
+            # T-543 · 6: sem o `a_venda`, o veículo fica na frota com o valor de venda e o
+            # aluguel desativado (VEI-21), como a migração deixou os que estavam à venda.
+            veiculos_services.salvar_precos(
+                veiculo,
+                {"valor_venda_centavos": dados.venda_centavos, "aluguel_ligado": False},
+            )
         if dados.placa == RECUSADA[0]:
             _despesa_recusada(veiculo, joao, rodrigo, centro, relogio)
     if criou:

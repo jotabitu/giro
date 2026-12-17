@@ -132,38 +132,25 @@ describe("VEI-22: veículo sem histórico", () => {
 });
 
 describe("VEI-22: veículo com histórico", () => {
-  it("test_vei_22_aviso_do_gerente_com_o_motivo_o_caminho_e_o_botao_colocar_a_venda", async () => {
+  it("test_vei_22_aviso_do_gerente_com_o_motivo_e_o_caminho_sem_colocar_a_venda", async () => {
+    // T-543: o "Colocar à venda" do aviso saiu; o caminho é desativar o aluguel ou pedir a baixa.
     await entrar("rodrigo@motorapida.com.br");
     const v = await veiculos.obter(504);
     expect(v.acoes.excluir?.permitido).toBe(false);
-    expect(v.acoes.colocar_a_venda).toBe(true);
-    const abrir = () => {};
-    const t = texto(html(<ExcluirVeiculo v={v} abertoDeInicio aoColocarAVenda={abrir} />));
-    // T-518: com `acoes.colocar_a_venda`, o aviso volta a ter o botão de verdade; desktop: a principal à direita.
+    const t = texto(html(<ExcluirVeiculo v={v} abertoDeInicio />));
     ordem(t, [
       "Este veículo não pode ser excluído",
-      "Este veículo já tem locação e vistoria. Ele fica guardado e não pode ser excluído. Para tirar a moto da frota, coloque à venda ou peça a baixa ao administrador (perda total, roubo ou sucata).",
+      "Este veículo já tem locação e vistoria. Ele fica guardado e não pode ser excluído. Para tirar a moto do aluguel, o administrador desativa o aluguel dela em Planos e preços. Para tirá-la da frota de vez, peça a baixa ao administrador (perda total, roubo ou sucata).",
       "Fechar",
-      "Colocar à venda",
     ]);
-    expect(t).not.toContain("Excluir veículo");
-    const celular = texto(html(<ExcluirVeiculo v={v} celular abertoDeInicio aoColocarAVenda={abrir} />));
-    ordem(celular, ["Este veículo não pode ser excluído", "sucata).", "Colocar à venda", "Fechar"]);
-  });
-
-  it("test_ven_01_aviso_do_excluir_sem_colocar_a_venda_quando_a_api_nao_libera", async () => {
-    await entrar("rodrigo@motorapida.com.br");
-    const alugado = await veiculos.obter(501);
-    expect(alugado.acoes.colocar_a_venda).toBe(false);
-    const t = texto(html(<ExcluirVeiculo v={alugado} abertoDeInicio aoColocarAVenda={() => {}} />));
-    expect(t).toContain("Fechar");
     expect(t).not.toContain("Colocar à venda");
+    expect(t).not.toContain("Excluir veículo");
   });
 
   it("test_vei_22_aviso_do_administrador_fala_em_fazer_a_baixa", async () => {
     await entrar("mariana@motorapida.com.br");
     const t = texto(html(<ExcluirVeiculo v={await veiculos.obter(504)} abertoDeInicio />));
-    expect(t).toContain("Para tirar a moto da frota, coloque à venda ou faça a baixa (perda total, roubo ou sucata).");
+    expect(t).toContain("Para tirar a moto do aluguel, desative o aluguel dela em Planos e preços. Para tirá-la da frota de vez, faça a baixa (perda total, roubo ou sucata).");
   });
 
   it("test_vei_22_409_com_historico_mostra_a_frase_da_api_e_manda_reler_a_ficha", async () => {

@@ -188,7 +188,6 @@ class ResumoDeVendasSerializer(serializers.Serializer[Any]):
     conversao = ConversaoSerializer()
     vendido = VendidoSerializer()
     em_negociacao = EmNegociacaoSerializer()
-    a_venda = serializers.IntegerField()
     meta = MetaDoResumoSerializer()
     transferencias_pendentes = serializers.IntegerField()
     propostas_para_retornar = PropostaParaRetornarSerializer(many=True)

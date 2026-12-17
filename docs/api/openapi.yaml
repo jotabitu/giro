@@ -1627,54 +1627,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Configuracoes'
           description: ''
-  /api/configuracoes/estoque/:
-    get:
-      operationId: configuracoes_estoque_retrieve
-      description: |-
-        O limite de dias em estoque da tela Empresa e marca (VEI-19). Todos os perfis leem, para
-        o campo vir travado; só o administrador muda (403 aos outros). O suporte lê e nunca muda.
-      summary: Limite de dias em estoque da empresa (VEI-19)
-      tags:
-      - configuracoes
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EstoqueDaEmpresa'
-          description: ''
-    patch:
-      operationId: configuracoes_estoque_partial_update
-      description: |-
-        O limite de dias em estoque da tela Empresa e marca (VEI-19). Todos os perfis leem, para
-        o campo vir travado; só o administrador muda (403 aos outros). O suporte lê e nunca muda.
-      summary: Mudar o limite de dias em estoque (VEI-19, só o administrador)
-      tags:
-      - configuracoes
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedMudarEstoqueDaEmpresa'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedMudarEstoqueDaEmpresa'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedMudarEstoqueDaEmpresa'
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EstoqueDaEmpresa'
-          description: ''
-        '422':
-          description: '`VEI-19`: fora de 1 a 365, vazio ou não inteiro'
   /api/contratos/marcadores/:
     get:
       operationId: contratos_marcadores_retrieve
@@ -7840,7 +7792,7 @@ paths:
   /api/veiculos/:
     get:
       operationId: veiculos_list
-      summary: Frota (VEI-06, VEI-18)
+      summary: Frota (VEI-06)
       parameters:
       - in: query
         name: busca
@@ -7860,7 +7812,6 @@ paths:
           type: string
           enum:
           - -km_atual
-          - em_estoque
           - modelo
           - placa
       - in: query
@@ -7885,6 +7836,12 @@ paths:
           enum:
           - carro
           - moto
+      - in: query
+        name: vendavel
+        schema:
+          type: boolean
+        description: 'Nova venda (VEN-01, T-543): os que podem ser vendidos, todo
+          veículo menos o alugado, o reservado, o vendido e o baixado.'
       tags:
       - veiculos
       security:
@@ -8027,39 +7984,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/BloquearVeiculo'
-        required: true
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Veiculo'
-          description: ''
-  /api/veiculos/{id}/colocar-a-venda/:
-    post:
-      operationId: veiculos_colocar_a_venda_create
-      summary: Colocar à venda (VEN-01)
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - veiculos
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ColocarAVenda'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/ColocarAVenda'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ColocarAVenda'
         required: true
       security:
       - jwtAuth: []
@@ -8617,27 +8541,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PrecosDoVeiculo'
-          description: ''
-  /api/veiculos/{id}/voltar-para-frota/:
-    post:
-      operationId: veiculos_voltar_para_frota_create
-      summary: Voltar para a frota
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - veiculos
-      security:
-      - jwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Veiculo'
           description: ''
   /api/veiculos/leitura-crlv/:
     post:
@@ -10335,10 +10238,6 @@ components:
       properties:
         editar:
           type: boolean
-        colocar_a_venda:
-          type: boolean
-        voltar_para_frota:
-          type: boolean
         bloquear:
           type: boolean
         desbloquear:
@@ -10374,7 +10273,6 @@ components:
       - aviso_baixar
       - baixar
       - bloquear
-      - colocar_a_venda
       - corrigir_km
       - desbloquear
       - editar
@@ -10386,7 +10284,6 @@ components:
       - movimentar
       - registrar_km
       - transferir
-      - voltar_para_frota
     AcoesDaFilial:
       type: object
       properties:
@@ -10569,10 +10466,6 @@ components:
       properties:
         editar:
           type: boolean
-        colocar_a_venda:
-          type: boolean
-        voltar_para_frota:
-          type: boolean
         bloquear:
           type: boolean
         desbloquear:
@@ -10602,7 +10495,6 @@ components:
       - aviso_baixar
       - baixar
       - bloquear
-      - colocar_a_venda
       - corrigir_km
       - desbloquear
       - editar
@@ -10612,7 +10504,6 @@ components:
       - movimentar
       - registrar_km
       - transferir
-      - voltar_para_frota
     AcoesDosRecebimentos:
       type: object
       properties:
@@ -12923,18 +12814,6 @@ components:
             type: string
       required:
       - codigos_recuperacao
-    ColocarAVenda:
-      type: object
-      properties:
-        valor_venda_centavos:
-          type: integer
-          minimum: 1
-        referencia_fipe_centavos:
-          type: integer
-          minimum: 0
-          nullable: true
-      required:
-      - valor_venda_centavos
     Coluna:
       type: object
       properties:
@@ -13927,8 +13806,6 @@ components:
           type: integer
         em_manutencao:
           type: integer
-        a_venda:
-          type: integer
         indisponivel:
           type: integer
         em_movimentacao:
@@ -13938,7 +13815,6 @@ components:
         carros:
           type: integer
       required:
-      - a_venda
       - alugado
       - carros
       - disponivel
@@ -16153,83 +16029,6 @@ components:
         * `esperando_dados` - esperando_dados
         * `pedido_comercial` - pedido_comercial
         * `problema_no_giro` - problema_no_giro
-    EstoqueAVenda:
-      type: object
-      description: VEI-20. Só para administrador e gerente; ausente para os outros
-        perfis.
-      properties:
-        quantidade:
-          type: integer
-          description: Veículos `a_venda` no escopo.
-        capital_imobilizado_centavos:
-          type: integer
-        veiculos_na_conta:
-          type: integer
-          description: Os com valor de compra.
-        custo_medio_centavos:
-          type: integer
-          nullable: true
-        margem_centavos:
-          type: integer
-          nullable: true
-        margem_pct:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,5}(?:\.\d{0,2})?$
-          nullable: true
-        margem_negativa:
-          type: boolean
-        sem_valor_compra:
-          type: integer
-        sem_valor_venda:
-          type: integer
-        subtitulo:
-          type: string
-        legenda_capital:
-          type: string
-        legenda_custo_medio:
-          type: string
-          nullable: true
-        margem_texto:
-          type: string
-          nullable: true
-          description: 'Com o sinal: −R$ 750,00.'
-        legenda_margem:
-          type: string
-          nullable: true
-        avisos:
-          type: array
-          items:
-            type: string
-      required:
-      - avisos
-      - capital_imobilizado_centavos
-      - custo_medio_centavos
-      - legenda_capital
-      - legenda_custo_medio
-      - legenda_margem
-      - margem_centavos
-      - margem_negativa
-      - margem_pct
-      - margem_texto
-      - quantidade
-      - sem_valor_compra
-      - sem_valor_venda
-      - subtitulo
-      - veiculos_na_conta
-    EstoqueDaEmpresa:
-      type: object
-      description: 'VEI-19 (T-486): o painel "Estoque à venda" de Empresa e marca.'
-      properties:
-        limite_dias_parado:
-          type: integer
-          description: Acima destes dias à venda, o veículo está parado. De 1 a 365.
-        pode_editar:
-          type: boolean
-          description: Só o administrador altera; para os outros, o campo vem travado.
-      required:
-      - limite_dias_parado
-      - pode_editar
     Etapa:
       type: object
       properties:
@@ -18952,8 +18751,6 @@ components:
           allOf:
           - $ref: '#/components/schemas/CaixaHoje'
           nullable: true
-        estoque_a_venda:
-          $ref: '#/components/schemas/EstoqueAVenda'
         ticket_medio:
           $ref: '#/components/schemas/TicketMedio'
       required:
@@ -18990,10 +18787,6 @@ components:
           $ref: '#/components/schemas/Pendencias'
         frota_filial:
           $ref: '#/components/schemas/FrotaDaFilial'
-        estoque_a_venda:
-          $ref: '#/components/schemas/EstoqueAVenda'
-        parados_a_venda:
-          $ref: '#/components/schemas/ParadosAVenda'
         ticket_medio:
           $ref: '#/components/schemas/TicketMedio'
       required:
@@ -22568,45 +22361,6 @@ components:
       - ordem
       - saiu_em
       - servico
-    ParadoAVenda:
-      type: object
-      properties:
-        id:
-          type: integer
-        placa:
-          type: string
-        veiculo:
-          type: string
-        dias_em_estoque:
-          type: integer
-          nullable: true
-        parado:
-          type: boolean
-      required:
-      - dias_em_estoque
-      - id
-      - parado
-      - placa
-      - veiculo
-    ParadosAVenda:
-      type: object
-      description: 'VEI-18, VEI-19: os 5 com mais dias da filial, na ordem da lista.'
-      properties:
-        limite_dias_parado:
-          type: integer
-        acima_do_limite:
-          type: integer
-        subtitulo:
-          type: string
-        itens:
-          type: array
-          items:
-            $ref: '#/components/schemas/ParadoAVenda'
-      required:
-      - acima_do_limite
-      - itens
-      - limite_dias_parado
-      - subtitulo
     ParcelaAtrasada:
       type: object
       properties:
@@ -23258,13 +23012,6 @@ components:
           maxLength: 80
         texto:
           type: string
-    PatchedMudarEstoqueDaEmpresa:
-      type: object
-      properties:
-        limite_dias_parado:
-          type: integer
-          maximum: 365
-          minimum: 1
     PatchedMudarRegrasDeNegocio:
       type: object
       properties:
@@ -25932,11 +25679,16 @@ components:
           nullable: true
     ReservaDoVeiculo:
       type: object
-      description: 'Quem reservou o veículo `reservado` (T-410): a locação ou a troca
-        pendente.'
+      description: |-
+        Quem reservou o veículo `reservado` (T-410): a locação, a troca pendente ou, desde a
+        T-543, a venda com a assinatura preparada (`VEN-10`; `venda_id`, e `locacao_id` nulo).
       properties:
         locacao_id:
           type: integer
+          nullable: true
+        venda_id:
+          type: integer
+          nullable: true
         codigo:
           type: string
         motivo:
@@ -25949,10 +25701,12 @@ components:
       enum:
       - locacao
       - troca
+      - venda
       type: string
       description: |-
         * `locacao` - locacao
         * `troca` - troca
+        * `venda` - venda
     ResolucaoDaPendencia:
       type: object
       properties:
@@ -26248,8 +26002,6 @@ components:
           $ref: '#/components/schemas/Vendido'
         em_negociacao:
           $ref: '#/components/schemas/EmNegociacao'
-        a_venda:
-          type: integer
         meta:
           $ref: '#/components/schemas/MetaDoResumo'
         transferencias_pendentes:
@@ -26267,7 +26019,6 @@ components:
           nullable: true
           description: 'FIN-09, FIN-10 (T-503): só para o vendedor; nulo nos outros'
       required:
-      - a_venda
       - comissao_prevista
       - conversao
       - em_negociacao
@@ -27137,7 +26888,6 @@ components:
       - alugado
       - em_manutencao
       - indisponivel
-      - a_venda
       - vendido
       - baixado
       - em_movimentacao
@@ -27148,7 +26898,6 @@ components:
         * `alugado` - Alugado
         * `em_manutencao` - Em manutenção
         * `indisponivel` - Indisponível
-        * `a_venda` - À venda
         * `vendido` - Vendido
         * `baixado` - Baixado
         * `em_movimentacao` - Em movimentação
@@ -28462,6 +28211,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/ReservaDoVeiculo'
           nullable: true
+        venda_em_andamento:
+          allOf:
+          - $ref: '#/components/schemas/VendaEmAndamento'
+          nullable: true
         manutencao:
           nullable: true
         documentos_resumo:
@@ -28477,17 +28230,6 @@ components:
           nullable: true
         aluguel_ligado:
           type: boolean
-        a_venda_desde:
-          type: string
-          format: date
-          nullable: true
-          description: Dia da entrada no estoque (São Paulo).
-        dias_em_estoque:
-          type: integer
-          nullable: true
-        parado:
-          type: boolean
-          description: Dias em estoque acima do limite da empresa (VEI-19).
       required:
       - acoes
       - aluguel_ligado
@@ -28678,6 +28420,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/ReservaDoVeiculo'
           nullable: true
+        venda_em_andamento:
+          allOf:
+          - $ref: '#/components/schemas/VendaEmAndamento'
+          nullable: true
         manutencao:
           nullable: true
         documentos_resumo:
@@ -28693,17 +28439,6 @@ components:
           nullable: true
         aluguel_ligado:
           type: boolean
-        a_venda_desde:
-          type: string
-          format: date
-          nullable: true
-          description: Dia da entrada no estoque (São Paulo).
-        dias_em_estoque:
-          type: integer
-          nullable: true
-        parado:
-          type: boolean
-          description: Dias em estoque acima do limite da empresa (VEI-19).
         documento:
           $ref: '#/components/schemas/DocumentoDoVeiculo'
         rastreador:
@@ -29013,6 +28748,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/ReservaDoVeiculo'
           nullable: true
+        venda_em_andamento:
+          allOf:
+          - $ref: '#/components/schemas/VendaEmAndamento'
+          nullable: true
         manutencao:
           nullable: true
         documentos_resumo:
@@ -29028,17 +28767,6 @@ components:
           nullable: true
         aluguel_ligado:
           type: boolean
-        a_venda_desde:
-          type: string
-          format: date
-          nullable: true
-          description: Dia da entrada no estoque (São Paulo).
-        dias_em_estoque:
-          type: integer
-          nullable: true
-        parado:
-          type: boolean
-          description: Dias em estoque acima do limite da empresa (VEI-19).
         documento:
           $ref: '#/components/schemas/DocumentoDoVeiculo'
         rastreador:
@@ -29064,8 +28792,6 @@ components:
             $ref: '#/components/schemas/HistoricoStatus'
         vendas:
           nullable: true
-        limite_dias_parado:
-          type: integer
       required:
       - acoes
       - aluguel_ligado
@@ -29814,6 +29540,22 @@ components:
       - codigo
       - id
       - veiculo
+    VendaEmAndamento:
+      type: object
+      description: |-
+        VEN-10 (T-543): a venda aberta do veículo; a Nova locação mostra o `aviso` e aceita o
+        veículo.
+      properties:
+        venda_id:
+          type: integer
+        codigo:
+          type: string
+        aviso:
+          type: string
+      required:
+      - aviso
+      - codigo
+      - venda_id
     VendaEnviada:
       type: object
       description: |-

@@ -12,19 +12,16 @@ import { EscolhaDaCor } from "../marca/EscolhaDaCor";
 import { EscolhaDoLogo } from "../marca/EscolhaDoLogo";
 import { PreviaDaMarca } from "../marca/PreviaDaMarca";
 import { useEdicaoDaMarca } from "../marca/useEdicaoDaMarca";
-import { useLimiteDoEstoque } from "./useLimiteDoEstoque";
 
 // Referência: docs/telas/html/Admin-Marca-Desktop.dc.html e Admin-Marca-Mobile.dc.html. "Dados da empresa" e "Endereço do sistema" ficam fora (sem contrato, docs/api/empresas.md).
 
 const DICA_DA_COR = "Usada nos botões e destaques. O texto em cima dela muda sozinho para continuar legível.";
-const DICA_DO_LIMITE = "Acima disso, o veículo à venda aparece como parado e o gerente da filial é avisado. De 1 a 365 dias, igual para todas as filiais.";
 
 export function FormularioDaMarca({ guardada }: { guardada: MarcaEmpresa }) {
   const m = useEdicaoDaMarca(guardada);
-  const limite = useLimiteDoEstoque();
   const blocos = useBlocoVisivel();
-  const salvando = m.salvar.isPending || limite.salvar.isPending;
-  const mudou = m.mudou || limite.mudou;
+  const salvando = m.salvar.isPending;
+  const mudou = m.mudou;
   // A cor salva vem na frente, como a bolinha marcada da tela de referência.
   const atalhos = [{ hex: guardada.cor, rotulo: "Cor atual" }, ...CORES_DE_ATALHO.filter((c) => c.hex !== guardada.cor.toUpperCase())];
 
@@ -35,24 +32,17 @@ export function FormularioDaMarca({ guardada }: { guardada: MarcaEmpresa }) {
         e.preventDefault();
         if (salvando) return;
         if (m.mudou) m.salvar.mutate();
-        if (limite.mudou) limite.salvar.mutate();
       }}
     >
-      {(m.erroGeral ?? limite.erroGeral) !== null && (
+      {m.erroGeral !== null && (
         <p role="alert" className="rounded-lg bg-critical-soft p-4 text-body text-critical-ink">
-          {mensagemDoErro(m.erroGeral ?? limite.erroGeral)}
+          {mensagemDoErro(m.erroGeral)}
         </p>
       )}
       {m.salvar.isSuccess && (
         <p role="status" className="flex items-center gap-2 rounded-lg bg-success-soft p-4 text-body text-success-ink">
           <Icone de={Check} />
           Marca salva. As cores já mudaram no sistema.
-        </p>
-      )}
-      {limite.salvar.isSuccess && !m.salvar.isSuccess && (
-        <p role="status" className="flex items-center gap-2 rounded-lg bg-success-soft p-4 text-body text-success-ink">
-          <Icone de={Check} />
-          Limite de dias em estoque salvo.
         </p>
       )}
 
@@ -67,33 +57,11 @@ export function FormularioDaMarca({ guardada }: { guardada: MarcaEmpresa }) {
             <TextField rotulo="Nome que aparece para clientes" cheio value={m.edicao.nome} maxLength={80} onChange={(e) => m.mudarNome(e.target.value)} erro={m.erro("nome_exibicao")} />
           </section>
 
-          {/* VEI-19 (T-486): o limite de dias em estoque, gravado pelo mesmo Salvar. */}
-          {limite.carregado && (
-            <section className="wl-panel flex min-w-0 flex-col gap-[18px]" aria-labelledby="estoque-titulo">
-              <h2 id="estoque-titulo" className="text-heading">
-                Estoque à venda
-              </h2>
-              <TextField
-                rotulo="Limite de dias em estoque"
-                mono
-                inputMode="numeric"
-                value={limite.texto}
-                disabled={!limite.podeEditar || salvando}
-                onChange={(e) => limite.digitar(e.target.value)}
-                erro={limite.erro}
-                dica={limite.podeEditar ? DICA_DO_LIMITE : "Só o administrador altera."}
-              />
-            </section>
-          )}
-
           <div ref={blocos.ref()} className="flex items-center justify-end gap-2">
             <Button
               variante="quieto"
               disabled={!mudou || salvando}
-              onClick={() => {
-                m.descartar();
-                limite.descartar();
-              }}
+              onClick={() => m.descartar()}
             >
               Cancelar
             </Button>
@@ -115,10 +83,7 @@ export function FormularioDaMarca({ guardada }: { guardada: MarcaEmpresa }) {
         blocos={blocos}
         cancelar={{
           disabled: !mudou || salvando,
-          aoClicar: () => {
-            m.descartar();
-            limite.descartar();
-          },
+          aoClicar: () => m.descartar(),
         }}
         principal={{ rotulo: "Salvar", disabled: !mudou, ocupado: salvando }}
       />

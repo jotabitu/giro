@@ -63,7 +63,6 @@ export const RESUMO_DE_OUTUBRO: ResumoDeVendas = {
   conversao: { vendidas: 5, criadas: 13, pct: 38 },
   vendido: { quantidade: 5, soma_centavos: 4710000, comissao_centavos: 93600, ticket_centavos: 942000, vazio: null, mes_anterior: { quantidade: 4, soma_centavos: 5500000, ticket_centavos: 1375000 } },
   em_negociacao: { quantidade: 3, soma_centavos: 5606800, aguardando_aprovacao: 1, aguardando_texto: "desconto acima de 5%" },
-  a_venda: 12,
   meta: { valor_centavos: 5000000, vendido_centavos: 4710000, pct: 94, faltam_dias: 24, texto: "94% de R$ 50.000,00 · faltam 24 dias" },
   transferencias_pendentes: 1,
   propostas_para_retornar: [],

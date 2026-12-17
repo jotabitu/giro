@@ -293,13 +293,6 @@ class DesbloquearVeiculoSerializer(serializers.Serializer[Any]):
     motivo = serializers.CharField(required=False, allow_blank=True)
 
 
-class ColocarAVendaSerializer(serializers.Serializer[Any]):
-    valor_venda_centavos = serializers.IntegerField(min_value=1)
-    referencia_fipe_centavos = serializers.IntegerField(
-        min_value=0, required=False, allow_null=True
-    )
-
-
 class BaixarSerializer(serializers.Serializer[Any]):
     """VEI-23: o motivo é obrigatório; a descrição, até 200 caracteres, só é obrigatória no
     `outro` (vazia ou só espaços: "Descreva o motivo da baixa.")."""
@@ -359,8 +352,6 @@ class SituacaoDoVeiculoSerializer(serializers.Serializer[Any]):
 
 class AcoesDoVeiculoSerializer(serializers.Serializer[Any]):
     editar = serializers.BooleanField()
-    colocar_a_venda = serializers.BooleanField()
-    voltar_para_frota = serializers.BooleanField()
     bloquear = serializers.BooleanField()
     desbloquear = serializers.BooleanField()
     transferir = serializers.BooleanField()
@@ -383,11 +374,22 @@ class MovimentacaoAbertaSerializer(serializers.Serializer[Any]):
 
 
 class ReservaDoVeiculoSerializer(serializers.Serializer[Any]):
-    """Quem reservou o veículo `reservado` (T-410): a locação ou a troca pendente."""
+    """Quem reservou o veículo `reservado` (T-410): a locação, a troca pendente ou, desde a
+    T-543, a venda com a assinatura preparada (`VEN-10`; `venda_id`, e `locacao_id` nulo)."""
 
-    locacao_id = serializers.IntegerField()
+    locacao_id = serializers.IntegerField(allow_null=True)
+    venda_id = serializers.IntegerField(allow_null=True, required=False)
     codigo = serializers.CharField()
-    motivo = serializers.ChoiceField(choices=["locacao", "troca"])
+    motivo = serializers.ChoiceField(choices=["locacao", "troca", "venda"])
+
+
+class VendaEmAndamentoSerializer(serializers.Serializer[Any]):
+    """VEN-10 (T-543): a venda aberta do veículo; a Nova locação mostra o `aviso` e aceita o
+    veículo."""
+
+    venda_id = serializers.IntegerField()
+    codigo = serializers.CharField()
+    aviso = serializers.CharField()
 
 
 class VeiculoSerializer(serializers.Serializer[Any]):
@@ -419,6 +421,7 @@ class VeiculoSerializer(serializers.Serializer[Any]):
     situacao = SituacaoDoVeiculoSerializer()
     locacao_atual = serializers.JSONField(allow_null=True)
     reserva = ReservaDoVeiculoSerializer(allow_null=True)  # T-410
+    venda_em_andamento = VendaEmAndamentoSerializer(allow_null=True, required=False)  # VEN-10
     manutencao = serializers.JSONField(allow_null=True)
     documentos_resumo = serializers.JSONField(allow_null=True)
     movimentacao_aberta = MovimentacaoAbertaSerializer(allow_null=True)  # MOV-03
@@ -427,15 +430,6 @@ class VeiculoSerializer(serializers.Serializer[Any]):
     aviso_preco = serializers.CharField(allow_null=True)
     # VEI-21 (T-507): "Oferecer aluguel"; desligado, a Frota e a ficha mostram "Aluguel desativado".
     aluguel_ligado = serializers.BooleanField()
-    # VEI-18, VEI-19 (T-486): só no veículo `a_venda`; nulos fora do estoque ou sem entrada no
-    # histórico. Ausentes para o vistoriador.
-    a_venda_desde = serializers.DateField(
-        allow_null=True, required=False, help_text="Dia da entrada no estoque (São Paulo)."
-    )
-    dias_em_estoque = serializers.IntegerField(allow_null=True, required=False)
-    parado = serializers.BooleanField(
-        required=False, help_text="Dias em estoque acima do limite da empresa (VEI-19)."
-    )
 
 
 class OcupacaoSerializer(serializers.Serializer[Any]):
@@ -580,7 +574,7 @@ class ExcluirVeiculoSerializer(serializers.Serializer[Any]):
     titulo = serializers.CharField()
     texto = serializers.CharField(allow_null=True)  # a confirmação; `null` no aviso
     motivo = serializers.CharField(allow_null=True)  # o histórico achado; `null` na confirmação
-    caminho = serializers.CharField(allow_null=True)  # colocar à venda ou a baixa
+    caminho = serializers.CharField(allow_null=True)  # desativar o aluguel ou a baixa (T-543)
     historico = serializers.ListField(
         child=serializers.ChoiceField(choices=[tipo for tipo, _ in exclusao.HISTORICO])
     )
@@ -613,8 +607,6 @@ class VeiculoDetalheSerializer(VeiculoComDadosDoDocumentoSerializer):
     historico_status = HistoricoStatusSerializer(many=True)
     # `{ "itens": [...] }`, de `vendas` (VEN-11, T-420); `null` sem venda.
     vendas = serializers.JSONField(allow_null=True, required=False)
-    # VEI-19: o "Limite da empresa" ao lado dos dias em estoque; ausente para o vistoriador.
-    limite_dias_parado = serializers.IntegerField(required=False)
 
     def to_representation(self, instance: Any) -> Any:
         dados = super().to_representation(instance)
@@ -631,7 +623,6 @@ class ContagensDaFrotaSerializer(serializers.Serializer[Any]):
     alugado = serializers.IntegerField()
     reservado = serializers.IntegerField()
     em_manutencao = serializers.IntegerField()
-    a_venda = serializers.IntegerField()
     indisponivel = serializers.IntegerField()
     em_movimentacao = serializers.IntegerField()
     motos = serializers.IntegerField()

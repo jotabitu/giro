@@ -82,7 +82,7 @@ export function VeiculosAVenda() {
       baixarArquivo(arquivo, nomeDoPdf(ids, primeiro?.placa ?? String(ids[0])));
       deu(mensagem);
     },
-    // O veículo saiu de `a_venda` (404): a tela recarrega o mostruário.
+    // O veículo deixou de ser vendável (404, VEN-01): a tela recarrega o mostruário.
     onError: (e) => {
       falhou(e);
       void cliente.invalidateQueries({ queryKey: CHAVE });

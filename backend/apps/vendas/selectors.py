@@ -797,12 +797,13 @@ def vitrine_no_ar(configuracao: ConfiguracaoVitrine | None = None) -> bool:
 
 
 def veiculos_no_site() -> QuerySet[Any]:
-    """Os veículos `a_venda` com "No site", com a vitrine no ar; senão nenhum (T-483)."""
-    from apps.veiculos.models import Veiculo
+    """Os vendáveis com valor de venda e "No site" (`VEN-25`, T-543), com a vitrine no ar; senão
+    nenhum (T-483)."""
+    from apps.veiculos.models import Q_NO_MOSTRUARIO, Veiculo
 
     if not vitrine_no_ar():
         return Veiculo.objects.none()
-    return Veiculo.objects.filter(status="a_venda", na_vitrine__no_site=True)
+    return Veiculo.objects.filter(Q_NO_MOSTRUARIO, na_vitrine__no_site=True)
 
 
 def contatos_da_vitrine(desde: datetime) -> int:

@@ -179,15 +179,16 @@ def test_vei_22_com_locacao_em_rascunho_recusa(cenario: Cenario) -> None:
     assert excluir["titulo"] == "Este veículo não pode ser excluído"
     assert excluir["motivo"] == resposta.json()["mensagem"]
     assert excluir["caminho"] == (
-        "Para tirar a moto da frota, coloque à venda ou faça a baixa (perda total, roubo ou"
-        " sucata)."
+        "Para tirar a moto do aluguel, desative o aluguel dela em Planos e preços. Para tirá-la"
+        " da frota de vez, faça a baixa (perda total, roubo ou sucata)."
     )
     assert excluir["historico"] == ["locacao"]
     # O gerente pede a baixa ao administrador.
     do_gerente = _ficha_veiculo(cenario, sak, "Rodrigo").json()["acoes"]["excluir"]
     assert do_gerente["caminho"] == (
-        "Para tirar a moto da frota, coloque à venda ou peça a baixa ao administrador (perda"
-        " total, roubo ou sucata)."
+        "Para tirar a moto do aluguel, o administrador desativa o aluguel dela em Planos e"
+        " preços. Para tirá-la da frota de vez, peça a baixa ao administrador (perda total,"
+        " roubo ou sucata)."
     )
 
 

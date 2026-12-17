@@ -117,10 +117,10 @@ def decisao_do_pedido(
         services.aplicar_decisao_desconto(origem_id, status, motivo, decidido_por_id)
 
 
-@assinante("veiculos.saiu_da_venda")
-def saiu_da_venda(*, veiculo_id: int, para: str, **_: Any) -> None:
-    """VEN-22 (ADR 0044, item 4): o veículo que sai de `a_venda` sai do site e perde o destaque,
-    em nome do Sistema, na transação de quem mudou o status."""
+@assinante("veiculos.saiu_da_frota")
+def saiu_da_frota(*, veiculo_id: int, para: str, **_: Any) -> None:
+    """VEN-22 (ADR 0044, item 4; T-543 · 7): o veículo vendido ou baixado sai do site e perde o
+    destaque de vez, em nome do Sistema, na transação de quem mudou o status."""
     from . import vitrine
 
     vitrine.tirar_da_vitrine_ao_sair(veiculo_id, para)

@@ -37,7 +37,14 @@ from apps.filiais.models import Filial
 from apps.manutencao import selectors as manutencao_selectors
 from apps.veiculos import selectors as veiculos_selectors
 from apps.veiculos import services as veiculos_services
-from apps.veiculos.models import FotoVeiculo, TipoVeiculo, Veiculo
+from apps.veiculos.models import (
+    ORDEM_DO_MOSTRUARIO,
+    Q_NO_MOSTRUARIO,
+    FotoVeiculo,
+    TipoVeiculo,
+    Veiculo,
+    no_mostruario,
+)
 from apps.veiculos.services import formatar_km
 from comum import arquivos, enderecos
 from comum.conexao import conexao, schema_atual
@@ -54,7 +61,6 @@ from .models import (
     VeiculoNaVitrine,
 )
 
-A_VENDA = "a_venda"
 TAMANHOS = ("cartao", "grande")
 VALIDADE_DA_FOTO = timedelta(seconds=120)  # ADR 0045, item 8
 CABECALHO_NO_STORE = {"Cache-Control": "no-store"}
@@ -260,13 +266,12 @@ class NoSite:
 
 
 def _no_site() -> QuerySet[Veiculo]:
-    """Os `a_venda` com "No site", de todas as filiais, na ordem da `VEI-18`."""
+    """`VEN-25` (T-543): os vendáveis com valor de venda e "No site", de todas as filiais, por
+    marca, modelo e placa."""
     return (
-        veiculos_selectors.anotar_entrada_no_estoque(
-            Veiculo.objects.filter(status=A_VENDA, na_vitrine__no_site=True)
-        )
+        Veiculo.objects.filter(Q_NO_MOSTRUARIO, na_vitrine__no_site=True)
         .select_related("na_vitrine")
-        .order_by(*veiculos_selectors.ORDEM_EM_ESTOQUE)
+        .order_by(*ORDEM_DO_MOSTRUARIO)
     )
 
 
@@ -459,7 +464,7 @@ def resolver_veiculo(codigo: str) -> tuple[Contexto, NoSite]:
         or configuracao is None
         or linha is None
         or not linha.no_site
-        or linha.veiculo.status != A_VENDA
+        or not no_mostruario(linha.veiculo)
     ):
         raise NaoEncontradaNaVitrine(aberta)
     revisoes = manutencao_selectors.concluidas_por_veiculo([veiculo_id]).get(veiculo_id, 0)
@@ -467,8 +472,8 @@ def resolver_veiculo(codigo: str) -> tuple[Contexto, NoSite]:
 
 
 def resolver_selecao(codigo: str) -> tuple[Contexto, list[NoSite]]:
-    """A seleção pelo código, com os escolhidos que continuam `a_venda` e no site, na ordem dela
-    (`VEN-21`). Mesmas consultas em todo caso que não abre."""
+    """A seleção pelo código, com os escolhidos que continuam vendáveis, com valor de venda, e no
+    site, na ordem dela (`VEN-21`). Mesmas consultas em todo caso que não abre."""
     configuracao = _configuracao()
     aberta = _aberta(configuracao)
     selecao: SelecaoVitrine | None = SelecaoVitrine.objects.filter(
@@ -781,7 +786,7 @@ def receber_contato(dados: dict[str, Any], permite_empresa: Any) -> str:
             veiculo is not None
             and linha is not None
             and _aberta(configuracao)
-            and veiculo.status == A_VENDA
+            and no_mostruario(veiculo)
             and linha.no_site
         )
         if not pode or veiculo is None or configuracao is None:

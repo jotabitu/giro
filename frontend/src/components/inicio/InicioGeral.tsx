@@ -21,7 +21,7 @@ import { hrefDoDestino } from "@/lib/menu";
 import { atualizadoHa, tomDoStatus } from "@/lib/painel";
 import { useSessao } from "@/lib/sessao";
 import { CabecalhoInicio, KpisDoPainel } from "./comuns";
-import { BlocoEstoqueAVenda, BlocoTicketMedio } from "./EstoqueAVenda";
+import { BlocoTicketMedio } from "./EstoqueAVenda";
 
 type Linha = InicioDe<"geral">["devolucoes_semana"]["linhas"][number];
 
@@ -43,7 +43,7 @@ const COLUNAS: ColunaTabela<Linha>[] = [
 /** Gravidade da API (`critica`, `alerta`, `info`) no vocabulário do AlertCard; `info` não leva marcação. */
 const GRAVIDADE_DO_ALERTA: Record<PendenciaInicio["gravidade"], "critica" | "atencao" | undefined> = { critica: "critica", alerta: "atencao", info: undefined };
 
-const DESTAQUE_DA_FROTA: Record<string, "marca" | "solido"> = { alugado: "marca", a_venda: "solido" };
+const DESTAQUE_DA_FROTA: Record<string, "marca" | "solido"> = { alugado: "marca" };
 
 /** Main: visão geral do administrador (USR-08, variante `geral`). Todos os números e textos vêm da API. */
 export function InicioGeral({ d, periodo, aoMudarPeriodo }: { d: InicioDe<"geral">; periodo: Periodo; aoMudarPeriodo: (p: Periodo) => void }) {
@@ -95,19 +95,12 @@ export function InicioGeral({ d, periodo, aoMudarPeriodo }: { d: InicioDe<"geral
         </div>
       </Panel>
 
-      {/* T-487: só administrador e gerente recebem os blocos (VEI-20, VEN-12). */}
-      {(d.estoque_a_venda || d.ticket_medio) && (
+      {/* T-487: só administrador e gerente recebem o bloco (VEN-12); o estoque à venda saiu na T-543. */}
+      {d.ticket_medio && (
         <div className="flex flex-wrap items-start gap-6">
-          {d.estoque_a_venda && (
-            <div className="min-w-0 flex-[2_1_560px]">
-              <BlocoEstoqueAVenda e={d.estoque_a_venda} />
-            </div>
-          )}
-          {d.ticket_medio && (
-            <div className="min-w-0 flex-[1_1_300px]">
-              <BlocoTicketMedio t={d.ticket_medio} />
-            </div>
-          )}
+          <div className="min-w-0 flex-[1_1_300px]">
+            <BlocoTicketMedio t={d.ticket_medio} />
+          </div>
         </div>
       )}
 
