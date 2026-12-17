@@ -421,7 +421,7 @@ def test_vei_10_ca_414_09_vendido_e_baixado_so_para_ver(moto, frota, status) -> 
     ] * 4
 
 
-@pytest.mark.parametrize("status", ["a_venda", "alugado", "em_manutencao"])
+@pytest.mark.parametrize("status", ["indisponivel", "alugado", "em_manutencao"])
 def test_vei_10_ca_414_09_outros_estados_mudam(moto, frota, status) -> None:
     pnb = frota.veiculo("PNB7C04")
     _levar(pnb, status)

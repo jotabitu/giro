@@ -8,8 +8,6 @@ from . import views
 ACOES = {
     "bloquear": views.BloquearView,
     "desbloquear": views.DesbloquearView,
-    "colocar-a-venda": views.ColocarAVendaView,
-    "voltar-para-frota": views.VoltarParaFrotaView,
     "baixar": views.BaixarView,
     "km": views.KmView,
     "corrigir-km": views.CorrigirKmView,

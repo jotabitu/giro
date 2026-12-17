@@ -44,7 +44,6 @@ function geral(periodo: Periodo): CorpoDoInicio<InicioGeral> {
         { status: "alugado", rotulo: "Alugado", quantidade: 42 },
         { status: "reservado", rotulo: "Reservado", quantidade: 9 },
         { status: "em_manutencao", rotulo: "Manutenção", quantidade: 7 },
-        { status: "a_venda", rotulo: "À venda", quantidade: 12 },
       ],
     },
     devolucoes_semana: {

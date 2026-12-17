@@ -91,7 +91,7 @@ def _cadastro(frota: Frota, **campos: Any) -> dict[str, Any]:
 
 def _vender(veiculo: Veiculo) -> None:
     origem = services.OrigemDaMudanca("venda", 177, "VEN-0177")
-    services.transicionar(veiculo, "a_venda", origem=origem)
+    services.transicionar(veiculo, "reservado", origem=origem)  # a assinatura (VEN-10, T-543)
     services.transicionar(veiculo, "vendido", origem=origem)
 
 
@@ -110,7 +110,7 @@ def test_vei_06_ca_013_01_contagens_do_seed(moto, frota):
     api = moto.api("Rodrigo")
     disponiveis = api.get("/api/veiculos/?status=disponivel").json()
     assert disponiveis["contagens"] == CONTAGENS_FROTA_SEED
-    assert len(disponiveis["resultados"]) == 16
+    assert len(disponiveis["resultados"]) == 25  # 28 disponíveis, a 1ª página (T-543 · 6)
     assert {v["status"] for v in disponiveis["resultados"]} == {"disponivel"}
 
     urbana = "Urbana 110–125"
@@ -413,12 +413,8 @@ def test_vei_02_ca_013_10_acoes_permitidas(moto, frota):
     bloqueio = {"motivo": "Retrovisor quebrado"}
     assert _resultado(_acao(moto, "Rodrigo", sak, "bloquear", bloqueio)) == (200, "indisponivel")
     assert _resultado(_acao(moto, "Rodrigo", sak, "desbloquear")) == (200, "disponivel")
-    venda = {"valor_venda_centavos": 1650000}
-    assert _resultado(_acao(moto, "Rodrigo", sak, "colocar-a-venda", venda)) == (200, "a_venda")
-    na_lista = moto.api("Rodrigo").get("/api/veiculos/", {"busca": "SAK1D39"}).json()
-    assert na_lista["resultados"][0]["valor_venda_centavos"] == 1650000
-    assert na_lista["resultados"][0]["situacao"]["codigo"] == "a_venda"
-    assert _resultado(_acao(moto, "Rodrigo", sak, "voltar-para-frota")) == (200, "disponivel")
+    # T-543: "Colocar à venda" e "Voltar para a frota" saíram (todo veículo é vendável).
+    assert _acao(moto, "Rodrigo", sak, "colocar-a-venda").status_code == 404
 
     resposta = _acao(moto, "Rodrigo", qxa, "bloquear", bloqueio)
     assert resposta.status_code == 409
@@ -427,8 +423,7 @@ def test_vei_02_ca_013_10_acoes_permitidas(moto, frota):
         "mensagem": "Não é possível bloquear um veículo alugado",
         "detalhes": {"de": "alugado", "para": "indisponivel"},
     }
-    para_venda = _acao(moto, "Rodrigo", pmz, "colocar-a-venda", venda)
-    assert _resultado(para_venda) == (409, "transicao_veiculo")
+    assert _resultado(_acao(moto, "Rodrigo", pmz, "desbloquear")) == (409, "transicao_veiculo")
     baixa = {"motivo": "roubo", "descricao": "Boletim 4471"}
     assert _resultado(_acao(moto, "Mariana", qxa, "baixar", baixa)) == (409, "transicao_veiculo")
     assert _acao(moto, "Rodrigo", rht, "baixar", baixa).status_code == 403
@@ -437,17 +432,12 @@ def test_vei_02_ca_013_10_acoes_permitidas(moto, frota):
     assert list(sak.historico.values_list("de", "para", "origem_tipo")) == [
         ("disponivel", "indisponivel", "manual"),
         ("indisponivel", "disponivel", "manual"),
-        ("disponivel", "a_venda", "manual"),
-        ("a_venda", "disponivel", "manual"),
     ]
     assert sak.historico.first().por_id == moto.pessoas["Rodrigo"].pk
     acoes = EventoAuditoria.objects.filter(objeto_tipo="veiculo", objeto_id=sak.pk).order_by("id")
     assert list(acoes.values_list("acao", flat=True)) == [
         "veiculo.bloquear",
         "veiculo.desbloquear",
-        "veiculo.colocar_a_venda",
-        "veiculo.definir_valor_venda",
-        "veiculo.voltar_para_frota",
     ]
     rht.refresh_from_db()
     assert (rht.status, rht.motivo_status) == ("baixado", "Roubo: Boletim 4471")
@@ -466,10 +456,8 @@ def test_vei_02_ca_013_11_acoes_combina_perfil_e_estado(moto, frota):
     assert rodrigo == {
         "editar": True,
         "bloquear": True,
-        "colocar_a_venda": True,
         "transferir": True,
         "desbloquear": False,
-        "voltar_para_frota": False,
         "baixar": False,
         "registrar_km": True,
         "corrigir_km": True,
@@ -499,8 +487,12 @@ def test_vei_07_ca_013_12_servico_de_transicao(moto, frota):
 
     cancelada = criar_veiculo(800, urbana, frota.centro)
     _vender(cancelada)
-    services.transicionar(cancelada, "a_venda", origem=venda)  # venda cancelada (VEN-07)
-    assert cancelada.status == "a_venda"
+    services.transicionar(cancelada, "disponivel", origem=venda)  # venda cancelada (VEN-07)
+    # T-543: antes, `a_venda`; sem plano de aluguel ligado, `indisponivel` "sem preço" (VEI-15).
+    assert (cancelada.status, cancelada.motivo_status) == (
+        "indisponivel",
+        services.MOTIVO_SEM_PRECO,
+    )
 
     recomprada = criar_veiculo(801, urbana, frota.centro)
     _vender(recomprada)
@@ -528,9 +520,9 @@ def test_vei_07_ca_013_12_servico_de_transicao(moto, frota):
     ]
 
     with pytest.raises(TransicaoInvalida) as erro:
-        services.transicionar(frota.veiculos["QXA4B21"], "a_venda", origem=services.MANUAL)
+        services.transicionar(frota.veiculos["QXA4B21"], "reservado", origem=services.MANUAL)
     assert erro.value.codigo == "transicao_veiculo"
-    assert erro.value.detalhes == {"de": "alugado", "para": "a_venda"}
+    assert erro.value.detalhes == {"de": "alugado", "para": "reservado"}
 
 
 # --- Transferência (VEI-04, FIL-05) ---
@@ -979,7 +971,9 @@ def _historico(veiculo: Veiculo, relogio, passos: list[tuple[int, str]]) -> None
 
 def test_vei_06_ca_013_26_ocupacao_de_90_dias(moto, frota, relogio):
     urbana = "Urbana 110–125"
-    antigo = criar_veiculo(600, urbana, frota.centro, "a_venda")
+    # Os dias em `a_venda` de antes da T-543 continuam fora da ocupação (VEI-06): o histórico
+    # guarda o valor antigo, e o status de hoje já é o da migração.
+    antigo = criar_veiculo(600, urbana, frota.centro)
     _historico(
         antigo,
         relogio,
@@ -1063,7 +1057,7 @@ def test_plt_03_uso_do_plano_conta_so_fora_de_vendido_e_baixado(moto, frota):
     _vender(sak)
     uso.refresh_from_db()
     assert uso.veiculos == 85
-    services.transicionar(sak, "a_venda", origem=services.OrigemDaMudanca("venda"))
+    services.transicionar(sak, "disponivel", origem=services.OrigemDaMudanca("venda"))
     uso.refresh_from_db()
     assert uso.veiculos == 86
 

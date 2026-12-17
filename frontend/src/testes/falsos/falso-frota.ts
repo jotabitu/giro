@@ -119,13 +119,20 @@ function excluirDoFalso(s: Semente): VeiculoDetalhe["acoes"]["excluir"] {
       historico: [],
     };
   }
-  const baixa = perfilAtualFalso() === "administrador" ? "faça a baixa" : "peça a baixa ao administrador";
+  // VEI-22 (T-543): o caminho é desativar o aluguel ou dar baixa (sem o "coloque à venda").
+  const moto = artigo === "a moto";
+  const dele = moto ? "dela" : "dele";
+  const tira = moto ? "tirá-la" : "tirá-lo";
+  const caminho =
+    perfilAtualFalso() === "administrador"
+      ? `Para tirar ${artigo} do aluguel, desative o aluguel ${dele} em Planos e preços. Para ${tira} da frota de vez, faça a baixa (perda total, roubo ou sucata).`
+      : `Para tirar ${artigo} do aluguel, o administrador desativa o aluguel ${dele} em Planos e preços. Para ${tira} da frota de vez, peça a baixa ao administrador (perda total, roubo ou sucata).`;
   return {
     permitido: false,
     titulo: "Este veículo não pode ser excluído",
     texto: null,
     motivo: motivoDoVei22(s),
-    caminho: `Para tirar ${artigo} da frota, coloque à venda ou ${baixa} (perda total, roubo ou sucata).`,
+    caminho,
     historico: historicoDe(s),
   };
 }
@@ -139,8 +146,8 @@ export function ajustarVeiculoFalso(id: number, mudanca: Partial<Pick<Semente, "
   return () => void Object.assign(s, antes);
 }
 
-const AVISO_SEM_PRECO = (s: Semente) => `A tabela de preços d${s.tipo === "moto" ? "esta moto" : "este carro"} não está preenchida. Preencha para alugar ou colocar à venda.`;
-const VERBO: Record<string, string> = { colocar_a_venda: "colocar à venda", voltar_para_frota: "voltar para a frota", baixar: "baixar" };
+const AVISO_SEM_PRECO = (s: Semente) => `A tabela de preços d${s.tipo === "moto" ? "esta moto" : "este carro"} não está preenchida. Preencha para alugar.`;
+const VERBO: Record<string, string> = { baixar: "baixar" };
 
 function veiculoDaAcao(id: number, perfis: string[]): Semente {
   if (!perfis.includes(perfilAtualFalso() ?? "")) throw new ErroApi(403, "permissao", "Seu perfil não tem acesso a esta ação.");
@@ -186,7 +193,7 @@ const SEMENTES: Semente[] = [
   { id: 504, placa: "SAK1D39", marca: "Honda", modelo: "CG 160 Fan", ano: 2025, cor: "vermelha", tipo: "moto", categoria: "Street 150–160", status: "disponivel", km: 3120, diaria: 5490, semanal: 32900, proximaKm: 5000, chassi: "9C2KC2210RR004417" },
   { id: 505, placa: "PMZ3E17", marca: "Honda", modelo: "Pop 110i", ano: 2024, cor: "branca", tipo: "moto", categoria: "Urbana 110", status: "em_manutencao", km: 9884, diaria: 3990, semanal: 23900, proximaKm: 10000, os: "OS-0193", chassi: "9C2JC7510RR110233" },
   { id: 506, placa: "RHT9F02", marca: "Renault", modelo: "Kwid Zen", ano: 2022, cor: "cinza", tipo: "carro", categoria: "Compacto", status: "reservado", km: 52310, diaria: 10900, semanal: 64900, proximaKm: 60000, locacao: { codigo: "LOC-2850", cliente: "Aline Duarte", fim: "2026-10-15" }, chassi: "93YRBB005NJ441907" },
-  { id: 507, placa: "QYB5H60", marca: "Honda", modelo: "CB 300F Twister", ano: 2024, cor: "azul", tipo: "moto", categoria: "Street 300", status: "a_venda", km: 11045, diaria: 8990, semanal: 52900, proximaKm: 15000, vendaCentavos: 2290000, chassi: "9C2NC5110RR300871" },
+  { id: 507, placa: "QYB5H60", marca: "Honda", modelo: "CB 300F Twister", ano: 2024, cor: "azul", tipo: "moto", categoria: "Street 300", status: "disponivel", km: 11045, diaria: 8990, semanal: 52900, proximaKm: 15000, vendaCentavos: 2290000, chassi: "9C2NC5110RR300871" },
   { id: 508, placa: "SBC0J44", marca: "Yamaha", modelo: "NMax 160", ano: 2025, cor: "cinza", tipo: "moto", categoria: "Scooter", status: "alugado", km: 6730, diaria: 6990, semanal: 41900, proximaKm: 10000, locacao: { codigo: "LOC-2852", cliente: "Rafael Sousa", fim: "2026-10-10" }, chassi: "9C6SG5010RR003055" },
   { id: 509, placa: "TAD2K15", marca: "Honda", modelo: "Biz 125", ano: 2024, cor: "vermelha", tipo: "moto", categoria: "Urbana 110", status: "disponivel", km: 7420, diaria: 4490, semanal: 26900, proximaKm: 10000, chassi: "9C2JC4810RR125560" },
   { id: 510, placa: "UEF8L63", marca: "Fiat", modelo: "Argo Drive", ano: 2023, cor: "prata", tipo: "carro", categoria: "Hatch médio", status: "disponivel", km: 29870, diaria: 12900, semanal: 77900, proximaKm: 30000, chassi: "9BD358A5NPY622140", historico: [] },
@@ -197,7 +204,6 @@ const ROTULO: Record<string, { rotulo: string; tom: TomApi }> = {
   alugado: { rotulo: "Alugado", tom: "solido" },
   reservado: { rotulo: "Reservado", tom: "info" },
   em_manutencao: { rotulo: "Em manutenção", tom: "alerta" },
-  a_venda: { rotulo: "À venda", tom: "neutro" },
   indisponivel: { rotulo: "Indisponível", tom: "neutro" },
   baixado: { rotulo: "Baixado", tom: "neutro" },
 };
@@ -324,8 +330,6 @@ function montarCompleto(s: Semente): Veiculo {
     documentos_resumo: { pior_situacao: s.id === 501 ? "vence_em_breve" : "em_dia" },
     acoes: {
       editar,
-      colocar_a_venda: editar && s.status === "disponivel",
-      voltar_para_frota: editar && s.status === "a_venda",
       bloquear: editar && s.status === "disponivel",
       desbloquear: false,
       transferir: editar && s.status === "disponivel",
@@ -646,7 +650,6 @@ export const veiculosFalso = {
         alugado: conta("alugado"),
         reservado: conta("reservado"),
         em_manutencao: conta("em_manutencao"),
-        a_venda: conta("a_venda"),
         indisponivel: conta("indisponivel"),
         motos: SEMENTES.filter((s) => s.tipo === "moto").length,
         carros: SEMENTES.filter((s) => s.tipo === "carro").length,
@@ -674,29 +677,6 @@ export const veiculosFalso = {
       historico_status: [{ de: "disponivel", para: "alugado", em: "2026-09-23T12:00:00Z", origem_codigo: "LOC-2841" }],
     };
     return semValores(detalhe);
-  },
-
-  /** VEN-01: `disponivel` → `a_venda`; sem plano ligado, 409 `VEI-15` (docs/api/veiculos.md, "Ações de status"). */
-  async colocarAVenda(id: number, corpo: { valor_venda_centavos: number; referencia_fipe_centavos?: number | null }): Promise<VeiculoDetalhe> {
-    await pausa(80);
-    const s = veiculoDaAcao(id, ["administrador", "gerente"]);
-    if (s.status !== "disponivel") throw transicaoInvalida(s, "colocar_a_venda", "a_venda");
-    if (!(corpo.valor_venda_centavos > 0)) throw new ErroApi(400, "validacao", "Confira os campos destacados", undefined, { valor_venda_centavos: "Informe o valor de venda." });
-    if (s.semPlano) throw new ErroApi(409, "VEI-15", AVISO_SEM_PRECO(s));
-    s.status = "a_venda";
-    s.vendaCentavos = corpo.valor_venda_centavos;
-    return this.obter(id);
-  },
-
-  /** `a_venda` → `disponivel`, ou `indisponivel` "sem preço" sem plano ligado (VEI-15); venda aberta, 409 `VEN-10`. */
-  async voltarParaFrota(id: number): Promise<VeiculoDetalhe> {
-    await pausa(80);
-    const s = veiculoDaAcao(id, ["administrador", "gerente"]);
-    if (s.status !== "a_venda") throw transicaoInvalida(s, "voltar_para_frota", "disponivel");
-    travaDoEstoque(s);
-    s.status = s.semPlano ? "indisponivel" : "disponivel";
-    s.motivoStatus = s.semPlano ? "Sem preço · ligue um plano" : null;
-    return this.obter(id);
   },
 
   /** Só o administrador; qualquer status menos `alugado` (409); descrição obrigatória no `outro`, até 200 (VEI-23); venda aberta, 409 `VEN-10`. */

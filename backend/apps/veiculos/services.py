@@ -56,6 +56,7 @@ from .models import (
     LIMITE_DA_GALERIA,
     MOVIMENTAVEIS,
     PERIODO_DO_TIPO,
+    RESERVAM_PARA_VENDA,
     SO_PELA_VOLTA_SEM_PRECO,
     TRANSICOES_VEICULO,
     AlvoPreco,
@@ -97,7 +98,6 @@ _VERBO = {
     S.ALUGADO: "alugar",
     S.EM_MANUTENCAO: "mandar para a manutenção",
     S.INDISPONIVEL: "bloquear",
-    S.A_VENDA: "colocar à venda",
     S.VENDIDO: "vender",
     S.BAIXADO: "baixar",
     S.EM_MOVIMENTACAO: "movimentar",
@@ -170,25 +170,29 @@ def transicionar(
     origem: OrigemDaMudanca,
     motivo: str | None = None,
     acao: str | None = None,
+    _volta_da_venda: bool = False,
 ) -> Veiculo:
     """O único caminho para mudar o status: confere a tabela de transições, grava o
     `HistoricoStatusVeiculo` e a auditoria. Fora da tabela: 409 `transicao_veiculo`.
 
     Sair da empresa (`vendido`, `baixado`) devolve uma vaga do plano, e voltar dela ocupa uma
     (PLT-03); a volta não é recusada pelo limite, porque vem de uma venda já feita.
+    `_volta_da_venda` é só de `soltar_da_venda` (VEN-10): o `reservado` volta a `indisponivel`.
     """
     with transaction.atomic():
         travado = _travar(veiculo)
         de = travado.status
         if novo_status not in TRANSICOES_VEICULO.get(de, set()) or (
-            novo_status == S.INDISPONIVEL and de in SO_PELA_VOLTA_SEM_PRECO
+            novo_status == S.INDISPONIVEL
+            and de in SO_PELA_VOLTA_SEM_PRECO
+            and not (_volta_da_venda and de == S.RESERVADO)
         ):
-            # `alugado`, `reservado`, `em_manutencao` e `a_venda` → `indisponivel` só pela volta
-            # sem preço, abaixo: nunca pedido direto (bloquear um alugado continua recusado).
+            # `alugado`, `reservado` e `em_manutencao` → `indisponivel` só pela volta sem preço,
+            # abaixo: nunca pedido direto (bloquear um alugado continua recusado).
             raise transicao_invalida(de, novo_status)
         if novo_status == S.DISPONIVEL and not tem_plano_ligado(travado):
             # VEI-15 (ADR 0041, item 4; PR #630): todo retorno do veículo sem plano ligado vai
-            # para `indisponivel` "sem preço", inclusive o desbloqueio e o "Voltar para a frota".
+            # para `indisponivel` "sem preço", inclusive o desbloqueio e a venda cancelada.
             if de == S.INDISPONIVEL:
                 _trocar_motivo_para_sem_preco(travado, origem)
                 _recarregar(veiculo)
@@ -212,11 +216,10 @@ def transicionar(
             motivo=(motivo or "")[:200],
             **_origem(origem),
         )
-        if de == S.A_VENDA and novo_status != S.A_VENDA:
-            # VEN-22 (ADR 0044, item 4): quem cuida da vitrine tira o veículo do site, na mesma
-            # transação. Sem assinante, nada acontece.
-            publicar("veiculos.saiu_da_venda", veiculo_id=travado.pk, para=novo_status)
         if de not in FORA_DA_FROTA and novo_status in FORA_DA_FROTA:
+            # VEN-22 (T-543 · 7): o vendido e o baixado perdem o "No site" e o destaque de vez;
+            # quem cuida da vitrine tira, na mesma transação. Sem assinante, nada acontece.
+            publicar("veiculos.saiu_da_frota", veiculo_id=travado.pk, para=novo_status)
             atualizar_uso("veiculos", -1)
         elif de in FORA_DA_FROTA and novo_status not in FORA_DA_FROTA:
             atualizar_uso("veiculos", 1)
@@ -273,28 +276,66 @@ def desbloquear(veiculo: Veiculo, motivo: str | None = None) -> Veiculo:
     return veiculo
 
 
-def colocar_a_venda(
-    veiculo: Veiculo, valor_venda_centavos: int, referencia_fipe_centavos: int | None = None
-) -> Veiculo:
-    """`disponivel` → `a_venda` (VEN-01). A Frota passa a mostrar o valor de venda. Sem plano
-    ligado, 409 `VEI-15` (a tabela de preços não preenchida)."""
+@dataclass(frozen=True)
+class EstadoAntes:
+    """O estado e o motivo do veículo antes da reserva da venda, para a volta (VEN-10)."""
+
+    status: str
+    motivo: str
+
+
+def reservar_para_venda(veiculo: Veiculo, origem: OrigemDaMudanca) -> EstadoAntes:
+    """VEN-10, VEN-15 (T-543): a assinatura preparada reserva o veículo `disponivel` ou
+    `indisponivel` para a venda. Devolve o estado e o motivo de antes, que a venda guarda para a
+    volta. Quem chama confere antes se o veículo pode ser vendido agora (os textos são da venda)."""
     with transaction.atomic():
-        if not tem_plano_ligado(_travar(veiculo)):
-            raise sem_preco(veiculo)
-        transicionar(veiculo, S.A_VENDA, origem=MANUAL, acao="colocar_a_venda")
-        with auditar(veiculo, "veiculo.definir_valor_venda", CategoriaAuditoria.OPERACAO):
-            veiculo.valor_venda_centavos = valor_venda_centavos
-            veiculo.referencia_fipe_centavos = referencia_fipe_centavos
-            veiculo.save(
-                update_fields=["valor_venda_centavos", "referencia_fipe_centavos", "atualizado_em"]
+        travado = _travar(veiculo)
+        if travado.status not in RESERVAM_PARA_VENDA:
+            raise transicao_invalida(travado.status, S.RESERVADO)
+        antes = EstadoAntes(travado.status, travado.motivo_status)
+        transicionar(
+            travado,
+            S.RESERVADO,
+            origem=origem,
+            motivo=f"Reservado na {origem.codigo}",
+            acao="reservar_para_venda",
+        )
+    _recarregar(veiculo)
+    return antes
+
+
+def soltar_da_venda(veiculo: Veiculo, antes: EstadoAntes, origem: OrigemDaMudanca) -> Veiculo:
+    """VEN-10 (T-543): a assinatura cancelada ou a venda perdida devolve o veículo reservado ao
+    estado de antes: `disponivel` (ou `indisponivel` "sem preço", sem plano ligado, VEI-15), ou
+    `indisponivel` com o motivo que tinha. O "sem preço" de antes com um plano ligado durante a
+    reserva volta `disponivel`. Fora do `reservado` (dado antigo), nada muda."""
+    with transaction.atomic():
+        travado = _travar(veiculo)
+        if travado.status != S.RESERVADO:
+            _recarregar(veiculo)
+            return veiculo
+        volta_disponivel = antes.status == S.DISPONIVEL or (
+            antes.motivo == MOTIVO_SEM_PRECO and tem_plano_ligado(travado)
+        )
+        if volta_disponivel:
+            transicionar(travado, S.DISPONIVEL, origem=origem, acao="soltar_da_venda")
+        else:
+            transicionar(
+                travado,
+                S.INDISPONIVEL,
+                origem=origem,
+                motivo=antes.motivo,
+                acao="soltar_da_venda",
+                _volta_da_venda=True,
             )
+    _recarregar(veiculo)
     return veiculo
 
 
-# Travas que os apps de cima registram no `ready()` para o veículo que sai do estoque à venda
-# (ADR 0042, item 1; ADR 0011: `veiculos` não importa `vendas`). Cada uma recebe o veículo travado
-# e levanta o erro do app dono, ou não faz nada. Ex.: venda em andamento (409 `VEN-10`). Sem
-# registro (testes de `veiculos` isolados), não há trava.
+# Travas que os apps de cima registram no `ready()` para o veículo que sai da frota (ADR 0042,
+# item 1; ADR 0011: `veiculos` não importa `vendas`). Cada uma recebe o veículo travado e levanta
+# o erro do app dono, ou não faz nada. Ex.: venda em andamento (409 `VEN-10`). Sem registro
+# (testes de `veiculos` isolados), não há trava.
 TravaDoEstoque = Callable[[Veiculo], None]
 _travas_do_estoque: list[TravaDoEstoque] = []
 
@@ -307,16 +348,6 @@ def registrar_trava_do_estoque(trava: TravaDoEstoque) -> None:
 def _conferir_travas_do_estoque(veiculo: Veiculo) -> None:
     for trava in _travas_do_estoque:
         trava(veiculo)
-
-
-def voltar_para_frota(veiculo: Veiculo) -> Veiculo:
-    """`a_venda` → `disponivel`. Com venda em andamento, a trava de `vendas` recusa (409
-    `VEN-10`)."""
-    if veiculo.status != S.A_VENDA:
-        raise transicao_invalida(veiculo.status, S.DISPONIVEL)
-    with transaction.atomic():
-        _conferir_travas_do_estoque(_travar(veiculo))
-        return transicionar(veiculo, S.DISPONIVEL, origem=MANUAL, acao="voltar_para_frota")
 
 
 def baixar(veiculo: Veiculo, motivo: str, descricao: str) -> Veiculo:
@@ -976,8 +1007,8 @@ def transferir(
     origem: OrigemDaMudanca = MANUAL,
 ) -> Veiculo:
     """Só `disponivel` (VEI-04); só a filial muda, porque o preço é do veículo (ADR 0041 e
-    0043). Pela chegada da movimentação (origem `movimentacao`, MOV-06), também `indisponivel`,
-    `em_manutencao` e `a_venda` (ADR 0028)."""
+    0043). Pela chegada da movimentação (origem `movimentacao`, MOV-06), também `indisponivel` e
+    `em_manutencao` (ADR 0028)."""
     pela_movimentacao = origem.tipo == Origem.MOVIMENTACAO
     with transaction.atomic():
         travado = _travar(veiculo)
@@ -1251,39 +1282,6 @@ def _gerentes_e_administradores(veiculo: Veiculo) -> list[int]:
     """USR-17, "Documento vencendo": administrador e gerente da filial do veículo."""
     administradores = get_user_model().objects.filter(perfil="administrador", status="ativo")
     return [*_gerentes(veiculo), *administradores.values_list("pk", flat=True)]
-
-
-def avisar_veiculos_parados(hoje: date) -> dict[str, int]:
-    """AUT-18 (VEI-19), às 07:00: avisa os gerentes ativos da filial de cada veículo `a_venda`
-    parado (dias em estoque acima do limite da empresa) uma vez por entrada no estoque (VEI-18).
-
-    Rodar de novo não repete: a entrada avisada fica no veículo. A filial sem gerente ativo fica
-    sem o aviso, e a entrada conta como tratada (decisão do dono de 18 nov 2026). O aviso que
-    não saiu no dia (execução perdida, limite que baixou) sai na próxima execução, uma vez.
-    """
-    from . import selectors  # selectors importa services
-
-    limite = empresas_selectors.limite_dias_parado()
-    contagem = {"veiculos": 0, "avisos": 0}
-    for veiculo, entrada in selectors.a_avisar_de_parado(limite, hoje):
-        dias = selectors.dias_em_estoque(entrada, hoje)
-        with transaction.atomic():
-            contagem["avisos"] += avisar(
-                _gerentes(veiculo),
-                tipo="veiculo_parado",
-                titulo=(
-                    f"O veículo {placa_com_hifen(veiculo.placa)} ({veiculo.marca} "
-                    f"{veiculo.modelo}) está à venda há {dias} dias. "
-                    f"O limite da empresa é {limite} dias."
-                ),
-                link=_link_do_veiculo(veiculo),
-                chave=f"aut18-{veiculo.pk}-{entrada.isoformat()}",
-                por_email=True,
-            )
-            veiculo.estoque_aviso_entrada_em = entrada
-            veiculo.save(update_fields=["estoque_aviso_entrada_em", "atualizado_em"])
-            contagem["veiculos"] += 1
-    return contagem
 
 
 def aplicar_vencimento_de_documentos(hoje: date) -> dict[str, int]:
@@ -1634,12 +1632,9 @@ def apagar_foto(veiculo: Veiculo, foto_id: int) -> FotoVeiculo:
 # --- Preços por veículo (VEI-12 a VEI-17, ADR 0041) ---
 
 MOTIVO_SEM_PRECO = "Sem preço · ligue um plano"
-AVISO_PRECO = (
-    "A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda."
-)
-AVISO_PRECO_CARRO = (
-    "A tabela de preços deste carro não está preenchida. Preencha para alugar ou colocar à venda."
-)
+# VEI-11, VEI-15: sem o "ou colocar à venda" desde a T-543 (VEN-01).
+AVISO_PRECO = "A tabela de preços desta moto não está preenchida. Preencha para alugar."
+AVISO_PRECO_CARRO = "A tabela de preços deste carro não está preenchida. Preencha para alugar."
 MENSAGEM_VALOR_PARA_LIGAR = "Informe um valor maior que zero para ligar o plano."
 MENSAGEM_FORMA_PARA_LIGAR = "Escolha ao menos uma forma de pagamento para ligar o plano."
 MENSAGEM_CAUCAO_PARA_LIGAR = "Informe a caução para ligar o plano. Pode ser R$ 0,00."

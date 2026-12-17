@@ -19,7 +19,7 @@ from rest_framework.response import Response
 
 from apps.filiais.models import Filial
 from apps.plataforma.models import Recurso
-from apps.veiculos.models import Veiculo
+from apps.veiculos.models import VENDAVEIS, Veiculo
 from comum.erros import SemPermissao
 from comum.limites import PdfDoMostruarioPorUsuario, SelecaoDaVitrinePorUsuario
 from comum.permissoes import com_padrao, exige_perfil, filiais_permitidas
@@ -193,8 +193,8 @@ def _escolhidos(
 
 
 def _veiculo_controlado(request: Request, pk: int) -> Veiculo:
-    """O veículo `a_venda` (senão 404) das filiais da pessoa (senão 403, `VEN-22`)."""
-    veiculo: Veiculo | None = Veiculo.objects.filter(pk=pk, status="a_venda").first()
+    """O veículo vendável (senão 404, `VEN-01`) das filiais da pessoa (senão 403, `VEN-22`)."""
+    veiculo: Veiculo | None = Veiculo.objects.filter(pk=pk, status__in=VENDAVEIS).first()
     if veiculo is None:
         raise Http404
     if veiculo.filial_id not in filiais_permitidas(request.user):

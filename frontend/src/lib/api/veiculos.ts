@@ -87,7 +87,7 @@ export const veiculosApi = {
   },
 
   listar(f: FiltroVeiculos = {}): Promise<ListaVeiculos> {
-    return http.get<ListaVeiculos>("/api/veiculos/", { status: f.status && f.status !== "todos" ? f.status : undefined, tipo_veiculo: f.tipo_veiculo, busca: f.busca, cursor: f.cursor, ordem: f.ordem, para_locacao: f.para_locacao });
+    return http.get<ListaVeiculos>("/api/veiculos/", { status: f.status && f.status !== "todos" ? f.status : undefined, tipo_veiculo: f.tipo_veiculo, busca: f.busca, cursor: f.cursor, ordem: f.ordem, para_locacao: f.para_locacao, vendavel: f.vendavel ? "true" : undefined });
   },
 
   /** VEI-12 a VEI-17: planos, regras, custos e compra do veículo, com tudo que a API calcula (margem, parcela, juros, alertas). */
@@ -112,16 +112,6 @@ export const veiculosApi = {
 
   obter(id: number): Promise<VeiculoDetalhe> {
     return http.get<VeiculoDetalhe>(`/api/veiculos/${id}/`);
-  },
-
-  /** VEN-01: `disponivel` → `a_venda`. 409 `VEI-15` sem plano ligado; a resposta traz o valor que vale. */
-  colocarAVenda(id: number, corpo: { valor_venda_centavos: number; referencia_fipe_centavos?: number | null }): Promise<Veiculo> {
-    return http.post<Veiculo>(`/api/veiculos/${id}/colocar-a-venda/`, corpo);
-  },
-
-  /** `a_venda` → `disponivel` (ou `indisponivel` "sem preço", VEI-15). 409 `VEN-10` com `detalhes.venda_id` se há venda aberta. */
-  voltarParaFrota(id: number): Promise<Veiculo> {
-    return http.post<Veiculo>(`/api/veiculos/${id}/voltar-para-frota/`, {});
   },
 
   /** Só o administrador (VEI-23, MOV-03). 400 em `motivo` ou `descricao`; 409 `transicao_veiculo` (alugado) ou `VEN-10`. */

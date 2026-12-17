@@ -6,7 +6,7 @@ export type ExcluirVeiculo = components["schemas"]["ExcluirVeiculo"];
 /** Resposta de `POST /api/veiculos/{id}/excluir/`: o aviso da Frota vem pronto. */
 export type VeiculoExcluido = { id: number; mensagem: string };
 
-export type StatusVeiculo = "disponivel" | "alugado" | "reservado" | "em_manutencao" | "a_venda" | "indisponivel" | "vendido" | "baixado";
+export type StatusVeiculo = "disponivel" | "alugado" | "reservado" | "em_manutencao" | "indisponivel" | "vendido" | "baixado";
 export type TipoVeiculo = "moto" | "carro";
 
 /** Tom decidido pela API para o rótulo de situação. */
@@ -113,24 +113,17 @@ export type Veiculo = {
   valor_compra_centavos?: number | null;
   data_compra?: string | null;
   entrou_na_frota_em: string;
-  /**
-   * VEI-18, VEI-19 (T-486): dias em estoque do veículo `a_venda`, calculados pela API. Fora do estoque ou sem entrada no
-   * histórico, `null` e `parado: false`. Ausentes para o vistoriador.
-   */
-  a_venda_desde?: string | null;
-  dias_em_estoque?: number | null;
-  parado?: boolean;
   /** `desde` (LOC-10, T-449): data pronta do "desde" do card "Agora"; `null` sem locação aberta. A tela não usa `inicio` nem `fim_previsto` para isso. */
   situacao: { codigo: string; rotulo: string; tom: TomApi; desde: string | null };
   /** T-410: só no veículo `reservado`. O texto "Reservado na LOC-x" já vem em `situacao.rotulo`; aqui só o que serve de link. */
-  reserva?: { locacao_id: number; codigo: string; motivo: "locacao" | "troca" } | null;
+  reserva?: { locacao_id: number | null; venda_id?: number | null; codigo: string; motivo: "locacao" | "troca" | "venda" } | null;
+  /** VEN-10 (T-543): a venda aberta do veículo; a Nova locação mostra o `aviso` e aceita o veículo. */
+  venda_em_andamento?: { venda_id: number; codigo: string; aviso: string } | null;
   locacao_atual: LocacaoAtualDoVeiculo | null;
   manutencao: { proxima: ProximaManutencao | null; os_aberta: { id: number; codigo: string; status: string } | null; alerta?: AlertaDoBloco } | null;
   documentos_resumo: { pior_situacao: "em_dia" | "vence_em_breve" | "vencido" };
   acoes: {
     editar: boolean;
-    colocar_a_venda: boolean;
-    voltar_para_frota: boolean;
     bloquear: boolean;
     desbloquear: boolean;
     transferir: boolean;
@@ -183,8 +176,6 @@ export type VeiculoDetalhe = Veiculo & {
   /** VEI-05, FIN-17: o rendeu já vem com as despesas descontadas; o custo é só manutenção e peças. */
   indicadores_financeiros?: { rendeu_no_ano_centavos: number; custo_manutencao_ano_centavos: number; despesas_ano_centavos?: number } | null;
   ocupacao: { pct: string; periodo_dias: number };
-  /** VEI-19 (T-486): o "Limite da empresa" ao lado dos dias em estoque; ausente para o vistoriador. */
-  limite_dias_parado?: number;
   /** Ausente para o financeiro e quando o veículo nunca teve vistoria. */
   vistoria_recente?: VistoriaRecente | null;
   movimentacoes?: MovimentacoesDoVeiculo | null;
@@ -194,15 +185,15 @@ export type VeiculoDetalhe = Veiculo & {
 };
 
 export type ListaVeiculos = {
-  contagens: Record<"todos" | "disponivel" | "alugado" | "reservado" | "em_manutencao" | "a_venda" | "indisponivel" | "motos" | "carros", number>;
+  contagens: Record<"todos" | "disponivel" | "alugado" | "reservado" | "em_manutencao" | "indisponivel" | "motos" | "carros", number>;
   resultados: Veiculo[];
   proximo: string | null;
   anterior: string | null;
 };
 
-/** `ordem`: `em_estoque` (VEI-18) ou `placa`; sem ela, a API usa `em_estoque` com o filtro "À venda" e `placa` nos outros. */
-export type OrdemDaFrota = "placa" | "em_estoque";
-export type FiltroVeiculos = { status?: string; tipo_veiculo?: TipoVeiculo; busca?: string; cursor?: string; ordem?: OrdemDaFrota; para_locacao?: "comum" | "intencao_compra" };
+/** `ordem`: `placa` (o padrão); a ordem `em_estoque` saiu com a VEI-18 (T-543). */
+export type OrdemDaFrota = "placa";
+export type FiltroVeiculos = { status?: string; vendavel?: boolean; tipo_veiculo?: TipoVeiculo; busca?: string; cursor?: string; ordem?: OrdemDaFrota; para_locacao?: "comum" | "intencao_compra" };
 
 /** `url` é assinada e vale 15 minutos (AUD-05): cada leitura da API traz outra. */
 export type ArquivoDoDocumento = { nome: string; url: string; url_expira_em?: string };

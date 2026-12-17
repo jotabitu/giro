@@ -117,7 +117,9 @@ def test_vei_reserva_na_confirmacao(cenario, relogio):  # noqa: F811
         "tom": "info",
         "desde": "2026-11-05",  # LOC-10 (T-449): o início da locação que reservou
     }
-    assert ficha["reserva"] == {"locacao_id": criada["id"], "codigo": codigo, "motivo": "locacao"}
+    # T-543 (VEN-10): o bloco ganhou `venda_id`, nulo na reserva da locação.
+    reserva = {"locacao_id": criada["id"], "venda_id": None, "codigo": codigo, "motivo": "locacao"}
+    assert ficha["reserva"] == reserva
     linha = cenario.moto.api("Rodrigo").get("/api/veiculos/", {"busca": moto.placa}).json()
     assert linha["resultados"][0]["situacao"]["rotulo"] == f"Reservado na {codigo}"
     assert ficha["acoes"]["movimentar"] is False  # MOV-03

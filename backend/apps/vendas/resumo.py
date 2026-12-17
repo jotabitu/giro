@@ -16,7 +16,6 @@ from zoneinfo import ZoneInfo
 
 from django.db.models import Count, Q, QuerySet, Sum
 
-from apps.veiculos.models import StatusVeiculo, Veiculo
 from comum import aprovacoes, relogio
 from comum.classificacao import mascarar_telefone
 from comum.dinheiro import formatar_reais
@@ -277,10 +276,6 @@ def transferencias_pendentes(filiais: Any) -> int:
     ).count()
 
 
-def a_venda(filiais: Any) -> int:
-    return Veiculo.objects.filter(filial_id__in=list(filiais), status=StatusVeiculo.A_VENDA).count()
-
-
 def mes_anterior(mes: date) -> date:
     return date(mes.year - 1, 12, 1) if mes.month == 1 else date(mes.year, mes.month - 1, 1)
 
@@ -307,7 +302,6 @@ def resumo(usuario: Any, filiais: Any, mes: date, onde: str) -> dict[str, Any]:
             "mes_anterior": anterior,
         },
         "em_negociacao": em_negociacao(filiais, vendedor),
-        "a_venda": a_venda(filiais),
         "meta": meta(filiais, mes, vendidas["soma_centavos"], vendedor),
         "transferencias_pendentes": transferencias_pendentes(filiais),
         "propostas_para_retornar": propostas,

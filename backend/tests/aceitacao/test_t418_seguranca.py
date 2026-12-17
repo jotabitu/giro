@@ -43,6 +43,7 @@ from .test_t418_vitrine import (
     _suporte,
     _veiculo,
     completo,  # noqa: F401 - fixture
+    so_os_12_com_valor_de_venda,  # noqa: F401 - fixture autouse: o caso da T-543 · 7
 )
 
 # --- Limites (429) ---

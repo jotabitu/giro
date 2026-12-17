@@ -188,8 +188,10 @@ def test_ven_24_uma_nao_encontrada_so(site):
     _tirar("PVE-1A07")
     abertos.append(_resposta_e_consultas(f"{BASE}veiculos/{BIZ}/"))
     _por("PVE-1A07")
-    with como(_usuario("Mariana")):
-        veiculos_services.voltar_para_frota(_veiculo("PVE-1A07"))
+    # Deixa de ser vendável (reservado para uma venda, VEN-10): o site o esconde (T-543 · 7).
+    veiculos_services.reservar_para_venda(
+        _veiculo("PVE-1A07"), veiculos_services.OrigemDaMudanca("venda", 1, "VEN-0001")
+    )
     abertos.append(_resposta_e_consultas(f"{BASE}veiculos/{BIZ}/"))
     assert {a[0] for a in abertos} == {404}
     assert all(a[1] == NAO_ENCONTRADA_ABERTA for a in abertos)
@@ -359,7 +361,7 @@ def test_ven_25_consultas_fixas(site):
         "PVG-3C29",
         *[
             v.placa
-            for v in Veiculo.objects.filter(status="a_venda").exclude(
+            for v in Veiculo.objects.filter(aluguel_ligado=False, status="disponivel").exclude(
                 placa__in=["PVE1A07", "PVF2B18", "PVG3C29"]
             )[:2]
         ],
@@ -571,7 +573,7 @@ def test_ven_25_selecao_consultas_fixas(site):
         "PVG-3C29",
         *[
             v.placa
-            for v in Veiculo.objects.filter(status="a_venda").exclude(
+            for v in Veiculo.objects.filter(aluguel_ligado=False, status="disponivel").exclude(
                 placa__in=["PVE1A07", "PVF2B18", "PVG3C29"]
             )[:2]
         ],
@@ -952,7 +954,9 @@ def test_ven_28_conta_no_funil_como_balcao(site):
     assert _enviar(_contato()).status_code == 201
     (venda,) = _do_site()
     assert venda.origem == "balcao"
-    assert VeiculoNaVitrine.objects.get(codigo=BIZ).veiculo.status == "a_venda"  # VEN-10
+    assert (
+        VeiculoNaVitrine.objects.get(codigo=BIZ).veiculo.status == "disponivel"
+    )  # VEN-10: a proposta não reserva
 
 
 def test_ven_28_seed_do_caso_contato_pelo_site(site, relogio, django_capture_on_commit_callbacks):

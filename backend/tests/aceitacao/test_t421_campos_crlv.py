@@ -547,8 +547,8 @@ def test_vei_09_motor_e_observacoes_por_perfil(moto, frota) -> None:
 
 
 def test_vei_09_alienacao_nao_bloqueia(moto, frota) -> None:
-    """CA-421-13: com a alienação nas observações, bloquear, desbloquear, colocar à venda e
-    voltar para a frota seguem como em qualquer veículo, sem alerta nem tarefa."""
+    """CA-421-13: com a alienação nas observações, bloquear e desbloquear seguem como em
+    qualquer veículo, sem alerta nem tarefa."""
     sak = frota.veiculo("SAK1D39")
     api = moto.api("Mariana")
     url = f"{VEICULOS}{sak.pk}/"
@@ -558,8 +558,6 @@ def test_vei_09_alienacao_nao_bloqueia(moto, frota) -> None:
     for acao, corpo in (
         ("bloquear", {"motivo": "Revisão do documento"}),
         ("desbloquear", {}),
-        ("colocar-a-venda", {"valor_venda_centavos": 1290000}),
-        ("voltar-para-frota", {}),
     ):
         resposta = api.post(f"{url}{acao}/", corpo, format="json")
         assert resposta.status_code == 200, (acao, resposta.json())

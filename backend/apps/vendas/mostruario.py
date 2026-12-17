@@ -15,7 +15,7 @@ from django.db.models import QuerySet
 from rest_framework import status
 
 from apps.veiculos import selectors as veiculos_selectors
-from apps.veiculos.models import FotoVeiculo, Veiculo
+from apps.veiculos.models import ORDEM_DO_MOSTRUARIO, Q_NO_MOSTRUARIO, FotoVeiculo, Veiculo
 from apps.veiculos.services import formatar_km
 from comum import arquivos, relogio
 from comum.autenticacao import SUPORTE_SO_LEITURA, suporte_so_ver
@@ -27,9 +27,12 @@ from . import selectors, vitrine
 from .models import ConfiguracaoVitrine, VeiculoNaVitrine
 
 GESTAO = frozenset({"administrador", "gerente"})
-TEXTO_TOPO = "Entram aqui os veículos com status à venda. Mostre ao cliente, mande o link ou o PDF."
-VAZIO_GESTAO = "Nenhum veículo à venda agora. Coloque um veículo à venda pela ficha dele."
-VAZIO = "Nenhum veículo à venda agora."
+# VEN-20 (T-543): sem o "Coloque um veículo à venda", o vazio é um só para todos os perfis.
+TEXTO_TOPO = (
+    "Entram aqui os veículos livres com valor de venda. Mostre ao cliente, mande o link ou o PDF."
+)
+VAZIO = "Nenhum veículo com valor de venda livre agora."
+VAZIO_GESTAO = VAZIO
 SUPORTE_NAO_GERA_LINK = "No modo suporte você não gera link para o cliente."
 OUTRA_FILIAL = "Este veículo é de outra filial."
 CONTATOS_DIAS = 7
@@ -77,14 +80,12 @@ def contexto(usuario: Any, configuracao: ConfiguracaoVitrine | None = None) -> C
 # --- Os veículos ---
 
 
-def a_venda(filiais: Iterable[int]) -> QuerySet[Veiculo]:
-    """Os `a_venda` das filiais, na ordem da lista com o filtro "À venda" (`VEI-18`)."""
+def no_mostruario(filiais: Iterable[int]) -> QuerySet[Veiculo]:
+    """`VEN-20` (T-543): os vendáveis com valor de venda das filiais, por marca, modelo e placa."""
     return (
-        veiculos_selectors.anotar_entrada_no_estoque(
-            Veiculo.objects.filter(status="a_venda", filial_id__in=list(filiais))
-        )
+        Veiculo.objects.filter(Q_NO_MOSTRUARIO, filial_id__in=list(filiais))
         .select_related("filial")
-        .order_by(*veiculos_selectors.ORDEM_EM_ESTOQUE)
+        .order_by(*ORDEM_DO_MOSTRUARIO)
     )
 
 
@@ -96,9 +97,9 @@ def conferir_teto_do_pdf(ids: list[int]) -> None:
 
 def escolhidos(filiais: Iterable[int], ids: list[int]) -> list[Veiculo]:
     """Os veículos pedidos, na ordem pedida e sem repetir. Algum fora do escopo de filial ou que
-    não está `a_venda`: 404, para a tela recarregar o mostruário (ADR 0044, item 8)."""
+    não está no mostruário: 404, para a tela recarregar o mostruário (ADR 0044, item 8)."""
     unicos = list(dict.fromkeys(ids))
-    achados = {v.pk: v for v in a_venda(filiais).filter(pk__in=unicos)}
+    achados = {v.pk: v for v in no_mostruario(filiais).filter(pk__in=unicos)}
     if len(achados) != len(unicos):
         raise NaoEncontrado("nao_encontrado", "Veículo não encontrado no mostruário.")
     return [achados[pk] for pk in unicos]
@@ -226,7 +227,7 @@ def faixa(ctx: Contexto, aparecem: int, total: int) -> dict[str, Any]:
 
 def faixa_das_filiais(usuario: Any, filiais: Iterable[int]) -> dict[str, Any]:
     """A faixa sozinha (resposta da chave "Site publicado")."""
-    veiculos = list(a_venda(filiais))
+    veiculos = list(no_mostruario(filiais))
     linhas = _linhas(veiculos)
     aparecem = sum(1 for v in veiculos if (linha := linhas.get(v.pk)) and linha.no_site)
     return faixa(contexto(usuario), aparecem, len(veiculos))
@@ -239,7 +240,7 @@ def montar(usuario: Any, filiais: Iterable[int]) -> dict[str, Any]:
     """`GET /api/vendas/mostruario/`: os cartões das filiais pedidas e, para administrador e
     gerente com o recurso, a faixa."""
     ctx = contexto(usuario)
-    veiculos = list(a_venda(filiais))
+    veiculos = list(no_mostruario(filiais))
     linhas = _linhas(veiculos) if ctx.com_vitrine else {}
     capas = veiculos_selectors.capas(v.pk for v in veiculos)
     cartoes = [cartao(v, linhas.get(v.pk), capas.get(v.pk), ctx) for v in veiculos]

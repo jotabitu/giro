@@ -41,8 +41,8 @@ from apps.financeiro.models import (
 )
 from apps.notificacoes import services as notificacoes
 from apps.veiculos import services as veiculos_services
-from apps.veiculos.models import StatusVeiculo, Veiculo
-from comum import aprovacoes, arquivos, estados, painel, relogio
+from apps.veiculos.models import VENDAVEIS, StatusVeiculo, Veiculo
+from comum import aprovacoes, arquivos, estados, leituras, painel, relogio
 from comum.auditoria import (
     ATOR_SISTEMA,
     Categoria,
@@ -238,6 +238,10 @@ def registrar_quitacao_da_locacao(
                 venda.locacao_quitada_em = quitada_em
                 venda.save(update_fields=["locacao_quitada_em", "atualizado_em"])
             veiculo = Veiculo.objects.get(pk=veiculo_id)
+            if veiculo.status != StatusVeiculo.ALUGADO:
+                # VEN-11: a quitação só vende o veículo `alugado`; o `reservado` → `vendido` é da
+                # conclusão da venda com a assinatura (VEN-10, T-543).
+                raise veiculos_services.transicao_invalida(veiculo.status, StatusVeiculo.VENDIDO)
             veiculos_services.transicionar(
                 veiculo,
                 StatusVeiculo.VENDIDO,
@@ -521,19 +525,71 @@ def _aplicar(venda: Venda, conta: calculo.Calculo) -> None:
 
 
 def _veiculo_para_venda(veiculo_id: Any, usuario: Any, *, travar: bool = False) -> Veiculo:
-    """`VEN-01`: só veículo `a_venda`, com o valor de venda, numa filial da pessoa."""
+    """`VEN-01` (T-543): todo veículo vendável (nem `alugado`, nem `reservado`, nem `vendido`,
+    nem `baixado`), com o valor de venda, numa filial da pessoa."""
     veiculo: Veiculo | None = Veiculo.objects.filter(
         pk=veiculo_id, filial_id__in=filiais_permitidas(usuario)
     ).first()
     if veiculo is None:
-        raise ErroDeValidacao({"veiculo_id": ["Escolha um veículo à venda."]})
+        raise ErroDeValidacao({"veiculo_id": ["Escolha um veículo."]})
     if travar:
         veiculo = veiculos_services.travar(veiculo)
-    if veiculo.status != StatusVeiculo.A_VENDA:
-        raise Conflito("VEN-01", "Só se vende veículo à venda.")
+    if veiculo.status not in VENDAVEIS:
+        raise Conflito("VEN-01", motivo_de_nao_vender(veiculo) or NAO_PODE_MAIS)
     if not veiculo.valor_venda_centavos:
         raise Conflito("VEN-01", "Este veículo não tem valor de venda.")
     return veiculo
+
+
+NAO_PODE_MAIS = "Este veículo não pode mais ser vendido."
+
+
+def _codigo_do_bloco(veiculo: Veiculo, bloco: str) -> str | None:
+    dados = leituras.bloco("veiculos.Veiculo", bloco, veiculo) or {}
+    codigo = dados.get("codigo")
+    return str(codigo) if codigo else None
+
+
+def motivo_de_nao_vender(veiculo: Veiculo, *, assinatura: bool = False) -> str | None:
+    """Os textos da `VEN-19` (T-543) para o veículo que não pode ser vendido agora; `None` quando
+    pode. `assinatura`: o `em_manutencao` e o `em_movimentacao` recebem proposta, mas a
+    assinatura espera a OS ou a chegada (`VEN-01`)."""
+    status = veiculo.status
+    if status == StatusVeiculo.RESERVADO:
+        codigo = _codigo_do_bloco(veiculo, "reserva")
+        return f"Este veículo está reservado na {codigo}." if codigo else NAO_PODE_MAIS
+    if status == StatusVeiculo.ALUGADO:
+        codigo = _codigo_do_bloco(veiculo, "locacao_atual")
+        return f"Este veículo está alugado na {codigo}." if codigo else NAO_PODE_MAIS
+    if status in (StatusVeiculo.VENDIDO, StatusVeiculo.BAIXADO):
+        return NAO_PODE_MAIS
+    if assinatura and status == StatusVeiculo.EM_MANUTENCAO:
+        return "Este veículo está na oficina. Prepare a assinatura depois da OS."
+    if assinatura and status == StatusVeiculo.EM_MOVIMENTACAO:
+        return "Este veículo está em movimentação. Prepare a assinatura depois da chegada."
+    return None
+
+
+def _estado_antes(venda: Venda) -> veiculos_services.EstadoAntes | None:
+    if not venda.veiculo_status_antes:
+        return None
+    return veiculos_services.EstadoAntes(venda.veiculo_status_antes, venda.veiculo_motivo_antes)
+
+
+def _soltar_veiculo(venda: Venda) -> None:
+    """`VEN-10` (T-543): a venda que segurava o veículo (assinatura preparada) o devolve ao estado
+    de antes, na transação de quem chama: assinatura cancelada ou venda perdida."""
+    antes = _estado_antes(venda)
+    if antes is None:
+        return
+    veiculos_services.soltar_da_venda(
+        venda.veiculo,
+        antes,
+        veiculos_services.OrigemDaMudanca(ORIGEM, venda.pk, venda.codigo),
+    )
+    venda.veiculo_status_antes = ""
+    venda.veiculo_motivo_antes = ""
+    venda.save(update_fields=["veiculo_status_antes", "veiculo_motivo_antes", "atualizado_em"])
 
 
 def _cliente(cliente_id: Any) -> Cliente:
@@ -1173,6 +1229,7 @@ def _perder(venda: Venda, motivo: str, *, regra: str, acao: str) -> None:
             origem_tipo=ORIGEM, origem_id=venda.pk, motivo=f"Venda perdida: {motivo}"[:300]
         )
     _desfazer_assinatura_da_perdida(venda, motivo)
+    _soltar_veiculo(venda)
     financeiro.estornar_comissao(_origem(venda), motivo=f"Venda perdida: {motivo}"[:200])
 
 
@@ -1272,11 +1329,11 @@ def preparar_assinatura(venda: Venda, por: Any) -> Venda:
     "Assinatura". A venda continua em `proposta` ou `negociacao`.
 
     Pede a proposta enviada, o desconto dentro do limite (ou aprovado), o cliente sem pendência
-    (`CLI-03`), nem bloqueado nem inativo (`CLI-05`), e o veículo ainda à venda (`VEN-01`). Na
-    mesma transação: o contrato do modelo publicado de compra e venda (422 `IMP-04` sem ele; o
-    PDF e o envio saem depois do commit, como na retirada) e a conta da entrada (ou do total à
-    vista) com vencimento hoje, esperando a conclusão (`aguarda_retirada`: sem régua, sem bloqueio,
-    sem multa nem juros)."""
+    (`CLI-03`), nem bloqueado nem inativo (`CLI-05`), e o veículo que pode ser vendido agora
+    (`VEN-01`), que fica `reservado` (`VEN-10`). Na mesma transação: o contrato do modelo
+    publicado de compra e venda (422 `IMP-04` sem ele; o PDF e o envio saem depois do commit,
+    como na retirada) e a conta da entrada (ou do total à vista) com vencimento hoje, esperando a
+    conclusão (`aguarda_retirada`: sem régua, sem bloqueio, sem multa nem juros)."""
     _exigir_mexer(venda, por)
     with transaction.atomic():
         venda = _travar(venda)
@@ -1295,8 +1352,13 @@ def preparar_assinatura(venda: Venda, por: Any) -> Venda:
             raise ErroDeValidacao({"cliente_id": ["Cadastre o cliente."]})
         _exigir_cliente_que_compra(cliente)
         veiculo = veiculos_services.travar(venda.veiculo)
-        if veiculo.status != StatusVeiculo.A_VENDA:
-            raise Conflito("VEN-01", "Este veículo não está mais à venda.")
+        motivo = motivo_de_nao_vender(veiculo, assinatura=True)
+        if motivo is not None:
+            raise Conflito("VEN-01", motivo)
+        # VEN-10 (T-543): o veículo fica `reservado` para a venda, e ela guarda o estado de antes.
+        antes = veiculos_services.reservar_para_venda(
+            veiculo, veiculos_services.OrigemDaMudanca(ORIGEM, venda.pk, venda.codigo)
+        )
         contrato = contrato_da_venda.gerar(venda)
         hoje = _data_local(venda.filial, relogio.agora())
         contas = financeiro.criar_contas(
@@ -1317,8 +1379,17 @@ def preparar_assinatura(venda: Venda, por: Any) -> Venda:
             venda.contrato = contrato
             venda.conta_entrada = contas[0] if contas else None
             venda.ultimo_contato_em = relogio.agora()
+            venda.veiculo_status_antes = antes.status
+            venda.veiculo_motivo_antes = antes.motivo[:200]
             venda.save(
-                update_fields=["contrato", "conta_entrada", "ultimo_contato_em", "atualizado_em"]
+                update_fields=[
+                    "contrato",
+                    "conta_entrada",
+                    "ultimo_contato_em",
+                    "veiculo_status_antes",
+                    "veiculo_motivo_antes",
+                    "atualizado_em",
+                ]
             )
     return venda
 
@@ -1349,6 +1420,7 @@ def cancelar_assinatura(venda: Venda, por: Any) -> Venda:
             venda.save(
                 update_fields=["contrato", "conta_entrada", "ultimo_contato_em", "atualizado_em"]
             )
+        _soltar_veiculo(venda)
     return venda
 
 
@@ -1456,10 +1528,11 @@ def _avisar_transferencia(venda_id: int) -> None:
 
 
 def _avisar_fora_do_estoque(venda: Venda) -> None:
-    """ADR 0042, item 7: o veículo saiu do estoque antes da conclusão (a trava da `VEN-10`
-    impede). A venda fica como está, a baixa e a assinatura gravam e os gerentes são avisados."""
+    """ADR 0042, item 7: o veículo não está reservado para a venda na conclusão (a reserva da
+    assinatura, `VEN-10`, impede). A venda fica como está, a baixa e a assinatura gravam e os
+    gerentes são avisados."""
     logger.error(
-        "Venda %s pronta para concluir com o veículo %s fora de a_venda.",
+        "Venda %s pronta para concluir com o veículo %s fora da reserva dela.",
         venda.codigo,
         venda.veiculo_id,
     )
@@ -1468,7 +1541,7 @@ def _avisar_fora_do_estoque(venda: Venda) -> None:
         tipo="venda_nao_concluida",
         titulo=(
             f"A {venda.codigo} tem o contrato assinado e a entrada paga, mas o veículo não está "
-            "mais à venda. Confira o veículo."
+            "reservado para ela. Confira o veículo."
         )[:200],
         link=f"/vendas/{venda.pk}",
         chave=f"venda-nao-concluida-{venda.pk}",
@@ -1514,19 +1587,26 @@ def concluir_se_pronto(venda_id: int) -> bool:
         if venda is None or not pronta_para_concluir(venda):
             return False
         veiculo = veiculos_services.travar(venda.veiculo)
-        if veiculo.status != StatusVeiculo.A_VENDA:
+        if veiculo.status != StatusVeiculo.RESERVADO or _estado_antes(venda) is None:
             _avisar_fora_do_estoque(venda)
             return False
         agora = relogio.agora()
         with usar_ator(ATOR_SISTEMA):
             venda.vendida_em = agora
             venda.ultimo_contato_em = agora
+            venda.veiculo_status_antes = ""  # a reserva vira a venda (VEN-10)
+            venda.veiculo_motivo_antes = ""
             estados.transicionar(
                 venda,
                 StatusVenda.VENDIDA,
                 acao="venda.concluir",
                 regra="VEN-06",
-                mais_campos=("vendida_em", "ultimo_contato_em"),
+                mais_campos=(
+                    "vendida_em",
+                    "ultimo_contato_em",
+                    "veiculo_status_antes",
+                    "veiculo_motivo_antes",
+                ),
             )
             veiculos_services.transicionar(
                 veiculo,

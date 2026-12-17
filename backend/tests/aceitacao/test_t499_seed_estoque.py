@@ -1,26 +1,20 @@
-"""T-499 · Seed do estoque à venda parado (`docs/regras/dados-de-teste.md`, casos "Dias em estoque
-em 07 out" da T-486 e "Estoque à venda em 07 out" da T-487).
+"""T-499 · Seed dos veículos que estavam à venda (`docs/regras/dados-de-teste.md`, caso "Veículos
+que estavam à venda em 07 out", T-543 · 6).
 
-Roda sobre o seed pronto e confere os dados de entrada (datas de entrada à venda, valores e
-despesas) e os números do caso, calculados aqui a partir do histórico de status e das despesas:
-a API de `VEI-18`, `VEI-19` e `VEI-20` ainda não existe, e a conferência por ela é das T-486 e
-T-487. As vendas de setembro e outubro (`VEN-12`) esperam o fluxo de venda (`VEN-01` a `VEN-09`).
+Desde a T-543 não há `a_venda`, dias em estoque nem estoque parado (`VEI-18` a `VEI-20`
+substituídas): os 12 ficam `disponivel` com o aluguel desativado (`VEI-21`) e o valor de venda. Os
+dados de entrada (valores e despesas ligadas) continuam os mesmos.
 """
 
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from apps.financeiro.models import Despesa
 from apps.veiculos.models import HistoricoStatusVeiculo, Veiculo
 
 from .test_t019_seed_completo import seed  # noqa: F401 - fixture
 from .test_t127_seed import _seed_do_modulo, semeado  # noqa: F401 - fixtures
-
-FUSO = ZoneInfo("America/Sao_Paulo")
-HOJE = date(2026, 10, 7)
-LIMITE_DE_DIAS = 30  # `VEI-19`: padrão da empresa
 
 
 def _centavos(valor: Decimal) -> int:
@@ -31,15 +25,6 @@ def _percentual(parte: int, total: int) -> Decimal:
     return (Decimal(parte) * 100 / Decimal(total)).quantize(Decimal("0.01"), ROUND_HALF_UP)
 
 
-def _entrada(veiculo: Veiculo) -> date:
-    """`VEI-18`: a última passagem para `a_venda`, no dia de `America/Sao_Paulo`."""
-    passagem = (
-        HistoricoStatusVeiculo.objects.filter(veiculo=veiculo, para="a_venda").order_by("em").last()
-    )
-    assert passagem is not None
-    return passagem.em.astimezone(FUSO).date()
-
-
 def _custo(veiculo: Veiculo) -> int:
     """`VEI-13` e `VEI-20`: compra mais as despesas ligadas, sem as `recusada`."""
     despesas = Despesa.objects.filter(veiculo=veiculo).exclude(status="recusada")
@@ -47,29 +32,19 @@ def _custo(veiculo: Veiculo) -> int:
 
 
 def _estoque() -> dict[str, Veiculo]:
-    return {v.placa: v for v in Veiculo.objects.filter(status="a_venda")}
+    """Os 12 só para venda: na frota, com o aluguel desativado e o valor de venda."""
+    return {
+        v.placa: v
+        for v in Veiculo.objects.filter(aluguel_ligado=False, valor_venda_centavos__isnull=False)
+    }
 
 
-def test_vei_18_dias_em_estoque_seed(seed):  # noqa: F811
+def test_ven_01_os_12_que_estavam_a_venda_seed(seed):  # noqa: F811
     estoque = _estoque()
     assert len(estoque) == 12
     assert Veiculo.objects.count() == 86
-    dias = {placa: (HOJE - _entrada(v)).days for placa, v in estoque.items()}
-    assert _entrada(estoque["PVE1A07"]) == date(2026, 8, 15)
-    assert _entrada(estoque["PVF2B18"]) == date(2026, 9, 6)
-    assert _entrada(estoque["PVG3C29"]) == date(2026, 9, 7)
-    assert (dias["PVE1A07"], dias["PVF2B18"], dias["PVG3C29"]) == (53, 31, 30)
-    outros = [d for placa, d in dias.items() if not placa.startswith("PV")]
-    assert len(outros) == 9
-    assert set(outros) == {0}  # "Hoje": colocados à venda em 07 out às 07:00
-
-
-def test_vei_19_veiculos_parados_com_limite_de_30_dias(seed):  # noqa: F811
-    estoque = _estoque()
-    parados = sorted(
-        placa for placa, v in estoque.items() if (HOJE - _entrada(v)).days > LIMITE_DE_DIAS
-    )
-    assert parados == ["PVE1A07", "PVF2B18"]  # PVG3C29, com 30 dias, ainda não está parado
+    assert {v.status for v in estoque.values()} == {"disponivel"}
+    assert not HistoricoStatusVeiculo.objects.filter(para="a_venda").exists()
 
 
 def test_vei_20_dados_de_entrada_do_estoque_seed(seed):  # noqa: F811
@@ -84,7 +59,7 @@ def test_vei_20_dados_de_entrada_do_estoque_seed(seed):  # noqa: F811
     assert [v.valor_compra_centavos for v in (biz, cg, factor)] == [1120000, 1390000, 1280000]
     assert [v.valor_venda_centavos for v in (biz, cg, factor)] == [1290000, 1550000, 1320000]
     assert all(v.filial.nome == "Filial Centro" for v in (biz, cg, factor))
-    # Os outros 9 `a_venda` não têm valor de compra: "9 veículos sem valor de compra".
+    # Os outros 9 só para venda não têm valor de compra: "9 veículos sem valor de compra".
     sem_compra = [v for placa, v in estoque.items() if not placa.startswith("PV")]
     assert len(sem_compra) == 9
     assert all(v.valor_compra_centavos is None for v in sem_compra)

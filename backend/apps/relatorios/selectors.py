@@ -49,7 +49,6 @@ SEGMENTOS_DA_FROTA = (
     ("alugado", "Alugado"),
     ("reservado", "Reservado"),
     ("em_manutencao", "Manutenção"),
-    ("a_venda", "À venda"),
 )
 # Passos obrigatórios da implantação (tabela "Implantação" das regras): a "Configuração
 # inicial" do `Pos-Dashboard`. Marca, recebimentos e importação são opcionais.
@@ -265,7 +264,7 @@ def _receita(escopo: Escopo, dias: int, ate: date, fuso: ZoneInfo) -> int:
     return financeiro_selectors.receita_de_locacao(escopo.filiais, *_janela(dias, ate, fuso))
 
 
-# --- Estoque à venda e ticket médio (VEI-18, VEI-20, VEN-12; T-486, T-487) ---
+# --- Ticket médio (VEN-12, T-487; o estoque à venda saiu na T-543) ---
 
 # VEI-20, VEN-12: os blocos de dinheiro do estoque e das vendas são só de quem vê o valor de
 # compra (USR-09). Para os outros perfis, a chave fica ausente, e não zerada.
@@ -300,74 +299,6 @@ def _pct_com_sinal(valor: Decimal) -> str:
     """`Decimal("-5.68")` vira `"−5,68%"`, sempre com as 2 casas (VEI-20, VEN-12)."""
     texto = f"{abs(valor):.2f}%".replace(".", ",")
     return f"{MENOS}{texto}" if valor < 0 else texto
-
-
-def _reais_com_sinal(centavos: int) -> str:
-    texto = formatar_reais(abs(centavos))
-    return f"{MENOS}{texto}" if centavos < 0 else texto
-
-
-def _estoque_a_venda(escopo: Escopo) -> dict[str, Any]:
-    """VEI-20: o bloco "Estoque à venda" (Main e Gerente). Os números vêm de `veiculos`; aqui,
-    só os textos."""
-    dados = veiculos_selectors.estoque_a_venda(escopo.filiais)
-    na_conta = dados["veiculos_na_conta"]
-    avisos = []
-    if dados["sem_valor_compra"]:
-        avisos.append(
-            _plural(
-                dados["sem_valor_compra"],
-                "veículo sem valor de compra não entra na conta.",
-                "veículos sem valor de compra não entram na conta.",
-            )
-        )
-    if dados["sem_valor_venda"]:
-        avisos.append(
-            _plural(
-                dados["sem_valor_venda"],
-                "veículo sem valor de venda.",
-                "veículos sem valor de venda.",
-            )
-        )
-    margem_pct = dados["margem_pct"]
-    quantos = _plural(dados["quantidade"], "veículo à venda", "veículos à venda")
-    return {
-        **dados,
-        "subtitulo": f"{quantos} · {_onde(escopo)}",
-        "legenda_capital": (
-            f"compra e despesas de {_plural(na_conta, 'veículo', 'veículos')}"
-            if na_conta
-            else "Nenhum veículo à venda com valor de compra."
-        ),
-        "legenda_custo_medio": (
-            f"{_plural(na_conta, 'veículo', 'veículos')} na conta" if na_conta else None
-        ),
-        "margem_texto": (
-            _reais_com_sinal(dados["margem_centavos"])
-            if dados["margem_centavos"] is not None
-            else None
-        ),
-        "legenda_margem": (
-            f"{_pct_com_sinal(margem_pct)} sobre o valor de venda"
-            if margem_pct is not None
-            else None
-        ),
-        "margem_negativa": dados["margem_centavos"] is not None and dados["margem_centavos"] < 0,
-        "avisos": avisos,
-    }
-
-
-def _parados_a_venda(escopo: Escopo) -> dict[str, Any]:
-    """VEI-18, VEI-19: o bloco "Parados à venda" do início do gerente."""
-    limite = veiculos_selectors.limite_dias_parado()
-    dados = veiculos_selectors.parados_a_venda(escopo.filiais, limite, relogio.hoje())
-    acima = dados["acima_do_limite"]
-    return {
-        **dados,
-        "subtitulo": (
-            f"{acima} acima de {limite} dias" if acima else f"Nenhum acima de {limite} dias"
-        ),
-    }
 
 
 def _mes_e_ano(dia: date) -> tuple[int, int]:
@@ -438,14 +369,12 @@ def _ticket_medio(escopo: Escopo) -> dict[str, Any]:
     }
 
 
-def _blocos_do_estoque(usuario: Any, escopo: Escopo, *, parados: bool) -> dict[str, Any]:
-    """Os blocos da T-486 e da T-487, só para administrador e gerente (ausentes para os outros)."""
+def _blocos_do_estoque(usuario: Any, escopo: Escopo) -> dict[str, Any]:
+    """O ticket médio da T-487, só para administrador e gerente (ausente para os outros). Os
+    blocos "Estoque à venda" e "Parados à venda" saíram na T-543 (VEI-18, VEI-20)."""
     if not _ve_o_estoque(usuario):
         return {}
-    blocos = {"estoque_a_venda": _estoque_a_venda(escopo), "ticket_medio": _ticket_medio(escopo)}
-    if parados:
-        blocos["parados_a_venda"] = _parados_a_venda(escopo)
-    return blocos
+    return {"ticket_medio": _ticket_medio(escopo)}
 
 
 # --- Variante `geral` (administrador, tela Main) ---
@@ -540,7 +469,7 @@ def _geral(usuario: Any, escopo: Escopo, periodo: str) -> dict[str, Any]:
             "itens": itens,
         },
         "caixa_hoje": _caixa_hoje(escopo),
-        **_blocos_do_estoque(usuario, escopo, parados=False),
+        **_blocos_do_estoque(usuario, escopo),
     }
 
 
@@ -788,7 +717,7 @@ def _gerente(usuario: Any, escopo: Escopo, periodo: str) -> dict[str, Any]:
                 },
             ],
         },
-        **_blocos_do_estoque(usuario, escopo, parados=True),
+        **_blocos_do_estoque(usuario, escopo),
     }
 
 

@@ -31,7 +31,8 @@ const botoesDeMeta = (h: string) => h.split(">Definir metas<").length - 1;
 describe("Vendas: números do mês", () => {
   it("test_ven_12_mostra_os_quatro_numeros_de_outubro", () => {
     const t = texto(tela("gerente"));
-    for (const esperado of ["Vendido em outubro", "R$ 47.100", "5 vendas · 94% da meta de R$ 50.000", "Em negociação", "R$ 56.068", "3 propostas abertas", "Aguardando aprovação", "desconto acima de 5%", "Veículos à venda", "saíram da frota de locação"]) expect(t).toContain(esperado);
+    for (const esperado of ["Vendido em outubro", "R$ 47.100", "5 vendas · 94% da meta de R$ 50.000", "Em negociação", "R$ 56.068", "3 propostas abertas", "Aguardando aprovação", "desconto acima de 5%"]) expect(t).toContain(esperado);
+    expect(t).not.toContain("Veículos à venda"); // CA-543-21: o cartão saiu (T-543)
   });
 
   it("test_ven_08_mostra_o_funil_e_a_conversao_da_api", () => {

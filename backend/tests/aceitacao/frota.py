@@ -12,7 +12,15 @@ from apps.filiais.models import Filial
 from apps.plataforma.services import recalcular_uso
 from apps.veiculos.models import Categoria, PrecoCategoria, Veiculo
 from apps.veiculos.services import ModeloDePreco, aplicar_modelo_de_preco, dados_da_vei_09
-from seed.frota import DISTRIBUICAO, NOMEADOS, PRECOS_SEED, VIGENTE_DESDE, Frota
+from seed.frota import (
+    DISTRIBUICAO,
+    NOMEADOS,
+    PRECOS_SEED,
+    SO_VENDA,
+    VENDA_DOS_GENERICOS,
+    VIGENTE_DESDE,
+    Frota,
+)
 
 URBANA = "Urbana 110–125"
 STREET = "Street 150–160"
@@ -58,6 +66,10 @@ def criar_veiculo(
     dados |= dados_da_vei_09(dados)
     for bloco in ("documento", "rastreador"):
         dados.pop(bloco, None)
+    if status == SO_VENDA:  # T-543 · 6: na frota, com o aluguel desativado e o valor de venda
+        status = "disponivel"
+        padrao["aluguel_ligado"] = False
+        padrao["valor_venda_centavos"] = VENDA_DOS_GENERICOS[dados.get("modelo", "Pop 110i")]
     return Veiculo.objects.create(**{**padrao, **dados}, filial=filial, status=status)
 
 

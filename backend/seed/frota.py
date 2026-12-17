@@ -42,17 +42,17 @@ DISTRIBUICAO: dict[str, tuple[str, list[tuple[str, str]], dict[str, int]]] = {
     "Urbana 110–125": (
         "moto",
         [("Honda", "Pop 110i"), ("Honda", "Biz 125")],
-        {"disponivel": 8, "reservado": 4, "alugado": 20, "em_manutencao": 4, "a_venda": 6},
+        {"disponivel": 8, "reservado": 4, "alugado": 20, "em_manutencao": 4, "so_venda": 6},
     ),
     "Street 150–160": (
         "moto",
         [("Honda", "CG 160 Fan"), ("Yamaha", "Factor 150")],
-        {"disponivel": 6, "reservado": 3, "alugado": 16, "em_manutencao": 2, "a_venda": 5},
+        {"disponivel": 6, "reservado": 3, "alugado": 16, "em_manutencao": 2, "so_venda": 5},
     ),
     "Scooter premium": (
         "moto",
         [("Yamaha", "NMax 160")],
-        {"disponivel": 1, "reservado": 1, "alugado": 3, "a_venda": 1},
+        {"disponivel": 1, "reservado": 1, "alugado": 3, "so_venda": 1},
     ),
     "Carro compacto": (
         "carro",
@@ -198,8 +198,18 @@ NOMEADOS_DA_CONFERENCIA: dict[str, dict[str, Any]] = {
     },
 }
 
-# `a_venda` genéricos que dão lugar aos veículos do estoque parado (T-499): a frota segue com 86
-# veículos e 12 à venda (9 genéricos, colocados à venda em 07 out, e os 3 de `seed/estoque.py`).
+# Os 12 que estavam `a_venda` (T-499; T-543 · 6) são, desde a T-543, `disponivel` com o aluguel
+# desativado (VEI-21) e valor de venda: o "status" `so_venda` do seed. Os genéricos dão lugar aos
+# veículos do estoque de `seed/estoque.py`: a frota segue com 86 veículos, 12 só para venda.
+SO_VENDA = "so_venda"
+# Valor de venda fictício dos 9 genéricos só para venda, por modelo (VEN-20: entram no mostruário).
+VENDA_DOS_GENERICOS = {
+    "Pop 110i": 990000,
+    "Biz 125": 1190000,
+    "CG 160 Fan": 1450000,
+    "Factor 150": 1290000,
+    "NMax 160": 1890000,
+}
 SUBSTITUIDOS_PELO_ESTOQUE_PARADO = {"Urbana 110–125": 1, "Street 150–160": 2}
 # `disponivel` genérico que dá lugar à Pop TBC-5H21 da locação com compra (T-495,
 # `seed/precos.py`): a frota segue com 86 veículos.
@@ -285,9 +295,16 @@ def cadastrar_veiculo(
     )
     if not com_precos:
         return veiculo
+    precos = planos_do_grupo(grupo)
+    if status == SO_VENDA:  # T-543 · 6: na frota, com o aluguel desativado e o valor de venda
+        precos = {
+            **precos,
+            "valor_venda_centavos": VENDA_DOS_GENERICOS[veiculo.modelo],
+            "aluguel_ligado": False,
+        }
     with como(gerente()):  # o gerente preenche os preços em 07 out (achado 4 da T-538)
-        veiculos_services.salvar_precos(veiculo, planos_do_grupo(grupo))
-    if status != "disponivel":
+        veiculos_services.salvar_precos(veiculo, precos)
+    if status not in ("disponivel", SO_VENDA):
         veiculos_services.transicionar(veiculo, status, origem=ORIGEM, motivo="Importação do seed")
     return veiculo
 
@@ -321,10 +338,10 @@ def montar_frota(centro: Filial, empresa: Any, relogio: RelogioDoSeed) -> Frota:
             status = dados.pop("status")
             frota.veiculos[placa] = cadastrar_veiculo(0, nome, centro, status, placa=placa, **dados)
             frota.grupos[frota.veiculos[placa].pk] = nome
-        # O estoque parado (T-499, `seed/estoque.py`) ocupa parte dos `a_venda` da categoria: os
+        # O estoque parado (T-499, `seed/estoque.py`) ocupa parte dos só para venda da categoria: os
         # últimos números ficam sem veículo, para os outros manterem a placa de sempre.
         trocados = {
-            "a_venda": SUBSTITUIDOS_PELO_ESTOQUE_PARADO.get(nome, 0),
+            SO_VENDA: SUBSTITUIDOS_PELO_ESTOQUE_PARADO.get(nome, 0),
             "disponivel": SUBSTITUIDOS_PELA_COMPRA.get(nome, 0),
         }
         for status, quantos in faltam.items():

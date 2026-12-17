@@ -2,10 +2,11 @@
 """T-418 · Veículos à venda: mostruário e controles da vitrine (`VEN-20` a `VEN-23`, ADR 0044).
 
 Sobre o seed da Moto Rápida em 07 out 2026, caso "Veículos à venda em 07 out" de
-`docs/regras/dados-de-teste.md`: 12 `a_venda` na Filial Centro (PVE-1A07, PVF-2B18, PVG-3C29 e 9
-pela placa); galeria do PVE-1A07 (frente, capa, e lateral) e do PVF-2B18 (lateral); vitrine
-publicada, "No site" no PVE-1A07 e no PVF-2B18, destaque no PVF-2B18. O seed está no
-Profissional; os casos "no Completo" mudam o plano como no caso "Mudança de plano" (a).
+`docs/regras/dados-de-teste.md`: 12 só para venda na Filial Centro (antes `a_venda`, T-543;
+PVE-1A07, PVF-2B18, PVG-3C29 e 9 pela placa); galeria do PVE-1A07 (frente, capa, e lateral) e do
+PVF-2B18 (lateral); vitrine publicada, "No site" no PVE-1A07 e no PVF-2B18, destaque no PVF-2B18.
+O seed está no Profissional; os casos "no Completo" mudam o plano como no caso "Mudança de
+plano" (a).
 Critérios: `docs/qa/criterios/T-418.md` (CA-418-01 a 23).
 """
 
@@ -57,10 +58,27 @@ def _veiculo(placa: str) -> Veiculo:
     return Veiculo.objects.get(placa=placa.replace("-", ""))
 
 
+def _reservar_e_soltar(placa: str) -> None:
+    """Reservado para uma venda e de volta (VEN-10): deixa de ser vendável e volta."""
+    origem = veiculos_services.OrigemDaMudanca("venda", 1, "VEN-0001")
+    veiculos_services.reservar_para_venda(_veiculo(placa), origem)
+    antes = veiculos_services.EstadoAntes("disponivel", "")
+    veiculos_services.soltar_da_venda(_veiculo(placa), antes, origem)
+
+
 def _no_plano(nome: str) -> None:
     empresa = Empresa.objects.get(subdominio="motorapida")
     empresa.plano = Plano.objects.get(nome=nome)
     empresa.save(update_fields=["plano"])
+
+
+@pytest.fixture(autouse=True)
+def so_os_12_com_valor_de_venda(request: Any) -> None:
+    """Caso "Veículos à venda em 07 out": nos testes dele, só os 12 que estavam à venda têm valor
+    de venda (T-543 · 7); os da frota de aluguel com valor (QXA-4B21, TBC-5H21) também entrariam."""
+    if "seed" in request.fixturenames or "completo" in request.fixturenames:
+        request.getfixturevalue("seed")
+        Veiculo.objects.filter(aluguel_ligado=True).update(valor_venda_centavos=None)
 
 
 @pytest.fixture
@@ -186,11 +204,14 @@ def test_ven_20_doze_cartoes_na_ordem_sem_custo(seed):
     dados = _mostruario(seed)
     placas = [c["placa"] for c in dados["veiculos"]]
     assert len(placas) == 12
-    assert placas[:3] == PARADOS
-    assert placas[3:] == sorted(placas[3:])
-    assert all(_veiculo(p).status == "a_venda" for p in placas)
+    # T-543 · 8: por marca e modelo, depois a placa (antes, o mais parado primeiro).
+    ordem = [(_veiculo(p).marca, _veiculo(p).modelo, p) for p in placas]
+    assert ordem == sorted(ordem)
+    assert set(PARADOS) <= set(placas)
+    assert all(_veiculo(p).status == "disponivel" for p in placas)
     assert dados["texto_topo"] == (
-        "Entram aqui os veículos com status à venda. Mostre ao cliente, mande o link ou o PDF."
+        "Entram aqui os veículos livres com valor de venda. "
+        "Mostre ao cliente, mande o link ou o PDF."
     )
     assert dados["vazio"] is None
     cartoes = _cartoes(dados)
@@ -223,18 +244,20 @@ def test_ven_20_doze_cartoes_na_ordem_sem_custo(seed):
             }  # no Profissional, sem o bloco da vitrine
 
 
-def test_ven_20_quem_sai_de_a_venda_sai_do_mostruario(seed):
-    with como(_usuario("Rodrigo")):
-        veiculos_services.voltar_para_frota(_veiculo("PVG-3C29"))
+def test_ven_20_quem_deixa_de_ser_vendavel_sai_do_mostruario(seed):
+    with como(_usuario("Mariana")):
+        veiculos_services.baixar(_veiculo("PVG-3C29"), "roubo", "")
     placas = [c["placa"] for c in _mostruario(seed)["veiculos"]]
     assert len(placas) == 11 and "PVG-3C29" not in placas
 
 
 def test_ven_20_mostruario_vazio(seed):
     assert mostruario.montar(_usuario("Mariana"), [])["vazio"] == (
-        "Nenhum veículo à venda agora. Coloque um veículo à venda pela ficha dele."
+        "Nenhum veículo com valor de venda livre agora."
     )
-    assert mostruario.montar(_usuario("Bruna"), [])["vazio"] == "Nenhum veículo à venda agora."
+    assert mostruario.montar(_usuario("Bruna"), [])["vazio"] == (
+        "Nenhum veículo com valor de venda livre agora."
+    )
 
 
 def test_ven_20_filial_do_mostruario_e_dos_controles(completo):
@@ -392,9 +415,7 @@ def test_ven_21_mensagens_da_selecao():
 
 def test_ven_21_codigo_do_veiculo_nao_muda(completo):
     codigo = _linha("PVF-2B18").codigo  # type: ignore[union-attr]
-    with como(_usuario("Rodrigo")):
-        veiculos_services.voltar_para_frota(_veiculo("PVF-2B18"))
-        veiculos_services.colocar_a_venda(_veiculo("PVF-2B18"), 1550000)
+    _reservar_e_soltar("PVF-2B18")
     assert _linha("PVF-2B18").codigo == codigo  # type: ignore[union-attr]
 
 
@@ -523,25 +544,38 @@ def test_ven_22_destaque_e_da_empresa(completo):
     assert _texto("vitrine.destacar")[0] == "Destacou PVE-1A07 no lugar de PVF-2B18"
 
 
-def test_ven_22_veiculo_que_sai_de_a_venda(completo):
-    """CA-418-15: em nome do Sistema; na volta, chega desligado."""
-    with como(_usuario("Rodrigo")):
-        veiculos_services.voltar_para_frota(_veiculo("PVF-2B18"))
+def test_ven_22_veiculo_que_deixa_de_ser_vendavel_guarda_o_no_site(completo):
+    """T-543 · 7: reservado (ou alugado), sai do site, mas o "No site" e o destaque ficam
+    guardados e voltam sozinhos quando ele volta a ser vendável."""
+    veiculo = _veiculo("PVF-2B18")
+    origem = veiculos_services.OrigemDaMudanca("venda", 1, "VEN-0001")
+    veiculos_services.reservar_para_venda(veiculo, origem)
+    assert "PVF-2B18" not in _cartoes(_mostruario(completo))
+    assert _linha("PVF-2B18").no_site and _linha("PVF-2B18").destaque  # type: ignore[union-attr]
+    veiculos_services.soltar_da_venda(
+        veiculo, veiculos_services.EstadoAntes("disponivel", ""), origem
+    )
+    assert _cartoes(_mostruario(completo))["PVF-2B18"]["vitrine"] == {
+        "no_site": True,
+        "destaque": True,
+    }
+
+
+def test_ven_22_vendido_ou_baixado_perde_o_no_site(completo):
+    """CA-418-15: em nome do Sistema, de vez (T-543 · 7)."""
+    with como(_usuario("Mariana")):
+        veiculos_services.baixar(_veiculo("PVF-2B18"), "roubo", "")
     linha = _linha("PVF-2B18")
     assert linha is not None and not linha.no_site and not linha.destaque
     evento = EventoAuditoria.objects.filter(acao="vitrine.saiu_do_site").get()
     assert (evento.ator_tipo, evento.ator_nome) == ("sistema", "Sistema")
     resumo, detalhe = _texto("vitrine.saiu_do_site")
     assert resumo == "PVF-2B18 saiu do site" and detalhe.startswith("Status novo:")
-    with como(_usuario("Rodrigo")):
-        veiculos_services.colocar_a_venda(_veiculo("PVF-2B18"), 1550000)
-    cartao = _cartoes(_mostruario(completo))["PVF-2B18"]
-    assert cartao["vitrine"] == {"no_site": False, "destaque": False}
 
 
-def test_ven_22_sai_de_a_venda_tambem_fora_do_completo(seed):
-    with como(_usuario("Rodrigo")):
-        veiculos_services.voltar_para_frota(_veiculo("PVE-1A07"))
+def test_ven_22_baixado_sai_tambem_fora_do_completo(seed):
+    with como(_usuario("Mariana")):
+        veiculos_services.baixar(_veiculo("PVE-1A07"), "roubo", "")
     assert not _linha("PVE-1A07").no_site  # type: ignore[union-attr]
 
 
