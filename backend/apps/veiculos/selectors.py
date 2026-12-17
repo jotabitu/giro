@@ -465,12 +465,12 @@ def representacao(
 
 
 def anotar_tem_plano_ligado(queryset: QuerySet[Veiculo]) -> QuerySet[Veiculo]:
-    """`tem_plano_ligado` numa query para a lista (o índice parcial `plano_veiculo_ligado`)."""
+    """`tem_plano_ligado` numa query para a lista (o índice parcial `plano_veiculo_ligado`). Só
+    os planos de aluguel (VEI-15, T-543)."""
     return queryset.annotate(
         tem_plano_ligado=Exists(
             PlanoVeiculo.objects.filter(veiculo_id=OuterRef("pk"), ativo=True, ligado=True)
         )
-        | Exists(PlanoCompraVeiculo.objects.filter(veiculo_id=OuterRef("pk"), ligado=True))
     )
 
 

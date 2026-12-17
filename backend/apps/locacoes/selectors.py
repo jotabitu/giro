@@ -1407,9 +1407,8 @@ def tipos_da_nova_locacao() -> dict[str, Any]:
     com intenção de compra desligada, só a comum; a tela também esconde o plano de compra e o
     veículo que só tem ele."""
     ligada = services.compra_ligada()
+    # LOC-16 (T-543): a locação com intenção de compra nasce só pela venda (VEN-29).
     tipos = [TipoLocacao.COMUM]
-    if ligada:
-        tipos.append(TipoLocacao.INTENCAO_COMPRA)
     return {
         "compra_ligada": ligada,
         "tipos": [{"valor": t.value, "rotulo": t.label} for t in tipos],

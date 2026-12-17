@@ -1713,11 +1713,9 @@ def sem_preco(veiculo: Veiculo) -> Conflito:
 
 
 def tem_plano_ligado(veiculo: Veiculo) -> bool:
-    """VEI-15: algum plano de aluguel ativo e ligado, ou a locação com compra ligada."""
-    return (
-        PlanoVeiculo.objects.filter(veiculo_id=veiculo.pk, ativo=True, ligado=True).exists()
-        or PlanoCompraVeiculo.objects.filter(veiculo_id=veiculo.pk, ligado=True).exists()
-    )
+    """VEI-15: algum plano de aluguel ativo e ligado. Desde a T-543 o plano de compra não conta
+    (CA-543-18): a locação com compra se negocia na venda (VEN-30), e vender não pede plano."""
+    return PlanoVeiculo.objects.filter(veiculo_id=veiculo.pk, ativo=True, ligado=True).exists()
 
 
 def _alinhar_status_sem_preco(veiculo: Veiculo) -> None:

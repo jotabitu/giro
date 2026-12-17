@@ -583,25 +583,30 @@ COMPRA_DESLIGADA = (
 )
 
 
-RASCUNHO_DA_COMPRA_DESLIGADA = f"{COMPRA_DESLIGADA} Mude para Comum ou descarte este rascunho."
+# LOC-16 (T-543 · 10 e 11): a locação com intenção de compra nasce só pela venda (VEN-29); a Nova
+# locação não oferece mais o tipo, com a chave ligada ou desligada.
+COMPRA_EM_VENDAS = "A locação com intenção de compra agora começa em Vendas."
+RASCUNHO_DA_COMPRA_DESLIGADA = f"{COMPRA_EM_VENDAS} Mude para Comum ou descarte este rascunho."
 
 
 def compra_ligada() -> bool:
-    """LOC-18: a empresa oferece a locação com intenção de compra."""
-    return empresas_selectors.locacao_compra_ligada()
+    """LOC-18: a empresa oferece a locação com intenção de compra: a chave ligada e o módulo de
+    vendas no plano (T-543 · 12, PLT-12)."""
+    return empresas_selectors.locacao_compra_ligada() and empresas_selectors.com_modulo_de_vendas()
 
 
 def exigir_compra_ligada(tipo: str | None) -> None:
-    """LOC-18: com a chave desligada, criar, editar ou confirmar uma locação com intenção de
-    compra é recusado (409), também o rascunho que já existia. As abertas seguem."""
-    if tipo == COMPRA and not compra_ligada():
-        raise Conflito("LOC-18", COMPRA_DESLIGADA)
+    """LOC-16 (T-543): pela Nova locação, criar, editar ou confirmar uma locação com intenção de
+    compra é recusado (409 `LOC-16`), também o rascunho que já existia: ela nasce só pelo "Gerar
+    locação" da venda (VEN-29). As abertas seguem."""
+    if tipo == COMPRA:
+        raise Conflito("LOC-16", COMPRA_EM_VENDAS)
 
 
 def compra_desligada_no_rascunho(locacao: Locacao) -> bool:
-    """LOC-18 (ponto T-523 · 7): o rascunho com intenção de compra que já existia quando a chave
-    desligou. Ele fica como está (some com 24 h sem uso); a tela trava o tipo e o Confirmar."""
-    return locacao.status == S.RASCUNHO and e_compra(locacao) and not compra_ligada()
+    """LOC-16, LOC-18 (T-543): o rascunho com intenção de compra que já existia, com a chave ligada
+    ou desligada. Ele fica como está (some com 24 h sem uso); a tela trava o tipo e o Confirmar."""
+    return locacao.status == S.RASCUNHO and e_compra(locacao)
 
 
 def criar_rascunho(dados: dict[str, Any], filial: Filial, vendedor: Any) -> Locacao:
