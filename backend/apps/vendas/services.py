@@ -536,9 +536,52 @@ def _veiculo_para_venda(veiculo_id: Any, usuario: Any, *, travar: bool = False) 
         veiculo = veiculos_services.travar(veiculo)
     if veiculo.status not in VENDAVEIS:
         raise Conflito("VEN-01", motivo_de_nao_vender(veiculo) or NAO_PODE_MAIS)
-    if not veiculo.valor_venda_centavos:
-        raise Conflito("VEN-01", "Este veículo não tem valor de venda.")
     return veiculo
+
+
+PRECO_TRAVADO = "O preço de tabela vem do valor de venda do veículo. Use o desconto."
+INFORME_O_PRECO = "Informe o preço de tabela."
+SEM_VALOR_DE_VENDA = "Este veículo não tem valor de venda. Informe o preço de tabela na proposta."
+
+
+def preco_travado(venda: Venda) -> bool:
+    """VEN-01 (T-543): o preço veio do veículo (o campo vem travado); o digitado se muda."""
+    return venda.preco_tabela_digitado_por_id is None and venda.preco_tabela_centavos is not None
+
+
+def preco_digitado_texto(venda: Venda) -> str | None:
+    """VEN-01: "Preço de tabela digitado por Bruna Alves" (detalhe e pedido de desconto)."""
+    por = venda.preco_tabela_digitado_por
+    return f"Preço de tabela digitado por {por.nome}" if por is not None else None
+
+
+def _preco_de_tabela(veiculo: Veiculo, dados: dict[str, Any], venda: Venda | None) -> int | None:
+    """VEN-01 (T-543): o valor de venda do veículo, travado; sem ele, o digitado na venda. O
+    mandado igual ao do veículo é ignorado, e diferente recebe 400 no campo."""
+    mandado = dados.get("preco_tabela_centavos")
+    if venda is not None and not preco_travado(venda) and venda.preco_tabela_centavos is not None:
+        return int(mandado) if mandado is not None else venda.preco_tabela_centavos
+    if veiculo.valor_venda_centavos:
+        if mandado is not None and int(mandado) != veiculo.valor_venda_centavos:
+            raise ErroDeValidacao({"preco_tabela_centavos": [PRECO_TRAVADO]})
+        return int(veiculo.valor_venda_centavos)
+    if mandado is not None and int(mandado) <= 0:
+        raise ErroDeValidacao({"preco_tabela_centavos": [INFORME_O_PRECO]})
+    return int(mandado) if mandado is not None else None
+
+
+def _exigir_preco(preco: int | None) -> None:
+    if not preco:
+        raise ErroDeValidacao({"preco_tabela_centavos": [INFORME_O_PRECO]})
+
+
+def _gravar_preco_no_veiculo(venda: Venda, por: Any) -> None:
+    """VEN-01, VEI-13: o primeiro preço digitado grava o valor de venda do veículo (nada muda
+    se ele já tem)."""
+    if venda.preco_tabela_digitado_por_id is not None and venda.preco_tabela_centavos:
+        veiculos_services.gravar_valor_venda_pela_venda(
+            venda.veiculo, venda.preco_tabela_centavos, por, venda.codigo
+        )
 
 
 NAO_PODE_MAIS = "Este veículo não pode mais ser vendido."
@@ -673,7 +716,9 @@ def _salvar_abrindo(funcao: Any, veiculo_id: int, exceto: int | None) -> None:
         raise _em_andamento(outra) from erro
 
 
-def simular(dados: dict[str, Any], usuario: Any) -> tuple[calculo.Calculo, Decimal]:
+def simular(
+    dados: dict[str, Any], usuario: Any
+) -> tuple[calculo.Calculo, Decimal, dict[str, Any]]:
     """Só a conta, sem gravar (ADR 0005): a tela chama a cada mudança. Com `venda_id`, parte da
     venda (preço de tabela copiado e desconto já aprovado); senão, do veículo. Devolve também o
     limite do desconto sem o gerente."""
@@ -687,12 +732,30 @@ def simular(dados: dict[str, Any], usuario: Any) -> tuple[calculo.Calculo, Decim
         if venda is None or not pode_mexer(venda, usuario):
             raise ErroDeValidacao({"venda_id": ["Venda não encontrada."]})
         juros = _juros_da_empresa() if venda.contrato_id is None else Decimal(venda.juros_pct)
+        if not preco_travado(venda) and dados.get("preco_tabela_centavos") is not None:
+            venda.preco_tabela_centavos = int(dados["preco_tabela_centavos"])
+        travado = preco_travado(venda)
     else:
         veiculo = _veiculo_para_venda(dados.get("veiculo_id"), usuario)
-        venda = Venda(preco_tabela_centavos=veiculo.valor_venda_centavos)
+        venda = Venda(preco_tabela_centavos=_preco_de_tabela(veiculo, dados, None))
         juros = _juros_da_empresa()
+        travado = bool(veiculo.valor_venda_centavos)
     conta = calculo.calcular(_entrada(venda, dados, juros))
-    return conta, calculo.limite_efetivo(venda.desconto_aprovado_pct)
+    # VEN-01 (T-543): a tela sabe se o campo abre; sem preço, `null` e o aviso.
+    extras = {
+        "preco_tabela_travado": travado,
+        "aviso_preco": None if travado else SEM_VALOR_DE_VENDA,
+        "preco_tabela_centavos": venda.preco_tabela_centavos,
+    }
+    return conta, calculo.limite_efetivo(venda.desconto_aprovado_pct), extras
+
+
+def _nota_do_pedido(venda: Venda) -> str:
+    """O limite e, com o preço digitado (VEN-01, T-543), quem o digitou: o gerente vê que ele não
+    veio de Planos e preços."""
+    limite = f"O limite da venda é {_pct_texto(LIMITE_DESCONTO_PCT)}."
+    digitado = preco_digitado_texto(venda)
+    return f"{digitado}. {limite}" if digitado else limite
 
 
 def _resumo_do_pedido(venda: Venda) -> aprovacoes.Resumo:
@@ -709,7 +772,7 @@ def _resumo_do_pedido(venda: Venda) -> aprovacoes.Resumo:
             ),
             ("Forma", forma),
         ],
-        f"O limite da venda é {_pct_texto(LIMITE_DESCONTO_PCT)}.",
+        _nota_do_pedido(venda),
     )
 
 
@@ -807,9 +870,11 @@ def criar(dados: dict[str, Any], por: Any, acao: str) -> Venda:
             interessado_nome=nome,
             interessado_celular=celular,
             vendedor=por if getattr(por, "pk", None) is not None else None,
-            preco_tabela_centavos=veiculo.valor_venda_centavos,
+            preco_tabela_centavos=_preco_de_tabela(veiculo, dados, None),
             origem=OrigemVenda.BALCAO,
         )
+        if not veiculo.valor_venda_centavos and venda.preco_tabela_centavos is not None:
+            venda.preco_tabela_digitado_por = por if getattr(por, "pk", None) else None
         conta = calculo.calcular(_entrada(venda, dados, _juros_da_empresa()))
         if conta.erros:
             raise ErroDeValidacao(conta.erros)
@@ -820,6 +885,7 @@ def criar(dados: dict[str, Any], por: Any, acao: str) -> Venda:
                 {"desconto_pct": ["Até 5% você dá sem o gerente. Use Salvar proposta."]}
             )
         if acao != Acao.INTERESSADO:
+            _exigir_preco(venda.preco_tabela_centavos)
             _exigir_proposta_completa(cliente, conta)
             _conferir_ven_10(veiculo.pk)
         _aplicar(venda, conta)
@@ -840,6 +906,7 @@ def criar(dados: dict[str, Any], por: Any, acao: str) -> Venda:
                 venda.save()
 
         _salvar_abrindo(_gravar, veiculo.pk, None)
+        _gravar_preco_no_veiculo(venda, por)
         if acao == Acao.ENVIAR:
             _agendar_envio(venda)
         if acao == Acao.PEDIR_APROVACAO:
@@ -873,12 +940,19 @@ def editar(venda: Venda, dados: dict[str, Any], por: Any) -> Venda:
                 raise ErroDeValidacao({"interessado": ["A venda já tem cliente cadastrado."]})
             nome, celular = _interessado(dados["interessado"])
         propostos = {campo: dados[campo] for campo in EDITAVEIS if campo in dados}
+        veiculo = veiculos_services.travar(venda.veiculo)
+        preco_antes = venda.preco_tabela_centavos
+        venda.preco_tabela_centavos = _preco_de_tabela(veiculo, dados, venda)
+        sem_valor = not veiculo.valor_venda_centavos  # VEN-01: o primeiro preço digitado
+        if preco_antes is None and venda.preco_tabela_centavos is not None and sem_valor:
+            venda.preco_tabela_digitado_por = por if getattr(por, "pk", None) else None
         conta = calculo.calcular(_entrada(venda, propostos, _juros_da_empresa()))
         if conta.erros:
             raise ErroDeValidacao(conta.erros)
         if conta.precisa_aprovacao:
             raise ErroDeValidacao({"desconto_pct": [ACIMA_DO_LIMITE]})
         if venda.status != StatusVenda.INTERESSADO:
+            _exigir_preco(venda.preco_tabela_centavos)
             _exigir_proposta_completa(cliente, conta)
         with auditar(venda, "venda.editar", Categoria.OPERACAO, regra="VEN-02"):
             venda.cliente = cliente
@@ -895,6 +969,8 @@ def editar(venda: Venda, dados: dict[str, Any], por: Any) -> Venda:
                     "cliente",
                     "interessado_nome",
                     "interessado_celular",
+                    "preco_tabela_centavos",
+                    "preco_tabela_digitado_por",
                     *CAMPOS_DO_CALCULO,
                     "motivo_recusa",
                     "ultimo_contato_em",
@@ -909,6 +985,7 @@ def editar(venda: Venda, dados: dict[str, Any], por: Any) -> Venda:
             # anonimização dele procura pelas vendas em que ele está. Saem do armazenamento
             # depois do commit, com as versões antigas (a pasta da venda só guarda a proposta).
             _apagar_pdfs_de_antes(venda.pk)
+        _gravar_preco_no_veiculo(venda, por)
         _recalcular_comissao(venda)
     return venda
 

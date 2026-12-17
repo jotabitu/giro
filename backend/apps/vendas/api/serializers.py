@@ -141,6 +141,9 @@ class VendaSerializer(serializers.Serializer[Any]):
         help_text="VEN-29: a etiqueta do tipo de contrato, outra coisa que a origem.",
     )
     tipo_contrato_rotulo = serializers.CharField(help_text='"Venda" ou "Locação com compra".')
+    # VEN-01 (T-543): travado quando veio do veículo; quem digitou, quando não veio.
+    preco_tabela_travado = serializers.BooleanField()
+    preco_tabela_digitado_por = RefDaVendaSerializer(allow_null=True)
     motivo_cancelamento = serializers.CharField(
         allow_null=True, help_text="Na cancelada (VEN-29: a locação encerrada antes do fim)."
     )
@@ -269,6 +272,9 @@ class DocumentosDaVendaSerializer(serializers.Serializer[Any]):
 
 class VendaDetalheSerializer(VendaSerializer):
     calculo = CalculoDaVendaSerializer(allow_null=True)
+    preco_tabela_digitado_texto = serializers.CharField(
+        allow_null=True, help_text='VEN-01: "Preço de tabela digitado por Bruna Alves".'
+    )
     aprovacao = AprovacaoDaVendaSerializer(allow_null=True)
     # Fase 1b (VEN-15, VEN-19): assinatura e entrada, com os textos prontos.
     contrato = ContratoDaVendaSerializer(allow_null=True)
@@ -314,6 +320,8 @@ class PropostaSerializer(serializers.Serializer[Any]):
     desconto_pct = serializers.DecimalField(required=False, **PCT)  # type: ignore[arg-type]
     entrada_centavos = serializers.IntegerField(required=False, allow_null=True, min_value=0)
     num_parcelas = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    # VEN-01 (T-543): só quando o veículo não tem valor de venda.
+    preco_tabela_centavos = serializers.IntegerField(required=False, allow_null=True, min_value=0)
 
 
 class SimularVendaSerializer(PropostaSerializer):
@@ -332,6 +340,9 @@ class SimulacaoSerializer(CalculoDaVendaSerializer):
     class Meta:
         ref_name = "SimulacaoDaVenda"
 
+    preco_tabela_centavos = serializers.IntegerField(allow_null=True)  # type: ignore[assignment]
+    preco_tabela_travado = serializers.BooleanField()  # VEN-01 (T-543)
+    aviso_preco = serializers.CharField(allow_null=True)
     erros = serializers.DictField(child=serializers.ListField(child=serializers.CharField()))
 
 

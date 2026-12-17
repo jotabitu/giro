@@ -49,6 +49,7 @@ RELACIONADOS = (
     "filial",
     "cliente",
     "veiculo",
+    "preco_tabela_digitado_por",
     "vendedor",
     "locacao",
     "transferencia_registrada_por",
@@ -562,6 +563,13 @@ def representacao(
         # VEN-29: a etiqueta do tipo de contrato, outra coisa que a origem (balcão ou site).
         "tipo_contrato": tipo_contrato(venda),
         "tipo_contrato_rotulo": TipoContrato(tipo_contrato(venda)).label,
+        # VEN-01 (T-543): o preço do veículo vem travado; o digitado traz quem digitou.
+        "preco_tabela_travado": services.preco_travado(venda),
+        "preco_tabela_digitado_por": (
+            {"id": por.pk, "nome": por.nome}
+            if (por := venda.preco_tabela_digitado_por) is not None
+            else None
+        ),
         "motivo_cancelamento": venda.motivo_cancelamento or None,
         "descricao": venda.descricao,
         "cliente": _cliente(venda),
@@ -612,6 +620,7 @@ def detalhe(venda: Venda, usuario: Any) -> dict[str, Any]:
     return {
         **item,
         "calculo": _calculo(venda),
+        "preco_tabela_digitado_texto": services.preco_digitado_texto(venda),
         "aprovacao": _aprovacao(venda),
         "contrato": _contrato(venda, usuario),
         "conta_entrada": _conta_entrada(venda),
@@ -626,8 +635,9 @@ def detalhe(venda: Venda, usuario: Any) -> dict[str, Any]:
 
 
 def tipo_contrato(venda: Venda) -> str:
-    """VEN-29: "Locação com compra" na venda da locação; "Venda" em todas as outras."""
-    if venda.origem == OrigemVenda.LOCACAO_COMPRA:
+    """VEN-29: "Locação com compra" na modalidade dela (T-543) e na venda que nasceu na retirada;
+    "Venda" em todas as outras."""
+    if venda.modalidade == "locacao_compra" or venda.origem == OrigemVenda.LOCACAO_COMPRA:
         return TipoContrato.LOCACAO_COMPRA
     return TipoContrato.VENDA
 

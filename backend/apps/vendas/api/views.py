@@ -186,8 +186,8 @@ class SimularView(ViewDeAcao):
     def post(self, request: Request) -> Response:
         entrada = SimularVendaSerializer(data=request.data)
         entrada.is_valid(raise_exception=True)
-        conta, limite = services.simular(dict(entrada.validated_data), request.user)
-        dados = {**asdict(conta), "limite_desconto_pct": limite}
+        conta, limite, extras = services.simular(dict(entrada.validated_data), request.user)
+        dados = {**asdict(conta), "limite_desconto_pct": limite, **extras}
         return Response(SimulacaoSerializer(dados).data)
 
 
