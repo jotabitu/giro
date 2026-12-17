@@ -643,7 +643,7 @@ O PDF e o e-mail da proposta da `locacao_compra` trazem o veículo, o preço de 
 
 ### POST /api/vendas/{id}/locacao/ (Gerar locação)
 
-"Gerar locação", do passo "Locação" (`VEN-29`, CA-543-34). Quem edita a venda (o vendedor nas dele, gerente e administrador nas da filial). Suporte Giro: 403 `PLT-07` "No modo suporte você não gera a locação." (texto proposto pelo arquiteto; mesmo motivo de o suporte não criar venda: a locação leva o vendedor da comissão). Corpo: `{ "confirmar_juros": true }` (opcional; só pesa com juros acima de 1%).
+"Gerar locação", do passo "Locação" (`VEN-29`, CA-543-34). Quem edita a venda (o vendedor nas dele, gerente e administrador nas da filial). Suporte Giro: 403 `PLT-07` "No modo suporte você não gera a locação." (texto aprovado pelo Produto; mesmo motivo de o suporte não criar venda: a locação leva o vendedor da comissão). Corpo: `{ "confirmar_juros": true }` (opcional; só pesa com juros acima de 1%).
 
 Na mesma transação, com a venda e o veículo travados:
 1. as conferências abaixo, nesta ordem;
@@ -660,10 +660,10 @@ Recusas, na ordem em que são conferidas (a tela mostra a `mensagem`):
 
 | Caso | Resposta |
 | --- | --- |
-| Venda normal (`modalidade = venda`) | 409 `{ "codigo": "VEN-29", "mensagem": "Só a venda com locação com intenção de compra gera locação." }` |
+| Venda normal (`modalidade = venda`) | 409 `{ "codigo": "VEN-29", "mensagem": "Esta venda é uma venda normal e não gera locação." }` |
 | Locação já gerada | 409 `{ "codigo": "VEN-29", "mensagem": "A locação desta venda já foi gerada." }` |
 | `aguardando_aprovacao` | 409 `APR-01` "A venda está esperando o gerente. Espere a decisão ou cancele o pedido." |
-| Fora de `proposta` e `negociacao` | 409 `transicao_venda` "A locação sai de uma proposta enviada." |
+| Fora de `proposta` e `negociacao` | 409 `transicao_venda` "A locação só sai de uma proposta enviada." |
 | Chave desligada | 409 `LOC-18` "A locação com intenção de compra está desligada em Configurações › Regras de negócio." |
 | Modelo do contrato da compra não publicado | 422 `{ "codigo": "LOC-16", "mensagem": "Publique o modelo de contrato da locação com intenção de compra antes de gerar a locação.", "detalhes": { "link": "/admin/contratos" } }` ("Publicar modelo" usa o `link`) |
 | Desconto acima do limite não aprovado | 409 `VEN-02` (o mesmo da assinatura) |
@@ -674,8 +674,8 @@ Recusas, na ordem em que são conferidas (a tela mostra a `mensagem`):
 | Veículo que não pode ser vendido agora | 409 `VEN-01` com os textos da `VEN-19` ("Este veículo está reservado na LOC-2856.", "... reservado na VEN-0178.", "... alugado na LOC-2856.", "... na oficina. Prepare a assinatura depois da OS.", "... em movimentação. Prepare a assinatura depois da chegada.", "Este veículo não pode mais ser vendido.") |
 
 - A ordem põe o modelo do contrato antes das condições e do cliente, como a confirmação da locação (CA-420-03): quem não pode gerar por configuração sabe antes de mexer na proposta.
-- O vendedor da locação é o da venda; na venda do site ainda sem vendedor (`VEN-28`), quem gerou (padrão do arquiteto: a regra diz "o vendedor da venda", e a venda sem vendedor não tem um).
-- `inicio` da locação = o momento de gerar: o prazo de 3 dias para retirar (`LOC-12`, `AUT-17`) e o calendário das parcelas (`LOC-05`) contam dele. `forma_pagamento` da locação: `pix` (a tela não tem o campo; ponto levado ao Produto, abaixo).
+- O vendedor da locação é o da venda. Na venda do site ainda sem vendedor (`VEN-28`), "Gerar locação" assume a venda antes (`assumir`, evento `venda.assumir`), e quem gerou vira o vendedor da venda e da locação (Produto, 17 dez 2026, #930).
+- `inicio` da locação = o momento de gerar: o prazo de 3 dias para retirar (`LOC-12`, `AUT-17`) e o calendário das parcelas (`LOC-05`) contam dele. `forma_pagamento` da locação: `pix` (ponto T-543 · 15, padrão A, até a decisão do dono).
 
 ### Depois de gerada
 
@@ -685,11 +685,11 @@ Recusas, na ordem em que são conferidas (a tela mostra a `mensagem`):
 - **Retirada** (`LOC-17`): o assinante de `locacoes.compra_retirada` passa a ser `vendas.services.registrar_retirada_da_locacao`: com a venda ligada à locação (`Venda.locacao`), ela vai de `proposta` ou `negociacao` para `vendida` (`vendida_em` = `retirada_em`; valor = o preço final já gravado, `VEN-29` ponto 13; evento `venda.concluir_da_locacao`, regra `VEN-29`, ator Sistema), sem contrato de compra e venda, contas a receber nem comissão de venda. Sem venda ligada (a locação confirmada pela Nova locação antes da T-543), cria a venda como hoje (`criar_venda_da_locacao`). Idempotente pela `locacao` única. O resto (quitação, encerramento antes do fim, transferência) segue a seção anterior.
 - `valor_venda_centavos` do evento passa a ser o `compra_valor_venda_centavos` da locação, que na gerada pela venda é o preço final (`VEN-29`, CA-543-39: R$ 14.628,00 com o desconto de 8%).
 
-### Pontos levados ao Produto
+### Pontos levados ao Produto (respondidos em 17 dez 2026, #929 e #930)
 
-1. `forma_pagamento` da locação gerada: a tela não tem o campo, e a Nova locação pede. Padrão do arquiteto até a resposta: `pix`.
-2. Vendedor da locação gerada de uma venda do site sem vendedor: padrão do arquiteto, quem gerou.
-3. Textos propostos pelo arquiteto, para o Produto conferir: "No modo suporte você não gera a locação.", "Só a venda com locação com intenção de compra gera locação.", "A locação sai de uma proposta enviada.", "O preço de tabela vem do valor de venda do veículo. Use o desconto.", "Na locação com intenção de compra, use as condições da locação." e "Na venda normal, use o pagamento." (os quatro últimos só aparecem com a tela fora do fluxo).
+1. `forma_pagamento` da locação gerada: ponto T-543 · 15, aberto com o dono; padrão A = `pix`, o que vale até a decisão.
+2. Vendedor da venda do site sem vendedor: a `VEN-28` cobre (enviar assume a venda). Se o caso aparecer, "Gerar locação" assume a venda (`vendas.services.assumir`, evento `venda.assumir`) e quem gerou vira o vendedor da venda e da locação.
+3. Textos aprovados pelo Produto, com dois trocados: "Esta venda é uma venda normal e não gera locação." e "A locação só sai de uma proposta enviada.".
 
 ## A tarefa da transferência
 
