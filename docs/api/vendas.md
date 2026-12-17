@@ -1,6 +1,6 @@
 # Vendas
 
-**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 06 dez 2026 (T-503: `texto` e `email_enviado` no `POST /api/vendas/` com `enviar`, `envio_texto` no detalhe, `comissao_prevista` no resumo e `status` e `forma_texto` nas propostas para retornar); 05 dez 2026 (T-503: `?busca=` da lista, `vendido.comissao_centavos` e `em_negociacao.aguardando_texto` no resumo); 03 dez 2026 (T-523: a locação com intenção de compra é uma venda, `VEN-29`, e a seção "Modalidade" da Nova venda; antes, 30 nov 2026, T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, VEN-29, LOC-18, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Vitrine, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16), `docs/qa/criterios/T-523.md`
+**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 17 dez 2026 (T-543, arquiteto: modalidade gravada na venda, condições da `VEN-30`, simulação, "Gerar locação" e preço de tabela digitado, na seção "Locação com compra na negociação da venda"); 06 dez 2026 (T-503: `texto` e `email_enviado` no `POST /api/vendas/` com `enviar`, `envio_texto` no detalhe, `comissao_prevista` no resumo e `status` e `forma_texto` nas propostas para retornar); 05 dez 2026 (T-503: `?busca=` da lista, `vendido.comissao_centavos` e `em_negociacao.aguardando_texto` no resumo); 03 dez 2026 (T-523: a locação com intenção de compra é uma venda, `VEN-29`, e a seção "Modalidade" da Nova venda; antes, 30 nov 2026, T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, VEN-29, LOC-18, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Vitrine, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16), `docs/qa/criterios/T-523.md`
 
 Convenções gerais em `docs/api/README.md`. Modelo: item 17 (`Venda`) em `docs/decisoes/modelo-de-dados.md` e item 3 da ADR 0042.
 
@@ -485,7 +485,7 @@ Com os outros campos do item da lista: `calculo` nulo e todas as `acoes` `false`
 
 ### GET /api/vendas/modalidades/
 
-A seção "Modalidade" da Nova venda (`VEN-29`, pontos T-523 · 4 e 5). Perfis: administrador, gerente e vendedor (recurso `vendas_comissoes`). Só leitura: nada é gravado na escolha.
+A seção "Modalidade" da Nova venda e da venda em andamento (`VEN-29`, pontos T-523 · 4 e 5; desde a T-543, a modalidade fica gravada na venda, abaixo). Perfis: administrador, gerente e vendedor (recurso `vendas_comissoes`). Só leitura.
 
 ```json
 {
@@ -493,13 +493,203 @@ A seção "Modalidade" da Nova venda (`VEN-29`, pontos T-523 · 4 e 5). Perfis: 
   "titulo": "Modalidade",
   "padrao": "venda",
   "opcoes": [
-    { "valor": "venda", "rotulo": "Venda normal", "ajuda": "Proposta, assinatura e pagamento da venda.", "destino": null },
-    { "valor": "locacao_compra", "rotulo": "Locação com intenção de compra", "ajuda": "O cliente paga as parcelas e fica com o veículo ao quitar. Abre a Nova locação.", "destino": "/locacoes/nova?tipo=intencao_compra" }
+    { "valor": "venda", "rotulo": "Venda normal", "ajuda": "Proposta, assinatura e pagamento da venda." },
+    { "valor": "locacao_compra", "rotulo": "Locação com intenção de compra", "ajuda": "O cliente paga as parcelas e fica com o veículo ao quitar. A proposta leva as parcelas, e a locação sai daqui." }
   ]
 }
 ```
 
-Com a locação com intenção de compra desligada (`LOC-18`) ou sem o módulo de locação no plano: `"mostrar": false` e `"opcoes": []` (a seção não aparece). A tela acrescenta `&cliente=<id>` ao `destino` quando o cliente já foi escolhido; o veículo, o pagamento, o desconto e a troca ficam para trás. A seção só aparece na Nova venda, antes de salvar.
+- **Sai o `destino`** (T-543): a opção não abre mais a Nova locação; a escolha fica na própria venda (`modalidade`, abaixo). O cliente gerado (`npm run api:gerar`) perde o campo.
+- `mostrar: false` e `opcoes: []` com a chave desligada (`LOC-18`) ou sem o recurso de locação no plano (o Essencial não tem a chave, CA-543-42): a seção não aparece na Nova venda. A venda já salva com `modalidade = locacao_compra` mostra a seção pelo `acoes.mudar_modalidade` do detalhe, e não por aqui (CA-543-41: ela pode voltar para "Venda normal").
+
+## Locação com compra na negociação da venda (`VEN-29`, `VEN-30`, T-543)
+
+**Versão:** 17 dez 2026 (arquiteto, pedido do Backend no PR 2 da T-543). Critérios: `docs/qa/criterios/T-543.md` (CA-543-28 a 43). Desde a T-543, a locação com intenção de compra nasce na venda: a venda passa pelo funil (interessado, proposta, negociação, aprovação, vencimento) com as condições da `VEN-30` no lugar do pagamento, e o "Gerar locação" cria a locação em `aguardando_retirada`. A venda vira `vendida` na retirada, como antes. As vendas que nasceram na retirada (seção anterior) continuam como estão.
+
+### Modelo (`vendas.Venda`, migration nova)
+
+Campos próprios na `Venda`, com o prefixo `compra_`, como os `compra_*` da `Locacao`, e não um modelo 1:1. Motivo: "mudar limpa as condições" vira gravar nulo nos campos (o evento `venda.editar` grava o antes e o depois), sem apagar linha; a lista e o detalhe leem uma tabela só; e a restrição de banco amarra as condições à modalidade.
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `modalidade` | `venda` \| `locacao_compra`, padrão `venda` | `VEN-29` |
+| `compra_periodicidade` | `diaria`, `semanal`, `quinzenal`, `mensal` (`veiculos.Periodicidade`), nulo | `VEN-30` |
+| `compra_parcelas` | inteiro de 2 a 1000, nulo | `VEN-30` (`n`) |
+| `compra_entrada_centavos` | centavos ≥ 0, nulo | `VEN-30` |
+| `compra_modo` | `calcular` \| `digitar` (`veiculos.ModoParcela`), nulo | `VEN-30` |
+| `compra_juros_mes_pct` | percentual com 2 casas ≥ 0, nulo; no `digitar`, os achados pela bisseção | `VEN-30` |
+| `compra_parcela_moto_centavos` | centavos > 0, nulo; no `calcular`, a do PMT arredondada | `VEN-30` |
+| `compra_adicional_centavos` | centavos ≥ 0, **por parcela**, nulo | `VEN-30` |
+| `compra_caucao_centavos` | centavos ≥ 0, nulo | `VEN-30`, `LOC-16` |
+| `compra_juros_confirmados_pct`, `compra_juros_confirmados_por` (FK usuário), `compra_juros_confirmados_em` | a confirmação dos juros acima de 1% | `VEN-30` |
+| `preco_tabela_digitado_por` (FK usuário), nulo | quem digitou o preço de tabela; nulo quando veio do veículo | `VEN-01` |
+
+- Restrições: `modalidade = venda` ⇒ todos os `compra_*` nulos; `modalidade = locacao_compra` ⇒ `forma` vazia, `entrada_centavos` e `num_parcelas` nulos e sem troca. `compra_parcelas` entre 2 e 1000 e juros ≥ 0, como o `PlanoCompraVeiculo`.
+- Migração de dados: `modalidade = locacao_compra` nas vendas com `origem = locacao_compra` (as da seção anterior), para `tipo_contrato` sair só da modalidade. Idempotente, sem evento.
+- `tipo_contrato` e `tipo_contrato_rotulo` da lista passam a vir de `modalidade` (mesmos valores e rótulos). `origem` não muda: a venda nova da locação com compra é `balcao` (ou do site, `VEN-28`), e `origem = locacao_compra` fica só para as que nasceram na retirada.
+- O adicional é gravado **por parcela**, como no `PlanoCompraVeiculo` e no campo "Adicional por parcela" da tela. Os "R$ 129,00 por mês" do exemplo são R$ 29,77 por semana (`compra_adicional_centavos = 2977` no seed).
+
+### Corpo do criar e do editar
+
+`POST /api/vendas/` e `PATCH /api/vendas/{id}/` aceitam, além dos campos de hoje:
+
+```json
+{
+  "modalidade": "locacao_compra",
+  "preco_tabela_centavos": 1590000,
+  "condicoes_compra": {
+    "periodicidade": "semanal", "parcelas": 104, "entrada_centavos": 100000,
+    "modo": "calcular", "juros_mes_pct": "1.00", "parcela_moto_centavos": null,
+    "adicional_centavos": 2977, "caucao_centavos": 30000
+  },
+  "confirmar_juros": false
+}
+```
+
+- `modalidade` (padrão `venda`). Com `locacao_compra`, `forma`, `entrada_centavos` e `num_parcelas` não são aceitos (400 no campo: "Na locação com intenção de compra, use as condições da locação."), e `condicoes_compra` toma o lugar deles. Com `venda`, `condicoes_compra` é recusado do mesmo jeito ("Na venda normal, use o pagamento.").
+- `condicoes_compra`: no modo `calcular`, `juros_mes_pct` é obrigatório e `parcela_moto_centavos` é ignorado (a API grava a do PMT); no `digitar`, `parcela_moto_centavos` é obrigatório e `juros_mes_pct` é ignorado (a API grava os da bisseção). `entrada_centavos`, `adicional_centavos` e `caucao_centavos` ausentes valem 0.
+- **Completude.** Em `interessado` (ação `interessado`), as condições podem ficar parciais ou nulas. Para enviar, pedir aprovação, e em `proposta` e `negociacao`, as condições completas são obrigatórias, com 400 em `condicoes_compra.<campo>`. Mensagens: as das validações do plano de compra do veículo (`veiculos.api.serializers`, `VEI-16`), com "preço final" no lugar de "valor de venda": entrada maior ou igual ao preço final, "A entrada tem que ser menor que o preço final."; parcela digitada menor que financiado ÷ `n`, "A parcela não cobre o preço final." (`VEN-30`).
+- **Mudar a modalidade** (`PATCH` com `modalidade` diferente da gravada): só em `interessado`, `proposta` e `negociacao`, sem locação gerada e sem contrato (as recusas de edição de hoje valem: 409 `APR-01`, 409 `VEN-06`, 409 `transicao_venda`). Limpa as condições da modalidade de antes (`forma`, `entrada_centavos`, `num_parcelas` e os juros copiados, ou todos os `compra_*` e a confirmação dos juros); ficam o veículo, o cliente, o preço de tabela (com quem o digitou) e o desconto (com a aprovação dele). Em `proposta` e `negociacao`, a modalidade nova chega com as condições completas no mesmo `PATCH` (a proposta enviada não fica sem pagamento). O estado não muda; o link público e o PDF de antes deixam de valer, como em toda edição.
+- **Chave desligada** (`LOC-18`, CA-543-41): criar com `locacao_compra`, mudar para ela ou editar a venda que continua nela responde 409 `{ "codigo": "LOC-18", "mensagem": "A locação com intenção de compra está desligada em Configurações › Regras de negócio." }`. Mudar para `venda` passa. O `GET` e o `simular` respondem.
+- **Comissão** (`VEN-29`, `FIN-09`): a venda com `locacao_compra` não tem comissão de venda. O pedido de desconto não lança a comissão `pendente`, e mudar de `venda` para `locacao_compra` estorna a `pendente` que houver.
+
+### Preço de tabela digitado (`VEN-01`)
+
+Confirmado o que o Backend propôs, com dois ajustes (o detalhe ganha o texto pronto e a regra da primeira gravação):
+
+- `preco_tabela_centavos` no corpo do criar, do editar e do `simular`, só quando a venda **não** tem o preço vindo do veículo. Com o veículo com valor de venda, mandado igual é ignorado, e diferente recebe 400 no campo: "O preço de tabela vem do valor de venda do veículo. Use o desconto.". Sem o valor do veículo e sem o campo, o interessado se registra, e enviar recebe 400 no campo: "Informe o preço de tabela." (maior que zero).
+- **A primeira gravação grava o veículo** (`VEN-01`, conferido em 17 dez 2026): na mesma transação do criar ou editar, com o veículo travado (`select_for_update`), se ele ainda não tem valor de venda, `veiculos.services.gravar_valor_venda_pela_venda(veiculo, valor_centavos, usuario, venda_codigo)` grava o `valor_venda_centavos` dele, com o evento de edição do veículo ("Valor de venda: de vazio para R$ 12.480,00", com quem digitou e a venda de origem, `AUD-01`) e a linha no histórico de preços (`VEI-17`, origem nova `venda`). Se o veículo já ganhou valor de venda nesse meio tempo (outra venda gravou antes), o preço desta venda fica o digitado, e o veículo não muda.
+- Mudar o preço digitado depois, na mesma venda e enquanto ela se edita, muda só o preço de tabela dela, com o evento `venda.editar` (antes e depois); o veículo não muda mais.
+- Resposta (lista e detalhe): `preco_tabela_travado` (`true` quando o preço veio do veículo, e a tela trava o campo) e `preco_tabela_digitado_por` (`{ "id", "nome" }`, ou `null` quando veio do veículo). No detalhe, `preco_tabela_digitado_texto`: "Preço de tabela digitado por Bruna Alves" (ou `null`); o mesmo texto entra no `resumo` do pedido de desconto (`APR-01`).
+- **Ainda sem venda** (Nova venda, antes de salvar), a tela sabe se o campo abre pelo `simular` com `veiculo_id`: o `calculo` traz `preco_tabela_travado` e, sem o valor do veículo, `preco_tabela_centavos: null` com o aviso `"aviso_preco": "Este veículo não tem valor de venda. Informe o preço de tabela na proposta."`.
+
+### Na resposta da venda
+
+Lista e detalhe ganham `modalidade` e, na `locacao_compra`:
+
+```json
+{
+  "modalidade": "locacao_compra",
+  "tipo_contrato": "locacao_compra", "tipo_contrato_rotulo": "Locação com compra",
+  "forma": "", "forma_texto": "entrada + 104× semanais",
+  "locacao": null,
+  "situacao_texto": "Proposta enviada",
+  "preco_tabela_travado": true, "preco_tabela_digitado_por": null,
+  "condicoes_compra": {
+    "periodicidade": "semanal", "parcelas": 104, "entrada_centavos": 100000,
+    "modo": "calcular", "juros_mes_pct": "1.00", "parcela_moto_centavos": 16124,
+    "adicional_centavos": 2977, "caucao_centavos": 30000,
+    "juros_confirmados": null
+  }
+}
+```
+
+- `condicoes_compra` é `null` na `venda`. `juros_confirmados`: `{ "juros_mes_pct": "1.46", "por": { "id", "nome" }, "em" }` quando houve a confirmação dos juros atuais; senão `null`.
+- `forma_texto` (lista): "entrada + 104× semanais" (sem entrada, "104× semanais"), como na venda da seção anterior. No detalhe, também `condicoes_texto`: "entrada + 104× semanais de R$ 191,01" (o cartão "Condições" no lugar de "Pagamento", `VEN-30`).
+- `calculo` do detalhe: os campos de preço e desconto de sempre (`preco_tabela_centavos`, `desconto_pct`, `desconto_centavos`, `preco_final_centavos`, `precisa_aprovacao`, `limite_desconto_pct`), os da venda normal nulos (`forma`, `entrada_centavos`, `saldo_centavos`, `num_parcelas`, `juros_pct`, `parcela_centavos`, `ultima_parcela_centavos`, `total_parcelas_centavos`, `comissao_centavos`, `comissao_pct`) e `calculo.compra` (o bloco da simulação, abaixo). Na `venda`, `calculo.compra` é `null`.
+- `situacao_texto` com a locação gerada: "Aguardando retirada · LOC-2910" (`VEN-29`).
+- `acoes` ganha `gerar_locacao` (`locacao_compra`, `proposta` ou `negociacao`, sem locação, quem edita a venda) e `mudar_modalidade` (`interessado`, `proposta` ou `negociacao`, sem locação e sem contrato, quem edita a venda; com a chave desligada, só na venda que já é `locacao_compra`, para voltar a `venda`). Na `locacao_compra`, `preparar_assinatura`, `cancelar_assinatura`, `copiar_link_contrato` e `reenviar_contrato` são sempre `false`. Com a locação gerada: `editar`, `enviar`, `pedir_aprovacao`, `registrar_resposta`, `perder`, `mudar_modalidade`, `gerar_locacao` e `trocar_vendedor.permitido` `false`.
+
+### POST /api/vendas/simular/ (estendido)
+
+Mesma rota, sem rota nova. A tela chama a cada mudança; nada é gravado (ADR 0005). Corpo, além do de hoje:
+
+```json
+{ "veiculo_id": 655, "modalidade": "locacao_compra", "desconto_pct": "0.00",
+  "preco_tabela_centavos": null,
+  "condicoes_compra": { "periodicidade": "semanal", "parcelas": 104, "entrada_centavos": 100000,
+    "modo": "calcular", "juros_mes_pct": "1.00", "adicional_centavos": 2977, "caucao_centavos": 30000 } }
+```
+
+200: o `calculo` do detalhe (acima) mais `erros`. `calculo.compra`, com o exemplo da TBC-5H21 (CA-543-29), para a Mariana (vê custo):
+
+```json
+{
+  "financiado_centavos": 1490000, "meses_do_prazo": "24.00", "taxa_periodo_pct": "0.23",
+  "juros_mes_pct": "1.00", "modo": "calcular",
+  "parcela_moto_centavos": 16124, "adicional_centavos": 2977, "parcela_cliente_centavos": 19101,
+  "entrada_centavos": 100000, "caucao_centavos": 30000,
+  "recebe_pela_moto_centavos": 1776896, "juros_no_prazo_centavos": 186896,
+  "nas_periodicidades": [
+    { "periodicidade": "diaria", "parcelas": 730, "parcela_cliente_centavos": 2719 },
+    { "periodicidade": "semanal", "parcelas": 104, "parcela_cliente_centavos": 19101 },
+    { "periodicidade": "quinzenal", "parcelas": 52, "parcela_cliente_centavos": 38239 },
+    { "periodicidade": "mensal", "parcelas": 24, "parcela_cliente_centavos": 83039 }
+  ],
+  "pede_confirmacao_juros": false,
+  "confirmacao_juros_texto": null,
+  "pago_na_moto_centavos": 1380000, "lucro_centavos": 396896, "margem_sobre_pago_pct": "28.76",
+  "pago_sobre_recebe_pct": "77.66", "lucro_sobre_recebe_pct": "22.34",
+  "sem_custo_compra": false, "venda_abaixo_do_pago": false,
+  "alerta": null
+}
+```
+
+- **Reaproveita a conta da `VEI-16`**: `veiculos.precos.simular_compra(valor_venda=<preço final>, ...)`, sem copiar a fórmula. `vendas` monta o bloco e troca as mensagens de "valor de venda" por "preço final" (`ParcelaNaoCobre` vira "A parcela não cobre o preço final." em `erros["condicoes_compra.parcela_moto_centavos"]`; o `ALERTA_VENDA_ABAIXO` vira "Preço final abaixo do que foi pago: o lucro vem só dos juros."). As constantes de `precos` não mudam, porque a tela de preços do veículo ainda as usa nos testes antigos.
+- **Custo só para quem vê** (`USR-09`): `pago_na_moto_centavos`, `lucro_centavos`, `margem_sobre_pago_pct`, `pago_sobre_recebe_pct`, `lucro_sobre_recebe_pct`, `sem_custo_compra`, `venda_abaixo_do_pago` e `alerta` só para administrador, gerente e financeiro; para o vendedor, as chaves não vêm (serializer com lista fechada, como o `_compra` de `veiculos.selectors`). A margem vem com 2 casas ("28.76"); a tela mostra com 1 ("28,8%"), como na tela de preços.
+- `alerta`: "Preço final abaixo do que foi pago: o lucro vem só dos juros." quando `venda_abaixo_do_pago`; não impede enviar.
+- `pede_confirmacao_juros`: juros acima de 1% (`veiculos.precos.JUROS_SEM_CONFIRMACAO_PCT`), também os achados no `digitar`. Com ele, `confirmacao_juros_texto`: "Entendo e confirmo os juros de 1,46% ao mês" (o texto da caixa), e o aviso fixo da `VEN-30` vem em `aviso_juros`: "Locadora não é financeira: juros acima de 1% ao mês (12% ao ano) pedem confirmação. Valide o contrato com seu advogado.".
+- Condições parciais: `calculo.compra` é `null` e `erros` diz o que falta, sem 400 (a simulação é a cada tecla). O LOC-18 desligado não recusa a simulação.
+
+### Juros acima de 1%: `confirmar_juros`
+
+- Vale em toda ação que envia a proposta ao cliente ou cria a locação: `POST /api/vendas/` com `acao` = `enviar` ou `pedir_aprovacao` (o `interessado` aprovado é enviado sozinho na aprovação, `VEN-13`, e por isso a confirmação vem no pedido), `POST /enviar/`, `POST /pedir-aprovacao/` e `POST /locacao/` (abaixo). Corpo: `"confirmar_juros": true`.
+- Sem a confirmação dos juros **atuais**: 409 `{ "codigo": "VEN-30", "mensagem": "Locadora não é financeira: juros acima de 1% ao mês (12% ao ano) pedem confirmação. Valide o contrato com seu advogado.", "detalhes": { "juros_mes_pct": "1.46", "confirmar": "Entendo e confirmo os juros de 1,46% ao mês" } }`. Nada muda na venda.
+- Com ela, grava `compra_juros_confirmados_*` e o evento `venda.confirmar_juros` (regra `VEN-30`, quem, quando e os juros). A confirmação vale enquanto os juros gravados forem os mesmos: o reenvio com os mesmos juros não pede de novo; a edição que muda os juros (ou a parcela digitada, ou o prazo, no `digitar`) limpa a confirmação.
+
+### Proposta enviada (`VEN-15`, `VEN-30`)
+
+O PDF e o e-mail da proposta da `locacao_compra` trazem o veículo, o preço de tabela, o desconto, o preço final, a entrada, a periodicidade, o número de parcelas, a parcela do cliente e a caução, com a frase "Ao quitar a última parcela, o veículo passa para o seu nome." (CA-543-33). Sem troca. O vencimento (`AUT-19`) é o de sempre: vence em 7 dias em `proposta` sem ir para negociação **nem gerar a locação**.
+
+### POST /api/vendas/{id}/locacao/ (Gerar locação)
+
+"Gerar locação", do passo "Locação" (`VEN-29`, CA-543-34). Quem edita a venda (o vendedor nas dele, gerente e administrador nas da filial). Suporte Giro: 403 `PLT-07` "No modo suporte você não gera a locação." (texto proposto pelo arquiteto; mesmo motivo de o suporte não criar venda: a locação leva o vendedor da comissão). Corpo: `{ "confirmar_juros": true }` (opcional; só pesa com juros acima de 1%).
+
+Na mesma transação, com a venda e o veículo travados:
+1. as conferências abaixo, nesta ordem;
+2. `locacoes.services.criar_locacao_da_venda(...)` (interface abaixo) cria a locação `intencao_compra` já em `aguardando_retirada`, pelo mesmo caminho da confirmação (`LOC-17`): reserva do veículo ("Reservado na LOC-2910"), contas com `aguarda_retirada` (entrada, parcelas com a última menos a caução, caução), comissão de locação (`FIN-09`), condições congeladas (`LOC-15`);
+3. `venda.locacao` = a locação; a venda fica no estado em que estava (`proposta` ou `negociacao`); evento `venda.gerar_locacao` (regra `VEN-29`, "Gerou a locação LOC-2910 da VEN-0179").
+
+201:
+```json
+{ "venda": { "...": "o detalhe, com locacao = { id, codigo } e situacao_texto 'Aguardando retirada · LOC-2910'" },
+  "locacao": { "id": 2910, "codigo": "LOC-2910", "link": "/locacoes/2910" } }
+```
+
+Recusas, na ordem em que são conferidas (a tela mostra a `mensagem`):
+
+| Caso | Resposta |
+| --- | --- |
+| Venda normal (`modalidade = venda`) | 409 `{ "codigo": "VEN-29", "mensagem": "Só a venda com locação com intenção de compra gera locação." }` |
+| Locação já gerada | 409 `{ "codigo": "VEN-29", "mensagem": "A locação desta venda já foi gerada." }` |
+| `aguardando_aprovacao` | 409 `APR-01` "A venda está esperando o gerente. Espere a decisão ou cancele o pedido." |
+| Fora de `proposta` e `negociacao` | 409 `transicao_venda` "A locação sai de uma proposta enviada." |
+| Chave desligada | 409 `LOC-18` "A locação com intenção de compra está desligada em Configurações › Regras de negócio." |
+| Modelo do contrato da compra não publicado | 422 `{ "codigo": "LOC-16", "mensagem": "Publique o modelo de contrato da locação com intenção de compra antes de gerar a locação.", "detalhes": { "link": "/admin/contratos" } }` ("Publicar modelo" usa o `link`) |
+| Desconto acima do limite não aprovado | 409 `VEN-02` (o mesmo da assinatura) |
+| Condições incompletas | 400 em `condicoes_compra.<campo>` |
+| Juros acima de 1% sem confirmação | 409 `VEN-30` (acima) |
+| Cliente bloqueado ou inativo | 409 `CLI-05` "O cliente está bloqueado e não pode comprar." ou "O cliente está inativo e não pode comprar." |
+| Cadastro com pendência | 422 `CLI-03` "Complete o cadastro do cliente antes da assinatura.", com `detalhes.pendencias` (o texto é o da etapa "Documentos" de hoje; a venda com compra usa o mesmo passo) |
+| Veículo que não pode ser vendido agora | 409 `VEN-01` com os textos da `VEN-19` ("Este veículo está reservado na LOC-2856.", "... reservado na VEN-0178.", "... alugado na LOC-2856.", "... na oficina. Prepare a assinatura depois da OS.", "... em movimentação. Prepare a assinatura depois da chegada.", "Este veículo não pode mais ser vendido.") |
+
+- A ordem põe o modelo do contrato antes das condições e do cliente, como a confirmação da locação (CA-420-03): quem não pode gerar por configuração sabe antes de mexer na proposta.
+- O vendedor da locação é o da venda; na venda do site ainda sem vendedor (`VEN-28`), quem gerou (padrão do arquiteto: a regra diz "o vendedor da venda", e a venda sem vendedor não tem um).
+- `inicio` da locação = o momento de gerar: o prazo de 3 dias para retirar (`LOC-12`, `AUT-17`) e o calendário das parcelas (`LOC-05`) contam dele. `forma_pagamento` da locação: `pix` (a tela não tem o campo; ponto levado ao Produto, abaixo).
+
+### Depois de gerada
+
+- **A proposta não se edita**: editar, enviar, pedir desconto, registrar resposta, mudar a modalidade, marcar como perdida e trocar o vendedor respondem 409 `{ "codigo": "VEN-29", "mensagem": "A locação LOC-2910 já foi gerada. Cancele a locação para mudar a proposta." }`. Marcar como perdida também: a venda perde pelo cancelamento da locação (abaixo), que solta o veículo junto.
+- **Não vence**: a `AUT-19` pula a venda com `locacao` preenchida (a locação gerada está `aguardando_retirada` ou já seguiu; nos dois casos a proposta não vence mais).
+- **Cancelada antes da retirada** (pedida ou pela `AUT-17`, `LOC-12`): `locacoes` publica, **na transação** do cancelamento, o evento novo `locacoes.compra_cancelada_antes_da_retirada` (`locacao_id`, `codigo`, `automatico`); o assinante `vendas.eventos.compra_cancelada_antes_da_retirada` chama `vendas.services.perder_venda_da_locacao(locacao_id, codigo, usuario)`: a venda vai para `perdida` com o motivo "Locação LOC-2910 cancelada antes da retirada" (evento `venda.perder`, regra `VEN-29`; ator quem cancelou, ou Sistema na `AUT-17`); `situacao_texto` "Perdida · Locação LOC-2910 cancelada antes da retirada". O veículo volta pelo cancelamento da locação (`LOC-12`), e não por `vendas`. Idempotente. Não se usa o `locacoes.locacao_cancelada` de hoje porque ele sai depois do commit, e a venda tem que perder junto com o cancelamento.
+- **Retirada** (`LOC-17`): o assinante de `locacoes.compra_retirada` passa a ser `vendas.services.registrar_retirada_da_locacao`: com a venda ligada à locação (`Venda.locacao`), ela vai de `proposta` ou `negociacao` para `vendida` (`vendida_em` = `retirada_em`; valor = o preço final já gravado, `VEN-29` ponto 13; evento `venda.concluir_da_locacao`, regra `VEN-29`, ator Sistema), sem contrato de compra e venda, contas a receber nem comissão de venda. Sem venda ligada (a locação confirmada pela Nova locação antes da T-543), cria a venda como hoje (`criar_venda_da_locacao`). Idempotente pela `locacao` única. O resto (quitação, encerramento antes do fim, transferência) segue a seção anterior.
+- `valor_venda_centavos` do evento passa a ser o `compra_valor_venda_centavos` da locação, que na gerada pela venda é o preço final (`VEN-29`, CA-543-39: R$ 14.628,00 com o desconto de 8%).
+
+### Pontos levados ao Produto
+
+1. `forma_pagamento` da locação gerada: a tela não tem o campo, e a Nova locação pede. Padrão do arquiteto até a resposta: `pix`.
+2. Vendedor da locação gerada de uma venda do site sem vendedor: padrão do arquiteto, quem gerou.
+3. Textos propostos pelo arquiteto, para o Produto conferir: "No modo suporte você não gera a locação.", "Só a venda com locação com intenção de compra gera locação.", "A locação sai de uma proposta enviada.", "O preço de tabela vem do valor de venda do veículo. Use o desconto.", "Na locação com intenção de compra, use as condições da locação." e "Na venda normal, use o pagamento." (os quatro últimos só aparecem com a tela fora do fluxo).
 
 ## A tarefa da transferência
 
@@ -699,6 +889,9 @@ Sem corpo. 200 com o mostruário inteiro (o destaque anterior e o novo mudam, e 
 | `venda.criar_da_locacao` | VEN-29 | Criou a venda VEN-0179 da locação com compra | Locação com compra da LOC-2910 |
 | `venda.quitacao_da_locacao` | VEN-29 | Registrou a quitação na VEN-0179 | Locação com compra da LOC-2910 |
 | `venda.cancelar_da_locacao` | VEN-29 | Cancelou a VEN-0179 | Locação LOC-2910 encerrada antes da quitação |
+| `venda.confirmar_juros` | VEN-30 | Confirmou juros de 1,46% ao mês na VEN-0179 | quem, quando e os juros (T-543) |
+| `venda.gerar_locacao` | VEN-29 | Gerou a locação LOC-2910 da VEN-0179 | (T-543) |
+| `venda.concluir_da_locacao` | VEN-29 | Venda VEN-0179 concluída na retirada da LOC-2910 | ator Sistema (T-543) |
 | `venda.registrar_transferencia` | VEN-11 | Registrou a transferência no Detran da VEN-0001 | Feita em 13/11/2026 |
 | `vitrine.ligar`, `vitrine.desligar` | VEN-22 | Ligou a vitrine; Desligou a vitrine | (T-418) |
 | `vitrine.colocar_no_site`, `vitrine.tirar_do_site` | VEN-22 | Colocou PVE-1A07 no site; Tirou PVE-1A07 do site | "e tirou o destaque", quando era o destacado |
@@ -714,7 +907,11 @@ Testes: `tests/aceitacao/test_t502_fluxo_de_venda.py`, `tests/aceitacao/test_t50
 
 | Item | Uso |
 | --- | --- |
-| `vendas.eventos.compra_retirada` | assinante de `locacoes.compra_retirada` (`VEN-29`): `criar_venda_da_locacao`. |
+| `vendas.eventos.compra_retirada` | assinante de `locacoes.compra_retirada` (`VEN-29`): desde a T-543, `registrar_retirada_da_locacao` (a venda ligada vira `vendida`; sem venda ligada, `criar_venda_da_locacao`). |
+| `vendas.eventos.compra_cancelada_antes_da_retirada` | T-543: assinante de `locacoes.compra_cancelada_antes_da_retirada`: `perder_venda_da_locacao` (`VEN-29`). |
+| `locacoes.services.criar_locacao_da_venda(...)` | T-543: chamado por `vendas.services.gerar_locacao` (`vendas` já depende de `locacoes`; `locacoes` não importa `vendas`). Ver `locacoes.md`. |
+| `veiculos.precos.simular_compra(...)` | T-543: a conta da `VEN-30`, com `valor_venda` = o preço final; `vendas` troca os textos. |
+| `veiculos.services.gravar_valor_venda_pela_venda(veiculo, valor_centavos, usuario, venda_codigo)` | T-543 (`VEN-01`): o primeiro preço digitado grava o valor de venda do veículo; não faz nada se ele já tem. |
 | `vendas.eventos.locacao_quitada` | assinante de `locacoes.locacao_quitada`: `registrar_quitacao_da_locacao` (`VEN-29`). |
 | `vendas.eventos.compra_encerrada_antes_do_fim` | assinante de `locacoes.compra_encerrada_antes_do_fim`: `cancelar_venda_da_locacao` (`VEN-29`). |
 | `vendas.eventos.decisao_do_pedido` | assinante de `aprovacoes.pedido_decidido` (`APR-01`, origem `venda`): `aplicar_decisao_desconto`. |
