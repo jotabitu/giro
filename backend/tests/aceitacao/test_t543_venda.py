@@ -125,3 +125,63 @@ def test_vei_15_so_a_compra_ligada_nao_conta_como_preco(cenario):  # noqa: F811
     assert veiculos_services.tem_plano_ligado(veiculo)
     veiculo.planos.update(ligado=False)
     assert not veiculos_services.tem_plano_ligado(veiculo)
+
+
+CONDICOES_POP = {
+    "periodicidade": "semanal",
+    "parcelas": 104,
+    "entrada_centavos": 100000,
+    "modo": "calcular",
+    "juros_mes_pct": "1.00",
+    "adicional_centavos": 2977,
+    "caucao_centavos": 30000,
+}
+
+
+@pytest.fixture
+def pop(cenario: Cenario) -> Veiculo:  # noqa: F811
+    """Uma Pop com o valor de venda da TBC-5H21 (R$ 15.900,00, VEN-29 ponto 13)."""
+    veiculo = cenario.veiculo("Urbana 110–125")
+    veiculo.valor_venda_centavos = 1590000
+    veiculo.save(update_fields=["valor_venda_centavos"])
+    return veiculo
+
+
+def test_ven_30_simulacao_da_pop_com_as_4_periodicidades(cenario, pop):  # noqa: F811
+    """CA-543-29: R$ 161,24 da moto + R$ 29,77 = R$ 191,01 por semana."""
+    corpo = {
+        "veiculo_id": pop.pk,
+        "modalidade": "locacao_compra",
+        "condicoes_compra": CONDICOES_POP,
+    }
+    resposta = _api(cenario, "Rodrigo").post(f"{VENDAS}simular/", corpo, format="json")
+    assert resposta.status_code == 200, resposta.json()
+    bloco = resposta.json()["compra"]
+    assert (bloco["parcela_moto_centavos"], bloco["parcela_cliente_centavos"]) == (16124, 19101)
+    assert bloco["recebe_pela_moto_centavos"] == 1776896
+    assert [p["parcelas"] for p in bloco["nas_periodicidades"]] == [730, 104, 52, 24]
+    assert "lucro_centavos" in bloco  # o gerente vê o custo (USR-09)
+    vendedora = _api(cenario).post(f"{VENDAS}simular/", corpo, format="json").json()["compra"]
+    assert "lucro_centavos" not in vendedora and "pago_na_moto_centavos" not in vendedora
+
+
+def test_ven_30_juros_acima_de_1_pedem_confirmacao(cenario, pop):  # noqa: F811
+    """CA-543-31: R$ 170,00 por semana = 1,46% ao mês; sem confirmar, 409 VEN-30."""
+    digitada = {**CONDICOES_POP, "modo": "digitar", "parcela_moto_centavos": 17000}
+    campos = {"modalidade": "locacao_compra", "condicoes_compra": digitada}
+    campos.pop("forma", None)
+    corpo = {
+        "veiculo_id": pop.pk,
+        "cliente_id": cenario.cliente("Diego").pk,
+        "acao": "enviar",
+        **campos,
+    }
+    recusa = _api(cenario).post(VENDAS, corpo, format="json")
+    assert recusa.status_code == 409, recusa.json()
+    assert recusa.json()["codigo"] == "VEN-30"
+    assert recusa.json()["detalhes"]["confirmar"] == "Entendo e confirmo os juros de 1,46% ao mês"
+    criada = _api(cenario).post(VENDAS, {**corpo, "confirmar_juros": True}, format="json")
+    assert criada.status_code == 201, criada.json()
+    venda = Venda.objects.get(pk=criada.json()["id"])
+    assert (venda.modalidade, str(venda.compra_juros_confirmados_pct)) == ("locacao_compra", "1.46")
+    assert criada.json()["forma_texto"] == "entrada + 104× semanais"
