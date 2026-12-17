@@ -465,15 +465,21 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 </div>
 <span class="lbl">Todo veículo é vendável, menos o alugado, o reservado, o vendido e o baixado (VEN-01). A venda não pede plano de aluguel.</span></div>
 
-<div class="est"><h3>Preço de tabela já gravado: campo travado, com quem digitou</h3>
+<div class="est"><h3>Preço de tabela digitado nesta venda: campo editável, com quem digitou</h3>
 <div class="cx">
-<div class="f2"><label class="wl-field"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="R$ 12.480,00" disabled><span class="wl-field__hint">Preço de tabela digitado por Bruna Alves</span></label><label class="wl-field"><span class="wl-field__label">Desconto</span><input class="wl-input" value="0%"></label></div>
+<div class="f2"><label class="wl-field"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="R$ 12.480,00"><span class="wl-field__hint">Preço de tabela digitado por Bruna Alves</span></label><label class="wl-field"><span class="wl-field__label">Desconto</span><input class="wl-input" value="0%"></label></div>
 </div>
-<span class="lbl">Depois do primeiro preço, o veículo tem valor de venda e o campo vem travado nas outras vendas dele. Cada mudança do preço digitado grava o evento de edição da venda, com o antes e o depois (AUD-01).</span></div>
+<span class="lbl">Na venda em que o preço foi digitado, quem edita a venda ainda muda o preço. Mudar o preço aqui muda só o preço desta venda: o valor de venda do veículo não muda mais. Cada mudança grava o evento de edição da venda, com o antes e o depois (VEN-01, AUD-01).</span></div>
+
+<div class="est"><h3>Outra venda do mesmo veículo: campo travado com o valor de venda</h3>
+<div class="cx">
+<div class="f2"><label class="wl-field"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="R$ 12.480,00" disabled></label><label class="wl-field"><span class="wl-field__label">Desconto</span><input class="wl-input" value="0%"></label></div>
+</div>
+<span class="lbl">Depois do primeiro preço, o veículo tem valor de venda. Nas outras vendas dele o campo vem com esse valor, travado e sem a linha "Preço de tabela digitado por…"; o preço só muda pelo desconto (VEN-01, VEN-02).</span></div>
 
 <div class="est"><h3>Aprovação do gerente: preço de tabela digitado</h3>
 <div class="cx">
-<div class="lbl">VEN-0181</div><div style="display: flex; flex-wrap: wrap; gap: 8px;"><span class="wl-badge wl-badge--sm wl-badge--warning">Aguardando gerente</span></div><div class="wl-kv"><span>Veículo</span><span>Honda CG 160 Fan · SAK-1D39</span></div><div class="wl-kv"><span>Preço de tabela</span><span>R$ 12.480,00</span></div><div class="lbl">Preço de tabela digitado por Bruna Alves</div><div class="wl-kv"><span>Desconto 8%</span><span>− R$ 998,40</span></div><div class="wl-kv"><span>Preço final</span><span>R$ 11.481,60</span></div><div class="acts"><button class="wl-btn">Recusar</button><button class="wl-btn wl-btn--solid">Aprovar desconto</button></div>
+<div class="lbl">VEN-0180</div><div style="display: flex; flex-wrap: wrap; gap: 8px;"><span class="wl-badge wl-badge--sm wl-badge--warning">Aguardando gerente</span></div><div class="wl-kv"><span>Veículo</span><span>Honda CG 160 Fan · SAK-1D39</span></div><div class="wl-kv"><span>Preço de tabela</span><span>R$ 12.480,00</span></div><div class="lbl">Preço de tabela digitado por Bruna Alves</div><div class="wl-kv"><span>Desconto 8%</span><span>− R$ 998,40</span></div><div class="wl-kv"><span>Preço final</span><span>R$ 11.481,60</span></div><div class="acts"><button class="wl-btn">Recusar</button><button class="wl-btn wl-btn--solid">Aprovar desconto</button></div>
 </div>
 <span class="lbl">O gerente vê que o preço de tabela não veio de Planos e preços (VEN-01, APR-01). A linha só aparece quando o preço foi digitado na venda.</span></div>
 
@@ -538,11 +544,11 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 
 <div class="est"><h3>Gerar locação: recusas da API</h3>
 <div class="cx">
-<div class="wl-note wl-note--critical" role="alert">Publique um modelo de contrato da locação com intenção de compra antes de gerar a locação.</div><div class="acts"><button class="wl-btn">Publicar modelo</button></div>
+<div class="wl-note wl-note--critical" role="alert">Publique o modelo de contrato da locação com intenção de compra antes de gerar a locação.</div><div class="acts"><button class="wl-btn">Publicar modelo</button></div>
 <div class="wl-note wl-note--critical" role="alert">A locação com intenção de compra está desligada em Configurações › Regras de negócio.</div>
 <div class="wl-note wl-note--critical" role="alert">A locação desta venda já foi gerada.</div>
 </div>
-<span class="lbl">Os textos de veículo que não pode ser vendido agora (VEN-19), de cliente com pendência, bloqueado ou inativo (CLI-03, CLI-05) e de venda aguardando aprovação (APR-01) aparecem como vêm da API (VEN-29). Texto do modelo não publicado: proposta do Design System, a confirmar com o produto.</span></div>
+<span class="lbl">Os textos de veículo que não pode ser vendido agora (VEN-19), de cliente com pendência, bloqueado ou inativo (CLI-03, CLI-05) e de venda aguardando aprovação (APR-01) aparecem como vêm da API (VEN-29).</span></div>
 
 <div class="est"><h3>Proposta enviada da locação com compra: resumo das condições</h3>
 <div class="cx">
