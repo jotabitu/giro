@@ -144,3 +144,10 @@ def filial_excluida(*, filial_id: int, matriz_id: int | None, **_: Any) -> None:
     ConfiguracaoVitrine.objects.filter(filial_exibida_id=filial_id).update(
         filial_exibida_id=matriz_id
     )
+
+
+@assinante("locacoes.compra_cancelada_antes_da_retirada")
+def compra_cancelada_antes_da_retirada(*, locacao_id: int, codigo: str, **_: Any) -> None:
+    """VEN-29 (T-543): a locação gerada pela venda, cancelada antes da retirada, leva a venda a
+    `perdida`, na transação do cancelamento."""
+    services.perder_venda_da_locacao(locacao_id, codigo)

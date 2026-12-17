@@ -174,8 +174,13 @@ def criar_venda_da_locacao(
     contas a receber, sem contrato de compra e venda e sem comissão de venda (`FIN-09`: fica a
     da locação). O veículo continua `alugado` até a quitação. O ator é o Sistema."""
     with transaction.atomic():
-        existente: Venda | None = Venda.objects.filter(locacao_id=locacao_id).first()
+        existente: Venda | None = (
+            Venda.objects.select_for_update(of=("self",)).filter(locacao_id=locacao_id).first()
+        )
         if existente is not None:
+            if existente.origem != OrigemVenda.LOCACAO_COMPRA and retirada_em is not None:
+                # VEN-29 (T-543): a venda que gerou a locação vira `vendida` na retirada.
+                concluir_da_locacao(existente, retirada_em)
             return existente
         with usar_ator(ATOR_SISTEMA):
             venda = Venda(
@@ -460,10 +465,12 @@ def _do_site_sem_vendedor(venda: Venda) -> bool:
     return venda.vendedor_id is None and venda.contato_site_em is not None
 
 
-def _exigir_mexer(venda: Venda, usuario: Any) -> None:
+def _exigir_mexer(venda: Venda, usuario: Any, *, gerando: bool = False) -> None:
     _exigir_quem_vende(usuario)
     if venda.origem != OrigemVenda.BALCAO:
         raise segue_a_locacao(venda)  # VEN-29
+    if venda.locacao_id is not None and not gerando:
+        raise locacao_ja_gerada(venda)  # VEN-29 (T-543): a proposta não se edita mais
     if venda.filial_id not in filiais_permitidas(usuario):
         raise SemPermissao("USR-07", "Você não tem acesso a esta filial")
     if (
@@ -1461,6 +1468,7 @@ def vencer_propostas() -> int:
     candidatas = Venda.objects.filter(
         status=StatusVenda.PROPOSTA,
         origem=OrigemVenda.BALCAO,
+        locacao__isnull=True,  # VEN-29 (T-543): com a locação gerada, não vence
         proposta_enviada_em__lte=agora - timedelta(days=VENCE_EM_DIAS - 1),
     ).values_list("pk", flat=True)
     vencidas = 0
@@ -2226,3 +2234,120 @@ def apagar_dados_interessado(venda: Venda, motivo: str, por: Any) -> int:
             if alvo.status in EM_ANDAMENTO:
                 _perder(alvo, MOTIVO_DA_EXCLUSAO, regra="VEN-28", acao="venda.perder")
     return len(vendas)
+
+
+# --- Gerar locação (VEN-29, VEN-30; T-543) ---
+
+SO_A_COMPRA_GERA = "Só a venda com locação com intenção de compra gera locação."
+LOCACAO_JA_GERADA = "A locação desta venda já foi gerada."
+LOCACAO_SAI_DA_PROPOSTA = "A locação sai de uma proposta enviada."
+SEM_MODELO_DA_COMPRA = (
+    "Publique o modelo de contrato da locação com intenção de compra antes de gerar a locação."
+)
+
+
+def gerar_locacao(venda: Venda, por: Any, confirmar_juros: bool = False) -> Any:
+    """`POST /api/vendas/{id}/locacao/` (`VEN-29`): cria a locação com intenção de compra em
+    `aguardando_retirada`, com as condições da proposta (`VEN-30`), na mesma transação; a venda
+    fica no estado em que estava, ligada à locação. As recusas na ordem do contrato."""
+    from apps.contratos.models import Finalidade
+    from apps.locacoes import services as locacoes_services
+
+    _exigir_mexer(venda, por, gerando=True)
+    with transaction.atomic():
+        venda = _travar(venda)
+        if not compra.e_compra(venda):
+            raise Conflito("VEN-29", SO_A_COMPRA_GERA)
+        if venda.locacao_id is not None:
+            raise Conflito("VEN-29", LOCACAO_JA_GERADA)
+        if venda.status == StatusVenda.AGUARDANDO_APROVACAO:
+            raise Conflito("APR-01", EM_APROVACAO)
+        if venda.status not in NA_ASSINATURA:
+            raise Conflito("transicao_venda", LOCACAO_SAI_DA_PROPOSTA)
+        _exigir_compra_ligada()
+        if contratos_selectors.modelo_publicado(Finalidade.LOCACAO_COMPRA) is None:
+            raise ErroDeRegra("LOC-16", SEM_MODELO_DA_COMPRA, {"link": "/admin/contratos"})
+        conta = calculo_da_venda(venda)
+        if conta.precisa_aprovacao:
+            raise Conflito("VEN-02", ACIMA_DO_LIMITE)
+        condicoes, resultado, erros = _condicoes_da_compra(venda, {}, conta.preco_final_centavos)
+        if erros or condicoes is None or resultado is None:
+            raise ErroDeValidacao(erros or {"condicoes_compra": ["Complete as condições."]})
+        compra.exigir_juros_confirmados(venda, confirmar_juros, por)
+        cliente = venda.cliente
+        if cliente is None:
+            raise ErroDeValidacao({"cliente_id": ["Cadastre o cliente."]})
+        _exigir_cliente_que_compra(cliente)
+        veiculo = veiculos_services.travar(venda.veiculo)
+        motivo = motivo_de_nao_vender(veiculo, assinatura=True)
+        if motivo is not None:
+            raise Conflito("VEN-01", motivo)
+        locacao = locacoes_services.criar_locacao_da_venda(
+            filial=venda.filial,
+            cliente_id=cliente.pk,
+            veiculo_id=veiculo.pk,
+            vendedor=venda.vendedor or por,
+            usuario=por,
+            venda_codigo=venda.codigo,
+            condicoes=locacoes_services.CondicoesDaVenda(
+                periodicidade=str(condicoes["periodicidade"]),
+                parcelas=int(condicoes["parcelas"]),
+                entrada_centavos=int(condicoes["entrada_centavos"] or 0),
+                juros_mes_pct=resultado.juros_mes_pct,
+                parcela_moto_centavos=resultado.parcela_moto_centavos,
+                adicional_centavos=int(condicoes["adicional_centavos"] or 0),
+                caucao_centavos=int(condicoes["caucao_centavos"] or 0),
+                valor_venda_centavos=conta.preco_final_centavos,
+            ),
+        )
+        with auditar(
+            venda,
+            "venda.gerar_locacao",
+            Categoria.OPERACAO,
+            regra="VEN-29",
+            motivo=f"Gerou a locação {locacao.codigo} da {venda.codigo}",
+        ):
+            venda.locacao = locacao
+            venda.ultimo_contato_em = relogio.agora()
+            venda.save(update_fields=["locacao", "ultimo_contato_em", "atualizado_em"])
+    return venda, locacao
+
+
+def perder_venda_da_locacao(locacao_id: int, codigo: str) -> Venda | None:
+    """`VEN-29` (T-543): a locação gerada cancelada antes da retirada leva a venda a `perdida`,
+    na transação do cancelamento. Idempotente; o veículo volta pelo cancelamento da locação."""
+    with transaction.atomic():
+        venda: Venda | None = (
+            Venda.objects.select_for_update(of=("self",))
+            .filter(locacao_id=locacao_id, modalidade=Modalidade.LOCACAO_COMPRA)
+            .exclude(origem=OrigemVenda.LOCACAO_COMPRA)
+            .first()
+        )
+        if venda is None or venda.status not in EM_ANDAMENTO:
+            return venda
+        _perder(
+            venda,
+            f"Locação {codigo} cancelada antes da retirada",
+            regra="VEN-29",
+            acao="venda.perder",
+        )
+    return venda
+
+
+def concluir_da_locacao(venda: Venda, retirada_em: datetime) -> bool:
+    """`VEN-29` (T-543): na retirada, a venda ligada vai de `proposta` ou `negociacao` para
+    `vendida`, sem contrato de compra e venda, contas nem comissão de venda. Idempotente."""
+    if venda.status not in NA_ASSINATURA:
+        return False
+    with usar_ator(ATOR_SISTEMA):
+        venda.vendida_em = retirada_em
+        venda.ultimo_contato_em = retirada_em
+        estados.transicionar(
+            venda,
+            StatusVenda.VENDIDA,
+            acao="venda.concluir_da_locacao",
+            regra="VEN-29",
+            mais_campos=("vendida_em", "ultimo_contato_em"),
+        )
+    painel.renovar()
+    return True
