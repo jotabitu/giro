@@ -2,6 +2,7 @@
 <!-- origem: repositório, 18/11/2026, T-496 (celular da Veiculo-Precos-Desktop) -->
 <!-- ajustada no repositório: 22/11/2026, T-505 -->
 <!-- ajustada no repositório: 24/11/2026, T-507 -->
+<!-- ajustada no repositório: 17/12/2026, T-543: sem a "Locação com compra" (passa para a proposta da venda, VEN-30); valor de venda opcional com o aviso quando falta; referência FIPE só de leitura [VEI-13, VEI-16, VEN-01] -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -78,7 +79,8 @@ select.wl-input{appearance:none;background-image:linear-gradient(45deg,transpare
 <section class="card">
 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;"><div><h2 class="h2">Custo e venda</h2><p class="sub" style="margin-top: 2px;">Base de todas as margens desta moto.</p></div><button class="wl-btn wl-btn--quiet wl-btn--sm" style="flex: none;">Editar custos mensais</button></div>
 <div class="stat"><small>Pago na moto</small><b>R$ 13.800,00</b><span class="lbl">compra R$ 13.490,00 + despesas R$ 310,00 · <a href="Despesas-Mobile.dc.html" style="color: var(--ink-muted);">ver</a></span></div>
-<label class="stat"><small>Valor de venda</small><input class="wl-input" value="R$ 15.900,00"><span class="lbl">FIPE R$ 13.900,00</span></label>
+<label class="stat"><small>Valor de venda</small><input class="wl-input" value="R$ 15.900,00"><span class="lbl">Opcional. É o preço de tabela da venda.</span></label>
+<div class="stat"><small>Referência FIPE · outubro de 2026</small><b>R$ 13.900,00</b><span class="lbl">Só leitura, da rotina da FIPE.</span></div>
 <label class="stat"><small>Revenda estimada em 24 meses</small><input class="wl-input" value="R$ 8.900,00"><span class="lbl">Quanto você espera vender a moto daqui a 24 meses. Vazio: sem desvalorização no custo.</span></label>
 <div class="two"><div class="stat"><small>Custos por mês</small><b>R$ 284,00</b></div><div class="stat"><small>Ocupação esperada</small><b>85%</b></div></div>
 <span class="lbl">Custos: manutenção, seguro, IPVA e rastreador. Frota nos últimos 90 dias: 84%.</span>
@@ -122,41 +124,6 @@ select.wl-input{appearance:none;background-image:linear-gradient(45deg,transpare
 </section>
 
 <section class="card">
-<div style="display: flex; align-items: flex-start; gap: 12px;"><button type="button" class="wl-toggle" role="switch" aria-checked="true" aria-label="Oferecer locação com compra"></button><div style="flex: 1; min-width: 0;"><h2 class="h2">Locação com compra</h2><p class="sub" style="margin-top: 2px;">O cliente paga o valor de venda em parcelas e a moto é dele no fim.</p></div><button type="button" class="wl-icon-btn" style="width: 44px; height: 44px; flex: none; margin: -8px -8px 0 0;" aria-expanded="true" aria-controls="compra-corpo" aria-label="Recolher a locação com compra"><svg class="wl-i" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"></path></svg></button></div>
-<div><span class="wl-field__label" style="display: block; margin-bottom: 6px;">Parcelas</span><div class="wl-seg" role="group" aria-label="Periodicidade" style="display: flex;"><button aria-pressed="false" style="flex: 1; padding: 0 4px;">Diárias</button><button aria-pressed="true" style="flex: 1; padding: 0 4px;">Semanais</button><button aria-pressed="false" style="flex: 1; padding: 0 4px;">Quinzenais</button><button aria-pressed="false" style="flex: 1; padding: 0 4px;">Mensais</button></div></div>
-<div class="two">
-<label class="wl-field"><span class="wl-field__label">Quantidade de parcelas</span><input class="wl-input" value="104"><span class="wl-field__hint">104 semanas = 24 meses</span></label>
-<label class="wl-field"><span class="wl-field__label">Entrada</span><input class="wl-input" value="R$ 1.000,00"><span class="wl-field__hint">Financia R$ 14.900,00</span></label>
-<label class="wl-field"><span class="wl-field__label">Juros ao mês</span><input class="wl-input" value="1,00%"><span class="wl-field__hint">0,23% por semana · Price</span></label>
-<label class="wl-field"><span class="wl-field__label">Valor da parcela</span><input class="wl-input" value="R$ 161,24"><span class="wl-field__hint">Calculado pelos juros</span></label>
-</div>
-<div class="wl-seg" role="group" aria-label="Como definir a parcela" style="display: flex;"><button aria-pressed="true" style="flex: 1; padding: 0 4px;">Calcular pelos juros</button><button aria-pressed="false" style="flex: 1; padding: 0 4px;">Digitar a parcela</button></div>
-<p class="sub">Digitando a parcela, o sistema mostra os juros que ela representa. Ex.: R$ 170,00 por semana = 1,46% ao mês.</p>
-<div class="two">
-<label class="wl-field"><span class="wl-field__label">Adicional por parcela</span><input class="wl-input" value="R$ 29,77"><span class="wl-field__hint">Seguro e rastreador seguem com a locadora</span></label>
-<label class="wl-field"><span class="wl-field__label">Caução</span><input class="wl-input" value="R$ 300,00"><span class="wl-field__hint">Abatida da última parcela</span></label>
-</div>
-<div class="res">
-<span class="lbl" style="font-size: 14px;">O cliente paga</span>
-<div class="big">R$ 191,01 <small>por semana · 104×</small></div>
-<span class="lbl">R$ 161,24 da moto + R$ 29,77 de adicional</span>
-<div class="bar" role="img" aria-label="Pago na moto R$ 13.800,00 e lucro R$ 3.968,96 do total recebido"><i style="width: 77.7%; background: var(--line);"></i><i style="width: 22.3%; background: var(--solid);"></i></div>
-<div class="kv"><span>Recebe pela moto</span><span>R$ 17.768,96</span></div>
-<div class="kv"><span>Pago na moto</span><span>R$ 13.800,00</span></div>
-<div class="kv"><span>Lucro</span><span>R$ 3.968,96</span></div>
-<div class="kv"><span>Margem sobre o pago</span><span><span class="wl-badge wl-badge--sm wl-badge--success">28,8%</span></span></div>
-<div class="kv"><span>Juros no prazo</span><span>R$ 1.868,96</span></div>
-<div class="wl-note" role="note">Locadora não é financeira: juros acima de 1% ao mês (12% ao ano) pedem confirmação. Valide o contrato com seu advogado.</div>
-</div>
-<div class="cmp" aria-label="Mesma condição em outras periodicidades">
-<div><span class="lbl">Diárias · 730×</span><b>R$ 27,19</b></div>
-<div class="on"><span class="lbl">Semanais · 104×</span><b>R$ 191,01</b></div>
-<div><span class="lbl">Quinzenais · 52×</span><b>R$ 382,39</b></div>
-<div><span class="lbl">Mensais · 24×</span><b>R$ 830,39</b></div>
-</div>
-</section>
-
-<section class="card">
 <h2 class="h2">Regras desta moto</h2>
 <label class="wl-field"><span class="wl-field__label">Km excedente</span><input class="wl-input" value="R$ 0,35 por km"></label>
 <label class="wl-field"><span class="wl-field__label">Atraso na devolução</span><input class="wl-input" value="R$ 44,90 por dia"></label>
@@ -172,7 +139,7 @@ select.wl-input{appearance:none;background-image:linear-gradient(45deg,transpare
 </div>
 
 <section style="display: flex; flex-direction: column; gap: 28px; padding: 24px 16px 40px; border-top: 1px solid var(--line);">
-<div><h2 class="h2">Estados desta tela</h2><p class="sub" style="margin-top: 4px;">Referência dos casos da VEI-12, VEI-15 e VEI-16. Na tela real, aparece um de cada vez. Tudo que é número vem da API; a tela só mostra.</p></div>
+<div><h2 class="h2">Estados desta tela</h2><p class="sub" style="margin-top: 4px;">Referência dos casos da VEI-12, VEI-13, VEI-15 e VEN-01. Na tela real, aparece um de cada vez. Tudo que é número vem da API; a tela só mostra.</p></div>
 
 <div class="est"><h3>Custos mensais (gaveta de baixo)</h3>
 <div class="sheet" role="dialog" aria-label="Custos mensais">
@@ -218,19 +185,6 @@ select.wl-input{appearance:none;background-image:linear-gradient(45deg,transpare
 <div class="acts"><button class="wl-btn wl-btn--solid">Ligar plano</button><button class="wl-btn wl-btn--quiet">Continuar desligado</button></div>
 </div></div>
 
-<div class="est"><h3>Liga e desliga confirmado: locação com compra</h3>
-<div class="dlg" role="dialog" aria-label="Desligar a locação com compra?">
-<h4>Desligar a locação com compra?</h4>
-<p>A locação com compra deixa de aparecer na Nova locação. As locações já confirmadas continuam com o preço e as parcelas delas.</p>
-<div class="acts"><button class="wl-btn wl-btn--solid">Desligar locação com compra</button><button class="wl-btn wl-btn--quiet">Continuar ligada</button></div>
-</div>
-<div class="dlg" role="dialog" aria-label="Ligar a locação com compra?">
-<h4>Ligar a locação com compra?</h4>
-<p>A locação com compra passa a aparecer na Nova locação, com o valor de venda, as parcelas e os juros definidos para esta moto.</p>
-<div class="acts"><button class="wl-btn wl-btn--solid">Ligar locação com compra</button><button class="wl-btn wl-btn--quiet">Continuar desligada</button></div>
-</div>
-<span class="lbl">Se a locação com compra for o último plano ligado, vale o texto do último plano.</span></div>
-
 <div class="est"><h3>Liga e desliga confirmado: o aluguel inteiro</h3>
 <div class="dlg" role="dialog" aria-label="Desativar o aluguel desta moto?">
 <h4>Desativar o aluguel desta moto?</h4>
@@ -265,12 +219,6 @@ select.wl-input{appearance:none;background-image:linear-gradient(45deg,transpare
 </section>
 <span class="lbl">A seta recolhe e abre o bloco. Ele abre por padrão e não muda o que está ligado.</span></div>
 
-<div class="est"><h3>Locação com compra recolhida</h3>
-<section class="card">
-<div style="display: flex; align-items: flex-start; gap: 12px;"><button type="button" class="wl-toggle" role="switch" aria-checked="false" aria-label="Oferecer locação com compra"></button><div style="flex: 1; min-width: 0;"><h2 class="h2">Locação com compra</h2><p class="sub" style="margin-top: 2px;">O cliente paga o valor de venda em parcelas e a moto é dele no fim.</p></div><button type="button" class="wl-icon-btn" style="width: 44px; height: 44px; flex: none; margin: -8px -8px 0 0;" aria-expanded="false" aria-controls="compra-corpo" aria-label="Abrir a locação com compra"><svg class="wl-i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg></button></div>
-</section>
-<span class="lbl">A mesma seta do aluguel. O bloco abre por padrão e começa recolhido com a locação com compra desligada. Erro de campo dentro do bloco o mantém aberto.</span></div>
-
 <div class="est"><h3>Liga e desliga recusado pela API: ligar sem os dados do plano</h3>
 <div class="pl off"><div class="ph"><b style="color: var(--ink-muted);">Entregador</b><button type="button" class="wl-toggle" role="switch" aria-checked="false" aria-label="Oferecer entregador"></button></div>
 <label class="wl-field"><span class="wl-field__label">Valor</span><input class="wl-input" placeholder="R$ 0,00" aria-invalid="true"><span class="wl-field__hint" style="color: var(--critical-ink);">Informe um valor maior que zero.</span></label>
@@ -278,13 +226,13 @@ select.wl-input{appearance:none;background-image:linear-gradient(45deg,transpare
 <span class="lbl">No campo: "Escolha ao menos uma forma." ou "Informe a caução. Pode ser R$ 0,00."</span></div></div>
 
 <div class="est"><h3>Aviso de tabela não preenchida, no alto desta tela</h3>
-<div class="wl-note" role="note">A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda.</div>
+<div class="wl-note" role="note">A tabela de preços desta moto não está preenchida. Preencha para alugar.</div>
 <span class="lbl">Aparece sempre que a moto não tem plano ligado, em qualquer status. Some quando um plano é ligado.</span></div>
 
 <div class="est"><h3>Aviso na Frota (cartão do veículo)</h3>
 <div class="frow"><div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;"><div><b>Honda CG 160 Fan</b><div class="lbl"><span class="wl-mono">SAK-1D39</span> · Filial Centro</div></div><span class="wl-badge wl-badge--sm">Indisponível</span></div>
 <div class="lbl">Sem preço · ligue um plano</div>
-<div class="wl-note" role="note">A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda.</div>
+<div class="wl-note" role="note">A tabela de preços desta moto não está preenchida. Preencha para alugar.</div>
 <a href="Veiculo-Precos-Mobile.dc.html" class="wl-btn wl-btn--sm" style="text-decoration: none; align-self: flex-start;">Preencher preços</a></div>
 <span class="lbl">Moto alugada ou em manutenção sem plano mostra o aviso e mantém o status; ao voltar, vai para Indisponível, "Sem preço · ligue um plano".</span></div>
 
@@ -300,23 +248,26 @@ select.wl-input{appearance:none;background-image:linear-gradient(45deg,transpare
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;"><b>Semanal</b><span class="wl-badge wl-badge--sm">70,1%</span><span class="lbl">R$ 772,79/mês</span><span class="lbl">sem custo de compra</span></div>
 <span class="lbl">O chip da margem fica neutro (nem verde nem amarelo) e a marca vem ao lado, com a dica no título do elemento.</span></div>
 
-<div class="est"><h3>Moto sem valor de compra: locação com compra</h3>
-<div class="res">
-<span class="lbl" style="font-size: 14px;">O cliente paga</span>
-<div class="big">R$ 191,01 <small>por semana · 104×</small></div>
-<span class="lbl">R$ 161,24 da moto + R$ 29,77 de adicional</span>
-<div class="kv"><span>Recebe pela moto</span><span>R$ 17.768,96</span></div>
-<div class="kv"><span>Juros no prazo</span><span>R$ 1.868,96</span></div>
-<p class="lbl" style="margin: 8px 0 0;"><b style="font-weight: 500; color: var(--ink);">Lucro e margem sem custo de compra.</b> A margem não conta a compra desta moto. Informe o valor de compra para ver a margem real.</p>
-</div>
-<span class="lbl">Sem "Pago na moto", sem lucro, sem margem sobre o pago e sem a barra: só o que não depende da compra (VEI-16).</span></div>
-
 <div class="est"><h3>Revenda estimada acima do pago</h3>
 <label class="stat" style="max-width: 320px;"><small>Revenda estimada em 24 meses</small><input class="wl-input" value="R$ 15.000,00"><span class="lbl">A revenda passa do que foi pago: sem desvalorização no custo.</span></label>
 <span class="lbl">A desvalorização nunca é negativa: com a revenda acima do pago ela é zero (VEI-13).</span></div>
 
+<div class="est"><h3>Moto sem valor de venda</h3>
+<label class="stat"><small>Valor de venda</small><input class="wl-input" value="" placeholder="R$ 0,00"><span class="lbl">Opcional. É o preço de tabela da venda.</span></label>
+<div class="wl-note" role="note" style="margin-top: 10px;">Este veículo não tem valor de venda. Informe o preço de tabela na proposta.</div>
+<span class="lbl">A venda deste veículo aceita o preço digitado na própria proposta. O primeiro preço digitado vira o valor de venda daqui (VEN-01).</span>
+</div>
+
+<div class="est"><h3>Referência FIPE: informada à mão, antiga e sem versão</h3>
+<div class="stat"><small>Referência FIPE · informada à mão</small><b>R$ 12.300,00</b></div>
+<div class="wl-note" role="note" style="margin-top: 10px;">Esta referência é de agosto de 2026 e não foi atualizada.</div>
+<div class="wl-note wl-note--info" role="note" style="margin-top: 10px;">A referência FIPE chega na próxima atualização, feita de madrugada.</div>
+<div class="wl-note wl-note--info" role="note" style="margin-top: 10px;">Escolha a versão FIPE para ver a referência.</div>
+<span class="lbl">Ninguém digita a referência. A digitada antes aparece como "informada à mão" e não se edita mais. Para o gerente e os outros perfis, a falta de versão diz "Falta escolher a versão FIPE. O gerente ou o administrador escolhe." (VEN-01).</span>
+</div>
+
 <div class="est"><h3>Só leitura: gerente e demais perfis</h3>
-<span class="lbl">O gerente vê os planos, as regras e a compra, sem campos editáveis, sem "Salvar preços" e com os interruptores desabilitados. Custos, lucro e margem só aparecem para administrador, gerente e financeiro; para os outros perfis, a tela não mostra esses blocos.</span></div>
+<span class="lbl">O gerente vê os planos, as regras e os custos, sem campos editáveis, sem "Salvar preços" e com os interruptores desabilitados. Custos, lucro e margem só aparecem para administrador, gerente e financeiro; para os outros perfis, a tela não mostra esses blocos.</span></div>
 </section>
 
 </div>

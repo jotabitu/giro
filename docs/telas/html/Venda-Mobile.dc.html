@@ -3,6 +3,7 @@
 <!-- ajustada no repositório: 01/12/2026, T-483 -->
 <!-- ajustada no repositório: 03/12/2026, T-483 -->
 <!-- ajustada no repositório: 03/12/2026, T-523 -->
+<!-- ajustada no repositório: 17/12/2026, T-543: preço de tabela digitado na venda (grava o valor de venda do veículo) e "Preço de tabela digitado por…" na aprovação; referência FIPE; modalidade "Locação com intenção de compra" com as condições na proposta e o passo "Locação" com "Gerar locação" [VEN-01, VEN-29, VEN-30, LOC-16] -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -65,10 +66,10 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 </helmet>
 <div style="--brand: {{brand}}; --on-brand: {{onBrand}}; --brand-soft: {{brandSoft}}; position: relative; width: 390px; height: 2090px; box-sizing: border-box; padding: 16px 16px 112px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
 <header style="display: flex; align-items: center; gap: 12px; padding-top: 8px;"><a href="Vendas-Mobile.dc.html" class="wl-icon-btn wl-icon-btn--sm" aria-label="Voltar" style="width: 44px; height: 44px; flex: none;"><svg class="wl-i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></svg></a><div style="display: flex; flex-direction: column; flex: 1; min-width: 0;"><span style="font-weight: 600; font-size: 20px; letter-spacing: -0.01em;">Nova venda</span><span style="font-size: 13px; line-height: 18px; color: var(--ink-muted);">Etapa 1 de 3 · negócio</span></div></header>
-<section class="card"><div style="font-weight: 600; font-size: 18px; margin-bottom: 12px;">Modalidade</div><div class="wl-choice" role="radiogroup" aria-label="Modalidade"><button type="button" class="wl-choice__item" role="radio" aria-checked="true"><span style="font-weight: 500;">Venda normal</span><small>Proposta, assinatura e pagamento da venda.</small></button><a href="Locacao-Compra-Mobile.dc.html" class="wl-choice__item" role="radio" aria-checked="false" style="text-decoration: none;"><span style="font-weight: 500;">Locação com intenção de compra</span><small>O cliente paga as parcelas e fica com o veículo ao quitar. Abre a Nova locação.</small></a></div></section>
+<section class="card"><div style="font-weight: 600; font-size: 18px; margin-bottom: 12px;">Modalidade</div><div class="wl-choice" role="radiogroup" aria-label="Modalidade"><button type="button" class="wl-choice__item" role="radio" aria-checked="true"><span style="font-weight: 500;">Venda normal</span><small>Proposta, assinatura e pagamento da venda.</small></button><button type="button" class="wl-choice__item" role="radio" aria-checked="false"><span style="font-weight: 500;">Locação com intenção de compra</span><small>O cliente paga as parcelas e fica com o veículo ao quitar. A proposta leva as parcelas, e a locação sai daqui.</small></button></div></section>
 <section class="card" style="display: flex; flex-direction: column; gap: 10px;"><div style="font-weight: 600; font-size: 18px;">Veículo e cliente</div><div style="display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 20px; background: var(--surface-sunken);"><div class="thumb" style="background: var(--surface);"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda CB 300F Twister</div><div class="lbl">2024 · 8.210 km · FIPE R$ 23.400</div></div><button class="wl-btn wl-btn--quiet wl-btn--sm">Trocar</button></div><div style="display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 20px; background: var(--surface-sunken);"><div class="thumb" style="background: var(--surface);"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Diego Martins</div><div class="lbl">CPF 456.789.123-00 · cliente desde 2025</div></div><button class="wl-btn wl-btn--quiet wl-btn--sm">Trocar</button></div><button class="wl-btn wl-btn--quiet wl-btn--sm" type="button" style="align-self: flex-start;">Cliente sem cadastro: só nome e celular</button></section>
 <section class="card"><div style="font-weight: 600; font-size: 18px; margin-bottom: 12px;">Pagamento</div><div class="wl-choice" role="radiogroup" aria-label="Forma de pagamento"><button type="button" class="wl-choice__item" role="radio" aria-checked="false"><span style="font-weight: 500;">À vista</span><small>Pix ou TED</small></button><button type="button" class="wl-choice__item" role="radio" aria-checked="true"><span style="font-weight: 500;">Entrada + parcelas</span><small>boleto ou Pix mensal</small></button></div><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px;">
-<label class="wl-field"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="R$ 22.900,00" disabled></label>
+<label class="wl-field"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="R$ 22.900,00" disabled><span class="wl-field__hint">Referência FIPE · outubro de 2026: R$ 23.400,00</span></label>
 <label class="wl-field wl-field--error"><span class="wl-field__label">Desconto</span><input class="wl-input" value="8%"><span class="wl-field__hint">Acima de 5% precisa do gerente</span></label>
 <label class="wl-field"><span class="wl-field__label">Entrada</span><input class="wl-input" value="R$ 5.000,00"></label>
 <label class="wl-field"><span class="wl-field__label">Parcelas</span><input class="wl-input" value="12 × R$ 1.339,00"></label>
@@ -80,7 +81,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px 28px; background: var(--canvas); border-top: 1px solid var(--line); display: flex; gap: 8px;"><button class="wl-btn wl-btn--solid" style="flex: 1; justify-content: center;">Pedir aprovação do gerente</button></div>
 </div>
 <section style="display: flex; flex-direction: column; gap: 28px; padding: 24px 16px 40px; border-top: 1px solid var(--line); background: var(--canvas); color: var(--ink); font-family: var(--font-sans);">
-<div><h2 class="h2">Estados desta tela</h2><p class="sub" style="margin-top: 4px;">Referência dos casos da VEN-02, VEN-06, VEN-10, VEN-13 a VEN-16, VEN-18, VEN-28, VEN-29, LOC-18 e AUD-06. Na tela real, aparece um de cada vez. Preço final, saldo, parcelas, comissão e "precisa do gerente" vêm do simular; a tela só mostra.</p></div>
+<div><h2 class="h2">Estados desta tela</h2><p class="sub" style="margin-top: 4px;">Referência dos casos da VEN-01, VEN-02, VEN-06, VEN-10, VEN-13 a VEN-16, VEN-18, VEN-28, VEN-29, VEN-30, LOC-18 e AUD-06. Na tela real, aparece um de cada vez. Preço final, saldo, parcelas, comissão e "precisa do gerente" vêm do simular; a tela só mostra.</p></div>
 
 <div class="est"><h3>Interessado rápido: só nome e celular</h3>
 <div class="cx">
@@ -442,13 +443,118 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <div class="cx"><div class="wl-note wl-note--critical" role="alert">Assuma a venda antes de marcar como perdida.</div></div>
 <span class="sub">Se o pedido chega à API mesmo assim, ela recusa (403 <span class="wl-mono">VEN-28</span>); a venda continua em Interessado e sem vendedor.</span></div>
 
-<div class="est"><h3>Modalidade: "Locação com intenção de compra" abre a Nova locação</h3>
+<div class="est"><h3>Preço de tabela digitado na venda: veículo sem valor de venda</h3>
 <div class="cx">
-<div class="wl-seg" role="group" aria-label="Tipo de locação" style="display: flex;"><button aria-pressed="false" style="flex: none; padding: 0 12px;">Comum</button><button aria-pressed="true" style="flex: 1; padding: 0 4px; white-space: nowrap;">Com intenção de compra</button></div>
-<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Lucas Ferreira</div><div class="lbl">Cliente que veio da Nova venda</div></div></div>
-<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda Pop 110i</div><div class="lbl">TBC-5H21 · na lista de veículos, nenhum escolhido</div></div><span class="wl-badge wl-badge--sm wl-badge--success">Disponível</span></div>
+<div class="wl-note" role="note">Este veículo não tem valor de venda. Informe o preço de tabela na proposta.</div>
+<div class="f2"><label class="wl-field"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="R$ 12.480,00"><span class="wl-field__hint">O primeiro preço digitado também vira o valor de venda do veículo.</span></label><label class="wl-field"><span class="wl-field__label">Desconto</span><input class="wl-input" value="0%"></label></div>
+<div class="lbl">Referência FIPE · outubro de 2026: R$ 12.350,00</div>
+<div class="acts"><button class="wl-btn wl-btn--solid">Salvar proposta e enviar ao cliente</button></div>
 </div>
-<span class="lbl">Resumo do que a <a href="Locacao-Compra-Mobile.dc.html">Nova locação</a> recebe (LOC-16, VEN-29): o tipo já escolhido e só o cliente. Veículo, pagamento, desconto e troca ficam para trás, nenhum veículo vem escolhido e nenhuma venda é gravada. A lista mostra os veículos disponíveis com plano de compra.</span></div>
+<span class="lbl">Quem edita a venda preenche (VEN-01, VEN-13). Ao salvar, o preço vira o valor de venda do veículo, com o evento "Valor de venda: de vazio para R$ 12.480,00" (quem digitou e a venda de origem). Só o primeiro preço grava: mudar o preço depois, na mesma venda, muda o preço dela e não muda mais o do veículo. O desconto da VEN-02 se calcula sobre ele.</span></div>
+
+<div class="est"><h3>Preço de tabela em branco ao enviar a proposta</h3>
+<div class="cx">
+<div class="f2"><label class="wl-field wl-field--error"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="" aria-invalid="true"><span class="wl-field__hint">Informe o preço de tabela.</span></label><label class="wl-field"><span class="wl-field__label">Desconto</span><input class="wl-input" value="0%"></label></div>
+</div>
+<span class="lbl">O interessado se registra sem o preço. Enviar a proposta pede o preço de tabela maior que zero (400 no campo).</span></div>
+
+<div class="est"><h3>Escolha do veículo na Nova venda: veículo sem valor de venda</h3>
+<div class="cx">
+<div class="vrow"><div class="thumb"><svg class="wl-i" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3"></circle><circle cx="18.5" cy="16" r="3"></circle><path d="M5.5 16 9 10h5l4.5 6M9 10 7.5 7.5H5M14 10l1-3h3"></path></svg></div><div style="flex: 1; min-width: 0;"><div style="font-weight: 500;">Honda CG 160 Fan</div><div class="lbl">SAK-1D39 · 3.120 km · FIPE R$ 12.350</div></div><span class="wl-badge wl-badge--sm wl-badge--success">Disponível</span></div>
+<div class="wl-note" role="note">Este veículo não tem valor de venda. Informe o preço de tabela na proposta.</div>
+</div>
+<span class="lbl">Todo veículo é vendável, menos o alugado, o reservado, o vendido e o baixado (VEN-01). A venda não pede plano de aluguel.</span></div>
+
+<div class="est"><h3>Preço de tabela digitado nesta venda: campo editável, com quem digitou</h3>
+<div class="cx">
+<div class="f2"><label class="wl-field"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="R$ 12.480,00"><span class="wl-field__hint">Preço de tabela digitado por Bruna Alves</span></label><label class="wl-field"><span class="wl-field__label">Desconto</span><input class="wl-input" value="0%"></label></div>
+</div>
+<span class="lbl">Na venda em que o preço foi digitado, quem edita a venda ainda muda o preço. Mudar o preço aqui muda só o preço desta venda: o valor de venda do veículo não muda mais. Cada mudança grava o evento de edição da venda, com o antes e o depois (VEN-01, AUD-01).</span></div>
+
+<div class="est"><h3>Outra venda do mesmo veículo: campo travado com o valor de venda</h3>
+<div class="cx">
+<div class="f2"><label class="wl-field"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="R$ 12.480,00" disabled></label><label class="wl-field"><span class="wl-field__label">Desconto</span><input class="wl-input" value="0%"></label></div>
+</div>
+<span class="lbl">Depois do primeiro preço, o veículo tem valor de venda. Nas outras vendas dele o campo vem com esse valor, travado e sem a linha "Preço de tabela digitado por…"; o preço só muda pelo desconto (VEN-01, VEN-02).</span></div>
+
+<div class="est"><h3>Aprovação do gerente: preço de tabela digitado</h3>
+<div class="cx">
+<div class="lbl">VEN-0180</div><div style="display: flex; flex-wrap: wrap; gap: 8px;"><span class="wl-badge wl-badge--sm wl-badge--warning">Aguardando gerente</span></div><div class="wl-kv"><span>Veículo</span><span>Honda CG 160 Fan · SAK-1D39</span></div><div class="wl-kv"><span>Preço de tabela</span><span>R$ 12.480,00</span></div><div class="lbl">Preço de tabela digitado por Bruna Alves</div><div class="wl-kv"><span>Desconto 8%</span><span>− R$ 998,40</span></div><div class="wl-kv"><span>Preço final</span><span>R$ 11.481,60</span></div><div class="acts"><button class="wl-btn">Recusar</button><button class="wl-btn wl-btn--solid">Aprovar desconto</button></div>
+</div>
+<span class="lbl">O gerente vê que o preço de tabela não veio de Planos e preços (VEN-01, APR-01). A linha só aparece quando o preço foi digitado na venda.</span></div>
+
+<div class="est"><h3>Modalidade: locação com intenção de compra, condições da proposta</h3>
+<div class="cx">
+<div class="wl-choice" role="radiogroup" aria-label="Modalidade"><button type="button" class="wl-choice__item" role="radio" aria-checked="false"><span style="font-weight: 500;">Venda normal</span><small>Proposta, assinatura e pagamento da venda.</small></button><button type="button" class="wl-choice__item" role="radio" aria-checked="true"><span style="font-weight: 500;">Locação com intenção de compra</span><small>O cliente paga as parcelas e fica com o veículo ao quitar. A proposta leva as parcelas, e a locação sai daqui.</small></button></div>
+<div style="font-weight: 600; font-size: 18px;">Condições da locação com compra</div>
+<div class="wl-field"><span class="wl-field__label">Periodicidade</span><div class="wl-seg" role="group" aria-label="Periodicidade" style="display: flex;"><button aria-pressed="false" style="flex: 1; padding: 0 6px;">Diária</button><button aria-pressed="true" style="flex: 1; padding: 0 6px;">Semanal</button><button aria-pressed="false" style="flex: 1; padding: 0 6px;">Quinzenal</button><button aria-pressed="false" style="flex: 1; padding: 0 6px;">Mensal</button></div></div>
+<div class="f2"><label class="wl-field"><span class="wl-field__label">Número de parcelas</span><input class="wl-input wl-mono" value="104"></label><label class="wl-field"><span class="wl-field__label">Entrada</span><input class="wl-input" value="R$ 1.000,00"></label></div>
+<div class="f2"><label class="wl-field"><span class="wl-field__label">Juros ao mês</span><input class="wl-input" value="1,00%"></label><div class="wl-field"><span class="wl-field__label">Modo da parcela</span><div class="wl-seg" role="group" aria-label="Modo da parcela" style="display: flex;"><button aria-pressed="true" style="flex: 1; padding: 0 6px;">Calcular</button><button aria-pressed="false" style="flex: 1; padding: 0 6px;">Digitar</button></div></div></div>
+<div class="f2"><label class="wl-field"><span class="wl-field__label">Parcela da moto</span><input class="wl-input" value="R$ 161,24" readonly></label><label class="wl-field"><span class="wl-field__label">Adicional por parcela</span><input class="wl-input" value="R$ 29,77"><span class="wl-field__hint">Seguro, rastreador e outros custos que continuam com a locadora.</span></label></div>
+<div class="f2"><label class="wl-field"><span class="wl-field__label">Caução</span><input class="wl-input" value="R$ 300,00"><span class="wl-field__hint">Abatida só da última parcela. A sobra volta na quitação.</span></label><label class="wl-field"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="R$ 15.900,00" disabled><span class="wl-field__hint">Referência FIPE · outubro de 2026: R$ 15.200,00</span></label></div>
+<div class="wl-kv"><span>Preço final</span><span>R$ 15.900,00</span></div><div class="wl-kv"><span>Financiado (preço final − entrada)</span><span>R$ 14.900,00</span></div><div class="wl-kv"><span>Parcela do cliente</span><span>104 × R$ 191,01</span></div><div class="wl-kv"><span>Recebe pela moto</span><span>R$ 17.768,96</span></div><div class="wl-kv"><span>Juros no prazo</span><span>R$ 1.868,96</span></div><div class="wl-kv"><span>Lucro · 28,8% sobre o pago</span><span>R$ 3.968,96</span></div>
+<div class="acts"><button class="wl-btn">Pedir aprovação do gerente</button><button class="wl-btn wl-btn--solid">Salvar proposta e enviar ao cliente</button></div>
+</div>
+<span class="lbl">No lugar da seção "Pagamento" (VEN-29, VEN-30). Não há troca (VEN-05). A "Parcela da moto", o "Recebe pela moto", os juros no prazo e o lucro vêm da API, que simula a cada mudança sem gravar; a tela não calcula. Custo, lucro e margem só aparecem para administrador, gerente e financeiro (USR-09). Começa vazia: o plano de compra que já estava gravado no veículo não preenche nada.</span></div>
+
+<div class="est"><h3>Locação com compra: a parcela nas quatro periodicidades</h3>
+<div class="cx">
+<div style="font-weight: 600;">Parcela do cliente, mesmo prazo de 24 meses</div><div class="wl-kv"><span>Diárias</span><span>730 × R$ 27,19</span></div><div class="wl-kv"><span>Semanais</span><span><b>104 × R$ 191,01</b></span></div><div class="wl-kv"><span>Quinzenais</span><span>52 × R$ 382,39</span></div><div class="wl-kv"><span>Mensais</span><span>24 × R$ 830,39</span></div>
+</div>
+<span class="lbl">A periodicidade escolhida fica em destaque. O adicional se converte pelo mesmo prazo (R$ 129,00 por mês: R$ 29,77 por semana). A tela pede o resultado à API a cada mudança (VEN-30).</span></div>
+
+<div class="est"><h3>Locação com compra: modo "Digitar a parcela", juros acima de 1% ao mês</h3>
+<div class="cx">
+<div style="font-weight: 600; font-size: 18px;">Condições da locação com compra</div>
+<div class="wl-field"><span class="wl-field__label">Periodicidade</span><div class="wl-seg" role="group" aria-label="Periodicidade" style="display: flex;"><button aria-pressed="false" style="flex: 1; padding: 0 6px;">Diária</button><button aria-pressed="true" style="flex: 1; padding: 0 6px;">Semanal</button><button aria-pressed="false" style="flex: 1; padding: 0 6px;">Quinzenal</button><button aria-pressed="false" style="flex: 1; padding: 0 6px;">Mensal</button></div></div>
+<div class="f2"><label class="wl-field"><span class="wl-field__label">Número de parcelas</span><input class="wl-input wl-mono" value="104"></label><label class="wl-field"><span class="wl-field__label">Entrada</span><input class="wl-input" value="R$ 1.000,00"></label></div>
+<div class="f2"><label class="wl-field"><span class="wl-field__label">Juros ao mês</span><input class="wl-input" value="1,46%" readonly></label><div class="wl-field"><span class="wl-field__label">Modo da parcela</span><div class="wl-seg" role="group" aria-label="Modo da parcela" style="display: flex;"><button aria-pressed="false" style="flex: 1; padding: 0 6px;">Calcular</button><button aria-pressed="true" style="flex: 1; padding: 0 6px;">Digitar</button></div></div></div>
+<div class="f2"><label class="wl-field"><span class="wl-field__label">Parcela da moto</span><input class="wl-input" value="R$ 170,00"></label><label class="wl-field"><span class="wl-field__label">Adicional por parcela</span><input class="wl-input" value="R$ 29,77"><span class="wl-field__hint">Seguro, rastreador e outros custos que continuam com a locadora.</span></label></div>
+<div class="f2"><label class="wl-field"><span class="wl-field__label">Caução</span><input class="wl-input" value="R$ 300,00"><span class="wl-field__hint">Abatida só da última parcela. A sobra volta na quitação.</span></label><label class="wl-field"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="R$ 15.900,00" disabled><span class="wl-field__hint">Referência FIPE · outubro de 2026: R$ 15.200,00</span></label></div>
+<div class="wl-note" role="note">Locadora não é financeira: juros acima de 1% ao mês (12% ao ano) pedem confirmação. Valide o contrato com seu advogado.</div>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 48px;"><input type="checkbox" checked style="width: 22px; height: 22px; accent-color: var(--solid);"><span>Entendo e confirmo os juros de 1,46% ao mês</span></label>
+<div class="acts"><button class="wl-btn wl-btn--solid">Salvar proposta e enviar ao cliente</button></div>
+</div>
+<span class="lbl">A API acha os juros pela parcela digitada e mostra com 2 casas. Enviar pede a confirmação; sem ela a API recusa (409), e com ela o evento grava quem confirmou, quando e os juros.</span></div>
+
+<div class="est"><h3>Locação com compra: parcela que não cobre o preço final</h3>
+<div class="cx">
+<div class="f2"><label class="wl-field wl-field--error"><span class="wl-field__label">Parcela da moto</span><input class="wl-input" value="R$ 100,00" aria-invalid="true"><span class="wl-field__hint">A parcela não cobre o preço final.</span></label><label class="wl-field"><span class="wl-field__label">Entrada</span><input class="wl-input" value="R$ 1.000,00"></label></div>
+</div>
+<span class="lbl">No modo "Digitar a parcela", a parcela menor que o financiado dividido pelo número de parcelas é recusada (VEN-30).</span></div>
+
+<div class="est"><h3>Locação com compra: preço final abaixo do que foi pago</h3>
+<div class="cx">
+<div class="wl-note" role="note">Preço final abaixo do que foi pago: o lucro vem só dos juros.</div>
+<div class="wl-kv"><span>Pago na moto</span><span>R$ 13.800,00</span></div><div class="wl-kv"><span>Preço final</span><span>R$ 13.515,00</span></div>
+</div>
+<span class="lbl">Só para quem vê o custo (administrador, gerente e financeiro). Não impede enviar (VEN-30).</span></div>
+
+<div class="est"><h3>Passos da locação com compra e gerar a locação</h3>
+<div class="cx">
+<div class="wl-seg" role="group" aria-label="Etapa" style="display: flex;"><button aria-pressed="false" style="flex: 1; padding: 0 6px;">1 · Negócio</button><button aria-pressed="false" style="flex: 1; padding: 0 6px;">2 · Documentos</button><button aria-pressed="true" style="flex: 1; padding: 0 6px;">3 · Locação</button></div><ol class="wl-steps" aria-label="Locação"><li data-state="done"><span class="wl-steps__title">Documentos do cliente</span><span class="wl-steps__text">Cadastro completo</span></li><li aria-current="step"><span class="wl-steps__title">Locação</span><span class="wl-steps__text">Cria a locação com as condições da proposta, em aguardando retirada. O veículo fica reservado.</span><div class="wl-steps__acts"><button class="wl-btn wl-btn--solid wl-btn--sm">Gerar locação</button></div></li></ol>
+</div>
+<span class="lbl">Na venda com locação com compra, "Locação" ocupa o lugar de "Assinatura": não há contrato de compra e venda nem conta da entrada da venda. O contrato, a vistoria de saída, a entrada, a 1ª parcela e a caução são os da locação, na retirada (VEN-29, LOC-16, LOC-17).</span></div>
+
+<div class="est"><h3>Locação gerada: aguardando retirada</h3>
+<div class="cx">
+<div class="lbl">VEN-0179</div><div style="display: flex; flex-wrap: wrap; gap: 8px;"><span class="wl-badge wl-badge--sm wl-badge--info">Aguardando retirada · LOC-2910</span></div><div class="wl-kv"><span>Cliente</span><span>Lucas Ferreira</span></div><div class="wl-kv"><span>Veículo</span><span>Honda Pop 110i · TBC-5H21 · Reservado na LOC-2910</span></div><div class="wl-kv"><span>Condições</span><span>entrada + 104× semanais de R$ 191,01</span></div><div class="wl-kv"><span>Locação</span><span>LOC-2910 <a class="wl-btn wl-btn--sm" href="Locacao-Detalhe-Compra-Desktop.dc.html" style="text-decoration: none; margin-left: 10px;">Ver locação</a></span></div><div class="wl-note wl-note--critical" role="alert">A locação LOC-2910 já foi gerada. Cancele a locação para mudar a proposta.</div>
+</div>
+<span class="lbl">A proposta não se edita depois de gerada (409 VEN-29). A venda não vence enquanto a locação espera a retirada (AUT-19). Cancelada antes da retirada, a venda vai para "Perdida · Locação LOC-2910 cancelada antes da retirada".</span></div>
+
+<div class="est"><h3>Gerar locação: recusas da API</h3>
+<div class="cx">
+<div class="wl-note wl-note--critical" role="alert">Publique o modelo de contrato da locação com intenção de compra antes de gerar a locação.</div><div class="acts"><button class="wl-btn">Publicar modelo</button></div>
+<div class="wl-note wl-note--critical" role="alert">A locação com intenção de compra está desligada em Configurações › Regras de negócio.</div>
+<div class="wl-note wl-note--critical" role="alert">A locação desta venda já foi gerada.</div>
+</div>
+<span class="lbl">Os textos de veículo que não pode ser vendido agora (VEN-19), de cliente com pendência, bloqueado ou inativo (CLI-03, CLI-05) e de venda aguardando aprovação (APR-01) aparecem como vêm da API (VEN-29).</span></div>
+
+<div class="est"><h3>Proposta enviada da locação com compra: resumo das condições</h3>
+<div class="cx">
+<div class="lbl">VEN-0179</div><div class="wl-kv"><span>Veículo</span><span>Honda Pop 110i · TBC-5H21</span></div><div class="wl-kv"><span>Preço de tabela</span><span>R$ 15.900,00</span></div><div class="wl-kv"><span>Preço final</span><span>R$ 15.900,00</span></div><div class="wl-kv"><span>Condições</span><span>entrada + 104× semanais de R$ 191,01</span></div><div class="wl-kv"><span>Caução</span><span>R$ 300,00</span></div><p class="lbl" style="margin: 0;">Ao quitar a última parcela, o veículo passa para o seu nome.</p>
+</div>
+<span class="lbl">O cartão "Pagamento" do detalhe dá lugar ao resumo das condições; o e-mail e o PDF da proposta trazem os mesmos dados e a frase final (VEN-15, VEN-30).</span></div>
 
 <div class="est"><h3>Sem a seção "Modalidade"</h3>
 <div class="cx">
@@ -489,7 +595,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <span class="lbl">A troca (VEN-05) e o cancelamento da venda concluída (VEN-07) entram na fase 2. A caixa da troca fica marcada como fase 2 no passo 1 e não aparece até lá.</span></div>
 </section>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":390,"height":21600}}'>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#c8f04a","options":["#c8f04a","#ff7a45","#2f6fed","#16b8a6"],"section":"White label"},"$preview":{"width":390,"height":30500}}'>
 class Component extends DCLogic {
   renderVals() {
     var b = String(this.props.brand || '#c8f04a').replace('#', '');
