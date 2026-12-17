@@ -2238,9 +2238,9 @@ def apagar_dados_interessado(venda: Venda, motivo: str, por: Any) -> int:
 
 # --- Gerar locação (VEN-29, VEN-30; T-543) ---
 
-SO_A_COMPRA_GERA = "Só a venda com locação com intenção de compra gera locação."
+SO_A_COMPRA_GERA = "Esta venda é uma venda normal e não gera locação."
 LOCACAO_JA_GERADA = "A locação desta venda já foi gerada."
-LOCACAO_SAI_DA_PROPOSTA = "A locação sai de uma proposta enviada."
+LOCACAO_SAI_DA_PROPOSTA = "A locação só sai de uma proposta enviada."
 SEM_MODELO_DA_COMPRA = (
     "Publique o modelo de contrato da locação com intenção de compra antes de gerar a locação."
 )
@@ -2279,6 +2279,9 @@ def gerar_locacao(venda: Venda, por: Any, confirmar_juros: bool = False) -> Any:
             raise ErroDeValidacao({"cliente_id": ["Cadastre o cliente."]})
         _exigir_cliente_que_compra(cliente)
         veiculo = veiculos_services.travar(venda.veiculo)
+        if _do_site_sem_vendedor(venda):
+            # VEN-28 (Produto, 17 dez 2026, #930): quem gera assume a venda do site sem vendedor.
+            _gravar_vendedor(venda, por, "venda.assumir")
         motivo = motivo_de_nao_vender(veiculo, assinatura=True)
         if motivo is not None:
             raise Conflito("VEN-01", motivo)
