@@ -22,6 +22,7 @@ from apps.veiculos.models import (
     VENDAVEIS,
     HistoricoPrecoVeiculo,
     HistoricoStatusVeiculo,
+    PlanoCompraVeiculo,
     StatusVeiculo,
     Veiculo,
 )
@@ -300,3 +301,39 @@ def test_ven_01_filtro_vendavel_da_nova_venda(cenario):  # noqa: F811
     assert resposta.status_code == 200
     status = {v["status"] for v in resposta.json()["resultados"]}
     assert status and status <= {"disponivel", "indisponivel", "em_manutencao", "em_movimentacao"}
+
+
+def test_vei_15_migracao_so_com_a_compra_ligada_fica_sem_preco(cenario):  # noqa: F811
+    """CA-543-18: o plano de compra não conta como preço na migração; o veículo que só tinha a
+    locação com compra ligada vai para `indisponivel` "sem preço", e não para `disponivel`."""
+    so_compra = cenario.veiculo("Street 150–160")
+    so_compra.planos.update(ligado=False)
+    PlanoCompraVeiculo.objects.create(
+        veiculo=so_compra,
+        ligado=True,
+        periodicidade="semanal",
+        parcelas=104,
+        modo="digitar",
+        parcela_moto_centavos=16124,
+    )
+    _forcar_status([so_compra.pk], "a_venda", valor_venda_centavos=1290000)
+    _migrar()
+    depois = _veiculo(so_compra.pk)
+    assert (depois.status, depois.motivo_status, depois.aluguel_ligado) == (
+        "indisponivel",
+        "Sem preço · ligue um plano",
+        False,
+    )
+
+
+def test_vei_15_reservado_que_perdeu_o_ultimo_plano_volta_sem_preco(cenario):  # noqa: F811
+    """VEN-10 com a VEI-15: o veículo era `disponivel`, ficou `reservado` na assinatura e perdeu o
+    último plano de aluguel durante a reserva; ao soltar da venda, volta `indisponivel` "sem
+    preço", e não `disponivel`."""
+    venda = _preparada(cenario)
+    veiculo = _veiculo(venda.veiculo_id)
+    assert (veiculo.status, venda.veiculo_status_antes) == ("reservado", "disponivel")
+    veiculo.planos.update(ligado=False)
+    assert _post(cenario, venda.pk, "perder", motivo="Desistiu").status_code == 200
+    depois = _veiculo(veiculo.pk)
+    assert (depois.status, depois.motivo_status) == ("indisponivel", "Sem preço · ligue um plano")
