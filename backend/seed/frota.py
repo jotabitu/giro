@@ -295,18 +295,16 @@ def cadastrar_veiculo(
     )
     if not com_precos:
         return veiculo
-    with como(gerente()):  # o gerente preenche os preços em 07 out (achado 4 da T-538)
-        veiculos_services.salvar_precos(veiculo, planos_do_grupo(grupo))
+    precos = planos_do_grupo(grupo)
     if status == SO_VENDA:  # T-543 · 6: na frota, com o aluguel desativado e o valor de venda
-        with como(administradora()):
-            veiculos_services.salvar_precos(
-                veiculo,
-                {
-                    "valor_venda_centavos": VENDA_DOS_GENERICOS[veiculo.modelo],
-                    "aluguel_ligado": False,
-                },
-            )
-    elif status != "disponivel":
+        precos = {
+            **precos,
+            "valor_venda_centavos": VENDA_DOS_GENERICOS[veiculo.modelo],
+            "aluguel_ligado": False,
+        }
+    with como(gerente()):  # o gerente preenche os preços em 07 out (achado 4 da T-538)
+        veiculos_services.salvar_precos(veiculo, precos)
+    if status not in ("disponivel", SO_VENDA):
         veiculos_services.transicionar(veiculo, status, origem=ORIGEM, motivo="Importação do seed")
     return veiculo
 

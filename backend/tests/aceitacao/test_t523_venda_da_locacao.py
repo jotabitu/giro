@@ -350,8 +350,9 @@ def test_ven_29_migracao_0006_aplica_no_schema_com_locacao(ativa: Locacao) -> No
         cursor.execute("SET CONSTRAINTS ALL DEFERRED")
     MigrationExecutor(connection).migrate([alvo])
     assert alvo in MigrationExecutor(connection).loader.applied_migrations
-    [venda] = Venda.objects.all()
-    assert (venda.status, venda.origem, venda.locacao_id) == ("vendida", "locacao_compra", ativa.pk)
+    # Só as colunas da 0006: as migrações seguintes (a 0007 da T-543) ainda não foram aplicadas.
+    vendas = list(Venda.objects.values_list("status", "origem", "locacao_id"))
+    assert vendas == [("vendida", "locacao_compra", ativa.pk)]
 
 
 def test_ven_29_migracao_da_venda_de_zero_da_quitacao(ativa: Locacao) -> None:

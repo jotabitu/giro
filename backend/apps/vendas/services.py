@@ -238,6 +238,10 @@ def registrar_quitacao_da_locacao(
                 venda.locacao_quitada_em = quitada_em
                 venda.save(update_fields=["locacao_quitada_em", "atualizado_em"])
             veiculo = Veiculo.objects.get(pk=veiculo_id)
+            if veiculo.status != StatusVeiculo.ALUGADO:
+                # VEN-11: a quitação só vende o veículo `alugado`; o `reservado` → `vendido` é da
+                # conclusão da venda com a assinatura (VEN-10, T-543).
+                raise veiculos_services.transicao_invalida(veiculo.status, StatusVeiculo.VENDIDO)
             veiculos_services.transicionar(
                 veiculo,
                 StatusVeiculo.VENDIDO,
