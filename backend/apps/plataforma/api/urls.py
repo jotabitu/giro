@@ -8,6 +8,7 @@ from . import (
     auditoria,
     avisos,
     cancelamentos,
+    demandas,
     faturas,
     planos,
     recebimentos,
@@ -26,6 +27,70 @@ urls_plataforma: list[URLPattern] = [
     path("contadores/", ContadoresView.as_view(), name="plataforma-contadores"),
     path("planos/", planos.PlanosView.as_view(), name="plataforma-planos"),
     path("planos/<int:pk>/", planos.PlanoView.as_view(), name="plataforma-plano"),
+    # Demandas do Giro (PLT-24 a PLT-28, T-543).
+    path("demandas/", demandas.QuadroDeDemandasView.as_view(), name="plataforma-demandas"),
+    path(
+        "demandas/opcoes/",
+        demandas.OpcoesDasDemandasView.as_view(),
+        name="plataforma-demandas-opcoes",
+    ),
+    path(
+        "demandas/git/sincronizar/",
+        demandas.SincronizarGitView.as_view(),
+        name="plataforma-demandas-git-sincronizar",
+    ),
+    path(
+        "demandas/configuracao/",
+        demandas.ConfiguracaoDasDemandasView.as_view(),
+        name="plataforma-demandas-configuracao",
+    ),
+    path(
+        "demandas/configuracao/github/",
+        demandas.LigacaoDoGitView.as_view(),
+        name="plataforma-demandas-configuracao-github",
+    ),
+    path(
+        "demandas/configuracao/github/testar/",
+        demandas.TestarGitView.as_view(),
+        name="plataforma-demandas-configuracao-github-testar",
+    ),
+    path("demandas/versoes/", demandas.VersoesView.as_view(), name="plataforma-demandas-versoes"),
+    path(
+        "demandas/versoes/<int:pk>/",
+        demandas.VersaoView.as_view(),
+        name="plataforma-demandas-versao",
+    ),
+    path(
+        "demandas/versoes/<int:pk>/iniciar/",
+        demandas.IniciarVersaoView.as_view(),
+        name="plataforma-demandas-versao-iniciar",
+    ),
+    path(
+        "demandas/versoes/<int:pk>/lancar/",
+        demandas.LancarVersaoView.as_view(),
+        name="plataforma-demandas-versao-lancar",
+    ),
+    path(
+        "demandas/versoes/<int:pk>/cancelar/",
+        demandas.CancelarVersaoView.as_view(),
+        name="plataforma-demandas-versao-cancelar",
+    ),
+    path("demandas/<str:codigo>/", demandas.DemandaView.as_view(), name="plataforma-demanda"),
+    path(
+        "demandas/<str:codigo>/imagens/",
+        demandas.ImagensDaDemandaView.as_view(),
+        name="plataforma-demanda-imagens",
+    ),
+    path(
+        "demandas/<str:codigo>/imagens/<int:imagem_id>/tirar/",
+        demandas.TirarImagemView.as_view(),
+        name="plataforma-demanda-imagem-tirar",
+    ),
+    path(
+        "demandas/<str:codigo>/comentarios/",
+        demandas.ComentariosView.as_view(),
+        name="plataforma-demanda-comentarios",
+    ),
     path("empresas/", EmpresasView.as_view(), name="plataforma-empresas"),
     path(
         "empresas/checar-cnpj/",

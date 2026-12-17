@@ -57,6 +57,8 @@ const PODE_DO_DONO: UsuarioPlataforma["pode"] = {
   planos_e_precos: true,
   equipe_interna: true,
   criar_empresa: true,
+  demandas: true,
+  configurar_github: true,
 };
 
 export const donoFalso: UsuarioPlataforma = { id: 1, nome: "Você", email: "dono@giro.example", funcao: "dono", pode: PODE_DO_DONO };

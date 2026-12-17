@@ -17,11 +17,11 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django_tenants.models import DomainMixin, TenantMixin
 
-from comum import cripto, relogio
+from comum import arquivos, cripto, relogio
 from comum.auditoria import Categoria
 from comum.campos import CampoCifrado, CentavosField
 from comum.estados import EstadosQuerySet, MaquinaDeEstados
-from comum.models import ModeloAtivavel, ModeloBase, ModeloComCifra
+from comum.models import ModeloAtivavel, ModeloBase, ModeloComCifra, ModeloComCodigo
 
 DIAS_DE_TESTE = 14  # PLT-01
 CAMPOS_DO_ENDERECO = ("cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf")
@@ -1031,3 +1031,283 @@ class PreferenciaAvisoEquipe(models.Model):
 
     def __str__(self) -> str:
         return f"{self.usuario_id} · {self.grupo} · {self.ligado}"
+
+
+# --- Demandas do Giro (PLT-24 a PLT-28, T-543) ---
+
+
+class StatusVersao(models.TextChoices):
+    PLANEJADA = "planejada", "Planejada"
+    EM_DESENVOLVIMENTO = "em_desenvolvimento", "Em desenvolvimento"
+    LANCADA = "lancada", "Lançada"
+    CANCELADA = "cancelada", "Cancelada"
+
+
+class VersaoDoApp(MaquinaDeEstados, ModeloBase):
+    """Versão do app que a equipe está construindo, como `0.5.1` (PLT-26). Uma em desenvolvimento
+    por vez; a que não vai sair fica `cancelada` e libera o número."""
+
+    numero = models.CharField(max_length=20)
+    objetivo = models.CharField(max_length=200, blank=True, default="")
+    previsao = models.DateField(null=True, blank=True)
+    lancada_em = models.DateField(null=True, blank=True)
+    status = models.CharField(
+        max_length=20, choices=StatusVersao.choices, default=StatusVersao.PLANEJADA
+    )
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"inteiro": ["numero"]}
+    TRANSICOES: ClassVar[dict[str, set[str]]] = {
+        "planejada": {"em_desenvolvimento", "cancelada"},
+        "em_desenvolvimento": {"lancada"},
+        "lancada": set(),
+        "cancelada": set(),
+    }
+    REGRA_TRANSICAO = "PLT-26"
+    CATEGORIA_AUDITORIA = Categoria.OPERACAO
+
+    class Meta:
+        verbose_name = "versão do app"
+        verbose_name_plural = "versões do app"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["numero"],
+                condition=~models.Q(status="cancelada"),
+                name="versao_app_numero_unico",
+            ),
+            models.UniqueConstraint(
+                fields=["status"],
+                condition=models.Q(status="em_desenvolvimento"),
+                name="versao_app_uma_em_desenvolvimento",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.numero
+
+    @property
+    def codigo(self) -> str:
+        """`v0.5.1`: o que a auditoria mostra como código do objeto."""
+        return f"v{self.numero}"
+
+    @property
+    def ordem(self) -> tuple[int, ...]:
+        """`0.10.0` vem depois de `0.9.3`."""
+        return tuple(int(p) for p in self.numero.split("."))
+
+
+class ConfiguracaoDasDemandas(ModeloComCifra, ModeloBase):
+    """A ligação das demandas com o GitHub (PLT-28), editada na tela de configuração. Uma linha só.
+    Sem ela, valem as variáveis `GIRO_GITHUB_*` do ambiente. O token fica cifrado com a chave dos
+    segredos (ADR 0014) e nunca volta para a tela."""
+
+    repositorio = models.CharField(max_length=140, blank=True, default="")
+    branch_base = models.CharField(max_length=100, default="develop")
+    branch_entrega = models.CharField(max_length=100, default="main")
+    token_cifrado = CampoCifrado(tipo=cripto.SEGREDOS)
+
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"omitir": ["token_cifrado"]}
+
+    if TYPE_CHECKING:  # criados por CampoCifrado.contribute_to_class
+
+        def token_cifrado_claro(self) -> str: ...
+
+        def definir_token_cifrado(self, valor: str | None) -> None: ...
+
+    class Meta:
+        verbose_name = "configuração das demandas"
+        verbose_name_plural = "configuração das demandas"
+
+    def empresa_id_da_cifra(self) -> int:
+        # No public e da equipe da plataforma: não é de empresa nenhuma.
+        return 0
+
+    def __str__(self) -> str:
+        return self.repositorio or "GitHub desligado"
+
+
+class TipoDemanda(models.TextChoices):
+    MELHORIA = "melhoria", "Melhoria"
+    AJUSTE = "ajuste", "Ajuste"
+    CORRECAO = "correcao", "Correção"
+    NOVA_FUNCAO = "nova_funcao", "Nova função"
+
+
+class PrioridadeDemanda(models.TextChoices):
+    BAIXA = "baixa", "Baixa"
+    MEDIA = "media", "Média"
+    ALTA = "alta", "Alta"
+    URGENTE = "urgente", "Urgente"
+
+
+class StatusDemanda(models.TextChoices):
+    IDEIAS = "ideias", "Ideias"
+    PRIORIZADO = "priorizado", "Priorizado"
+    EM_ANDAMENTO = "em_andamento", "Em andamento"
+    EM_REVISAO = "em_revisao", "Em revisão"
+    ENTREGUE = "entregue", "Entregue"
+    CANCELADA = "cancelada", "Cancelada"
+
+
+class AreaDemanda(models.TextChoices):
+    VEICULOS_IMPORTACAO = "veiculos_importacao", "Veículos · importação"
+    LOCACOES = "locacoes", "Locações"
+    FINANCEIRO = "financeiro", "Financeiro"
+    PAINEL_PLATAFORMA = "painel_plataforma", "Painel da plataforma"
+    SITE_ONBOARDING = "site_onboarding", "Site e onboarding"
+
+
+class EstadoPr(models.TextChoices):
+    RASCUNHO = "rascunho", "Rascunho"
+    ABERTO = "aberto", "Aberto"
+    MESCLADO = "mesclado", "Mesclado"
+    FECHADO = "fechado", "Fechado"
+
+
+COLUNAS_DAS_DEMANDAS = ("ideias", "priorizado", "em_andamento", "em_revisao", "entregue")
+
+
+class Demanda(MaquinaDeEstados, ModeloComCodigo, ModeloBase):
+    """Uma demanda do produto (PLT-24, PLT-25). Sem versão, fica no backlog. Os campos `git_*` e
+    `pr_*` são escritos só pela sincronização com o GitHub (PLT-28)."""
+
+    PREFIXO_CODIGO = "DEM"
+
+    titulo = models.CharField(max_length=150)
+    detalhes = models.TextField(blank=True, default="")
+    tipo = models.CharField(max_length=12, choices=TipoDemanda.choices, default="melhoria")
+    prioridade = models.CharField(max_length=10, choices=PrioridadeDemanda.choices, default="media")
+    status = models.CharField(
+        max_length=15, choices=StatusDemanda.choices, default=StatusDemanda.IDEIAS
+    )
+    area = models.CharField(max_length=25, choices=AreaDemanda.choices, blank=True, default="")
+    # Origem: interna (sem empresa) ou pedida por uma empresa cliente.
+    empresa = models.ForeignKey(
+        Empresa, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    prazo = models.DateField(null=True, blank=True)
+    pontos = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MaxValueValidator(100)]
+    )
+    # Critérios de aceite: [{"texto": "...", "feito": false}], na ordem da tela.
+    criterios = models.JSONField(default=list, blank=True)
+    versao = models.ForeignKey(
+        VersaoDoApp,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="demandas",
+    )
+    responsavel = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    entregue_em = models.DateTimeField(null=True, blank=True)
+    # PLT-28: o que a sincronização achou no GitHub.
+    git_branch = models.CharField(max_length=250, blank=True, default="")
+    git_branch_sha = models.CharField(max_length=40, blank=True, default="")
+    pr_numero = models.PositiveIntegerField(null=True, blank=True)
+    pr_titulo = models.CharField(max_length=250, blank=True, default="")
+    pr_estado = models.CharField(max_length=10, choices=EstadoPr.choices, blank=True, default="")
+    pr_base = models.CharField(max_length=250, blank=True, default="")
+    pr_atualizado_em = models.DateTimeField(null=True, blank=True)
+    pr_merge_sha = models.CharField(max_length=40, blank=True, default="")
+
+    # PLT-25: entre as cinco colunas o quadro é livre; cancelada sai de qualquer uma e volta
+    # para Ideias.
+    TRANSICOES: ClassVar[dict[str, set[str]]] = {
+        **{c: (set(COLUNAS_DAS_DEMANDAS) - {c}) | {"cancelada"} for c in COLUNAS_DAS_DEMANDAS},
+        "cancelada": {"ideias"},
+    }
+    REGRA_TRANSICAO = "PLT-25"
+    CATEGORIA_AUDITORIA = Categoria.OPERACAO
+
+    class Meta:
+        verbose_name = "demanda"
+        verbose_name_plural = "demandas"
+        indexes = [models.Index(fields=["versao", "status"], name="demanda_versao_status")]
+
+    def __str__(self) -> str:
+        return f"{self.codigo} {self.titulo}"
+
+
+class ComentarioDaDemanda(ModeloBase):
+    """Comentário da equipe numa demanda (PLT-24). Não se edita nem se apaga."""
+
+    demanda = models.ForeignKey(Demanda, on_delete=models.PROTECT, related_name="comentarios")
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    texto = models.TextField()
+
+    class Meta:
+        verbose_name = "comentário da demanda"
+        verbose_name_plural = "comentários da demanda"
+
+    def __str__(self) -> str:
+        return f"{self.demanda_id} · {self.autor_id}"
+
+
+class ImagemDaDemanda(ModeloAtivavel, ModeloBase):
+    """Imagem de referência da demanda (PLT-24): print de tela, foto do problema. Vai reprocessada,
+    sem EXIF nem GPS, para o armazenamento privado (ADR 0009, AUD-05) e só se vê por link
+    assinado. Tirar da demanda desativa; o arquivo fica guardado."""
+
+    demanda = models.ForeignKey(Demanda, on_delete=models.PROTECT, related_name="imagens")
+    arquivo = models.FileField(
+        storage=arquivos.armazenamento_privado,
+        upload_to=arquivos.caminho_privado,
+        max_length=300,
+        null=True,
+        blank=True,
+    )
+    # O nome como veio do aparelho (`erro-importacao.png`), só para mostrar.
+    nome = models.CharField(max_length=120)
+    tamanho = models.PositiveIntegerField(default=0)
+    enviada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+
+    # `nome` é o do arquivo (`erro-importacao.png`), não de pessoa.
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"inteiro": ["nome"]}
+
+    class Meta:
+        verbose_name = "imagem da demanda"
+        verbose_name_plural = "imagens da demanda"
+        indexes = [models.Index(fields=["demanda", "ativo"], name="imagem_demanda_ativa")]
+
+    def __str__(self) -> str:
+        return f"{self.demanda_id} · {self.nome}"
+
+
+class CommitDaDemanda(models.Model):
+    """Commit do GitHub ligado a uma demanda pela branch ou pelo PR (PLT-28). Cópia do que o
+    GitHub mostra: autor e mensagem como estão lá."""
+
+    demanda = models.ForeignKey(Demanda, on_delete=models.PROTECT, related_name="commits")
+    sha = models.CharField(max_length=40)
+    mensagem = models.CharField(max_length=300)
+    autor_nome = models.CharField(max_length=150, blank=True, default="")
+    autor_login = models.CharField(max_length=100, blank=True, default="")
+    data = models.DateTimeField()
+    url = models.URLField(max_length=300)
+    branch = models.CharField(max_length=250, blank=True, default="")
+
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"inteiro": ["autor_nome"]}
+
+    class Meta:
+        verbose_name = "commit da demanda"
+        verbose_name_plural = "commits da demanda"
+        constraints = [
+            models.UniqueConstraint(fields=["demanda", "sha"], name="commit_demanda_unico")
+        ]
+        indexes = [models.Index(fields=["demanda", "-data"], name="commit_demanda_data")]
+
+    def __str__(self) -> str:
+        return f"{self.sha[:7]} {self.mensagem}"

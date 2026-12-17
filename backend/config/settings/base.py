@@ -296,6 +296,13 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "ENUM_NAME_OVERRIDES": {
         "EtapaEnum": ["configurar_2fa"],  # nome que o login da plataforma já publicava
+        # Demandas do Giro (T-543, PLT-24 a PLT-28).
+        "TipoDeDemandaEnum": "apps.plataforma.models.TipoDemanda",
+        "PrioridadeDeDemandaEnum": "apps.plataforma.models.PrioridadeDemanda",
+        "StatusDeDemandaEnum": "apps.plataforma.models.StatusDemanda",
+        "AreaDeDemandaEnum": "apps.plataforma.models.AreaDemanda",
+        "EstadoDoPrEnum": "apps.plataforma.models.EstadoPr",
+        "StatusDeVersaoEnum": "apps.plataforma.models.StatusVersao",
         # VEI-08 (T-247): o combustível do veículo; o da vistoria é o nível do tanque (VIS-03).
         "CombustivelVeiculoEnum": "apps.veiculos.models.Combustivel",
         "EspecieVeiculoEnum": "apps.veiculos.models.Especie",  # VEI-09 (T-421)
@@ -445,6 +452,11 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
         "schedule": crontab(hour=4, minute=10),
     },
     # ADR 0040, item 3: empresa reservada sem schema pronto há mais de 1 hora vai ao Sentry.
+    # PLT-28 (T-543): demandas do Giro com o GitHub. Sem repositório configurado, não faz nada.
+    "plataforma_sincronizar_demandas_git": {
+        "task": "plataforma_sincronizar_demandas_git",
+        "schedule": crontab(minute="*/2"),
+    },
     "plataforma_alarmar_reservas_presas": {
         "task": "plataforma_alarmar_reservas_presas",
         "schedule": crontab(hour=7, minute=40),
@@ -654,8 +666,23 @@ GIRO_MODULOS_ATIVOS = env.list(
 # `auditoria`; na rodada de planos entra `planos`.
 GIRO_TELAS_PLATAFORMA = env.list(
     "GIRO_TELAS_PLATAFORMA",
-    default=["visao_geral", "empresas", "cobranca", "cancelamentos", "planos", "auditoria"],
+    default=[
+        "visao_geral",
+        "empresas",
+        "cobranca",
+        "cancelamentos",
+        "planos",
+        "auditoria",
+        "demandas",  # T-543, PLT-24
+    ],
 )
+# Demandas do Giro com o GitHub (PLT-28, T-543): só leitura. Repositório vazio desliga. Valem até
+# alguém salvar a tela de configuração das demandas; o token daqui vale se a tela não tiver token.
+GIRO_GITHUB_REPOSITORIO = env("GIRO_GITHUB_REPOSITORIO", default="")
+GIRO_GITHUB_TOKEN = env("GIRO_GITHUB_TOKEN", default="")
+GIRO_GITHUB_BRANCH_BASE = env("GIRO_GITHUB_BRANCH_BASE", default="develop")
+GIRO_GITHUB_BRANCH_ENTREGA = env("GIRO_GITHUB_BRANCH_ENTREGA", default="main")
+GIRO_PROVEDOR_GITHUB = env("GIRO_PROVEDOR_GITHUB", default="github")
 GIRO_PROVEDOR_CEP = env("GIRO_PROVEDOR_CEP", default="falso")
 # Consulta de CNPJ da compra pública (ADR 0039): "falso" em dev e testes, "brasilapi" fora.
 GIRO_PROVEDOR_CNPJ = env("GIRO_PROVEDOR_CNPJ", default="falso")

@@ -460,3 +460,12 @@ def plataforma_avisar_teste_acabando(**_: Any) -> int:
     from .avisos import avisar_testes_acabando
 
     return avisar_testes_acabando()
+
+
+@shared_task(name="plataforma_sincronizar_demandas_git")
+def plataforma_sincronizar_demandas_git(**_: Any) -> dict[str, int]:
+    """PLT-28: liga as demandas às branches, PRs e commits do GitHub e move para a frente."""
+    from .demandas_git import sincronizar
+
+    resultado = sincronizar()
+    return {"movidas": resultado["movidas"], "commits": resultado["commits"]}

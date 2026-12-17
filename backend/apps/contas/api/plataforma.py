@@ -121,6 +121,8 @@ class PodeSerializer(serializers.Serializer[Any]):
     planos_e_precos = serializers.BooleanField()
     equipe_interna = serializers.BooleanField()
     criar_empresa = serializers.BooleanField()  # leva 2 (T-525)
+    demandas = serializers.BooleanField()  # PLT-24 (T-543)
+    configurar_github = serializers.BooleanField()  # PLT-28 (T-543)
 
 
 class UsuarioDaPlataformaSerializer(serializers.Serializer[Any]):

@@ -38,6 +38,8 @@ A API devolve em `eu.pode` o que a pessoa pode fazer; o frontend usa isso para m
 | `planos_e_precos` | sim | — | — | — |
 | `equipe_interna` | sim | — | — | — |
 | `criar_empresa` (leva 2) | sim | — | — | — |
+| `demandas` (T-543, `PLT-24`) | sim | sim | sim | sim |
+| `configurar_github` (T-543, `PLT-28`) | sim | — | — | — |
 
 `criar_empresa` é chave nova da leva 2. A `PLT-09` não dá a criação de empresa a outra função ("Dono: tudo"), e a tela precisa saber se mostra "Criar empresa".
 
@@ -1288,6 +1290,76 @@ Mesma forma do sino da locadora: `{ "resultados": [ { "id", "tipo", "titulo", "l
 - Limite das rotas do sino e de "Avisos para mim" do painel: 60 por minuto **por pessoa** (não por IP: a equipe no mesmo escritório não divide o limite). Acima, 429 `muitas_requisicoes`.
 
 ---
+
+## Demandas do Giro (`PLT-24` a `PLT-28`, T-543)
+
+As quatro funções (`pode.demandas`); sem ela, 403 `PLT-09`. Item `demandas` no primeiro grupo do `navegacao`, depois de `cancelamentos`, com o contador `demandas` (em andamento e em revisão) em `GET contadores/`. Telas: `/demandas` (quadro), `/demandas/nova`, `/demandas/{codigo}` e `/demandas/configuracoes` (versões do app e GitHub) no host do painel; referência `Plat-Demanda-Nova` e `Plat-Demanda-Detalhe`.
+
+`GET /api/plataforma/demandas/` (`?canceladas=true` traz também as canceladas): tudo numa ida só.
+
+```json
+{
+  "versoes": [ { "id", "numero": "0.5.1", "objetivo", "previsao" | null, "lancada_em" | null,
+                 "status": "planejada | em_desenvolvimento | lancada | cancelada",
+                 "totais": { "demandas", "entregues", "pontos", "pontos_entregues" },
+                 "acoes": { "iniciar", "lancar", "cancelar", "editar" } } ],
+  "backlog": { "demandas", "entregues", "pontos", "pontos_entregues" },
+  "demandas": [ { "id", "codigo": "DEM-001", "titulo", "tipo", "prioridade", "status", "area", "prazo",
+                  "pontos", "versao_id", "responsavel": { "id", "nome", "iniciais" } | null,
+                  "empresa": { "id", "nome" } | null, "criterios": { "total", "feitos" },
+                  "git": { "branch", "pr_numero", "pr_estado" }, "commits", "imagens", "atualizado_em" } ],
+  "opcoes": { "tipos", "prioridades", "status", "areas", "status_versao": [ { "valor", "rotulo" } ],
+              "colunas": ["ideias", "priorizado", "em_andamento", "em_revisao", "entregue"],
+              "pessoas", "empresas", "versoes": [ { "id", "numero" } ], "proximo_codigo": "DEM-008",
+              "prefixos_da_branch": { "melhoria": "feat", "ajuste": "ajuste", "correcao": "fix", "nova_funcao": "feat" } },
+  "git": { "ligada", "repositorio": "dono/nome", "url", "branch_base": "develop", "branch_de_entrega": "main", "com_token",
+           "sincronizado_em" | null, "erro": "" }
+}
+```
+
+Versões (`PLT-26`): a em desenvolvimento, as planejadas da menor para a maior e as 5 últimas lançadas. Demandas: as dessas versões e as do backlog, por prioridade (urgente primeiro) e número. `acoes` diz o que a tela oferece em cada versão (`iniciar` é "Começar desenvolvimento").
+
+`GET demandas/opcoes/`: o mesmo `opcoes`, para o formulário.
+
+`POST demandas/`: `{ "titulo", "tipo"?, "detalhes"?, "prioridade"?, "status"?, "area"?, "empresa_id"?, "prazo"?, "pontos"?, "criterios"?: [ { "texto", "feito"? } ], "versao_id"?, "responsavel_id"? }` → 201 `{ "mensagem": "Demanda DEM-008 criada.", "codigo" }`. `status` só uma das cinco colunas (padrão Ideias). Critério de texto vazio é descartado. 400 com versão lançada ou cancelada ("A versão 0.5.1 está lançada."), responsável fora da equipe ativa ou empresa cancelada.
+
+`GET demandas/{codigo}/`: a página. O resumo acima mais `detalhes`, `criterios` (a lista), `criterios_feitos`, `criado_por`, `criado_em`, `entregue_em`, `versao` (`{ id, numero }` ou nulo), `comentarios` (`[ { id, autor, texto, criado_em } ]`, do mais antigo), `branch_sugerida` e `git_detalhe`:
+
+```json
+{ "ligada", "branch", "branch_url", "pr": { "numero", "titulo", "estado", "base", "url" } | null,
+  "linha_do_tempo": [ { "tipo": "commit", "quando", "sha": "a91f2c3", "texto", "autor", "url" },
+                      { "tipo": "evento", "quando", "texto": "Branch criada → movida para Em andamento", "automatico": true } ],
+  "regra": "Criando a branch com o código, vai para Em andamento. Ao abrir o PR, vai para Em revisão. No merge na main, para Entregue." }
+```
+
+A linha do tempo vem do mais novo: os últimos 30 commits e, da auditoria, a criação e cada mudança de coluna ("Priorizado por você", "Criada por Diego Santos").
+
+`PATCH demandas/{codigo}/`: só os campos que mudaram. `status` move pela `PLT-25` (409 fora da tabela). Na cancelada, só `{ "status": "ideias" }` (reabrir); o resto, 409 "Reabra a demanda antes de editar.". Resposta `{ "mensagem": "Demanda DEM-008 salva.", "codigo" }`.
+
+`POST demandas/{codigo}/comentarios/`: `{ "texto" }` → 201 `{ "mensagem": "Comentário publicado." }`.
+
+Imagens de referência (`PLT-24`): `POST demandas/{codigo}/imagens/` em `multipart/form-data`, campo `arquivo`, uma por envio → 201 `{ "mensagem": "Imagem anexada.", "imagem": { "id", "nome", "tamanho", "url", "url_expira_em", "enviada_por", "criado_em" } }`. 400 em `campos.arquivo`: "Envie uma imagem PNG, JPG ou WebP de até 10 MB." ou "A demanda já tem 20 imagens. Tire uma antes.". `POST demandas/{codigo}/imagens/{id}/tirar/` → "Imagem tirada da demanda." (404 se já saiu). Na cancelada, 409 "Reabra a demanda antes de editar.". A página traz `imagens_de_referencia` (da mais antiga, com link assinado de 15 minutos) e o resumo, `imagens` (quantas). Auditoria `demanda.anexar_imagem` e `demanda.tirar_imagem`, com o nome do arquivo e sem a imagem.
+
+`POST demandas/git/sincronizar/`: lê o GitHub agora (`PLT-28`), sem esperar os 10 minutos. `{ "mensagem", "estado" }`, com `mensagem` "Sincronizado com o GitHub." (mais "1 demanda mudou de coluna." quando muda), "A integração com o GitHub está desligada." ou o erro do GitHub. Erro do GitHub responde 200 com o erro em `estado.erro`.
+
+Versões (`PLT-26`, toda a equipe): `POST demandas/versoes/` `{ "numero", "objetivo"?, "previsao"? }` → 201 "Versão 0.5.1 criada." (400 em `campos.numero`: formato ou repetida); `PATCH demandas/versoes/{id}/` `{ "numero"?, "objetivo"?, "previsao"? }` (planejada ou em desenvolvimento; 409 nas outras); `POST demandas/versoes/{id}/iniciar/` → "Versão 0.5.1 em desenvolvimento." (409 "Lance a versão {número} antes de começar outra."), `.../lancar/` → "Versão 0.5.1 lançada. 1 demanda voltou ao backlog." e `.../cancelar/` (só a planejada).
+
+`GET demandas/configuracao/`: a tela de configuração, numa ida só.
+
+```json
+{ "git": { "repositorio", "branch_base", "branch_entrega", "origem": "tela | ambiente", "token_de": "tela | ambiente | " },
+  "estado": { "...": "o mesmo git do quadro" },
+  "versoes": [ "todas, da maior para a menor, no formato do quadro" ],
+  "proxima_versao": "0.5.2", "status_versao": [ { "valor", "rotulo" } ], "pode_configurar_github": true }
+```
+
+O token nunca volta: `token_de` só diz de onde ele vem. `origem: "ambiente"` enquanto ninguém salvou a tela.
+
+`PATCH demandas/configuracao/github/` (só `configurar_github`, o Dono; 403 `PLT-09` nas outras): `{ "repositorio"?, "branch_base"?, "branch_entrega"?, "token"? }`. `repositorio` aceita `dono/nome` ou o endereço do GitHub (com ou sem `.git`); vazio desliga. `token` ausente mantém o salvo; vazio tira. O token vai cifrado (`CampoCifrado`, chave dos segredos). 400 em `campos`: "Use dono/nome, como jotabitu/giro.", "Nome de branch inválido.", "A branch de entrega é outra, não a de trabalho.". Resposta `{ "mensagem": "Configuração salva.", "estado" }`. Auditoria `demandas.configurar_github`, categoria configurações, sem o token. A leitura anterior (`sincronizado_em`, `erro`) é apagada.
+
+`POST demandas/configuracao/github/testar/` (toda a equipe): lê o repositório e confere as duas branches, sem mover demanda. 200 `{ "ok": true, "mensagem": "Ligado a dono/nome.", "repositorio": { "nome", "descricao", "privado", "branch_padrao", "url", "consultas_restantes" | null } }` ou `{ "ok": false, "mensagem" }` ("A branch producao não existe em dono/nome.", o erro do GitHub ou "Preencha o repositório para ligar o GitHub.").
+
+Ambiente (`.env`), usado até alguém salvar a tela: `GIRO_GITHUB_REPOSITORIO` (vazio desliga), `GIRO_GITHUB_TOKEN` (opcional; vale também quando a tela não tem token), `GIRO_GITHUB_BRANCH_BASE` (padrão `develop`), `GIRO_GITHUB_BRANCH_ENTREGA` (padrão `main`). Tarefa do Beat `plataforma_sincronizar_demandas_git`, a cada 2 minutos.
 
 ## Equipe interna · fase 2
 

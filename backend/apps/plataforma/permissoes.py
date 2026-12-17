@@ -20,6 +20,10 @@ PODE: dict[str, frozenset[str]] = {
     "equipe_interna": frozenset({"dono"}),
     # Leva 2 (T-525): a PLT-09 não dá a criação de empresa a outra função ("Dono: tudo").
     "criar_empresa": frozenset({"dono"}),
+    # PLT-24 (T-543): as Demandas do Giro são da equipe inteira.
+    "demandas": frozenset({"dono", "suporte", "financeiro", "sucesso"}),
+    # PLT-28: o repositório e o token do GitHub das demandas.
+    "configurar_github": frozenset({"dono"}),
 }
 
 

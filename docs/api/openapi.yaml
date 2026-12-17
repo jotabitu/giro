@@ -6023,6 +6023,399 @@ paths:
               schema:
                 $ref: '#/components/schemas/Convite'
           description: ''
+  /api/plataforma/demandas/:
+    get:
+      operationId: plataforma_demandas_retrieve
+      summary: Quadro das demandas (PLT-24)
+      parameters:
+      - in: query
+        name: canceladas
+        schema:
+          type: boolean
+        description: Traz as canceladas
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuadroDeDemandas'
+          description: ''
+    post:
+      operationId: plataforma_demandas_create
+      summary: Criar demanda (PLT-24)
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CriarDemanda'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CriarDemanda'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CriarDemanda'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandaSalva'
+          description: ''
+  /api/plataforma/demandas/{codigo}/:
+    get:
+      operationId: plataforma_demanda_ler
+      summary: Página da demanda (PLT-24, PLT-28)
+      parameters:
+      - in: path
+        name: codigo
+        schema:
+          type: string
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Demanda'
+          description: ''
+    patch:
+      operationId: plataforma_demandas_partial_update
+      summary: Editar ou mover demanda (PLT-24, PLT-25)
+      parameters:
+      - in: path
+        name: codigo
+        schema:
+          type: string
+        required: true
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarDemanda'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarDemanda'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarDemanda'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandaSalva'
+          description: ''
+  /api/plataforma/demandas/{codigo}/comentarios/:
+    post:
+      operationId: plataforma_demandas_comentarios_create
+      summary: Comentar
+      parameters:
+      - in: path
+        name: codigo
+        schema:
+          type: string
+        required: true
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Comentar'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Comentar'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Comentar'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MensagemDaDemanda'
+          description: ''
+  /api/plataforma/demandas/{codigo}/imagens/:
+    post:
+      operationId: plataforma_demandas_imagens_create
+      summary: Anexar imagem de referência (PLT-24)
+      parameters:
+      - in: path
+        name: codigo
+        schema:
+          type: string
+        required: true
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EnviarImagem'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImagemEnviada'
+          description: ''
+  /api/plataforma/demandas/{codigo}/imagens/{imagem_id}/tirar/:
+    post:
+      operationId: plataforma_demandas_imagens_tirar_create
+      summary: Tirar imagem da demanda; o arquivo fica guardado (PLT-24)
+      parameters:
+      - in: path
+        name: codigo
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: imagem_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MensagemDaDemanda'
+          description: ''
+  /api/plataforma/demandas/configuracao/:
+    get:
+      operationId: plataforma_demandas_configuracao_retrieve
+      summary: 'Configuração: versões do app e GitHub (PLT-26, PLT-28)'
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfiguracaoDasDemandas'
+          description: ''
+  /api/plataforma/demandas/configuracao/github/:
+    patch:
+      operationId: plataforma_demandas_configuracao_github_partial_update
+      summary: Mudar a ligação com o GitHub (PLT-28)
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarLigacao'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarLigacao'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarLigacao'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sincronizacao'
+          description: ''
+  /api/plataforma/demandas/configuracao/github/testar/:
+    post:
+      operationId: plataforma_demandas_configuracao_github_testar_create
+      summary: Testar a ligação com o GitHub
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TesteDoGit'
+          description: ''
+  /api/plataforma/demandas/git/sincronizar/:
+    post:
+      operationId: plataforma_demandas_git_sincronizar_create
+      summary: Sincronizar com o GitHub
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sincronizacao'
+          description: ''
+  /api/plataforma/demandas/opcoes/:
+    get:
+      operationId: plataforma_demandas_opcoes_retrieve
+      summary: Opções do formulário
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpcoesDasDemandas'
+          description: ''
+  /api/plataforma/demandas/versoes/:
+    post:
+      operationId: plataforma_demandas_versoes_create
+      summary: Criar versão do app (PLT-26)
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NovaVersao'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NovaVersao'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NovaVersao'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MensagemDaDemanda'
+          description: ''
+  /api/plataforma/demandas/versoes/{id}/:
+    patch:
+      operationId: plataforma_demandas_versoes_partial_update
+      summary: Editar versão do app (PLT-26)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarVersao'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarVersao'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedEditarVersao'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MensagemDaDemanda'
+          description: ''
+  /api/plataforma/demandas/versoes/{id}/cancelar/:
+    post:
+      operationId: plataforma_demandas_versoes_cancelar_create
+      summary: Cancelar versão
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MensagemDaDemanda'
+          description: ''
+  /api/plataforma/demandas/versoes/{id}/iniciar/:
+    post:
+      operationId: plataforma_demandas_versoes_iniciar_create
+      summary: Começar o desenvolvimento
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MensagemDaDemanda'
+          description: ''
+  /api/plataforma/demandas/versoes/{id}/lancar/:
+    post:
+      operationId: plataforma_demandas_versoes_lancar_create
+      summary: Lançar versão
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - plataforma
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MensagemDaDemanda'
+          description: ''
   /api/plataforma/empresas/:
     get:
       operationId: plataforma_empresas_list
@@ -10492,6 +10885,23 @@ components:
           description: POST /api/locacoes/{id}/transferencia/ (administrador e gerente)
       required:
       - registrar_transferencia
+    AcoesDaVersao:
+      type: object
+      properties:
+        iniciar:
+          type: boolean
+          description: Começar o desenvolvimento
+        lancar:
+          type: boolean
+        cancelar:
+          type: boolean
+        editar:
+          type: boolean
+      required:
+      - cancelar
+      - editar
+      - iniciar
+      - lancar
     AcoesDoAcesso:
       type: object
       properties:
@@ -11044,6 +11454,20 @@ components:
         motivo:
           type: string
           maxLength: 300
+    AreaDeDemandaEnum:
+      enum:
+      - veiculos_importacao
+      - locacoes
+      - financeiro
+      - painel_plataforma
+      - site_onboarding
+      type: string
+      description: |-
+        * `veiculos_importacao` - Veículos · importação
+        * `locacoes` - Locações
+        * `financeiro` - Financeiro
+        * `painel_plataforma` - Painel da plataforma
+        * `site_onboarding` - Site e onboarding
     ArquivoAssinado:
       type: object
       properties:
@@ -13044,6 +13468,31 @@ components:
         * `diesel` - Diesel
         * `eletrico` - Elétrico
         * `hibrido` - Híbrido
+    Comentar:
+      type: object
+      properties:
+        texto:
+          type: string
+          maxLength: 5000
+      required:
+      - texto
+    Comentario:
+      type: object
+      properties:
+        id:
+          type: integer
+        autor:
+          $ref: '#/components/schemas/PessoaDaDemanda'
+        texto:
+          type: string
+        criado_em:
+          type: string
+          format: date-time
+      required:
+      - autor
+      - criado_em
+      - id
+      - texto
     ComissaoPrevista:
       type: object
       properties:
@@ -13266,6 +13715,34 @@ components:
       - nome
       - numero
       - tipo_empresa
+    ConfiguracaoDasDemandas:
+      type: object
+      properties:
+        git:
+          $ref: '#/components/schemas/LigacaoDoGit'
+        estado:
+          $ref: '#/components/schemas/EstadoDoGit'
+        versoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/VersaoDoApp'
+          description: Todas, da maior para a menor
+        proxima_versao:
+          type: string
+          description: 'Sugestão para a nova: 0.5.2'
+        status_versao:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcao'
+        pode_configurar_github:
+          type: boolean
+      required:
+      - estado
+      - git
+      - pode_configurar_github
+      - proxima_versao
+      - status_versao
+      - versoes
     ConfiguracaoVitrine:
       type: object
       properties:
@@ -13777,6 +14254,8 @@ components:
           type: integer
         cancelamentos:
           type: integer
+        demandas:
+          type: integer
     ContadoresInternos:
       type: object
       description: Só vêm as chaves dos itens que a pessoa vê; `null` = módulo ainda
@@ -13835,6 +14314,16 @@ components:
       - faixa
       - percentual
       - rotulo
+    ContagemDeCriterios:
+      type: object
+      properties:
+        total:
+          type: integer
+        feitos:
+          type: integer
+      required:
+      - feitos
+      - total
     ContagemDoMotivo:
       type: object
       properties:
@@ -14457,6 +14946,48 @@ components:
       required:
       - semanas
       - valor_centavos
+    CriarDemanda:
+      type: object
+      properties:
+        detalhes:
+          type: string
+        tipo:
+          $ref: '#/components/schemas/TipoDeDemandaEnum'
+        prioridade:
+          $ref: '#/components/schemas/PrioridadeDeDemandaEnum'
+        status:
+          $ref: '#/components/schemas/StatusDeDemandaEnum'
+        area:
+          oneOf:
+          - $ref: '#/components/schemas/AreaDeDemandaEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        empresa_id:
+          type: integer
+          nullable: true
+        prazo:
+          type: string
+          format: date
+          nullable: true
+        pontos:
+          type: integer
+          maximum: 100
+          minimum: 0
+          nullable: true
+        criterios:
+          type: array
+          items:
+            $ref: '#/components/schemas/Criterio'
+        versao_id:
+          type: integer
+          nullable: true
+        responsavel_id:
+          type: integer
+          nullable: true
+        titulo:
+          type: string
+          maxLength: 150
+      required:
+      - titulo
     CriarEmpresaEntrada:
       type: object
       description: |-
@@ -14610,6 +15141,18 @@ components:
       - saida
       type: string
       description: '* `saida` - Saída'
+    Criterio:
+      type: object
+      properties:
+        texto:
+          type: string
+          description: Vazio é descartado
+          maxLength: 200
+        feito:
+          type: boolean
+          default: false
+      required:
+      - texto
     CustosDoVeiculo:
       type: object
       properties:
@@ -14761,6 +15304,127 @@ components:
       - filial_id
       - mes
       - metas
+    Demanda:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+          description: DEM-142
+        titulo:
+          type: string
+        tipo:
+          $ref: '#/components/schemas/TipoDeDemandaEnum'
+        prioridade:
+          $ref: '#/components/schemas/PrioridadeDeDemandaEnum'
+        status:
+          $ref: '#/components/schemas/StatusDeDemandaEnum'
+        area:
+          type: string
+          description: Uma das `opcoes.areas` ou vazio
+        prazo:
+          type: string
+          format: date
+          nullable: true
+        pontos:
+          type: integer
+          nullable: true
+        versao_id:
+          type: integer
+          nullable: true
+          description: 'Nulo: backlog'
+        responsavel:
+          allOf:
+          - $ref: '#/components/schemas/PessoaDaDemanda'
+          nullable: true
+        empresa:
+          allOf:
+          - $ref: '#/components/schemas/RefDaDemanda'
+          nullable: true
+          description: 'Nula: origem interna'
+        criterios:
+          type: array
+          items:
+            $ref: '#/components/schemas/Criterio'
+        git:
+          $ref: '#/components/schemas/GitDoResumo'
+        commits:
+          type: integer
+        imagens:
+          type: integer
+          description: Imagens de referência ativas
+        atualizado_em:
+          type: string
+          format: date-time
+        detalhes:
+          type: string
+        criterios_feitos:
+          $ref: '#/components/schemas/ContagemDeCriterios'
+        criado_por:
+          $ref: '#/components/schemas/PessoaDaDemanda'
+        criado_em:
+          type: string
+          format: date-time
+        entregue_em:
+          type: string
+          format: date-time
+          nullable: true
+        versao:
+          allOf:
+          - $ref: '#/components/schemas/RefDaVersao'
+          nullable: true
+        comentarios:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comentario'
+        imagens_de_referencia:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImagemDaDemanda'
+          description: Da mais antiga
+        git_detalhe:
+          $ref: '#/components/schemas/GitDaDemanda'
+        branch_sugerida:
+          type: string
+      required:
+      - area
+      - atualizado_em
+      - branch_sugerida
+      - codigo
+      - comentarios
+      - commits
+      - criado_em
+      - criado_por
+      - criterios
+      - criterios_feitos
+      - detalhes
+      - empresa
+      - entregue_em
+      - git
+      - git_detalhe
+      - id
+      - imagens
+      - imagens_de_referencia
+      - pontos
+      - prazo
+      - prioridade
+      - responsavel
+      - status
+      - tipo
+      - titulo
+      - versao
+      - versao_id
+    DemandaSalva:
+      type: object
+      properties:
+        mensagem:
+          type: string
+        codigo:
+          type: string
+      required:
+      - codigo
+      - mensagem
     DesbloquearVeiculo:
       type: object
       properties:
@@ -16016,6 +16680,15 @@ components:
       required:
       - access
       - usuario
+    EnviarImagem:
+      type: object
+      properties:
+        arquivo:
+          type: string
+          format: uri
+          description: PNG, JPG ou WebP, até 10 MB; uma por envio
+      required:
+      - arquivo
     EnviarLink:
       type: object
       properties:
@@ -16127,6 +16800,48 @@ components:
       - contexto
       - mais_antigo_em
       - quantidade
+    EstadoDoGit:
+      type: object
+      properties:
+        ligada:
+          type: boolean
+        repositorio:
+          type: string
+        url:
+          type: string
+        branch_base:
+          type: string
+        branch_de_entrega:
+          type: string
+        com_token:
+          type: boolean
+        sincronizado_em:
+          type: string
+          format: date-time
+          nullable: true
+        erro:
+          type: string
+      required:
+      - branch_base
+      - branch_de_entrega
+      - com_token
+      - erro
+      - ligada
+      - repositorio
+      - sincronizado_em
+      - url
+    EstadoDoPrEnum:
+      enum:
+      - rascunho
+      - aberto
+      - mesclado
+      - fechado
+      type: string
+      description: |-
+        * `rascunho` - Rascunho
+        * `aberto` - Aberto
+        * `mesclado` - Mesclado
+        * `fechado` - Fechado
     EstenderEntrada:
       type: object
       properties:
@@ -18273,6 +18988,47 @@ components:
       required:
       - id
       - nome
+    GitDaDemanda:
+      type: object
+      properties:
+        ligada:
+          type: boolean
+        branch:
+          type: string
+        branch_url:
+          type: string
+        pr:
+          allOf:
+          - $ref: '#/components/schemas/PrDaDemanda'
+          nullable: true
+        linha_do_tempo:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinhaDoTempo'
+        regra:
+          type: string
+      required:
+      - branch
+      - branch_url
+      - ligada
+      - linha_do_tempo
+      - pr
+      - regra
+    GitDoResumo:
+      type: object
+      properties:
+        branch:
+          type: string
+        pr_numero:
+          type: integer
+          nullable: true
+        pr_estado:
+          type: string
+          description: rascunho, aberto, mesclado, fechado ou vazio
+      required:
+      - branch
+      - pr_estado
+      - pr_numero
     GravidadeEnum:
       enum:
       - critica
@@ -18488,6 +19244,48 @@ components:
         * `enviada_agora` - enviada_agora
         * `nao_encontrada` - nao_encontrada
         * `apagada_sem_link` - apagada_sem_link
+    ImagemDaDemanda:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+          description: Como veio do aparelho, só para mostrar
+        tamanho:
+          type: integer
+          description: Bytes, depois de regravada
+        url:
+          type: string
+          nullable: true
+          description: Assinada, vale 15 minutos (AUD-05)
+        url_expira_em:
+          type: string
+          format: date-time
+          nullable: true
+        enviada_por:
+          $ref: '#/components/schemas/PessoaDaDemanda'
+        criado_em:
+          type: string
+          format: date-time
+      required:
+      - criado_em
+      - enviada_por
+      - id
+      - nome
+      - tamanho
+      - url
+      - url_expira_em
+    ImagemEnviada:
+      type: object
+      properties:
+        mensagem:
+          type: string
+        imagem:
+          $ref: '#/components/schemas/ImagemDaDemanda'
+      required:
+      - imagem
+      - mensagem
     Implantacao:
       type: object
       properties:
@@ -19663,6 +20461,30 @@ components:
       - indice
       - reconhecida
       - rotulo
+    LigacaoDoGit:
+      type: object
+      properties:
+        repositorio:
+          type: string
+          description: 'dono/nome; vazio: desligado'
+        branch_base:
+          type: string
+          description: Onde a equipe trabalha (develop)
+        branch_entrega:
+          type: string
+          description: O merge aqui entrega a demanda (main)
+        origem:
+          type: string
+          description: tela ou ambiente
+        token_de:
+          type: string
+          description: tela, ambiente ou vazio. O token nunca volta
+      required:
+      - branch_base
+      - branch_entrega
+      - origem
+      - repositorio
+      - token_de
     LigacaoEntrada:
       type: object
       properties:
@@ -19904,6 +20726,33 @@ components:
       - codigo
       - rotulo
       - valor
+    LinhaDoTempo:
+      type: object
+      properties:
+        tipo:
+          type: string
+          description: commit ou evento
+        quando:
+          type: string
+          format: date-time
+        texto:
+          type: string
+        sha:
+          type: string
+          description: 'Só no commit: 7 caracteres'
+        autor:
+          type: string
+          description: Só no commit
+        url:
+          type: string
+          description: Só no commit
+        automatico:
+          type: boolean
+          description: Só no evento
+      required:
+      - quando
+      - texto
+      - tipo
     LinhaSimulacao:
       type: object
       properties:
@@ -21111,6 +21960,13 @@ components:
           type: string
       required:
       - mensagem
+    MensagemDaDemanda:
+      type: object
+      properties:
+        mensagem:
+          type: string
+      required:
+      - mensagem
     MetaDoResumo:
       type: object
       properties:
@@ -21946,6 +22802,23 @@ components:
       required:
       - local_id
       - servico
+    NovaVersao:
+      type: object
+      properties:
+        numero:
+          type: string
+          description: 0.5.1 (o v da frente é tirado)
+          maxLength: 20
+        objetivo:
+          type: string
+          default: ''
+          maxLength: 200
+        previsao:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - numero
     NovoLocal:
       type: object
       properties:
@@ -22035,6 +22908,16 @@ components:
       - itens
       - plano
       - titulo
+    Opcao:
+      type: object
+      properties:
+        valor:
+          type: string
+        rotulo:
+          type: string
+      required:
+      - rotulo
+      - valor
     OpcaoDeColuna:
       type: object
       properties:
@@ -22099,6 +22982,64 @@ components:
       required:
       - codigo
       - rotulo
+    OpcoesDasDemandas:
+      type: object
+      properties:
+        tipos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcao'
+        prioridades:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcao'
+        status:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcao'
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcao'
+        colunas:
+          type: array
+          items:
+            type: string
+        status_versao:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcao'
+        pessoas:
+          type: array
+          items:
+            $ref: '#/components/schemas/PessoaDaDemanda'
+        empresas:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefDaDemanda'
+        versoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefDaVersao'
+          description: As que recebem demanda
+        proximo_codigo:
+          type: string
+        prefixos_da_branch:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - areas
+      - colunas
+      - empresas
+      - pessoas
+      - prefixos_da_branch
+      - prioridades
+      - proximo_codigo
+      - status
+      - status_versao
+      - tipos
+      - versoes
     OpcoesDeEstender:
       type: object
       properties:
@@ -22987,6 +23928,46 @@ components:
 
             * `completar` - Completar o cadastro
             * `pular` - Pular essas linhas
+    PatchedEditarDemanda:
+      type: object
+      properties:
+        detalhes:
+          type: string
+        tipo:
+          $ref: '#/components/schemas/TipoDeDemandaEnum'
+        prioridade:
+          $ref: '#/components/schemas/PrioridadeDeDemandaEnum'
+        status:
+          $ref: '#/components/schemas/StatusDeDemandaEnum'
+        area:
+          oneOf:
+          - $ref: '#/components/schemas/AreaDeDemandaEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        empresa_id:
+          type: integer
+          nullable: true
+        prazo:
+          type: string
+          format: date
+          nullable: true
+        pontos:
+          type: integer
+          maximum: 100
+          minimum: 0
+          nullable: true
+        criterios:
+          type: array
+          items:
+            $ref: '#/components/schemas/Criterio'
+        versao_id:
+          type: integer
+          nullable: true
+        responsavel_id:
+          type: integer
+          nullable: true
+        titulo:
+          type: string
+          maxLength: 150
     PatchedEditarEu:
       type: object
       description: 'USR-11: e-mail, perfil e filiais não mudam por aqui (400 no campo).'
@@ -23011,6 +23992,23 @@ components:
         valor_centavos:
           type: integer
           minimum: 0
+    PatchedEditarLigacao:
+      type: object
+      properties:
+        repositorio:
+          type: string
+          maxLength: 200
+        branch_base:
+          type: string
+          maxLength: 100
+        branch_entrega:
+          type: string
+          maxLength: 100
+        token:
+          type: string
+          writeOnly: true
+          description: 'Ausente: mantém o salvo. Vazio: tira o token da tela'
+          maxLength: 255
     PatchedEditarPerfilDaEquipe:
       type: object
       description: 'PLT-22: nome, celular e forma de tratamento. Sem apelido, e-mail,
@@ -23111,6 +24109,19 @@ components:
         interessado:
           allOf:
           - $ref: '#/components/schemas/InteressadoDaVenda'
+          nullable: true
+    PatchedEditarVersao:
+      type: object
+      properties:
+        numero:
+          type: string
+          maxLength: 20
+        objetivo:
+          type: string
+          maxLength: 200
+        previsao:
+          type: string
+          format: date
           nullable: true
     PatchedEditarVistoria:
       type: object
@@ -23977,6 +24988,19 @@ components:
       - id
       - nome
       - tipo
+    PessoaDaDemanda:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+        iniciais:
+          type: string
+      required:
+      - id
+      - iniciais
+      - nome
     PessoaDaEquipe:
       type: object
       properties:
@@ -24754,9 +25778,15 @@ components:
           type: boolean
         criar_empresa:
           type: boolean
+        demandas:
+          type: boolean
+        configurar_github:
+          type: boolean
       required:
       - cobranca_e_faturas
+      - configurar_github
       - criar_empresa
+      - demandas
       - entrar_como_suporte
       - equipe_interna
       - estender_teste_e_mudar_plano
@@ -24898,6 +25928,25 @@ components:
         * `traseira` - Traseira
         * `lado_esquerdo` - Lado esquerdo
         * `lado_direito` - Lado direito
+    PrDaDemanda:
+      type: object
+      properties:
+        numero:
+          type: integer
+        titulo:
+          type: string
+        estado:
+          $ref: '#/components/schemas/EstadoDoPrEnum'
+        base:
+          type: string
+        url:
+          type: string
+      required:
+      - base
+      - estado
+      - numero
+      - titulo
+      - url
     PrazoRetirada:
       type: object
       description: 'LOC-12, AUT-17 (T-410): só na locação `aguardando_retirada`.'
@@ -25165,6 +26214,18 @@ components:
       - itens
       - pct
       - total
+    PrioridadeDeDemandaEnum:
+      enum:
+      - baixa
+      - media
+      - alta
+      - urgente
+      type: string
+      description: |-
+        * `baixa` - Baixa
+        * `media` - Média
+        * `alta` - Alta
+        * `urgente` - Urgente
     Pronto:
       type: object
       properties:
@@ -25342,6 +26403,29 @@ components:
             $ref: '#/components/schemas/Coluna'
       required:
       - colunas
+    QuadroDeDemandas:
+      type: object
+      properties:
+        versoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/VersaoDoApp'
+        backlog:
+          $ref: '#/components/schemas/Totais'
+        demandas:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResumoDaDemanda'
+        opcoes:
+          $ref: '#/components/schemas/OpcoesDasDemandas'
+        git:
+          $ref: '#/components/schemas/EstadoDoGit'
+      required:
+      - backlog
+      - demandas
+      - git
+      - opcoes
+      - versoes
     QuadroDeMetas:
       type: object
       properties:
@@ -25707,6 +26791,16 @@ components:
       required:
       - id
       - nome
+    RefDaDemanda:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+      required:
+      - id
+      - nome
     RefDaMeta:
       type: object
       properties:
@@ -25737,6 +26831,16 @@ components:
       required:
       - id
       - nome
+    RefDaVersao:
+      type: object
+      properties:
+        id:
+          type: integer
+        numero:
+          type: string
+      required:
+      - id
+      - numero
     ReferenciaCliente:
       type: object
       properties:
@@ -25930,6 +27034,29 @@ components:
           type: string
           format: date-time
           nullable: true
+    RepositorioDoGitHub:
+      type: object
+      properties:
+        nome:
+          type: string
+        descricao:
+          type: string
+        privado:
+          type: boolean
+        branch_padrao:
+          type: string
+        url:
+          type: string
+        consultas_restantes:
+          type: integer
+          nullable: true
+      required:
+      - branch_padrao
+      - consultas_restantes
+      - descricao
+      - nome
+      - privado
+      - url
     ReservaDoVeiculo:
       type: object
       description: 'Quem reservou o veículo `reservado` (T-410): a locação ou a troca
@@ -26196,6 +27323,75 @@ components:
       - nova_tentativa_amanha
       - recebido_centavos
       - suspendem_em_3_dias
+    ResumoDaDemanda:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+          description: DEM-142
+        titulo:
+          type: string
+        tipo:
+          $ref: '#/components/schemas/TipoDeDemandaEnum'
+        prioridade:
+          $ref: '#/components/schemas/PrioridadeDeDemandaEnum'
+        status:
+          $ref: '#/components/schemas/StatusDeDemandaEnum'
+        area:
+          type: string
+          description: Uma das `opcoes.areas` ou vazio
+        prazo:
+          type: string
+          format: date
+          nullable: true
+        pontos:
+          type: integer
+          nullable: true
+        versao_id:
+          type: integer
+          nullable: true
+          description: 'Nulo: backlog'
+        responsavel:
+          allOf:
+          - $ref: '#/components/schemas/PessoaDaDemanda'
+          nullable: true
+        empresa:
+          allOf:
+          - $ref: '#/components/schemas/RefDaDemanda'
+          nullable: true
+          description: 'Nula: origem interna'
+        criterios:
+          $ref: '#/components/schemas/ContagemDeCriterios'
+        git:
+          $ref: '#/components/schemas/GitDoResumo'
+        commits:
+          type: integer
+        imagens:
+          type: integer
+          description: Imagens de referência ativas
+        atualizado_em:
+          type: string
+          format: date-time
+      required:
+      - area
+      - atualizado_em
+      - codigo
+      - commits
+      - criterios
+      - empresa
+      - git
+      - id
+      - imagens
+      - pontos
+      - prazo
+      - prioridade
+      - responsavel
+      - status
+      - tipo
+      - titulo
+      - versao_id
     ResumoDaImportacao:
       type: object
       description: 'IMP-14, "O que vai acontecer": os números da tela antes de "Importar".'
@@ -26816,6 +28012,16 @@ components:
       - cancelamento_pendente
       - devolve_hoje
       - pagamento_atrasado
+    Sincronizacao:
+      type: object
+      properties:
+        mensagem:
+          type: string
+        estado:
+          $ref: '#/components/schemas/EstadoDoGit'
+      required:
+      - estado
+      - mensagem
     Sino:
       type: object
       properties:
@@ -27060,6 +28266,34 @@ components:
       description: |-
         * `aceito` - aceito
         * `pendente` - pendente
+    StatusDeDemandaEnum:
+      enum:
+      - ideias
+      - priorizado
+      - em_andamento
+      - em_revisao
+      - entregue
+      - cancelada
+      type: string
+      description: |-
+        * `ideias` - Ideias
+        * `priorizado` - Priorizado
+        * `em_andamento` - Em andamento
+        * `em_revisao` - Em revisão
+        * `entregue` - Entregue
+        * `cancelada` - Cancelada
+    StatusDeVersaoEnum:
+      enum:
+      - planejada
+      - em_desenvolvimento
+      - lancada
+      - cancelada
+      type: string
+      description: |-
+        * `planejada` - Planejada
+        * `em_desenvolvimento` - Em desenvolvimento
+        * `lancada` - Lançada
+        * `cancelada` - Cancelada
     StatusExportacaoEnum:
       enum:
       - na_fila
@@ -27560,6 +28794,18 @@ components:
       - dias_restantes
       - fim
       - inicio
+    TesteDoGit:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        mensagem:
+          type: string
+        repositorio:
+          $ref: '#/components/schemas/RepositorioDoGitHub'
+      required:
+      - mensagem
+      - ok
     TesteDoInicio:
       type: object
       properties:
@@ -27680,6 +28926,18 @@ components:
       required:
       - rotulo
       - valor
+    TipoDeDemandaEnum:
+      enum:
+      - melhoria
+      - ajuste
+      - correcao
+      - nova_funcao
+      type: string
+      description: |-
+        * `melhoria` - Melhoria
+        * `ajuste` - Ajuste
+        * `correcao` - Correção
+        * `nova_funcao` - Nova função
     TipoDoRamo:
       type: object
       properties:
@@ -27888,6 +29146,22 @@ components:
         * `info` - info
         * `alerta` - alerta
         * `perigo` - perigo
+    Totais:
+      type: object
+      properties:
+        demandas:
+          type: integer
+        entregues:
+          type: integer
+        pontos:
+          type: integer
+        pontos_entregues:
+          type: integer
+      required:
+      - demandas
+      - entregues
+      - pontos
+      - pontos_entregues
     TrabalhaComEnum:
       enum:
       - motos
@@ -29910,6 +31184,39 @@ components:
         codigo_recuperacao:
           type: string
           maxLength: 20
+    VersaoDoApp:
+      type: object
+      properties:
+        id:
+          type: integer
+        numero:
+          type: string
+          description: 0.5.1
+        objetivo:
+          type: string
+        previsao:
+          type: string
+          format: date
+          nullable: true
+        lancada_em:
+          type: string
+          format: date
+          nullable: true
+        status:
+          $ref: '#/components/schemas/StatusDeVersaoEnum'
+        totais:
+          $ref: '#/components/schemas/Totais'
+        acoes:
+          $ref: '#/components/schemas/AcoesDaVersao'
+      required:
+      - acoes
+      - id
+      - lancada_em
+      - numero
+      - objetivo
+      - previsao
+      - status
+      - totais
     VersaoDoModelo:
       type: object
       properties:

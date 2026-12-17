@@ -5,7 +5,7 @@ from django.db import transaction
 from comum.models import Sequencia
 
 # Largura mínima do número por prefixo. Passou da largura, o número cresce (LOC-10000).
-LARGURAS = {"LOC": 4, "VEN": 4, "OS": 3, "FAT": 4}
+LARGURAS = {"LOC": 4, "VEN": 4, "OS": 3, "FAT": 4, "DEM": 3}
 LARGURA_PADRAO = 4
 
 

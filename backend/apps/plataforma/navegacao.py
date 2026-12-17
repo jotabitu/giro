@@ -54,6 +54,8 @@ MENU: list[tuple[str | None, list[Item]]] = [
                 _com("cobranca_e_faturas"),
                 "cancelamentos",
             ),
+            # PLT-24 (T-543): as quatro funções; o contador são as em andamento e em revisão.
+            Item("demandas", "Demandas do Giro", _com("demandas"), "demandas"),
         ],
     ),
     (
@@ -115,6 +117,10 @@ def _contar(chave: str) -> int:
         from .cobranca import quantas_atrasadas
 
         return quantas_atrasadas()
+    if chave == "demandas":
+        from .demandas import contar_em_andamento
+
+        return contar_em_andamento()
     raise ValueError(f"Contador sem cálculo: {chave}")
 
 

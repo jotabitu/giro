@@ -175,6 +175,8 @@ Vindas do canvas em 28 out 2026 (T-409). São referência para a fase 2 e ainda 
 | Cobrar fatura | [desktop](html/Plat-Cobrar-Desktop.dc.html) · [celular](html/Plat-Cobrar-Mobile.dc.html) | `(plataforma)` | `plataforma` | PLT-02 |
 | Cobrar faturas atrasadas | [desktop](html/Plat-Cobrar-Lote-Desktop.dc.html) | `(plataforma)` | `plataforma` | PLT-02 |
 | Cancelamentos | [desktop](html/Plat-Cancelamentos-Desktop.dc.html) · [celular](html/Plat-Cancelamentos-Mobile.dc.html) | `(plataforma)` | `plataforma` | PLT-06 |
+| Nova demanda | [desktop](html/Plat-Demanda-Nova-Desktop.dc.html) | `(plataforma)` | `plataforma` | PLT-24, PLT-28 |
+| Demanda (com o histórico do Git) | [desktop](html/Plat-Demanda-Detalhe-Desktop.dc.html) | `(plataforma)` | `plataforma` | PLT-24, PLT-25, PLT-28 |
 | Financeiro da plataforma | [desktop](html/Plat-Financeiro-Desktop.dc.html) · [celular](html/Plat-Financeiro-Mobile.dc.html) | `(plataforma)` | `plataforma` | sem regra |
 | Despesas da plataforma | [desktop](html/Plat-Despesas-Desktop.dc.html) · [celular](html/Plat-Despesas-Mobile.dc.html) | `(plataforma)` | `plataforma` | sem regra |
 | Lançar despesa | [desktop](html/Plat-Despesa-Nova-Desktop.dc.html) · [celular](html/Plat-Despesa-Nova-Mobile.dc.html) | `(plataforma)` | `plataforma` | sem regra |

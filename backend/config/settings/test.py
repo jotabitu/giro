@@ -37,6 +37,11 @@ GIRO_VITRINE_PISO_DO_CONTATO_MS = 0
 # (os testes do sandbox criam o cliente deles).
 GIRO_PROVEDOR_PAGAMENTOS = "falso"
 
+# T-543 (PLT-28): os testes nunca falam com o GitHub; ligam o repositório com override_settings.
+GIRO_PROVEDOR_GITHUB = "falso"
+GIRO_GITHUB_REPOSITORIO = ""
+GIRO_GITHUB_TOKEN = ""
+
 # App só de teste com um model que usa ModeloComCodigo e MaquinaDeEstados.
 TENANT_APPS = [*TENANT_APPS, "tests.app_exemplo"]
 INSTALLED_APPS = list(SHARED_APPS) + [app for app in TENANT_APPS if app not in SHARED_APPS]
