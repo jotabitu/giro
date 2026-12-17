@@ -78,6 +78,7 @@ def primeiro_nome(nome: str) -> str:
 
 
 def simular(dados: dict[str, Any], filial: Filial, usuario: Any) -> dict[str, Any]:
+    services.exigir_compra_ligada(dados.get("tipo"))  # LOC-16 (T-543): só a comum
     montagem = services.montar(dados, filial, exceto=dados.get("locacao_id"))
     conta = montagem.calculo
     desconto = Decimal(dados.get("desconto_pct") or 0)

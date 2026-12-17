@@ -600,7 +600,7 @@ def exigir_compra_ligada(tipo: str | None) -> None:
     compra é recusado (409 `LOC-16`), também o rascunho que já existia: ela nasce só pelo "Gerar
     locação" da venda (VEN-29). As abertas seguem."""
     if tipo == COMPRA:
-        raise Conflito("LOC-16", COMPRA_EM_VENDAS)
+        raise Conflito("LOC-16", RASCUNHO_DA_COMPRA_DESLIGADA)
 
 
 def compra_desligada_no_rascunho(locacao: Locacao) -> bool:

@@ -11,6 +11,7 @@ from typing import Any, ClassVar
 
 from django.db import models
 
+from apps.veiculos.models import ModoParcela, Periodicidade
 from comum import arquivos
 from comum.campos import CentavosField, PercentualField
 from comum.estados import MaquinaDeEstados
@@ -48,6 +49,14 @@ class SituacaoAprovacao(models.TextChoices):
     APROVADO = "aprovado", "Aprovado"
     RECUSADO = "recusado", "Recusado"
     CANCELADO = "cancelado", "Cancelado"
+
+
+class Modalidade(models.TextChoices):
+    """VEN-29 (T-543): a seção "Modalidade" gravada na venda. A `locacao_compra` leva as condições
+    da VEN-30 no lugar do pagamento e gera a locação; sem comissão de venda (FIN-09)."""
+
+    VENDA = "venda", "Venda"
+    LOCACAO_COMPRA = "locacao_compra", "Locação com compra"
 
 
 class OrigemVenda(models.TextChoices):
@@ -150,6 +159,32 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
     # a venda não segura o veículo.
     veiculo_status_antes = models.CharField(max_length=15, blank=True, default="")
     veiculo_motivo_antes = models.CharField(max_length=200, blank=True, default="")
+    # VEN-29, VEN-30 (T-543): a modalidade e as condições da locação com compra na proposta. Na
+    # `venda`, os `compra_*` ficam nulos (a restrição do Meta).
+    modalidade = models.CharField(
+        max_length=15, choices=Modalidade.choices, default=Modalidade.VENDA
+    )
+    compra_periodicidade = models.CharField(  # noqa: DJ001 (nulo = sem condição)
+        max_length=10, choices=Periodicidade.choices, null=True, blank=True
+    )
+    compra_parcelas = models.PositiveSmallIntegerField(null=True, blank=True)
+    compra_entrada_centavos = CentavosField(null=True, blank=True)
+    compra_modo = models.CharField(  # noqa: DJ001
+        max_length=8, choices=ModoParcela.choices, null=True, blank=True
+    )
+    compra_juros_mes_pct = PercentualField(null=True, blank=True)
+    compra_parcela_moto_centavos = CentavosField(null=True, blank=True)
+    compra_adicional_centavos = CentavosField(null=True, blank=True)  # por parcela
+    compra_caucao_centavos = CentavosField(null=True, blank=True)
+    compra_juros_confirmados_pct = PercentualField(null=True, blank=True)
+    compra_juros_confirmados_por = models.ForeignKey(
+        "contas.Usuario", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    compra_juros_confirmados_em = models.DateTimeField(null=True, blank=True)
+    # VEN-01 (T-543): quem digitou o preço de tabela; nulo quando ele veio do veículo.
+    preco_tabela_digitado_por = models.ForeignKey(
+        "contas.Usuario", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     vendida_em = models.DateTimeField(null=True, blank=True)
     origem = models.CharField(
         max_length=20, choices=OrigemVenda.choices, default=OrigemVenda.BALCAO
@@ -245,6 +280,26 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
             ),
         ]
         constraints = [
+            # VEN-29, VEN-30 (T-543): na venda normal, nenhuma condição da locação com compra.
+            models.CheckConstraint(
+                condition=models.Q(modalidade__in=["venda", "locacao_compra"]),
+                name="venda_modalidade_valida",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(modalidade="locacao_compra")
+                | models.Q(
+                    compra_periodicidade__isnull=True,
+                    compra_parcelas__isnull=True,
+                    compra_modo__isnull=True,
+                    compra_parcela_moto_centavos__isnull=True,
+                ),
+                name="venda_compra_so_na_modalidade",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(compra_parcelas__isnull=True)
+                | models.Q(compra_parcelas__gte=2, compra_parcelas__lte=1000),
+                name="venda_compra_parcelas_2_a_1000",
+            ),
             models.UniqueConstraint(
                 fields=["veiculo"],
                 condition=models.Q(status__in=["proposta", "negociacao", "aguardando_aprovacao"]),
