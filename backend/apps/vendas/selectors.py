@@ -33,7 +33,7 @@ from comum.documentos import placa_com_hifen
 from comum.empresa import STATUS_OPERANDO, tem_recurso
 from comum.permissoes import PERFIS_QUE_VEEM_TODAS, filiais_permitidas
 
-from . import calculo, resumo, services
+from . import calculo, compra, resumo, services
 from .models import (
     EM_ANDAMENTO,
     ConfiguracaoVitrine,
@@ -223,11 +223,14 @@ def _pdf_disponivel(venda: Venda, com_pdf: set[int] | None) -> bool:
     return bool(contrato is not None and (contrato.pdf_assinado or contrato.pdf))
 
 
-def _calculo(venda: Venda) -> dict[str, Any] | None:
+def _calculo(venda: Venda, usuario: Any = None) -> dict[str, Any] | None:
     if venda.origem != OrigemVenda.BALCAO or venda.preco_tabela_centavos is None:
         return None
     conta = services.calculo_da_venda(venda)
     return {
+        "compra": services.bloco_da_compra(
+            venda, conta.preco_final_centavos, getattr(usuario, "perfil", "")
+        ),
         "preco_tabela_centavos": conta.preco_tabela_centavos,
         "desconto_pct": conta.desconto_pct,
         "desconto_centavos": conta.desconto_centavos,
@@ -565,6 +568,8 @@ def representacao(
         "tipo_contrato_rotulo": TipoContrato(tipo_contrato(venda)).label,
         # VEN-01 (T-543): o preço do veículo vem travado; o digitado traz quem digitou.
         "preco_tabela_travado": services.preco_travado(venda),
+        "modalidade": venda.modalidade,
+        "condicoes_compra": compra.na_resposta(venda),
         "preco_tabela_digitado_por": (
             {"id": por.pk, "nome": por.nome}
             if (por := venda.preco_tabela_digitado_por) is not None
@@ -619,7 +624,8 @@ def detalhe(venda: Venda, usuario: Any) -> dict[str, Any]:
     item["acoes"]["trocar_vendedor"] = _trocar_vendedor(venda, usuario, com_janela=True)
     return {
         **item,
-        "calculo": _calculo(venda),
+        "calculo": _calculo(venda, usuario),
+        "condicoes_texto": compra.texto_das_condicoes(venda, com_valor=True),
         "preco_tabela_digitado_texto": services.preco_digitado_texto(venda),
         "aprovacao": _aprovacao(venda),
         "contrato": _contrato(venda, usuario),

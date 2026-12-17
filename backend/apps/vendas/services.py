@@ -57,13 +57,14 @@ from comum.documentos import placa_com_hifen, so_digitos
 from comum.erros import Conflito, ErroDeRegra, ErroDeValidacao, SemPermissao
 from comum.permissoes import filiais_permitidas
 
-from . import calculo
+from . import calculo, compra
 from . import contrato as contrato_da_venda
 from .models import (
     ABERTAS,
     EM_ANDAMENTO,
     AntesDaAprovacao,
     FormaVenda,
+    Modalidade,
     OrigemVenda,
     SituacaoAprovacao,
     StatusVenda,
@@ -657,8 +658,13 @@ def _interessado(dados: dict[str, Any]) -> tuple[str, str]:
     return nome[:150], celular
 
 
-def _exigir_proposta_completa(cliente: Cliente | None, conta: calculo.Calculo) -> None:
-    """`VEN-14`: a proposta pede o cliente cadastrado com CPF (ou CNPJ); `VEN-03`: a forma."""
+def _exigir_proposta_completa(
+    cliente: Cliente | None,
+    conta: calculo.Calculo,
+    compra_erros: dict[str, list[str]] | None = None,
+) -> None:
+    """`VEN-14`: a proposta pede o cliente cadastrado com CPF (ou CNPJ); `VEN-03`: a forma, ou, na
+    locação com compra (`VEN-30`, T-543), as condições completas (`compra_erros` é o que falta)."""
     if cliente is None:
         raise ErroDeValidacao(
             {"cliente_id": ["Cadastre o cliente com o CPF para enviar a proposta."]}
@@ -667,8 +673,50 @@ def _exigir_proposta_completa(cliente: Cliente | None, conta: calculo.Calculo) -
         raise ErroDeValidacao({"cliente_id": ["Complete o CPF do cliente para enviar a proposta."]})
     if conta.erros:
         raise ErroDeValidacao(conta.erros)
+    if compra_erros is not None:
+        if compra_erros:
+            raise ErroDeValidacao(compra_erros)
+        return
     if not conta.completo:
         raise ErroDeValidacao({"forma": ["Escolha a forma de pagamento."]})
+
+
+def locacao_ja_gerada(venda: Venda) -> Conflito:
+    """VEN-29 (T-543): depois do "Gerar locação", a proposta não se edita."""
+    codigo = venda.locacao.codigo if venda.locacao is not None else ""
+    return Conflito(
+        "VEN-29", f"A locação {codigo} já foi gerada. Cancele a locação para mudar a proposta."
+    )
+
+
+def _exigir_compra_ligada() -> None:
+    """LOC-18 (T-543): a locação com compra só com a chave ligada e o módulo de vendas."""
+    from apps.locacoes import services as locacoes_services
+
+    if not locacoes_services.compra_ligada():
+        raise Conflito("LOC-18", locacoes_services.COMPRA_DESLIGADA)
+
+
+def bloco_da_compra(venda: Venda, preco_final: int, perfil: str) -> dict[str, Any] | None:
+    """`calculo.compra` (VEN-30): a conta das condições gravadas; nulo na venda normal ou com
+    as condições incompletas."""
+    if not compra.e_compra(venda):
+        return None
+    condicoes = compra.com_as_novas(venda, None)
+    resultado, _ = compra.simular(condicoes, preco_final, venda.veiculo)
+    return compra.bloco(resultado, condicoes, perfil) if resultado is not None else None
+
+
+def _condicoes_da_compra(
+    venda: Venda, dados: dict[str, Any], preco_final: int
+) -> tuple[dict[str, Any] | None, Any, dict[str, list[str]] | None]:
+    """VEN-30: na compra, as condições (gravadas + novas), a conta e o que falta; na venda
+    normal, `(None, None, None)`."""
+    if not compra.e_compra(venda):
+        return None, None, None
+    condicoes = compra.com_as_novas(venda, dados.get("condicoes_compra"))
+    resultado, erros = compra.simular(condicoes, preco_final, venda.veiculo)
+    return condicoes, resultado, erros
 
 
 def venda_em_andamento(veiculo_id: int, exceto: int | None = None) -> Venda | None:
@@ -716,9 +764,7 @@ def _salvar_abrindo(funcao: Any, veiculo_id: int, exceto: int | None) -> None:
         raise _em_andamento(outra) from erro
 
 
-def simular(
-    dados: dict[str, Any], usuario: Any
-) -> tuple[calculo.Calculo, Decimal, dict[str, Any]]:
+def simular(dados: dict[str, Any], usuario: Any) -> tuple[calculo.Calculo, Decimal, dict[str, Any]]:
     """Só a conta, sem gravar (ADR 0005): a tela chama a cada mudança. Com `venda_id`, parte da
     venda (preço de tabela copiado e desconto já aprovado); senão, do veículo. Devolve também o
     limite do desconto sem o gerente."""
@@ -741,8 +787,21 @@ def simular(
         juros = _juros_da_empresa()
         travado = bool(veiculo.valor_venda_centavos)
     conta = calculo.calcular(_entrada(venda, dados, juros))
+    # VEN-29, VEN-30 (T-543): na compra, a conta das condições, sem 400 (a cada tecla).
+    venda.modalidade = dados.get("modalidade") or venda.modalidade
+    bloco: dict[str, Any] | None = None
+    compra_erros: dict[str, list[str]] = {}
+    if compra.e_compra(venda):
+        condicoes = compra.com_as_novas(venda, dados.get("condicoes_compra"))
+        resultado, compra_erros = compra.simular(
+            condicoes, conta.preco_final_centavos, getattr(venda, "veiculo", None)
+        )
+        if resultado is not None:
+            bloco = compra.bloco(resultado, condicoes, getattr(usuario, "perfil", ""))
     # VEN-01 (T-543): a tela sabe se o campo abre; sem preço, `null` e o aviso.
     extras = {
+        "compra": bloco,
+        "erros": {**conta.erros, **compra_erros},
         "preco_tabela_travado": travado,
         "aviso_preco": None if travado else SEM_VALOR_DE_VENDA,
         "preco_tabela_centavos": venda.preco_tabela_centavos,
@@ -851,6 +910,10 @@ def criar(dados: dict[str, Any], por: Any, acao: str) -> Venda:
     _exigir_quem_vende(por)
     if acao not in Acao.TODAS:
         raise ErroDeValidacao({"acao": ["Escolha interessado, enviar ou pedir_aprovacao."]})
+    modalidade = dados.get("modalidade") or Modalidade.VENDA
+    compra.recusar_pagamento_na_compra(dados, modalidade)
+    if modalidade == Modalidade.LOCACAO_COMPRA:
+        _exigir_compra_ligada()
     with transaction.atomic():
         veiculo = _veiculo_para_venda(dados.get("veiculo_id"), por, travar=True)
         cliente: Cliente | None = None
@@ -872,6 +935,7 @@ def criar(dados: dict[str, Any], por: Any, acao: str) -> Venda:
             vendedor=por if getattr(por, "pk", None) is not None else None,
             preco_tabela_centavos=_preco_de_tabela(veiculo, dados, None),
             origem=OrigemVenda.BALCAO,
+            modalidade=modalidade,
         )
         if not veiculo.valor_venda_centavos and venda.preco_tabela_centavos is not None:
             venda.preco_tabela_digitado_por = por if getattr(por, "pk", None) else None
@@ -884,11 +948,16 @@ def criar(dados: dict[str, Any], por: Any, acao: str) -> Venda:
             raise ErroDeValidacao(
                 {"desconto_pct": ["Até 5% você dá sem o gerente. Use Salvar proposta."]}
             )
+        condicoes, resultado, compra_erros = _condicoes_da_compra(
+            venda, dados, conta.preco_final_centavos
+        )
         if acao != Acao.INTERESSADO:
             _exigir_preco(venda.preco_tabela_centavos)
-            _exigir_proposta_completa(cliente, conta)
+            _exigir_proposta_completa(cliente, conta, compra_erros)
             _conferir_ven_10(veiculo.pk)
         _aplicar(venda, conta)
+        if condicoes is not None:
+            compra.aplicar(venda, condicoes, resultado)
         agora = relogio.agora()
         venda.ultimo_contato_em = agora
         if acao == Acao.INTERESSADO:
@@ -907,11 +976,14 @@ def criar(dados: dict[str, Any], por: Any, acao: str) -> Venda:
 
         _salvar_abrindo(_gravar, veiculo.pk, None)
         _gravar_preco_no_veiculo(venda, por)
+        if acao != Acao.INTERESSADO:
+            compra.exigir_juros_confirmados(venda, bool(dados.get("confirmar_juros")), por)
         if acao == Acao.ENVIAR:
             _agendar_envio(venda)
         if acao == Acao.PEDIR_APROVACAO:
             _abrir_pedido(venda, por, str(dados.get("motivo") or "").strip())
-            _lancar_comissao_pendente(venda)
+            if not compra.e_compra(venda):  # VEN-29, FIN-09: sem comissão de venda
+                _lancar_comissao_pendente(venda)
     return venda
 
 
@@ -939,6 +1011,18 @@ def editar(venda: Venda, dados: dict[str, Any], por: Any) -> Venda:
             if cliente is not None:
                 raise ErroDeValidacao({"interessado": ["A venda já tem cliente cadastrado."]})
             nome, celular = _interessado(dados["interessado"])
+        modalidade_antes = venda.modalidade
+        venda.modalidade = dados.get("modalidade") or venda.modalidade
+        compra.recusar_pagamento_na_compra(dados, venda.modalidade)
+        mudou_modalidade = venda.modalidade != modalidade_antes
+        if venda.modalidade == Modalidade.LOCACAO_COMPRA:
+            _exigir_compra_ligada()  # LOC-18: só voltar para a venda normal passa
+        if venda.locacao_id is not None:
+            raise locacao_ja_gerada(venda)
+        if mudou_modalidade and venda.modalidade == Modalidade.LOCACAO_COMPRA:
+            venda.forma, venda.entrada_centavos, venda.num_parcelas = "", None, None
+        elif mudou_modalidade:
+            compra.aplicar(venda, None)  # VEN-29: mudar limpa as condições da compra
         propostos = {campo: dados[campo] for campo in EDITAVEIS if campo in dados}
         veiculo = veiculos_services.travar(venda.veiculo)
         preco_antes = venda.preco_tabela_centavos
@@ -951,10 +1035,15 @@ def editar(venda: Venda, dados: dict[str, Any], por: Any) -> Venda:
             raise ErroDeValidacao(conta.erros)
         if conta.precisa_aprovacao:
             raise ErroDeValidacao({"desconto_pct": [ACIMA_DO_LIMITE]})
+        condicoes, resultado, compra_erros = _condicoes_da_compra(
+            venda, dados, conta.preco_final_centavos
+        )
         if venda.status != StatusVenda.INTERESSADO:
             _exigir_preco(venda.preco_tabela_centavos)
-            _exigir_proposta_completa(cliente, conta)
+            _exigir_proposta_completa(cliente, conta, compra_erros)
         with auditar(venda, "venda.editar", Categoria.OPERACAO, regra="VEN-02"):
+            if condicoes is not None:
+                compra.aplicar(venda, condicoes, resultado)
             venda.cliente = cliente
             venda.interessado_nome, venda.interessado_celular = nome, celular
             _aplicar(venda, conta)
@@ -971,6 +1060,8 @@ def editar(venda: Venda, dados: dict[str, Any], por: Any) -> Venda:
                     "interessado_celular",
                     "preco_tabela_centavos",
                     "preco_tabela_digitado_por",
+                    "modalidade",
+                    *compra.CAMPOS_GRAVADOS,
                     *CAMPOS_DO_CALCULO,
                     "motivo_recusa",
                     "ultimo_contato_em",
@@ -986,7 +1077,11 @@ def editar(venda: Venda, dados: dict[str, Any], por: Any) -> Venda:
             # depois do commit, com as versões antigas (a pasta da venda só guarda a proposta).
             _apagar_pdfs_de_antes(venda.pk)
         _gravar_preco_no_veiculo(venda, por)
-        _recalcular_comissao(venda)
+        if compra.e_compra(venda):
+            if mudou_modalidade:  # VEN-29, FIN-09: a pendente sai
+                financeiro.estornar_comissao(_origem(venda), motivo="Locação com compra")
+        else:
+            _recalcular_comissao(venda)
     return venda
 
 
@@ -1745,6 +1840,8 @@ def forma_texto(venda: Venda) -> str:
     """ "Pix à vista", "entrada + 12×" (ADR 0042, item 14); na venda da locação, o plano dela."""
     if venda.origem == OrigemVenda.LOCACAO_COMPRA:
         return _plano_da_locacao(venda)
+    if compra.e_compra(venda):  # VEN-30 (T-543): "entrada + 104× semanais"
+        return compra.texto_das_condicoes(venda, com_valor=False) or ""
     if venda.forma == FormaVenda.A_VISTA:
         return "Pix à vista"
     if venda.forma == FormaVenda.ENTRADA_PARCELAS and venda.num_parcelas:
