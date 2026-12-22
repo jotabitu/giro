@@ -124,9 +124,10 @@ def atividade() -> str:
     return str(valor or Atividade.AMBOS)
 
 
-def resumo_do_ramo() -> str:
-    """O cartão `ramo` de Configurações: "Locação e venda · motos" (`configuracoes.md`)."""
-    guardado = configuracao()
+def resumo_do_ramo(guardado: ConfiguracaoEmpresa | None = None) -> str:
+    """O cartão `ramo` de Configurações: "Locação e venda · motos" (`configuracoes.md`).
+    `guardado`: a linha já lida no mesmo pedido."""
+    guardado = guardado or configuracao()
     return f"{Atividade(guardado.atividade).label} · {TrabalhaCom(guardado.trabalha_com).label}"
 
 
