@@ -8,15 +8,18 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BarraDeAcoes, CampoDeDinheiro, Aviso, Button, Escolha, Icone, StatusBadge, TextField, Valores, useBlocoVisivel } from "@/design-system";
 import { LinkCopiado, useCopiarLink } from "@/components/comum/LinkParaCopiar";
 import { EscolherCliente, EscolherVeiculo } from "@/components/locacoes/SeletoresDaLocacao";
-import { vendas, veiculos, type FormaDaVenda, type PropostaDaVenda, type Veiculo, type VendaDetalhe } from "@/lib/api";
+import { ErroApi, vendas, veiculos, type FormaDaVenda, type PropostaDaVenda, type Veiculo, type VendaDetalhe } from "@/lib/api";
+import { CONDICOES_VAZIAS, compraSimulada, condicoesDaVenda, condicoesParaCorpo, precoDigitado, type CondicoesDigitadas, type ModalidadeDaVenda } from "@/lib/compra-da-venda";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
 import { celular, dinheiro, km, mascaraCelular, placa, soDigitos } from "@/lib/formatos";
 import { centavosDoCampo } from "@/lib/precos-veiculo";
-import { atualizarVendas, campoDoPct, comPorcento, dataDaProposta, FORMAS, linhasDoResumo, linkDoWhatsApp, pctDoCampo, pctTexto, tomDaVenda } from "@/lib/vendas";
+import { atualizarVendas, campoDoPct, comPorcento, dataDaProposta, FORMAS, linhasDoResumo, linhasDoResumoDaCompra, linkDoWhatsApp, pctDoCampo, pctTexto, tomDaVenda } from "@/lib/vendas";
 import { ApagarDadosDoInteressado, type AvisoDosDados } from "./ApagarDados";
 import { AssinaturaDaVenda, DocumentosDaVenda, Painel, TransferenciaDaVenda } from "./AssinaturaDaVenda";
 import { TrocarVendedor } from "./TrocarVendedor";
 import { DetalheDaVendaDaLocacao } from "./VendaDaLocacao";
+import { CondicoesDaCompra, ConfirmarJuros } from "./CondicoesDaCompra";
+import { GerarLocacao } from "./GerarLocacao";
 import { AvisoDeAssumir, useAssumirVenda } from "./AssumirVenda";
 import { PerderVenda, RespostaDoCliente, SAI_DAS_ABERTAS } from "./DialogosDaVenda";
 
@@ -31,7 +34,19 @@ import { PerderVenda, RespostaDoCliente, SAI_DAS_ABERTAS } from "./DialogosDaVen
 const NOTA_DA_CONCLUSAO = "Depois de assinada e com a entrada paga, a venda gera as parcelas em Contas a receber, lança a comissão e tira o veículo da frota de locação.";
 const AJUDA_DO_INTERESSADO = "O CPF é pedido para enviar a proposta, e o cadastro completo, na etapa Documentos.";
 
-type Formulario = { forma: FormaDaVenda | ""; desconto: string; entrada: string; parcelas: string };
+type Formulario = {
+  forma: FormaDaVenda | "";
+  desconto: string;
+  entrada: string;
+  parcelas: string;
+  /** VEN-29: a modalidade escolhida; na `locacao_compra`, as condições tomam o lugar do pagamento. */
+  modalidade: ModalidadeDaVenda;
+  compra: CondicoesDigitadas;
+  /** VEN-01: o preço de tabela digitado, só quando o veículo não tem valor de venda. */
+  precoTabela: string;
+  /** VEN-30: "Entendo e confirmo os juros", só para os juros acima de 1% ao mês. */
+  confirmaJuros: boolean;
+};
 type Cliente = { id: number; nome: string; detalhe?: string };
 type Acao = "interessado" | "enviar" | "pedir_aprovacao" | "salvar";
 
@@ -54,27 +69,37 @@ export function formularioDaVenda(v?: VendaDetalhe): Formulario {
     desconto: campoDoPct(c?.desconto_pct),
     entrada: forma === "entrada_parcelas" && c?.entrada_centavos != null ? dinheiro(c.entrada_centavos) : "",
     parcelas: forma === "entrada_parcelas" && c?.num_parcelas ? String(c.num_parcelas) : "",
+    modalidade: v?.modalidade === "locacao_compra" ? "locacao_compra" : "venda",
+    compra: condicoesDaVenda(v),
+    precoTabela: v && !v.preco_tabela_travado && c?.preco_tabela_centavos != null ? dinheiro(c.preco_tabela_centavos) : "",
+    // VEN-30: a confirmação gravada vale enquanto os juros forem os mesmos; editar os juros a limpa (ver `editarCompra`).
+    confirmaJuros: !!(v?.condicoes_compra as { juros_confirmados?: unknown } | null | undefined)?.juros_confirmados,
   };
 }
 
 /**
- * VEN-29: a seção "Modalidade" da Nova venda, como a API manda (some com a LOC-18 desligada). Desde a T-543 a escolha fica
- * gravada na venda (`modalidade`), com as condições da compra; a tela das condições vem no PR do Frontend.
+ * VEN-29: a seção "Modalidade", como a API manda (some com a LOC-18 desligada). A escolha fica gravada na venda, com as
+ * condições da compra no lugar do pagamento. Na venda que já existe, só aparece com `acoes.mudar_modalidade`.
  */
-function Modalidade() {
+function Modalidade({ valor, aoMudar, desabilitado, existente }: { valor: ModalidadeDaVenda; aoMudar: (m: ModalidadeDaVenda) => void; desabilitado: boolean; existente: boolean }) {
   const consulta = useQuery({ queryKey: ["vendas-modalidades"], queryFn: () => vendas.modalidades(), retry: false });
   const m = consulta.data;
-  if (!m?.mostrar) return null;
+  // A venda que já existe mostra a seção pela ação do detalhe, e não por aqui (a chave desligada ainda deixa voltar à venda normal).
+  if (!m || (!existente && !m.mostrar)) return null;
+  const opcoes = m.opcoes.length > 0 ? m.opcoes : [{ valor: "venda", rotulo: "Venda normal", ajuda: "Proposta, assinatura e pagamento da venda." }];
   return (
     <Painel titulo={m.titulo}>
-      <Escolha rotulo={m.titulo} opcoes={m.opcoes.map((o) => ({ valor: o.valor, titulo: o.rotulo, apoio: o.ajuda }))} valor={m.padrao} aoMudar={() => {}} />
+      <Escolha rotulo={m.titulo} opcoes={opcoes.map((o) => ({ valor: o.valor, titulo: o.rotulo, apoio: o.ajuda }))} valor={valor} aoMudar={(v) => aoMudar(v as ModalidadeDaVenda)} desabilitado={desabilitado} />
     </Painel>
   );
 }
 
 /** O que se digitou, no formato da API. Nenhuma conta: entrada em centavos e desconto com 2 casas. */
-export function propostaDoFormulario(f: Formulario): PropostaDaVenda {
+export function propostaDoFormulario(f: Formulario, gravada: ModalidadeDaVenda = "venda"): PropostaDaVenda {
+  if (f.modalidade === "locacao_compra") return { modalidade: "locacao_compra", desconto_pct: pctDoCampo(f.desconto), condicoes_compra: condicoesParaCorpo(f.compra) };
   const p: PropostaDaVenda = { forma: f.forma, desconto_pct: pctDoCampo(f.desconto) };
+  // Voltar da locação com compra para a venda normal: a API pede a modalidade explícita no PATCH.
+  if (gravada !== "venda") p.modalidade = "venda";
   if (f.forma === "entrada_parcelas") {
     p.entrada_centavos = centavosDoCampo(f.entrada) ?? null;
     const n = Number(soDigitos(f.parcelas));
@@ -104,12 +129,13 @@ function Cartao({ icone, titulo, detalhe, acao }: { icone: typeof User; titulo: 
  */
 export function passoDaVenda(v?: VendaDetalhe): 0 | 1 | 2 {
   if (!v) return 0;
-  if (v.contrato || v.conta_entrada || v.status === "vendida") return 2;
+  if (v.contrato || v.conta_entrada || v.status === "vendida" || v.locacao) return 2;
   return v.documentos ? 1 : 0;
 }
 
-function Passos({ atual }: { atual: number }) {
-  const passos = ["1 · Negócio", "2 · Documentos", "3 · Assinatura"];
+function Passos({ atual, compra }: { atual: number; compra: boolean }) {
+  // VEN-29: na locação com compra, "Locação" ocupa o lugar de "Assinatura".
+  const passos = ["1 · Negócio", "2 · Documentos", compra ? "3 · Locação" : "3 · Assinatura"];
   return (
     <ol className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label="Etapas da venda">
       {passos.map((p, i) => (
@@ -141,10 +167,11 @@ export function TelaDaVenda({ id, veiculoInicial }: { id?: number; veiculoInicia
       );
     const v = venda.data;
     // VEN-29: a venda da locação com compra segue a locação; não tem etapas nem ações.
-    if (v.tipo_contrato === "locacao_compra") return <DetalheDaVendaDaLocacao venda={v} />;
+    // Desde a T-543 a negociação tem `modalidade`; a venda que nasceu na retirada da locação tem `origem = locacao_compra`.
+    if (v.origem === "locacao_compra") return <DetalheDaVendaDaLocacao venda={v} />;
     return (
       <FormularioDaVenda
-        key={`${v.id}-${v.status}-${v.ultimo_contato_em ?? ""}-${v.interessado?.celular ?? ""}`}
+        key={`${v.id}-${v.status}-${v.ultimo_contato_em ?? ""}-${v.interessado?.celular ?? ""}-${v.locacao?.id ?? ""}`}
         venda={v}
         avisoDosDados={aviso?.vendaId === v.id ? aviso : null}
         aoAvisarDosDados={(a) => setAviso({ ...a, vendaId: v.id })}
@@ -182,7 +209,10 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
   }, [inicial.data, veiculo]);
 
   const veiculoId = venda?.veiculo.id ?? veiculo?.id;
-  const proposta = useMemo(() => propostaDoFormulario(form), [form]);
+  const gravada: ModalidadeDaVenda = venda?.modalidade === "locacao_compra" ? "locacao_compra" : "venda";
+  const compraNaVenda = form.modalidade === "locacao_compra";
+  // VEN-01: o preço de tabela só vai quando foi digitado (o campo só abre sem valor de venda no veículo).
+  const proposta = useMemo(() => ({ ...propostaDoFormulario(form, gravada), ...(form.precoTabela ? { preco_tabela_centavos: precoDigitado(form.precoTabela) } : {}) }), [form, gravada]);
   const corpo = editavel && veiculoId ? JSON.stringify({ ...proposta, ...(venda ? { venda_id: venda.id } : { veiculo_id: veiculoId }) }) : null;
   const corpoAtrasado = useAtraso(corpo);
   const simulacao = useQuery({
@@ -193,15 +223,22 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
     retry: false,
   });
   const calculo = editavel ? (simulacao.data ?? venda?.calculo ?? null) : (venda?.calculo ?? null);
+  const compra = compraSimulada(calculo);
+  // VEN-01: `travado` quando o preço veio do veículo; sem ele, quem edita a venda digita o preço (a API confere quem pode).
+  const travado = simulacao.data?.preco_tabela_travado ?? venda?.preco_tabela_travado ?? true;
+  const digitavel = editavel && !travado;
+  const avisoDoPreco = editavel ? (simulacao.data?.aviso_preco ?? null) : null;
   const precisaGerente = !!calculo?.precisa_aprovacao;
   const dicaDoDesconto = `Acima de ${pctTexto(calculo?.limite_desconto_pct ?? "5")} precisa do gerente`;
 
   const quem = semCadastro ? { interessado: { nome: interessado.nome.trim(), celular: soDigitos(interessado.celular) } } : { cliente_id: comprador?.id ?? null };
+  // VEN-30: a confirmação dos juros acima de 1% só pesa na locação com compra e quando a API a pede.
+  const confirma = compraNaVenda && form.confirmaJuros;
   const executar = useMutation({
     mutationFn: async (acao: Acao): Promise<{ venda: VendaDetalhe; texto?: string | null }> => {
       if (nova) {
         // VEN-19: com `enviar`, a criação devolve o mesmo texto do envio; nas outras ações, nulo.
-        const criada = await vendas.criar({ veiculo_id: veiculoId ?? 0, ...quem, ...proposta, acao: acao === "salvar" ? "interessado" : acao });
+        const criada = await vendas.criar({ veiculo_id: veiculoId ?? 0, ...quem, ...proposta, ...(confirma ? { confirmar_juros: true } : {}), acao: acao === "salvar" ? "interessado" : acao });
         return { venda: criada, texto: criada.texto };
       }
       const id = venda.id;
@@ -209,10 +246,10 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
         // O desconto acima do limite vai só pelo pedido; o resto da proposta grava antes.
         const { desconto_pct, ...resto } = proposta;
         await vendas.editar(id, { ...quem, ...resto });
-        return { venda: await vendas.pedirAprovacao(id, desconto_pct ?? "0") };
+        return { venda: confirma ? await vendas.pedirAprovacao(id, desconto_pct ?? "0", undefined, true) : await vendas.pedirAprovacao(id, desconto_pct ?? "0") };
       }
       const salva = await vendas.editar(id, { ...quem, ...proposta });
-      if (acao === "enviar") return await vendas.enviar(id);
+      if (acao === "enviar") return confirma ? await vendas.enviar(id, true) : await vendas.enviar(id);
       return { venda: salva };
     },
     onSuccess: async ({ venda: v, texto }) => {
@@ -228,7 +265,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
 
   const erroSim = (campo: string) => simulacao.data?.erros?.[campo]?.[0];
   const erro = (campo: string) => campoDoErro(executar.error, campo) ?? erroSim(campo);
-  const erroGeral = executar.isError && !["cliente_id", "interessado", "desconto_pct", "entrada_centavos", "num_parcelas", "forma", "veiculo_id"].some((c) => campoDoErro(executar.error, c)) ? executar.error : null;
+  const erroGeral = executar.isError && !["cliente_id", "interessado", "desconto_pct", "entrada_centavos", "num_parcelas", "forma", "veiculo_id", "preco_tabela_centavos", "modalidade"].some((c) => campoDoErro(executar.error, c)) && !(executar.error instanceof ErroApi && Object.keys(executar.error.campos ?? {}).some((c) => c.startsWith("condicoes_compra"))) ? executar.error : null;
   const ocupado = executar.isPending;
   const definir = (parte: Partial<Formulario>) => {
     executar.reset();
@@ -236,10 +273,53 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
     setForm((f) => ({ ...f, ...parte }));
   };
 
+  // VEN-29: mudar a modalidade limpa as condições (ou o pagamento) e mantém veículo, cliente, preço de tabela e desconto.
+  const trocarModalidade = (m: ModalidadeDaVenda) => {
+    if (m === form.modalidade) return;
+    executar.reset();
+    link.limpar();
+    setForm((f) => ({ ...f, modalidade: m, forma: "", entrada: "", parcelas: "", compra: CONDICOES_VAZIAS, confirmaJuros: false }));
+  };
+  const editarCompra = (parte: Partial<CondicoesDigitadas>) => {
+    executar.reset();
+    link.limpar();
+    setForm((f) => ({ ...f, compra: { ...f.compra, ...parte }, confirmaJuros: false }));
+  };
   const aprovacao = venda?.aprovacao;
   const enviadaEm = dataDaProposta(venda?.proposta_enviada_em);
   const venceEm = dataDaProposta(venda?.proposta_vence_em);
   const titulo = nova ? "Nova venda" : `${venda.codigo} · ${venda.comprador_nome}`;
+
+  // VEN-01: o preço de tabela. Travado quando veio do veículo; aberto, com quem o digitou, quando a venda o digitou.
+  const campoPreco = digitavel ? (
+    <CampoDeDinheiro
+      prefixo
+      cheio
+      rotulo="Preço de tabela"
+      placeholder="R$ 0,00"
+      value={form.precoTabela}
+      onChange={(e) => definir({ precoTabela: e.target.value })}
+      dica={venda?.preco_tabela_digitado_texto ?? undefined}
+      erro={erro("preco_tabela_centavos")}
+    />
+  ) : (
+    <TextField cheio rotulo="Preço de tabela" value={calculo?.preco_tabela_centavos != null ? dinheiro(calculo.preco_tabela_centavos) : ""} readOnly disabled dica={venda?.preco_tabela_digitado_texto ?? undefined} />
+  );
+  const campoDesconto = (
+    <TextField
+      cheio
+      rotulo="Desconto"
+      inputMode="decimal"
+      value={form.desconto}
+      disabled={!editavel}
+      onChange={(e) => definir({ desconto: e.target.value })}
+      onFocus={() => definir({ desconto: form.desconto.replace("%", "") })}
+      onBlur={() => definir({ desconto: comPorcento(form.desconto) })}
+      dica={editavel ? dicaDoDesconto : undefined}
+      // Acima do limite (a API diz em `precisa_aprovacao`), a dica fica crítica, como na referência.
+      erro={erro("desconto_pct") ?? (editavel && precisaGerente ? dicaDoDesconto : undefined)}
+    />
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -254,9 +334,14 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="m-0 text-title md:text-display">{titulo}</h1>
             {venda && <StatusBadge tom={tomDaVenda(venda.status)}>{venda.situacao_texto}</StatusBadge>}
+            {venda && compraNaVenda && (
+              <StatusBadge tom="info" compacto>
+                {venda.tipo_contrato_rotulo}
+              </StatusBadge>
+            )}
           </div>
         </div>
-        <Passos atual={passoDaVenda(venda)} />
+        <Passos atual={passoDaVenda(venda)} compra={compraNaVenda} />
       </header>
 
       {aprovacao?.texto && <Aviso tom={aprovacao.situacao === "recusado" ? "critico" : "info"}>{aprovacao.texto}</Aviso>}
@@ -267,7 +352,8 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-col gap-6 lg:flex-[999_1_560px]">
-          {nova && <Modalidade />}
+          {(nova || venda?.acoes.mudar_modalidade) && <Modalidade valor={form.modalidade} aoMudar={trocarModalidade} desabilitado={!editavel} existente={!nova} />}
+          {avisoDoPreco && <Aviso tom="atencao">{avisoDoPreco}</Aviso>}
           <Painel titulo="Veículo e cliente">
             {nova ? (
               <Cartao
@@ -366,36 +452,29 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
             )}
           </Painel>
 
-          <Painel titulo="Pagamento">
-            <Escolha rotulo="Forma de pagamento" opcoes={FORMAS} valor={form.forma} aoMudar={(f) => definir({ forma: f as FormaDaVenda })} desabilitado={!editavel} />
-            {erro("forma") && <p className="m-0 text-caption text-critical-ink">{erro("forma")}</p>}
-            <div className="grid gap-3 md:grid-cols-2">
-              <TextField cheio rotulo="Preço de tabela" value={calculo?.preco_tabela_centavos != null ? dinheiro(calculo.preco_tabela_centavos) : ""} readOnly disabled />
-              <TextField
-                cheio
-                rotulo="Desconto"
-                inputMode="decimal"
-                value={form.desconto}
-                disabled={!editavel}
-                onChange={(e) => definir({ desconto: e.target.value })}
-                onFocus={() => definir({ desconto: form.desconto.replace("%", "") })}
-                onBlur={() => definir({ desconto: comPorcento(form.desconto) })}
-                dica={editavel ? dicaDoDesconto : undefined}
-                // Acima do limite (a API diz em `precisa_aprovacao`), a dica fica crítica, como na referência.
-                erro={erro("desconto_pct") ?? (editavel && precisaGerente ? dicaDoDesconto : undefined)}
-              />
-              {form.forma === "entrada_parcelas" && (
-                <>
-                  <CampoDeDinheiro prefixo cheio rotulo="Entrada" placeholder="R$ 0,00" value={form.entrada} disabled={!editavel} onChange={(e) => definir({ entrada: e.target.value })} erro={erro("entrada_centavos")} />
-                  <TextField cheio rotulo="Parcelas" inputMode="numeric" value={form.parcelas} disabled={!editavel} onChange={(e) => definir({ parcelas: soDigitos(e.target.value).slice(0, 2) })} dica="De 2 a 24" erro={erro("num_parcelas")} />
-                </>
-              )}
-            </div>
-          </Painel>
+          {compraNaVenda ? (
+            <CondicoesDaCompra c={form.compra} editavel={editavel} compra={compra} erro={erro} aoEditar={editarCompra} precoDeTabela={campoPreco} desconto={campoDesconto} />
+          ) : (
+            <Painel titulo="Pagamento">
+              <Escolha rotulo="Forma de pagamento" opcoes={FORMAS} valor={form.forma} aoMudar={(f) => definir({ forma: f as FormaDaVenda })} desabilitado={!editavel} />
+              {erro("forma") && <p className="m-0 text-caption text-critical-ink">{erro("forma")}</p>}
+              <div className="grid gap-3 md:grid-cols-2">
+                {campoPreco}
+                {campoDesconto}
+                {form.forma === "entrada_parcelas" && (
+                  <>
+                    <CampoDeDinheiro prefixo cheio rotulo="Entrada" placeholder="R$ 0,00" value={form.entrada} disabled={!editavel} onChange={(e) => definir({ entrada: e.target.value })} erro={erro("entrada_centavos")} />
+                    <TextField cheio rotulo="Parcelas" inputMode="numeric" value={form.parcelas} disabled={!editavel} onChange={(e) => definir({ parcelas: soDigitos(e.target.value).slice(0, 2) })} dica="De 2 a 24" erro={erro("num_parcelas")} />
+                  </>
+                )}
+              </div>
+            </Painel>
+          )}
           {venda && (
             <>
               <DocumentosDaVenda venda={venda} />
               <AssinaturaDaVenda venda={venda} />
+              {venda.modalidade === "locacao_compra" && <GerarLocacao venda={venda} confirmarJuros={form.confirmaJuros} />}
               <TransferenciaDaVenda venda={venda} />
             </>
           )}
@@ -403,7 +482,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
 
         <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-6 lg:flex-[1_1_340px]">
           <Painel titulo="Resumo">
-            {calculo ? <Valores linhas={linhasDoResumo(calculo)} /> : <p className="m-0 text-body text-ink-muted">Escolha o veículo para ver o preço.</p>}
+            {calculo ? <Valores linhas={compraNaVenda ? linhasDoResumoDaCompra(calculo, compra, form.compra.periodicidade) : linhasDoResumo(calculo)} /> : <p className="m-0 text-body text-ink-muted">Escolha o veículo para ver o preço.</p>}
             {venda && (enviadaEm || venceEm) && (
               <Valores
                 linhas={[
@@ -412,6 +491,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
                 ]}
               />
             )}
+            {editavel && compraNaVenda && compra && <ConfirmarJuros compra={compra} marcado={form.confirmaJuros} aoMudar={(m) => definir({ confirmaJuros: m })} />}
             {editavel && precisaGerente && <Aviso tom="atencao">Desconto acima de {pctTexto(calculo?.limite_desconto_pct ?? "5")}. O gerente aprova pelo celular.</Aviso>}
             {erroGeral && <Aviso tom="critico">{mensagemDoErro(erroGeral)}</Aviso>}
             {link.erro && <Aviso tom="critico">{link.erro}</Aviso>}
@@ -432,7 +512,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
             />
             {/* VEN-19: o vendedor não marca como perdida a venda com a entrada paga; a API manda o porquê. */}
             {venda && !venda.acoes.perder && venda.perder_texto && venda.perder_texto !== SAI_DAS_ABERTAS && <p className="m-0 text-caption text-ink-muted">{venda.perder_texto}</p>}
-            {passoDaVenda(venda) < 2 && venda?.status !== "perdida" && <p className="m-0 text-caption text-ink-muted">{NOTA_DA_CONCLUSAO}</p>}
+            {!compraNaVenda && passoDaVenda(venda) < 2 && venda?.status !== "perdida" && <p className="m-0 text-caption text-ink-muted">{NOTA_DA_CONCLUSAO}</p>}
           </Painel>
         </aside>
       </div>
@@ -459,6 +539,8 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
           aoEscolher={(v) => {
             executar.reset();
             setVeiculo(v);
+            // O preço digitado era de outro veículo (VEN-01): quem escolhe outro recomeça pelo preço dele.
+            setForm((f) => ({ ...f, precoTabela: "" }));
             setEscolhendo(null);
           }}
         />

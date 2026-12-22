@@ -91,7 +91,7 @@ describe("nova locação: Lucas Ferreira, CG 160 Fan SAK-1D39, plano Semanal do 
 
   it("vei_15_veiculo_sem_plano_ligado_mostra_o_aviso_da_api", async () => {
     const precos = await veiculos.precos(504);
-    const aviso = "A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda.";
+    const aviso = "A tabela de preços desta moto não está preenchida. Preencha para alugar.";
     const sem = { ...precos, aviso_preco: aviso, planos: precos.planos.map((p) => ({ ...p, ligado: false })) };
     const { t } = await pagina(undefined, sem);
     expect(t).toContain(aviso);

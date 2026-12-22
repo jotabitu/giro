@@ -3,7 +3,7 @@
 // Fase 1b: assinatura (contrato e entrada), link e reenvio do contrato, PDF e transferência no Detran.
 import { chamarArquivo, http } from "./http";
 import type { LinkDoContrato } from "./tipos-locacoes";
-import type { CartaoDoMostruario, DadosApagados, VendedorTrocado, ConfiguracaoDaVitrine, EdicaoDaVenda, EdicaoDaVitrine, FaixaDaVitrine, Mostruario, SelecaoDaVitrine, FiltroDeVendas, ListaDeVendas, DefinirMetas, ModalidadesDaVenda, QuadroDeMetas, ResumoDeVendas, LinkDaProposta, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaCriada, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
+import type { CartaoDoMostruario, DadosApagados, VendedorTrocado, ConfiguracaoDaVitrine, EdicaoDaVenda, EdicaoDaVitrine, FaixaDaVitrine, Mostruario, SelecaoDaVitrine, FiltroDeVendas, ListaDeVendas, DefinirMetas, ModalidadesDaVenda, QuadroDeMetas, ResumoDeVendas, LinkDaProposta, LocacaoGerada, NovaVenda, PropostaDaVenda, SimulacaoDaVenda, VendaCriada, VendaDetalhe, VendaEnviada } from "./tipos-vendas";
 
 export const vendasApi = {
   listar(f: FiltroDeVendas = {}): Promise<ListaDeVendas> {
@@ -58,8 +58,13 @@ export const vendasApi = {
   },
 
   /** Interessado → proposta, ou reenvio. `texto` (VEN-19) vem pronto, com ou sem e-mail no cadastro. */
-  enviar(id: number): Promise<VendaEnviada> {
-    return http.post(`/api/vendas/${id}/enviar/`, {});
+  enviar(id: number, confirmarJuros = false): Promise<VendaEnviada> {
+    return http.post(`/api/vendas/${id}/enviar/`, confirmarJuros ? { confirmar_juros: true } : {});
+  },
+
+  /** "Gerar locação" (VEN-29, T-543): cria a locação `aguardando_retirada` das condições da proposta. Juros acima de 1% pedem `confirmar_juros`. */
+  gerarLocacao(id: number, confirmarJuros = false): Promise<LocacaoGerada> {
+    return http.post(`/api/vendas/${id}/locacao/`, confirmarJuros ? { confirmar_juros: true } : {});
   },
 
   /** "Copiar link" da proposta (VEN-15, S-15): token novo a cada chamada; o link só existe nesta resposta. */
@@ -72,8 +77,8 @@ export const vendasApi = {
     return http.post(`/api/vendas/${id}/resposta/`, nota ? { nota } : {});
   },
 
-  pedirAprovacao(id: number, desconto_pct: string, motivo?: string): Promise<VendaDetalhe> {
-    return http.post(`/api/vendas/${id}/pedir-aprovacao/`, motivo ? { desconto_pct, motivo } : { desconto_pct });
+  pedirAprovacao(id: number, desconto_pct: string, motivo?: string, confirmarJuros = false): Promise<VendaDetalhe> {
+    return http.post(`/api/vendas/${id}/pedir-aprovacao/`, { desconto_pct, ...(motivo ? { motivo } : {}), ...(confirmarJuros ? { confirmar_juros: true } : {}) });
   },
 
   /** O motivo é obrigatório (VEN-13). */

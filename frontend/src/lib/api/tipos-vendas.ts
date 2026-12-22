@@ -53,7 +53,19 @@ export type PropostaDaVenda = {
   desconto_pct?: string;
   entrada_centavos?: number | null;
   num_parcelas?: number | null;
+  /** VEN-01 (T-543): só quando o veículo não tem valor de venda; com ele, a API recusa um valor diferente. */
+  preco_tabela_centavos?: number | null;
+  /** VEN-29 (T-543): `locacao_compra` troca `forma`, `entrada_centavos` e `num_parcelas` por `condicoes_compra`. */
+  modalidade?: "venda" | "locacao_compra";
+  condicoes_compra?: CondicoesDaCompra | null;
+  /** VEN-30: a confirmação dos juros acima de 1% ao mês; vale ao enviar e ao gerar a locação. */
+  confirmar_juros?: boolean;
 };
+
+/** VEN-30 (T-543): o corpo das condições da locação com compra. */
+export type CondicoesDaCompra = S["CondicoesCompraEntrada"];
+/** `POST /api/vendas/{id}/locacao/`: a venda no detalhe e a locação criada. */
+export type LocacaoGerada = { venda: VendaDetalhe; locacao: { id: number; codigo: string; link: string } };
 
 export type NovaVenda = PropostaDaVenda & {
   veiculo_id: number;

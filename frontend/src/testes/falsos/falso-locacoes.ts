@@ -602,7 +602,7 @@ function planoDoVeiculoDe(e: EntradaDaLocacao) {
   if (!e.plano_veiculo_id) return undefined;
   const p = PLANOS_DA_TABELA.find((x) => x.id === e.plano_veiculo_id);
   if (!p) throw new ErroApi(400, "validacao", "Confira os campos destacados", undefined, { plano_veiculo_id: "Escolha um plano deste veículo." });
-  if (!p.ligado) throw new ErroApi(409, "VEI-15", "A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda.");
+  if (!p.ligado) throw new ErroApi(409, "VEI-15", "A tabela de preços desta moto não está preenchida. Preencha para alugar.");
   return p;
 }
 
@@ -768,7 +768,8 @@ async function semente(id: number, e: EntradaDaLocacao, status: StatusLocacao, a
 export const locacoesFalso = {
   async tipos(): Promise<TiposDaNovaLocacao> {
     await pausa(100);
-    return { compra_ligada: true, tipos: [{ valor: "comum", rotulo: "Comum" }, { valor: "intencao_compra", rotulo: "Com intenção de compra" }] };
+    // T-543: a Nova locação só tem a comum, com a chave ligada ou desligada.
+    return { compra_ligada: true, tipos: [{ valor: "comum", rotulo: "Comum" }] };
   },
 
   async extras(): Promise<{ resultados: ExtraDeLocacao[] }> {

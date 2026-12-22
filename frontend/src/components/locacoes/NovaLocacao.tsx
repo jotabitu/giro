@@ -54,7 +54,7 @@ function Etapas() {
 }
 
 /** VEI-15: o texto da regra, para o veículo que a API não mandou com aviso, com moto ou carro (VEI-11). */
-const avisoSemPlano = (tipo: TipoVeiculo) => `A tabela de preços ${palavrasDoTipo(tipo).desta} não está preenchida. Preencha para alugar ou colocar à venda.`;
+const avisoSemPlano = (tipo: TipoVeiculo) => `A tabela de preços ${palavrasDoTipo(tipo).desta} não está preenchida. Preencha para alugar.`;
 
 function Plano({ ativo, nome, detalhe, linhas, travado, onClick }: { ativo: boolean; nome: string; detalhe?: string; linhas?: string[]; travado?: boolean; onClick: () => void }) {
   return (
@@ -105,9 +105,9 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
 
   const extras = useQuery({ queryKey: ["extras"], queryFn: () => locacoes.extras() });
   const compra = v.tipo === "intencao_compra";
-  // LOC-18: os tipos e os rótulos vêm da API; sem a resposta (erro), os dois, e a API recusa o que não vale.
+  // T-543 (CA-543-40): a Nova locação só tem a comum; a locação com intenção de compra começa em Vendas. A API ainda manda a
+  // chave (LOC-18) e o rascunho antigo desse tipo (`compra_desligada`).
   const tipos = useTiposDeLocacao();
-  const opcoesDeTipo = tipos.data?.tipos ?? (tipos.isError ? ([{ valor: "comum", rotulo: "Comum" }, { valor: "intencao_compra", rotulo: "Com intenção de compra" }] as const) : []);
   // Chave desligada e `?tipo=intencao_compra` no endereço: a nova começa comum. O rascunho segue como está (409 `LOC-18` ao confirmar).
   const compraDesligada = tipos.data?.compra_ligada === false;
   useEffect(() => {
@@ -216,12 +216,6 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
     );
   }
 
-  const escolherTipo = (tipo: "comum" | "intencao_compra") => () => {
-    setValue("tipo", tipo);
-    setValue("fim", "");
-    salvar.reset();
-  };
-
   const mudarDeTipo = (tipo: "comum" | "intencao_compra") => () => {
     setMudouDeTipo(true);
     setValue("tipo", tipo);
@@ -253,27 +247,24 @@ export function NovaLocacao({ clienteInicial, veiculoInicial, rascunhoInicial, t
         </div>
       </header>
 
-      {travaDaCompra && <Aviso>{travaDaCompra.aviso}</Aviso>}
 
       <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-6">
-          <Panel titulo="Tipo de locação">
-            <div role="group" aria-label="Tipo de locação" className="grid grid-cols-2 gap-2">
-              {travaDaCompra ? (
-                <>
-                  <Plano ativo travado nome={rascunho.data?.tipo_rotulo ?? "Com intenção de compra"} onClick={() => undefined} />
-                  {travaDaCompra.mudar_para && <Plano ativo={false} nome={travaDaCompra.mudar_para.rotulo} onClick={mudarDeTipo(travaDaCompra.mudar_para.valor)} />}
-                </>
-              ) : (
-                <>
-                  {tipos.isPending && <p className="text-body text-ink-muted" aria-busy="true">Carregando os tipos…</p>}
-                  {opcoesDeTipo.map((t) => (
-                    <Plano key={t.valor} ativo={v.tipo === t.valor} nome={t.rotulo} onClick={escolherTipo(t.valor as ValoresLocacao["tipo"] & string)} />
-                  ))}
-                </>
-              )}
-            </div>
-          </Panel>
+          {/* O rascunho de antes (LOC-16, LOC-18): o tipo não se escolhe mais; a API manda o aviso e o único caminho, "Mudar para Comum". */}
+          {travaDaCompra && (
+            <Panel titulo={`Rascunho ${(rascunho.data?.tipo_rotulo ?? "com intenção de compra").toLowerCase()}`}>
+              <div className="flex flex-col gap-3">
+                <Aviso>{travaDaCompra.aviso}</Aviso>
+                {travaDaCompra.mudar_para && (
+                  <div>
+                    <Button variante="solido" onClick={mudarDeTipo(travaDaCompra.mudar_para.valor)}>
+                      Mudar para {travaDaCompra.mudar_para.rotulo}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </Panel>
+          )}
 
           <Panel titulo="Cliente e veículo">
             <div className="grid gap-4 md:grid-cols-2">

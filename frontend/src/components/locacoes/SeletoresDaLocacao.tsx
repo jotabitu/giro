@@ -105,13 +105,14 @@ function Busca({ titulo, descricao, aoFechar, placeholder, children, texto, setT
   );
 }
 
-function Opcao({ aoEscolher, titulo, detalhe, selo }: { aoEscolher: () => void; titulo: string; detalhe: string; selo?: ReactNode }) {
+function Opcao({ aoEscolher, titulo, detalhe, selo, aviso }: { aoEscolher: () => void; titulo: string; detalhe: string; selo?: ReactNode; aviso?: string }) {
   return (
     <li>
       <button type="button" onClick={aoEscolher} className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-md bg-surface-sunken px-4 py-3 text-left">
         <span className="min-w-0">
           <span className="block truncate text-body font-medium">{titulo}</span>
           <span className="block text-caption text-ink-muted">{detalhe}</span>
+          {aviso && <span className="block text-caption text-warning-ink">{aviso}</span>}
         </span>
         {selo}
       </button>
@@ -168,7 +169,14 @@ export function EscolherVeiculo({ aoEscolher, aoFechar, aVenda = false, paraLoca
       {consulta.data && consulta.data.resultados.length === 0 && <p className="text-body text-ink-muted">{aVenda ? "Nenhum veículo para vender com essa busca." : "Nenhum veículo disponível com essa busca."}</p>}
       <ul className="flex max-h-[320px] flex-col gap-2 overflow-y-auto">
         {consulta.data?.resultados.map((v) => (
-          <Opcao key={v.id} aoEscolher={() => aoEscolher(v)} titulo={`${v.marca} ${v.modelo}`} detalhe={`${placa(v.placa)} · ${km(v.km_atual)}`} />
+          <Opcao
+            key={v.id}
+            aoEscolher={() => aoEscolher(v)}
+            titulo={`${v.marca} ${v.modelo}`}
+            detalhe={`${placa(v.placa)} · ${km(v.km_atual)}`}
+            // VEN-01 (T-543): o veículo sem valor de venda também se vende; o preço de tabela se digita na proposta.
+            aviso={aVenda && v.valor_venda_centavos == null ? "Este veículo não tem valor de venda. Informe o preço de tabela na proposta." : undefined}
+          />
         ))}
       </ul>
     </Busca>
