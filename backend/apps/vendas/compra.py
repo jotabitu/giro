@@ -284,8 +284,11 @@ def na_resposta(venda: Venda) -> dict[str, Any] | None:
     ):
         por = venda.compra_juros_confirmados_por
         confirmados = {
-            "juros_mes_pct": venda.compra_juros_confirmados_pct,
+            "juros_mes_pct": f"{venda.compra_juros_confirmados_pct:.2f}",
             "por": {"id": por.pk, "nome": por.nome} if por is not None else None,
             "em": venda.compra_juros_confirmados_em,
         }
-    return {**gravadas(venda), "juros_confirmados": confirmados}
+    condicoes = gravadas(venda)
+    if condicoes["juros_mes_pct"] is not None:  # "1.00", como no contrato
+        condicoes["juros_mes_pct"] = f"{condicoes['juros_mes_pct']:.2f}"
+    return {**condicoes, "juros_confirmados": confirmados}

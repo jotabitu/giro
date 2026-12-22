@@ -164,5 +164,19 @@ class Migration(migrations.Migration):
                 name="venda_compra_parcelas_2_a_1000",
             ),
         ),
+        # VEN-29 (T-543): a venda de balcão com compra liga a locação gerada.
+        migrations.RemoveConstraint(model_name="venda", name="venda_balcao_sem_locacao"),
+        migrations.AddConstraint(
+            model_name="venda",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    models.Q(("origem", "balcao"), _negated=True),
+                    ("locacao__isnull", True),
+                    ("modalidade", "locacao_compra"),
+                    _connector="OR",
+                ),
+                name="venda_balcao_sem_locacao",
+            ),
+        ),
         migrations.RunPython(modalidade_das_vendas_da_locacao, migrations.RunPython.noop),
     ]

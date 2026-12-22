@@ -41,6 +41,7 @@ from .test_t420_locacao_com_compra import (
     _em,
     _pagar,
     _retirada,
+    nova_locacao_de_agora,
 )
 from .test_t420_locacao_com_compra import compra as compra
 
@@ -392,14 +393,21 @@ def test_ven_29_modalidade_na_nova_venda(compra: Cenario) -> None:
     assert resposta.status_code == 200, resposta.json()
     corpo = resposta.json()
     assert (corpo["mostrar"], corpo["titulo"], corpo["padrao"]) == (True, "Modalidade", "venda")
-    assert [(o["valor"], o["rotulo"], o["ajuda"], o["destino"]) for o in corpo["opcoes"]] == [
-        ("venda", "Venda normal", "Proposta, assinatura e pagamento da venda.", None),
-        (
-            "locacao_compra",
-            "Locação com intenção de compra",
-            "O cliente paga as parcelas e fica com o veículo ao quitar. Abre a Nova locação.",
-            "/locacoes/nova?tipo=intencao_compra",
-        ),
+    # T-543: sem o `destino`; a modalidade fica gravada na venda.
+    assert [o for o in corpo["opcoes"]] == [
+        {
+            "valor": "venda",
+            "rotulo": "Venda normal",
+            "ajuda": "Proposta, assinatura e pagamento da venda.",
+        },
+        {
+            "valor": "locacao_compra",
+            "rotulo": "Locação com intenção de compra",
+            "ajuda": (
+                "O cliente paga as parcelas e fica com o veículo ao quitar. A proposta leva as "
+                "parcelas, e a locação sai daqui."
+            ),
+        },
     ]
     assert not Venda.objects.exists()
     empresas_services.mudar_locacao_compra(False)
@@ -518,7 +526,11 @@ def test_loc_18_texto_da_auditoria_de_ligada_para_desligada(moto_rapida: Cenario
     ]
 
 
-RASCUNHO_DESLIGADO = f"{DESLIGADA} Mude para Comum ou descarte este rascunho."
+# LOC-16 (T-543, CA-543-40): o rascunho com compra que já existia, com a chave ligada ou não.
+RASCUNHO_DESLIGADO = (
+    "A locação com intenção de compra agora começa em Vendas. "
+    "Mude para Comum ou descarte este rascunho."
+)
 
 
 def _desligar(compra: Cenario, ligada: bool = False) -> None:
@@ -526,41 +538,31 @@ def _desligar(compra: Cenario, ligada: bool = False) -> None:
     assert api.patch(REGRAS, {"locacao_compra": ligada}, format="json").status_code == 200
 
 
-def test_loc_18_rascunho_com_compra_desligada_trava_o_tipo_e_o_confirmar(
-    compra: Cenario, ativa_e_rascunho: tuple[Locacao, int]
+def test_loc_16_rascunho_com_compra_de_antes_trava_o_tipo_e_o_confirmar(
+    compra: Cenario, ativa_e_rascunho: tuple[Locacao, int], monkeypatch
 ) -> None:
-    """CA-523-18 (ponto T-523 · 7, opção A): o rascunho com compra de antes da chave desligada
-    vem com o aviso da API, o tipo travado (só a comum no lugar) e o Confirmar travado; confirmar
-    é 409 `LOC-18`. Ligada de novo, volta como estava."""
+    """CA-543-40 (antes, CA-523-18): o rascunho com compra que já existia vem com o aviso da API,
+    o tipo travado (só a comum no lugar) e o Confirmar travado, com a chave ligada ou desligada;
+    confirmar e manter o tipo é 409 `LOC-16`. Nada muda nem se descarta."""
     _, rascunho = ativa_e_rascunho
-    antes = compra.detalhe(rascunho)
-    assert (antes["compra_desligada"], antes["acoes"]["confirmar"]) == (None, True)
-    _desligar(compra)
-
-    detalhe = compra.detalhe(rascunho)
-    assert detalhe["tipo"] == "intencao_compra"
-    assert detalhe["compra_desligada"] == {
-        "aviso": RASCUNHO_DESLIGADO,
-        "mudar_para": {"valor": "comum", "rotulo": "Comum"},
-    }
-    assert (detalhe["acoes"]["confirmar"], detalhe["acoes"]["editar"]) == (False, True)
-    confirmar = compra.confirmar(rascunho)
-    assert (confirmar.status_code, confirmar.json()["codigo"]) == (409, "LOC-18")
-    mantem = compra.moto.api("Bruna").patch(
-        f"{LISTA}{rascunho}/", {"tipo": "intencao_compra"}, format="json"
-    )
-    assert (mantem.status_code, mantem.json()["codigo"]) == (409, "LOC-18")
-    # Desligar não muda nem descarta o rascunho.
+    nova_locacao_de_agora(monkeypatch)
+    for ligada in (True, False):
+        _desligar(compra, ligada=ligada)
+        detalhe = compra.detalhe(rascunho)
+        assert detalhe["tipo"] == "intencao_compra"
+        assert detalhe["compra_desligada"] == {
+            "aviso": RASCUNHO_DESLIGADO,
+            "mudar_para": {"valor": "comum", "rotulo": "Comum"},
+        }
+        assert (detalhe["acoes"]["confirmar"], detalhe["acoes"]["editar"]) == (False, True)
+        confirmar = compra.confirmar(rascunho)
+        assert (confirmar.status_code, confirmar.json()["codigo"]) == (409, "LOC-16")
+        assert confirmar.json()["mensagem"] == RASCUNHO_DESLIGADO
+        mantem = compra.moto.api("Bruna").patch(
+            f"{LISTA}{rascunho}/", {"tipo": "intencao_compra"}, format="json"
+        )
+        assert (mantem.status_code, mantem.json()["codigo"]) == (409, "LOC-16")
     assert Locacao.objects.get(pk=rascunho).status == "rascunho"
-
-    _desligar(compra, ligada=True)
-    depois = compra.detalhe(rascunho)
-    assert (depois["compra_desligada"], depois["acoes"]["confirmar"]) == (None, True)
-    assert (depois["veiculo"], depois["cliente"]["id"], depois["compra"]) == (
-        antes["veiculo"],
-        antes["cliente"]["id"],
-        antes["compra"],
-    )
 
 
 def test_loc_18_rascunho_com_compra_desligada_muda_para_comum(

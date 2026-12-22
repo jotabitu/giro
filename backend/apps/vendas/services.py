@@ -696,6 +696,18 @@ def locacao_ja_gerada(venda: Venda) -> Conflito:
     )
 
 
+def locacao_gerada(venda: Venda) -> bool:
+    """VEN-29 (T-543): a venda de balcão que já gerou a locação com compra."""
+    return venda.origem == OrigemVenda.BALCAO and venda.locacao_id is not None
+
+
+def compra_ligada_agora() -> bool:
+    """LOC-18: a chave ligada e o módulo de vendas (a mesma conta de `locacoes`)."""
+    from apps.locacoes import services as locacoes_services
+
+    return locacoes_services.compra_ligada()
+
+
 def _exigir_compra_ligada() -> None:
     """LOC-18 (T-543): a locação com compra só com a chave ligada e o módulo de vendas."""
     from apps.locacoes import services as locacoes_services
@@ -1144,27 +1156,49 @@ def _agendar_envio(venda: Venda) -> bool:
     return envio.agendar_envio(venda)
 
 
-def enviar_proposta(venda: Venda, por: Any) -> tuple[Venda, bool]:
+def _compra_erros(venda: Venda, conta: calculo.Calculo) -> dict[str, list[str]] | None:
+    """VEN-30 (T-543): o que falta nas condições gravadas (nulo na venda normal)."""
+    _, _, erros = _condicoes_da_compra(venda, {}, conta.preco_final_centavos)
+    return erros
+
+
+def _refazer_compra(venda: Venda) -> tuple[str, ...]:
+    """VEN-30 (T-543): o preço final mudou fora da edição (o desconto recusado ou cancelado);
+    a parcela (ou os juros, no `digitar`) acompanha. Devolve os campos a gravar."""
+    condicoes, resultado, _ = _condicoes_da_compra(venda, {}, venda.preco_final_centavos)
+    if condicoes is None or resultado is None:
+        return ()
+    compra.aplicar(venda, condicoes, resultado)
+    return compra.CAMPOS_GRAVADOS
+
+
+def enviar_proposta(venda: Venda, por: Any, confirmar_juros: bool = False) -> tuple[Venda, bool]:
     """ "Salvar proposta e enviar ao cliente" (`VEN-15`): `interessado` → `proposta`, ou o
     reenvio em `proposta` e `negociacao` (o estado não muda). O PDF e o e-mail saem depois do
-    commit; devolve `email_enviado` (falso sem e-mail no cadastro, para o "Copiar link")."""
+    commit; devolve `email_enviado` (falso sem e-mail no cadastro, para o "Copiar link"). Na
+    locação com compra, os juros acima de 1% pedem `confirmar_juros` (`VEN-30`)."""
     _exigir_mexer(venda, por)
     with transaction.atomic():
         venda = _travar(venda)
         _assumir_ao_agir(venda, por)
         if venda.status == StatusVenda.AGUARDANDO_APROVACAO:
             raise Conflito("APR-01", EM_APROVACAO)
+        if compra.e_compra(venda):
+            _exigir_compra_ligada()  # LOC-18
         if venda.status in (StatusVenda.PROPOSTA, StatusVenda.NEGOCIACAO):
+            compra.exigir_juros_confirmados(venda, confirmar_juros, por)
             with auditar(venda, "venda.reenviar_proposta", Categoria.OPERACAO, regra="VEN-15"):
                 campos = _marcar_envio(venda)
                 venda.save(update_fields=[*campos, "atualizado_em"])
             return venda, _agendar_envio(venda)
         if venda.status == StatusVenda.INTERESSADO:
             conta = calculo_da_venda(venda)
-            _exigir_proposta_completa(venda.cliente, conta)
+            _exigir_preco(venda.preco_tabela_centavos)
+            _exigir_proposta_completa(venda.cliente, conta, _compra_erros(venda, conta))
             if conta.precisa_aprovacao:
                 raise ErroDeValidacao({"desconto_pct": [ACIMA_DO_LIMITE]})
             _conferir_ven_10(venda.veiculo_id, venda.pk)
+            compra.exigir_juros_confirmados(venda, confirmar_juros, por)
         campos = _marcar_envio(venda)
 
         def _transicionar() -> None:
@@ -1203,10 +1237,13 @@ def registrar_resposta(venda: Venda, por: Any, nota: str = "") -> Venda:
     return venda
 
 
-def pedir_desconto(venda: Venda, pct: Decimal, motivo: str, por: Any) -> Venda:
+def pedir_desconto(
+    venda: Venda, pct: Decimal, motivo: str, por: Any, confirmar_juros: bool = False
+) -> Venda:
     """ "Pedir aprovação do gerente" (`VEN-02`, `VEN-13`, `APR-01`): de `interessado`,
     `proposta` ou `negociacao` para `aguardando_aprovacao`, guardando o estado de antes. Abre o
-    pedido e lança a comissão `pendente` sobre o preço final pedido (`FIN-09`)."""
+    pedido e lança a comissão `pendente` sobre o preço final pedido (`FIN-09`); na locação com
+    compra, sem comissão de venda e com a confirmação dos juros acima de 1% (`VEN-29`, `VEN-30`)."""
     _exigir_mexer(venda, por)
     with transaction.atomic():
         venda = _travar(venda)
@@ -1217,6 +1254,8 @@ def pedir_desconto(venda: Venda, pct: Decimal, motivo: str, por: Any) -> Venda:
             raise Conflito("transicao_venda", "Esta venda não pede mais desconto.")
         if venda.contrato_id is not None:
             raise Conflito("VEN-06", COM_ASSINATURA)
+        if compra.e_compra(venda):
+            _exigir_compra_ligada()  # LOC-18
         conta = calculo.calcular(_entrada(venda, {"desconto_pct": pct}, _juros_da_empresa()))
         if conta.erros:
             raise ErroDeValidacao(conta.erros)
@@ -1225,7 +1264,15 @@ def pedir_desconto(venda: Venda, pct: Decimal, motivo: str, por: Any) -> Venda:
             raise ErroDeValidacao(
                 {"desconto_pct": [f"Até {limite} você dá sem o gerente. Use Salvar proposta."]}
             )
-        _exigir_proposta_completa(venda.cliente, conta)
+        _exigir_preco(venda.preco_tabela_centavos)
+        condicoes, resultado, compra_erros = _condicoes_da_compra(
+            venda, {}, conta.preco_final_centavos
+        )
+        _exigir_proposta_completa(venda.cliente, conta, compra_erros)
+        if condicoes is not None:
+            # VEN-30: o preço final pedido refaz a parcela (ou os juros, no `digitar`).
+            compra.aplicar(venda, condicoes, resultado)
+            compra.exigir_juros_confirmados(venda, confirmar_juros, por)
         if venda.status == StatusVenda.INTERESSADO:
             _conferir_ven_10(venda.veiculo_id, venda.pk)
         antes = venda.status
@@ -1252,13 +1299,15 @@ def pedir_desconto(venda: Venda, pct: Decimal, motivo: str, por: Any) -> Venda:
                     "motivo_recusa",
                     "entrou_negociacao_em",
                     "ultimo_contato_em",
+                    *(compra.CAMPOS_GRAVADOS if condicoes is not None else ()),
                     *soltos,
                 ),
             )
 
         _salvar_abrindo(_transicionar, venda.veiculo_id, venda.pk)
         _abrir_pedido(venda, por, (motivo or "").strip())
-        _lancar_comissao_pendente(venda)
+        if condicoes is None:  # VEN-29, FIN-09: a locação com compra não tem comissão de venda
+            _lancar_comissao_pendente(venda)
     return venda
 
 
@@ -1304,7 +1353,7 @@ def aplicar_decisao_desconto(
             )
             venda.motivo_recusa = (motivo or "")[:300] if recusado else ""
             _aplicar(venda, calculo.calcular(_entrada(venda, {"desconto_pct": 0}, venda.juros_pct)))
-            campos += [*CAMPOS_DO_CALCULO, "motivo_recusa"]
+            campos += [*CAMPOS_DO_CALCULO, "motivo_recusa", *_refazer_compra(venda)]
             destino = antes
             acao = "venda.recusar_desconto" if recusado else "venda.cancelar_desconto"
         venda.status_antes_aprovacao = ""
@@ -1322,7 +1371,7 @@ def aplicar_decisao_desconto(
             regra="APR-01",
             mais_campos=tuple(dict.fromkeys(campos)),
         )
-        if status != "aprovado":
+        if status != "aprovado" and not compra.e_compra(venda):
             _recalcular_comissao(venda)
         if status == "aprovado" and antes == StatusVenda.INTERESSADO:
             # VEN-13 (decisão do dono de 18 nov 2026, #665): o pedido tomou o lugar do "Salvar
@@ -1422,6 +1471,8 @@ def pode_perder(venda: Venda, usuario: Any) -> bool:
     """`VEN-19`: com a entrada paga, só o gerente ou o administrador marca como perdida. A venda
     do site sem vendedor, o vendedor só depois de assumir (`VEN-28`)."""
     if not pode_mexer(venda, usuario) or venda.status not in EM_ANDAMENTO:
+        return False
+    if locacao_gerada(venda):  # VEN-29: perde pelo cancelamento da locação
         return False
     if vendedor_sem_assumir(venda, usuario):
         return False
@@ -1867,6 +1918,8 @@ def situacao_texto(venda: Venda) -> str:
         return f"Perdida · {venda.motivo_perda}"
     if venda.status == StatusVenda.CANCELADA and venda.origem == OrigemVenda.LOCACAO_COMPRA:
         return CANCELADA_COM_A_LOCACAO
+    if venda.status in NA_ASSINATURA and locacao_gerada(venda) and venda.locacao is not None:
+        return f"Aguardando retirada · {venda.locacao.codigo}"  # VEN-29 (T-543)
     if venda.status in NA_ASSINATURA and venda.contrato_id is not None:
         if venda.contrato_assinado_em is None:
             return "Aguardando assinatura"
@@ -2100,6 +2153,7 @@ def pode_trocar_vendedor(venda: Venda, usuario: Any) -> bool:
         and venda.origem == OrigemVenda.BALCAO
         and venda.status in EM_ANDAMENTO
         and venda.vendedor_id is not None
+        and not locacao_gerada(venda)  # VEN-29 (T-543)
         and venda.filial_id in filiais_permitidas(usuario)
     )
 

@@ -116,6 +116,9 @@ class AcoesDaVendaSerializer(serializers.Serializer[Any]):
     cancelar_assinatura = serializers.BooleanField()
     copiar_link_contrato = serializers.BooleanField()
     reenviar_contrato = serializers.BooleanField()
+    # T-543 (VEN-29): "Gerar locação" e a seção "Modalidade" da venda já salva.
+    gerar_locacao = serializers.BooleanField()
+    mudar_modalidade = serializers.BooleanField()
     # T-483 (VEN-28): a venda do site sem vendedor.
     assumir = AcaoDaVendaSerializer()
     # T-483 (VEN-28, AUD-06): "Apagar dados do interessado", do administrador.
@@ -400,6 +403,26 @@ class RespostaSerializer(serializers.Serializer[Any]):
 class PedirAprovacaoSerializer(serializers.Serializer[Any]):
     desconto_pct = serializers.DecimalField(**PCT)  # type: ignore[arg-type]
     motivo = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    confirmar_juros = serializers.BooleanField(required=False)  # VEN-30 (T-543)
+
+
+class ConfirmarJurosSerializer(serializers.Serializer[Any]):
+    """VEN-30 (T-543): `POST /enviar/` e `POST /locacao/`; só pesa com juros acima de 1%."""
+
+    confirmar_juros = serializers.BooleanField(required=False)
+
+
+class LocacaoGeradaSerializer(serializers.Serializer[Any]):
+    id = serializers.IntegerField()
+    codigo = serializers.CharField()
+    link = serializers.CharField(help_text='"/locacoes/2910"')
+
+
+class GerarLocacaoRespostaSerializer(serializers.Serializer[Any]):
+    """`POST /api/vendas/{id}/locacao/` (VEN-29, T-543)."""
+
+    venda = VendaDetalheSerializer()
+    locacao = LocacaoGeradaSerializer()
 
 
 class PerderSerializer(serializers.Serializer[Any]):
@@ -451,10 +474,6 @@ class OpcaoDeModalidadeSerializer(serializers.Serializer[Any]):
     )
     rotulo = serializers.CharField()
     ajuda = serializers.CharField()
-    destino = serializers.CharField(
-        allow_null=True,
-        help_text="Para onde a escolha leva; a tela acrescenta `&cliente=<id>`. Nulo na venda.",
-    )
 
 
 class ModalidadesSerializer(serializers.Serializer[Any]):

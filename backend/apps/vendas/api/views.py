@@ -41,9 +41,11 @@ from .. import envio, selectors, services
 from ..models import OrigemVenda, StatusVenda, Venda
 from .serializers import (
     ApagarDadosInteressadoSerializer,
+    ConfirmarJurosSerializer,
     CriarVendaSerializer,
     DadosApagadosSerializer,
     EditarVendaSerializer,
+    GerarLocacaoRespostaSerializer,
     ListaDeVendasSerializer,
     ModalidadesSerializer,
     PedirAprovacaoSerializer,
@@ -223,12 +225,19 @@ class VendaView(ViewDeVendas):
 
 class EnviarView(ViewDeAcao):
     @extend_schema(
-        request=None,
+        request=ConfirmarJurosSerializer,
         responses=VendaEnviadaSerializer,
-        summary="Enviar ou reenviar a proposta, com o PDF por e-mail (VEN-13, VEN-15, VEN-19)",
+        summary="Enviar ou reenviar a proposta, com o PDF por e-mail (VEN-13, VEN-15, VEN-19,"
+        " VEN-30)",
     )
     def post(self, request: Request, pk: int) -> Response:
-        venda, enviado = services.enviar_proposta(_venda(request, pk), request.user)
+        entrada = ConfirmarJurosSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        venda, enviado = services.enviar_proposta(
+            _venda(request, pk),
+            request.user,
+            confirmar_juros=bool(entrada.validated_data.get("confirmar_juros")),
+        )
         return Response(
             {
                 "email_enviado": enviado,
@@ -270,8 +279,40 @@ class PedirAprovacaoView(ViewDeAcao):
             entrada.validated_data["desconto_pct"],
             entrada.validated_data.get("motivo", ""),
             request.user,
+            confirmar_juros=bool(entrada.validated_data.get("confirmar_juros")),
         )
         return Response(_detalhe(venda, request))
+
+
+class GerarLocacaoView(ViewDeAcao):
+    """ "Gerar locação" (`VEN-29`, T-543): a locação com intenção de compra sai da proposta. O
+    suporte não gera: a locação leva o vendedor da comissão (PLT-07)."""
+
+    suporte_proibido = True
+    mensagem_suporte_proibido = ("PLT-07", "No modo suporte você não gera a locação.")
+
+    @extend_schema(
+        request=ConfirmarJurosSerializer,
+        responses={201: GerarLocacaoRespostaSerializer},
+        summary="Gerar a locação com intenção de compra da proposta (VEN-29, VEN-30, LOC-16)",
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        entrada = ConfirmarJurosSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        venda, locacao = services.gerar_locacao(
+            _venda(request, pk),
+            request.user,
+            confirmar_juros=bool(entrada.validated_data.get("confirmar_juros")),
+        )
+        corpo = {
+            "venda": _detalhe(venda, request),
+            "locacao": {
+                "id": locacao.pk,
+                "codigo": locacao.codigo,
+                "link": f"/locacoes/{locacao.pk}",
+            },
+        }
+        return Response(corpo, status=status.HTTP_201_CREATED)
 
 
 class PerderView(ViewDeAcao):

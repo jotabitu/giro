@@ -11,11 +11,23 @@ from typing import Any
 import pytest
 
 from apps.auditoria.models import EventoAuditoria
+from apps.clientes import services as clientes_services
+from apps.clientes.models import Cliente
+from apps.contratos import prontos
+from apps.contratos.models import ModeloContrato
+from apps.empresas import services as empresas_services
+from apps.financeiro import services as financeiro
+from apps.financeiro.models import Comissao, ContaReceber
+from apps.locacoes import services as locacoes_services
+from apps.locacoes.models import Locacao
 from apps.veiculos import services as veiculos_services
 from apps.veiculos.models import HistoricoPrecoVeiculo, PlanoCompraVeiculo, Veiculo
+from apps.vendas import envio, services
 from apps.vendas.models import Venda
+from comum import relogio as relogio_do_giro
 
-from .test_t015_locacoes import Cenario, cenario  # noqa: F401
+from .test_t015_locacoes import Cenario, _assinar, _vistoriar, cenario  # noqa: F401
+from .test_t016_vistorias import _completar
 from .test_t502_fluxo_de_venda import VENDAS, _api, _pedido
 
 PRECO = 1248000
@@ -185,3 +197,273 @@ def test_ven_30_juros_acima_de_1_pedem_confirmacao(cenario, pop):  # noqa: F811
     venda = Venda.objects.get(pk=criada.json()["id"])
     assert (venda.modalidade, str(venda.compra_juros_confirmados_pct)) == ("locacao_compra", "1.46")
     assert criada.json()["forma_texto"] == "entrada + 104× semanais"
+
+
+# --- "Gerar locação" (VEN-29, VEN-30, LOC-16; CA-543-33 a 41) ---
+
+LOCACOES = "/api/locacoes/"
+RASCUNHO_EM_VENDAS = (
+    "A locação com intenção de compra agora começa em Vendas. "
+    "Mude para Comum ou descarte este rascunho."
+)
+DESLIGADA = "A locação com intenção de compra está desligada em Configurações › Regras de negócio."
+
+
+def _modelo_da_compra() -> ModeloContrato:
+    return ModeloContrato.objects.create(
+        nome="Locação com intenção de compra",
+        finalidade="locacao_compra",
+        texto=prontos.TEXTO_COMPRA,
+        publicado=True,
+        publicado_em=relogio_do_giro.agora(),
+    )
+
+
+@pytest.fixture
+def proposta_da_pop(cenario: Cenario, pop: Veiculo) -> Venda:  # noqa: F811
+    """A proposta da Pop enviada ao Diego (cadastro completo), com as condições da TBC-5H21 e o
+    modelo da compra publicado."""
+    _completar(cenario.cliente("Diego"))
+    _modelo_da_compra()
+    corpo = {
+        "veiculo_id": pop.pk,
+        "cliente_id": cenario.cliente("Diego").pk,
+        "acao": "enviar",
+        "modalidade": "locacao_compra",
+        "condicoes_compra": CONDICOES_POP,
+    }
+    criada = _api(cenario).post(VENDAS, corpo, format="json")
+    assert criada.status_code == 201, criada.json()
+    return Venda.objects.get(pk=criada.json()["id"])
+
+
+def _gerar(cenario: Cenario, venda: Venda, quem: str = "Bruna", **corpo: Any) -> Any:  # noqa: F811
+    return _api(cenario, quem).post(f"{VENDAS}{venda.pk}/locacao/", corpo, format="json")
+
+
+def _gerada(cenario: Cenario, venda: Venda) -> Locacao:  # noqa: F811
+    resposta = _gerar(cenario, venda)
+    assert resposta.status_code == 201, resposta.json()
+    return Locacao.objects.get(pk=resposta.json()["locacao"]["id"])
+
+
+def test_ven_29_gerar_locacao_da_proposta(cenario, pop, proposta_da_pop):  # noqa: F811
+    """CA-543-34: a locação nasce em `aguardando_retirada`, com as condições congeladas, a Bruna
+    como vendedora e o veículo reservado; sem contrato de compra e venda nem entrada da venda."""
+    venda = proposta_da_pop
+    detalhe = _api(cenario).get(f"{VENDAS}{venda.pk}/").json()
+    assert detalhe["acoes"]["gerar_locacao"] is True
+    assert detalhe["acoes"]["preparar_assinatura"] is False
+    resposta = _gerar(cenario, venda)
+    assert resposta.status_code == 201, resposta.json()
+    corpo = resposta.json()
+    locacao = Locacao.objects.get(pk=corpo["locacao"]["id"])
+    assert corpo["locacao"] == {
+        "id": locacao.pk,
+        "codigo": locacao.codigo,
+        "link": f"/locacoes/{locacao.pk}",
+    }
+    assert (locacao.status, locacao.tipo, locacao.compra_da_venda) == (
+        "aguardando_retirada",
+        "intencao_compra",
+        True,
+    )
+    assert (locacao.vendedor_id, locacao.forma_pagamento) == (cenario.pessoas["Bruna"].pk, "pix")
+    assert (locacao.compra_parcelas, locacao.compra_valor_parcela_centavos) == (104, 19101)
+    assert (locacao.compra_entrada_centavos, locacao.caucao_centavos) == (100000, 30000)
+    assert locacao.compra_valor_venda_centavos == 1590000
+    pop.refresh_from_db()
+    assert pop.status == "reservado"
+    venda.refresh_from_db()
+    assert (venda.status, venda.locacao_id) == ("proposta", locacao.pk)
+    assert (venda.contrato_id, venda.conta_entrada_id) == (None, None)
+    assert corpo["venda"]["situacao_texto"] == f"Aguardando retirada · {locacao.codigo}"
+    acoes = corpo["venda"]["acoes"]
+    assert not any(
+        acoes[chave] for chave in ("editar", "enviar", "pedir_aprovacao", "perder", "gerar_locacao")
+    )
+    assert acoes["mudar_modalidade"] is False
+    assert EventoAuditoria.objects.filter(acao="venda.gerar_locacao", objeto_id=venda.pk).exists()
+
+
+def test_ven_29_recusas_do_gerar_locacao(cenario, pop, proposta_da_pop):  # noqa: F811
+    """CA-543-35: sem o modelo, 422 com o atalho; a chave desligada, 409 LOC-18; o cliente
+    bloqueado, 409 CLI-05; a venda normal e a locação já gerada, 409 VEN-29."""
+    venda = proposta_da_pop
+    ModeloContrato.objects.filter(finalidade="locacao_compra").update(publicado=False)
+    sem_modelo = _gerar(cenario, venda)
+    assert sem_modelo.status_code == 422, sem_modelo.json()
+    assert sem_modelo.json()["mensagem"] == (
+        "Publique o modelo de contrato da locação com intenção de compra antes de gerar a locação."
+    )
+    assert sem_modelo.json()["detalhes"] == {"link": "/admin/contratos"}
+    ModeloContrato.objects.filter(finalidade="locacao_compra").update(publicado=True)
+
+    empresas_services.mudar_locacao_compra(False)
+    desligada = _gerar(cenario, venda)
+    assert (desligada.status_code, desligada.json()["mensagem"]) == (409, DESLIGADA)
+    empresas_services.mudar_locacao_compra(True)
+
+    clientes_services.bloquear(Cliente.objects.get(pk=venda.cliente_id), "Cheque devolvido")
+    bloqueado = _gerar(cenario, venda)
+    assert (bloqueado.status_code, bloqueado.json()["codigo"]) == (409, "CLI-05")
+    clientes_services.desbloquear(Cliente.objects.get(pk=venda.cliente_id), "Pago")
+    assert not Locacao.objects.exists()
+
+    _gerada(cenario, venda)
+    de_novo = _gerar(cenario, venda)
+    assert (de_novo.status_code, de_novo.json()["mensagem"]) == (
+        409,
+        "A locação desta venda já foi gerada.",
+    )
+    normal = _criar(
+        cenario, cenario.veiculo("Street 150–160"), "enviar", preco_tabela_centavos=PRECO
+    )
+    assert normal.status_code == 201, normal.json()
+    recusa = _gerar(cenario, Venda.objects.get(pk=normal.json()["id"]))
+    assert (recusa.status_code, recusa.json()["mensagem"]) == (
+        409,
+        "Esta venda é uma venda normal e não gera locação.",
+    )
+
+
+def test_ven_29_so_da_proposta_enviada(cenario, pop):  # noqa: F811
+    """O interessado ainda não gera: 409 "A locação só sai de uma proposta enviada."."""
+    _modelo_da_compra()
+    corpo = {
+        "veiculo_id": pop.pk,
+        "cliente_id": cenario.cliente("Diego").pk,
+        "acao": "interessado",
+        "modalidade": "locacao_compra",
+        "condicoes_compra": CONDICOES_POP,
+    }
+    venda = Venda.objects.get(pk=_api(cenario).post(VENDAS, corpo, format="json").json()["id"])
+    resposta = _gerar(cenario, venda)
+    assert (resposta.status_code, resposta.json()["codigo"]) == (409, "transicao_venda")
+    assert resposta.json()["mensagem"] == "A locação só sai de uma proposta enviada."
+
+
+def test_ven_29_depois_de_gerada_nao_edita_nem_vence(cenario, relogio, pop, proposta_da_pop):  # noqa: F811
+    """CA-543-36: editar responde 409 VEN-29 com o código da locação; a AUT-19 não a perde."""
+    venda = proposta_da_pop
+    locacao = _gerada(cenario, venda)
+    texto = f"A locação {locacao.codigo} já foi gerada. Cancele a locação para mudar a proposta."
+    editar = _api(cenario).patch(f"{VENDAS}{venda.pk}/", {"desconto_pct": "1.00"}, format="json")
+    assert (editar.status_code, editar.json()["mensagem"]) == (409, texto)
+    perder = _api(cenario).post(f"{VENDAS}{venda.pk}/perder/", {"motivo": "x"}, format="json")
+    assert (perder.status_code, perder.json()["codigo"]) == (409, "VEN-29")
+    relogio.em("2026-12-30 09:00")
+    services.vencer_propostas()
+    venda.refresh_from_db()
+    assert venda.status == "proposta"
+
+
+def test_ven_29_locacao_cancelada_antes_da_retirada_perde_a_venda(cenario, pop, proposta_da_pop):  # noqa: F811
+    """CA-543-37: a venda vai para `perdida` e o veículo volta."""
+    venda = proposta_da_pop
+    locacao = _gerada(cenario, venda)
+    locacoes_services.cancelar(locacao, cenario.pessoas["Rodrigo"], motivo="Desistiu")
+    venda.refresh_from_db()
+    motivo = f"Locação {locacao.codigo} cancelada antes da retirada"
+    assert (venda.status, venda.motivo_perda) == ("perdida", motivo)
+    detalhe = _api(cenario).get(f"{VENDAS}{venda.pk}/").json()
+    assert detalhe["situacao_texto"] == f"Perdida · {motivo}"
+    pop.refresh_from_db()
+    assert pop.status == "disponivel"
+
+
+def test_ven_29_retirada_conclui_a_venda_sem_comissao_de_venda(cenario, pop, proposta_da_pop):  # noqa: F811
+    """CA-543-38: na retirada, a venda vira `vendida` com o preço final, sem comissão de venda."""
+    venda = proposta_da_pop
+    locacao = _gerada(cenario, venda)
+    _vistoriar(locacao.pk)
+    _assinar(locacao.pk)
+    for conta in ContaReceber.objects.filter(origem_tipo="locacao", origem_id=locacao.pk):
+        if conta.tipo in ("entrada", "caucao") or conta.numero_parcela == 1:
+            financeiro.marcar_paga(conta, forma="pix")
+    locacao.refresh_from_db()
+    assert locacao.status == "ativa"
+    venda.refresh_from_db()
+    assert (venda.status, venda.preco_final_centavos) == ("vendida", 1590000)
+    assert Venda.objects.count() == 1  # não nasce outra venda na retirada
+    assert not Comissao.objects.filter(origem_tipo="venda").exists()
+
+
+def test_ven_30_enviar_pede_a_confirmacao_dos_juros(cenario, pop):  # noqa: F811
+    """CA-543-31: o interessado com juros de 1,46% só se envia com `confirmar_juros`."""
+    digitada = {**CONDICOES_POP, "modo": "digitar", "parcela_moto_centavos": 17000}
+    corpo = {
+        "veiculo_id": pop.pk,
+        "cliente_id": cenario.cliente("Diego").pk,
+        "acao": "interessado",
+        "modalidade": "locacao_compra",
+        "condicoes_compra": digitada,
+    }
+    venda_id = _api(cenario).post(VENDAS, corpo, format="json").json()["id"]
+    recusa = _api(cenario).post(f"{VENDAS}{venda_id}/enviar/", {}, format="json")
+    assert (recusa.status_code, recusa.json()["codigo"]) == (409, "VEN-30")
+    assert Venda.objects.get(pk=venda_id).status == "interessado"
+    enviada = _api(cenario).post(
+        f"{VENDAS}{venda_id}/enviar/", {"confirmar_juros": True}, format="json"
+    )
+    assert enviada.status_code == 200, enviada.json()
+    assert enviada.json()["venda"]["condicoes_compra"]["juros_confirmados"]["juros_mes_pct"] == (
+        "1.46"
+    )
+    # O reenvio com os mesmos juros não pede de novo.
+    assert _api(cenario).post(f"{VENDAS}{venda_id}/enviar/", {}, format="json").status_code == 200
+
+
+def test_ven_30_pdf_e_email_da_proposta_da_compra(cenario, pop, proposta_da_pop):  # noqa: F811
+    """CA-543-33: as condições e "Ao quitar a última parcela, o veículo passa para o seu nome."."""
+    venda = Venda.objects.select_related("filial", "cliente", "veiculo", "vendedor").get(
+        pk=proposta_da_pop.pk
+    )
+    html = envio.corpo(venda)
+    for trecho in ("Entrada", "Semanal", "104", "R$ 191,01", "Caução", "R$ 300,00"):
+        assert trecho in html
+    assert "Ao quitar a última parcela, o veículo passa para o seu nome." in html
+    texto = envio.texto_do_email(venda, "Moto Rápida")
+    assert "entrada + 104× semanais de R$ 191,01" in texto
+    assert "Ao quitar a última parcela, o veículo passa para o seu nome." in texto
+
+
+def test_loc_16_nova_locacao_so_tem_a_comum(cenario, pop):  # noqa: F811
+    """CA-543-40: criar e simular a compra pela Nova locação é 409 LOC-16."""
+    _modelo_da_compra()
+    corpo = {
+        "tipo": "intencao_compra",
+        "cliente_id": cenario.cliente("Lucas").pk,
+        "veiculo_id": pop.pk,
+        "inicio": "2026-10-07T13:00:00Z",
+        "forma_pagamento": "pix",
+    }
+    api = _api(cenario)
+    for resposta in (
+        api.post(LOCACOES, corpo, format="json"),
+        api.post(f"{LOCACOES}simular/", corpo, format="json"),
+    ):
+        assert (resposta.status_code, resposta.json()["codigo"]) == (409, "LOC-16")
+        assert resposta.json()["mensagem"] == RASCUNHO_EM_VENDAS
+
+
+def test_loc_18_chave_desligada_volta_para_a_venda_normal(cenario, pop):  # noqa: F811
+    """CA-543-41: com a chave desligada, enviar é 409 LOC-18; a venda pode voltar à normal."""
+    corpo = {
+        "veiculo_id": pop.pk,
+        "cliente_id": cenario.cliente("Diego").pk,
+        "acao": "interessado",
+        "modalidade": "locacao_compra",
+        "condicoes_compra": CONDICOES_POP,
+    }
+    venda_id = _api(cenario).post(VENDAS, corpo, format="json").json()["id"]
+    empresas_services.mudar_locacao_compra(False)
+    enviar = _api(cenario).post(f"{VENDAS}{venda_id}/enviar/", {}, format="json")
+    assert (enviar.status_code, enviar.json()["mensagem"]) == (409, DESLIGADA)
+    detalhe = _api(cenario).get(f"{VENDAS}{venda_id}/").json()
+    assert detalhe["acoes"]["mudar_modalidade"] is True
+    volta = _api(cenario).patch(
+        f"{VENDAS}{venda_id}/", {"modalidade": "venda", "forma": "a_vista"}, format="json"
+    )
+    assert volta.status_code == 200, volta.json()
+    assert (volta.json()["modalidade"], volta.json()["condicoes_compra"]) == ("venda", None)

@@ -353,14 +353,27 @@ def _trocar_vendedor(venda: Venda, usuario: Any, *, com_janela: bool = False) ->
 
 def _acoes(venda: Venda, usuario: Any) -> dict[str, Any]:
     mexe = services.pode_mexer(venda, usuario)
-    edita = mexe and venda.contrato_id is None and venda.status in EDITAVEIS
-    na_assinatura = mexe and venda.status in services.NA_ASSINATURA
+    # VEN-29 (T-543): com a locação gerada, a proposta não se edita mais.
+    gerada = services.locacao_gerada(venda)
+    edita = mexe and not gerada and venda.contrato_id is None and venda.status in EDITAVEIS
+    e_compra = compra.e_compra(venda)
+    # Na locação com compra não há contrato de compra e venda (VEN-29).
+    na_assinatura = mexe and not e_compra and venda.status in services.NA_ASSINATURA
     sem_assinatura = venda.contrato_assinado_em is None and venda.entrada_paga_em is None
     return {
         "editar": edita,
         "enviar": edita,
-        "registrar_resposta": mexe and venda.status == StatusVenda.PROPOSTA,
+        "registrar_resposta": mexe and not gerada and venda.status == StatusVenda.PROPOSTA,
         "pedir_aprovacao": edita,
+        "gerar_locacao": (
+            mexe
+            and e_compra
+            and not gerada
+            and venda.status in services.NA_ASSINATURA
+            and not getattr(usuario, "e_suporte", False)
+        ),
+        # Com a chave desligada (LOC-18), só a venda que já é compra muda, para voltar à normal.
+        "mudar_modalidade": edita and (e_compra or services.compra_ligada_agora()),
         "perder": services.pode_perder(venda, usuario),
         # O cancelamento da venda de balcão é da fase 2; a da quitação nunca (VEN-11).
         "cancelar": False,
@@ -835,22 +848,22 @@ MODALIDADE_VENDA = {
     "valor": "venda",
     "rotulo": "Venda normal",
     "ajuda": "Proposta, assinatura e pagamento da venda.",
-    "destino": None,
 }
+# T-543: sem o `destino`; a escolha fica gravada na própria venda (`modalidade`).
 MODALIDADE_LOCACAO_COMPRA = {
     "valor": "locacao_compra",
     "rotulo": "Locação com intenção de compra",
-    "ajuda": "O cliente paga as parcelas e fica com o veículo ao quitar. Abre a Nova locação.",
-    # A tela acrescenta `&cliente=<id>` quando o cliente já foi escolhido (ponto T-523 · 5).
-    "destino": "/locacoes/nova?tipo=intencao_compra",
+    "ajuda": (
+        "O cliente paga as parcelas e fica com o veículo ao quitar. A proposta leva as parcelas, "
+        "e a locação sai daqui."
+    ),
 }
 
 
 def modalidades() -> dict[str, Any]:
     """`GET /api/vendas/modalidades/` (VEN-29): a seção "Modalidade" da Nova venda. Vem só com a
     locação com intenção de compra ligada (LOC-18) e o módulo de locação no plano; sem ela, a
-    seção não aparece. A escolha não grava nada: "Locação com intenção de compra" leva à Nova
-    locação com o tipo já escolhido."""
+    seção não aparece. Desde a T-543, a escolha fica gravada na venda (`modalidade`)."""
     mostrar = empresas_selectors.locacao_compra_ligada() and tem_recurso(Recurso.LOCACOES_VISTORIA)
     return {
         "mostrar": mostrar,

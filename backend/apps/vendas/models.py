@@ -312,7 +312,10 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
                 name="venda_locacao_compra_campos",
             ),
             models.CheckConstraint(
-                condition=~models.Q(origem="balcao") | models.Q(locacao__isnull=True),
+                # VEN-29 (T-543): só a locação com compra de balcão liga a locação gerada.
+                condition=~models.Q(origem="balcao")
+                | models.Q(locacao__isnull=True)
+                | models.Q(modalidade="locacao_compra"),
                 name="venda_balcao_sem_locacao",
             ),
             # VEN-14: sem cadastro, só `interessado` (ou a `perdida` que veio dele), com o nome.

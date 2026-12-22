@@ -53,9 +53,42 @@ def _em(cenario: Cenario, relogio: Any, quando: str) -> None:
     cenario.moto._tokens.clear()
 
 
+def nova_locacao_de_antes(monkeypatch: Any) -> None:
+    """T-543: desde então a locação com intenção de compra nasce só pelo "Gerar locação" da venda
+    (`VEN-29`), e a Nova locação recusa o tipo (409 `LOC-16`, `test_t543_venda.py`). Estes testes
+    cobrem as locações confirmadas pela Nova locação antes disso, que seguem até o fim (`LOC-15`,
+    CA-543-43): a recusa volta a ser a da `LOC-18` de antes, só com a chave desligada."""
+
+    def exigir_de_antes(tipo: str | None) -> None:
+        if tipo == services.COMPRA and not services.compra_ligada():
+            raise Conflito("LOC-18", services.COMPRA_DESLIGADA)
+
+    def rascunho_de_antes(locacao: Locacao) -> bool:
+        return (
+            locacao.status == "rascunho"
+            and services.e_compra(locacao)
+            and not services.compra_ligada()
+        )
+
+    monkeypatch.setattr(services, "exigir_compra_ligada", exigir_de_antes)
+    monkeypatch.setattr(services, "compra_desligada_no_rascunho", rascunho_de_antes)
+
+
+EXIGIR_DE_AGORA = services.exigir_compra_ligada
+RASCUNHO_DE_AGORA = services.compra_desligada_no_rascunho
+
+
+def nova_locacao_de_agora(monkeypatch: Any) -> None:
+    """Volta à Nova locação da T-543 no meio do teste (o rascunho de antes, CA-543-40)."""
+    monkeypatch.setattr(services, "exigir_compra_ligada", EXIGIR_DE_AGORA)
+    monkeypatch.setattr(services, "compra_desligada_no_rascunho", RASCUNHO_DE_AGORA)
+
+
 @pytest.fixture
-def compra(cenario: Cenario, relogio, relogio_jwt) -> Cenario:
-    """Em 10 nov 2026, 09:00, com o modelo da compra publicado."""
+def compra(cenario: Cenario, relogio, relogio_jwt, monkeypatch) -> Cenario:
+    """Em 10 nov 2026, 09:00, com o modelo da compra publicado e a Nova locação de antes da
+    T-543 (`nova_locacao_de_antes`)."""
+    nova_locacao_de_antes(monkeypatch)
     _em(cenario, relogio, "2026-11-10 09:00")
     ModeloContrato.objects.create(
         nome="Locação com intenção de compra",
@@ -319,9 +352,11 @@ def test_loc_16_ca_420_03_sem_modelo_publicado(
     cenario: Cenario,
     relogio,
     relogio_jwt,
+    monkeypatch,
 ) -> None:
     """Sem o modelo da compra: a simulação avisa, a confirmação responde 422 `LOC-16` com o
     atalho, e nada muda. A comum continua confirmando com o modelo dela."""
+    nova_locacao_de_antes(monkeypatch)
     _em(cenario, relogio, "2026-11-10 09:00")
     plano = _criar_plano(cenario)
     api = cenario.moto.api("Bruna")
