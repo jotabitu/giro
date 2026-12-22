@@ -15,6 +15,7 @@ export const VENDA_DA_QUITACAO: Venda = {
   preco_tabela_digitado_por: null,
   modalidade: "locacao_compra",
   condicoes_compra: null,
+  parcelamento: null,
   motivo_cancelamento: null,
   descricao: "Locação com compra da LOC-2901",
   cliente: { id: 1206, nome: "Lucas Ferreira" },

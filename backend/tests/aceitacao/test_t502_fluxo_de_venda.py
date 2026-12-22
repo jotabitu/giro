@@ -29,11 +29,18 @@ from .test_t015_locacoes import Cenario, cenario  # noqa: F401
 
 VENDAS = "/api/vendas/"
 SIMULAR = "/api/vendas/simular/"
+# VEN-04 (T-544): a entrada e as parcelas vêm no `parcelamento`.
+PARCELAMENTO_12_MENSAIS: dict[str, Any] = {
+    "periodicidade": "mensal",
+    "parcelas": 12,
+    "entrada_centavos": 500000,
+    "modo": "calcular",
+    "juros_mes_pct": "0.00",
+}
 VEN_0177: dict[str, Any] = {
     "forma": "entrada_parcelas",
     "desconto_pct": "8.00",
-    "entrada_centavos": 500000,
-    "num_parcelas": 12,
+    "parcelamento": PARCELAMENTO_12_MENSAIS,
 }
 
 
@@ -256,7 +263,7 @@ def test_apr_01_aprovado_volta_e_envia_a_que_veio_de_interessado(cenario, relogi
 
 def test_apr_01_recusado_zera_o_desconto_e_avisa_o_vendedor(cenario):  # noqa: F811
     criada = _criada(
-        cenario, "enviar", forma="entrada_parcelas", entrada_centavos=500000, num_parcelas=12
+        cenario, "enviar", forma="entrada_parcelas", parcelamento=PARCELAMENTO_12_MENSAIS
     )
     pedido = _post(cenario, criada["id"], "pedir-aprovacao", desconto_pct="8.00", motivo="Fiel")
     assert pedido.status_code == 200, pedido.json()
@@ -429,20 +436,16 @@ def test_ven_10_trava_do_estoque(cenario):  # noqa: F811
     assert Veiculo.objects.get(pk=cb.pk).status == "baixado"
 
 
-# --- Juros da empresa (VEN-04) ---
+# --- Juros da proposta (VEN-04, T-544: começam em 0% e são os que a proposta grava) ---
 
 
-def test_ven_04_juros_da_empresa_copiados_na_proposta(cenario):  # noqa: F811
-    configuracao = ConfiguracaoEmpresa.objects.first() or ConfiguracaoEmpresa()
-    configuracao.juros_venda_mes_pct = Decimal("1.00")
-    configuracao.save()
+def test_ven_04_juros_da_proposta_gravados_na_venda(cenario):  # noqa: F811
     criada = _criada(
         cenario,
         "enviar",
         forma="entrada_parcelas",
         desconto_pct="5.00",
-        entrada_centavos=500000,
-        num_parcelas=12,
+        parcelamento={**PARCELAMENTO_12_MENSAIS, "juros_mes_pct": "1.00"},
     )
     venda = Venda.objects.get(pk=criada["id"])
     assert venda.juros_pct == Decimal("1.00")
@@ -451,6 +454,7 @@ def test_ven_04_juros_da_empresa_copiados_na_proposta(cenario):  # noqa: F811
         venda.parcela_centavos is not None
         and venda.parcela_centavos > (venda.preco_final_centavos - 500000) // 12
     )
+    assert not hasattr(ConfiguracaoEmpresa(), "juros_venda_mes_pct")  # ponto 3B
 
 
 # --- Lista, quem pode e isolamento ---
@@ -464,7 +468,10 @@ def test_ven_13_lista_por_aba_e_quem_pode(cenario):  # noqa: F811
     assert [v["situacao_texto"] for v in aguardando] == ["Aguardando gerente"]
     abertas = api.get(VENDAS, {"aba": "abertas"}).json()["resultados"]
     assert len(abertas) == 2
-    assert {v["forma_texto"] for v in abertas} == {"entrada + 12×", "Pix à vista"}
+    assert {v["forma_texto"] for v in abertas} == {
+        "entrada + 12× mensais de R$ 1.339,00",
+        "Pix à vista",
+    }
     # O financeiro lê e não cria; o vistoriador nem vê.
     assert cenario.moto.api("Lúcia").get(VENDAS).status_code == 200
     assert _criar(cenario, "interessado", quem="Lúcia").status_code == 403

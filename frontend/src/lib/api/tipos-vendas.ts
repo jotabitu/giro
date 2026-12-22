@@ -51,8 +51,18 @@ export type FiltroDeVendas = {
 export type PropostaDaVenda = {
   forma?: FormaDaVenda | "";
   desconto_pct?: string;
+  /** VEN-04 (T-544): a entrada e as parcelas vêm aqui, com as chaves de `condicoes_compra`. */
+  parcelamento?: ParcelamentoDaVenda | null;
+};
+
+/** VEN-04 (T-544): a entrada + parcelas da venda normal (sem adicional e sem caução). */
+export type ParcelamentoDaVenda = {
+  periodicidade?: "diaria" | "semanal" | "quinzenal" | "mensal" | null;
+  parcelas?: number | null;
   entrada_centavos?: number | null;
-  num_parcelas?: number | null;
+  modo?: "calcular" | "digitar" | null;
+  juros_mes_pct?: string | null;
+  parcela_centavos?: number | null;
 };
 
 export type NovaVenda = PropostaDaVenda & {

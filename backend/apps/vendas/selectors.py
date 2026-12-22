@@ -231,6 +231,10 @@ def _calculo(venda: Venda, usuario: Any = None) -> dict[str, Any] | None:
         "compra": services.bloco_da_compra(
             venda, conta.preco_final_centavos, getattr(usuario, "perfil", "")
         ),
+        # VEN-04 (T-544): a conta da entrada + parcelas; o custo só para quem vê (USR-09).
+        "parcelamento": calculo.parcelamento(
+            conta, getattr(usuario, "perfil", "") in compra.VEEM_CUSTO
+        ),
         "preco_tabela_centavos": conta.preco_tabela_centavos,
         "desconto_pct": conta.desconto_pct,
         "desconto_centavos": conta.desconto_centavos,
@@ -583,6 +587,7 @@ def representacao(
         "preco_tabela_travado": services.preco_travado(venda),
         "modalidade": venda.modalidade,
         "condicoes_compra": compra.na_resposta(venda),
+        "parcelamento": compra.parcelamento_na_resposta(venda),  # VEN-04 (T-544)
         "preco_tabela_digitado_por": (
             {"id": por.pk, "nome": por.nome}
             if (por := venda.preco_tabela_digitado_por) is not None

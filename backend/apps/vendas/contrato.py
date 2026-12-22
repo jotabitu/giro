@@ -24,11 +24,12 @@ from comum.documentos import placa_com_hifen
 from comum.empresa import nome_da_empresa
 
 from . import calculo
+from .compra import PERIODICIDADE_NO_PLURAL
 from .models import FormaVenda, Venda
 
 ORIGEM = "venda"
 # O dia só existe quando a venda vira `vendida` (VEN-04): o contrato diz a regra.
-PRIMEIRO_VENCIMENTO = "um mês depois da conclusão da venda"
+PRIMEIRO_VENCIMENTO = calculo.PRIMEIRO_VENCIMENTO["mensal"]
 
 _cpf_ou_cnpj = contrato_da_locacao._cpf_ou_cnpj
 _telefone = contrato_da_locacao._telefone
@@ -37,17 +38,28 @@ _data = contrato_da_locacao._data
 _pct = contrato_da_locacao._pct
 
 
+def _plural(conta: calculo.Calculo) -> str:
+    return PERIODICIDADE_NO_PLURAL.get(conta.periodicidade or "mensal", "mensais")
+
+
 def _parcelas(conta: calculo.Calculo) -> str:
-    """ "12 parcelas mensais de R$ 1.339,00"; com a diferença de centavos na última, ela
+    """ "52 parcelas semanais de R$ 328,19"; com a diferença de centavos na última, ela
     aparece à parte. À vista: sem parcelas."""
     n = conta.num_parcelas or 0
     if conta.forma != FormaVenda.ENTRADA_PARCELAS or not n or conta.parcela_centavos is None:
         return "sem parcelas"
+    plural = _plural(conta)
     parcela = formatar_reais(conta.parcela_centavos)
     ultima = conta.ultima_parcela_centavos
     if ultima is None or ultima == conta.parcela_centavos:
-        return f"{n} parcelas mensais de {parcela}"
-    return f"{n} parcelas mensais, {n - 1} de {parcela} e a última de {formatar_reais(ultima)}"
+        return f"{n} parcelas {plural} de {parcela}"
+    return f"{n} parcelas {plural}, {n - 1} de {parcela} e a última de {formatar_reais(ultima)}"
+
+
+def _primeiro_vencimento(conta: calculo.Calculo) -> str:
+    if conta.forma != FormaVenda.ENTRADA_PARCELAS:
+        return "sem parcelas"
+    return calculo.PRIMEIRO_VENCIMENTO.get(conta.periodicidade or "mensal", PRIMEIRO_VENCIMENTO)
 
 
 def valores(venda: Venda) -> dict[str, str]:
@@ -55,20 +67,12 @@ def valores(venda: Venda) -> dict[str, str]:
     empresa: Any = getattr(connection, "tenant", None)
     filial, cliente, veiculo = venda.filial, venda.cliente, venda.veiculo
     config = configuracao()
-    conta = calculo.calcular(
-        calculo.Entrada(
-            preco_tabela_centavos=venda.preco_tabela_centavos or 0,
-            desconto_pct=Decimal(venda.desconto_pct or 0),
-            forma=venda.forma,
-            entrada_centavos=venda.entrada_centavos,
-            num_parcelas=venda.num_parcelas,
-            juros_pct=Decimal(venda.juros_pct or 0),
-            desconto_aprovado_pct=venda.desconto_aprovado_pct,
-        )
-    )
+    from . import services  # o contrato sai de `services`; aqui só a conta gravada
+
+    conta = services.calculo_da_venda(venda)
+    parcelamento = conta.parcelamento
     cidade_da_empresa = getattr(empresa, "cidade", "") or filial.cidade
     uf_da_empresa = getattr(empresa, "uf", "") or filial.uf
-    parcelada = venda.forma == FormaVenda.ENTRADA_PARCELAS
     comprador: dict[str, str] = {}
     if cliente is not None:
         comprador = {
@@ -113,7 +117,13 @@ def valores(venda: Venda) -> dict[str, str]:
         "venda.entrada": formatar_reais(venda.entrada_centavos or 0),
         "venda.parcelas": _parcelas(conta),
         "venda.juros_mes": _pct(Decimal(venda.juros_pct or 0)),
-        "venda.primeiro_vencimento": PRIMEIRO_VENCIMENTO if parcelada else "sem parcelas",
+        "venda.primeiro_vencimento": _primeiro_vencimento(conta),
+        # VEN-04, VEN-15 (T-544): CDC art. 52.
+        "venda.periodicidade": _plural(conta) if parcelamento else "",
+        "venda.juros_ano": _pct(parcelamento.juros_ano_pct) if parcelamento else "",
+        "venda.total_a_prazo": (
+            formatar_reais(parcelamento.total_a_prazo_centavos) if parcelamento else ""
+        ),
         "cobranca.multa_atraso_pct": _pct(config.multa_atraso_pct),
         "cobranca.juros_mes_pct": _pct(config.juros_mes_pct),
         "contrato.data": relogio.agora().astimezone(ZoneInfo(filial.fuso)).strftime("%d/%m/%Y"),
@@ -135,16 +145,25 @@ def _km(valor: int) -> str:
 
 
 def _forma_pagamento(venda: Venda, conta: calculo.Calculo) -> str:
-    """ "à vista (R$ 21.068,00)" ou "entrada de R$ 5.000,00 e 12 parcelas mensais de
-    R$ 1.339,00, a primeira um mês depois da conclusão da venda" (com os juros ao mês, se
-    houver). Os valores são os da venda; o meio (Pix, boleto) só se sabe no pagamento."""
+    """ "à vista (R$ 21.068,00)" ou a frase da `VEN-15` (T-544): "entrada de R$ 5.000,00 e 52
+    parcelas semanais de R$ 328,19, a primeira 7 dias depois da conclusão da venda, com juros de
+    1,00% ao mês (12,68% ao ano), total a prazo de R$ 22.065,88"; sem juros, sem a parte dos
+    juros; sem entrada, sem a parte da entrada. Os valores são os da venda; o meio (Pix, boleto)
+    só se sabe no pagamento."""
     if venda.forma == FormaVenda.ENTRADA_PARCELAS:
-        juros = Decimal(venda.juros_pct or 0)
-        com_juros = f", com juros de {_pct(juros)} ao mês" if juros else ""
-        return (
-            f"entrada de {formatar_reais(venda.entrada_centavos or 0)} e {_parcelas(conta)}"
-            f"{com_juros}, a primeira {PRIMEIRO_VENCIMENTO}"
-        )
+        parcelamento = conta.parcelamento
+        texto = _parcelas(conta)
+        if venda.entrada_centavos:
+            texto = f"entrada de {formatar_reais(venda.entrada_centavos)} e {texto}"
+        texto = f"{texto}, a primeira {_primeiro_vencimento(conta)}"
+        if parcelamento is None:
+            return texto
+        if parcelamento.juros_mes_pct:
+            texto += (
+                f", com juros de {_pct(parcelamento.juros_mes_pct)} ao mês"
+                f" ({_pct(parcelamento.juros_ano_pct)} ao ano)"
+            )
+        return f"{texto}, total a prazo de {formatar_reais(parcelamento.total_a_prazo_centavos)}"
     if not venda.forma:
         return ""
     rotulo = str(FormaVenda(venda.forma).label).lower()

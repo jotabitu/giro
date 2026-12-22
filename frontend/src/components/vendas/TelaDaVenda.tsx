@@ -76,9 +76,15 @@ function Modalidade() {
 export function propostaDoFormulario(f: Formulario): PropostaDaVenda {
   const p: PropostaDaVenda = { forma: f.forma, desconto_pct: pctDoCampo(f.desconto) };
   if (f.forma === "entrada_parcelas") {
-    p.entrada_centavos = centavosDoCampo(f.entrada) ?? null;
+    // VEN-04 (T-544): ajuste mínimo; a seção nova (periodicidade, juros, digitar) vem com as telas do #939.
     const n = Number(soDigitos(f.parcelas));
-    p.num_parcelas = n > 0 ? n : null;
+    p.parcelamento = {
+      periodicidade: "mensal",
+      parcelas: n > 0 ? n : null,
+      entrada_centavos: centavosDoCampo(f.entrada) ?? 0,
+      modo: "calcular",
+      juros_mes_pct: "0.00",
+    };
   }
   return p;
 }
@@ -228,7 +234,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
 
   const erroSim = (campo: string) => simulacao.data?.erros?.[campo]?.[0];
   const erro = (campo: string) => campoDoErro(executar.error, campo) ?? erroSim(campo);
-  const erroGeral = executar.isError && !["cliente_id", "interessado", "desconto_pct", "entrada_centavos", "num_parcelas", "forma", "veiculo_id"].some((c) => campoDoErro(executar.error, c)) ? executar.error : null;
+  const erroGeral = executar.isError && !["cliente_id", "interessado", "desconto_pct", "parcelamento", "parcelamento.entrada_centavos", "parcelamento.parcelas", "parcelamento.periodicidade", "parcelamento.modo", "forma", "veiculo_id"].some((c) => campoDoErro(executar.error, c)) ? executar.error : null;
   const ocupado = executar.isPending;
   const definir = (parte: Partial<Formulario>) => {
     executar.reset();
@@ -386,8 +392,8 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
               />
               {form.forma === "entrada_parcelas" && (
                 <>
-                  <CampoDeDinheiro prefixo cheio rotulo="Entrada" placeholder="R$ 0,00" value={form.entrada} disabled={!editavel} onChange={(e) => definir({ entrada: e.target.value })} erro={erro("entrada_centavos")} />
-                  <TextField cheio rotulo="Parcelas" inputMode="numeric" value={form.parcelas} disabled={!editavel} onChange={(e) => definir({ parcelas: soDigitos(e.target.value).slice(0, 2) })} dica="De 2 a 24" erro={erro("num_parcelas")} />
+                  <CampoDeDinheiro prefixo cheio rotulo="Entrada" placeholder="R$ 0,00" value={form.entrada} disabled={!editavel} onChange={(e) => definir({ entrada: e.target.value })} erro={erro("parcelamento.entrada_centavos")} />
+                  <TextField cheio rotulo="Parcelas" inputMode="numeric" value={form.parcelas} disabled={!editavel} onChange={(e) => definir({ parcelas: soDigitos(e.target.value).slice(0, 4) })} dica="De 2 a 1000" erro={erro("parcelamento.parcelas")} />
                 </>
               )}
             </div>

@@ -106,8 +106,18 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
     forma = models.CharField(max_length=20, choices=FormaVenda.choices, blank=True, default="")
     entrada_centavos = CentavosField(null=True, blank=True)
     num_parcelas = models.PositiveSmallIntegerField(null=True, blank=True)
-    juros_pct = PercentualField(default=Decimal("0"))  # VEN-04
-    parcela_centavos = CentavosField(null=True, blank=True)  # VEN-04; a última leva a diferença
+    # VEN-04 (T-544): os juros da proposta (nascem 0; no `digitar`, os da bisseção).
+    juros_pct = PercentualField(default=Decimal("0"))
+    # No `calcular`, a do PMT (com juros 0, `financiado // n`, e a última leva a diferença); no
+    # `digitar`, a digitada.
+    parcela_centavos = CentavosField(null=True, blank=True)
+    # VEN-04 (T-544): só na entrada + parcelas; as vendas de antes, `mensal` e `calcular`.
+    periodicidade = models.CharField(  # noqa: DJ001 (nulo = sem parcelamento)
+        max_length=10, choices=Periodicidade.choices, null=True, blank=True
+    )
+    parcela_modo = models.CharField(  # noqa: DJ001
+        max_length=8, choices=ModoParcela.choices, null=True, blank=True
+    )
     troca_veiculo = models.ForeignKey(
         "veiculos.Veiculo", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
@@ -176,11 +186,12 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
     compra_parcela_moto_centavos = CentavosField(null=True, blank=True)
     compra_adicional_centavos = CentavosField(null=True, blank=True)  # por parcela
     compra_caucao_centavos = CentavosField(null=True, blank=True)
-    compra_juros_confirmados_pct = PercentualField(null=True, blank=True)
-    compra_juros_confirmados_por = models.ForeignKey(
+    # VEN-04, VEN-30 (T-544): a confirmação dos juros acima de 1%, nas duas modalidades.
+    juros_confirmados_pct = PercentualField(null=True, blank=True)
+    juros_confirmados_por = models.ForeignKey(
         "contas.Usuario", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
-    compra_juros_confirmados_em = models.DateTimeField(null=True, blank=True)
+    juros_confirmados_em = models.DateTimeField(null=True, blank=True)
     # VEN-01 (T-543): quem digitou o preço de tabela; nulo quando ele veio do veículo.
     preco_tabela_digitado_por = models.ForeignKey(
         "contas.Usuario", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
@@ -334,8 +345,21 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
             ),
             models.CheckConstraint(
                 condition=~models.Q(forma="entrada_parcelas")
-                | models.Q(num_parcelas__gte=2, num_parcelas__lte=24),
-                name="venda_parcelas_2_a_24",
+                | models.Q(num_parcelas__gte=2, num_parcelas__lte=1000),
+                name="venda_parcelas_2_a_1000",
+            ),
+            # VEN-04 (T-544): o parcelamento só na entrada + parcelas da venda normal; fora do
+            # `interessado`, completo.
+            models.CheckConstraint(
+                condition=~models.Q(forma="entrada_parcelas")
+                | models.Q(status__in=["interessado", "perdida"])
+                | models.Q(periodicidade__isnull=False, parcela_modo__isnull=False),
+                name="venda_parcelamento_completo",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(forma="entrada_parcelas", modalidade="venda")
+                | models.Q(periodicidade__isnull=True, parcela_modo__isnull=True),
+                name="venda_parcelamento_so_na_entrada_parcelas",
             ),
         ]
 
