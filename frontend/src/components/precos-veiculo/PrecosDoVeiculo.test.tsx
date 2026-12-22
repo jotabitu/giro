@@ -35,7 +35,7 @@ function ficha(d: Precos): string {
 const compra = PRECOS_POP.plano_compra as NonNullable<Precos["plano_compra"]>;
 const semPlano: Precos = {
   ...PRECOS_POP,
-  aviso_preco: "A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda.",
+  aviso_preco: "A tabela de preços desta moto não está preenchida. Preencha para alugar.",
   planos: PRECOS_POP.planos.map((p) => ({ ...p, ligado: false })),
   plano_compra: { ...compra, ligado: false },
 };
@@ -126,7 +126,7 @@ describe("tela de preços do veículo", () => {
 
   it("vei_15_aviso_de_tabela_nao_preenchida_so_quando_a_api_manda", () => {
     expect(t).not.toContain("não está preenchida");
-    expect(texto(pagina(semPlano))).toContain("A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda.");
+    expect(texto(pagina(semPlano))).toContain("A tabela de preços desta moto não está preenchida. Preencha para alugar.");
   });
 
   it("vei_16_alertas_da_api_aparecem_no_resultado", () => {
@@ -237,7 +237,7 @@ describe("Preços desta moto na ficha", () => {
 
   it("vei_15_sem_plano_ligado_mostra_o_aviso_da_api", () => {
     const ts = texto(ficha(semPlano));
-    expect(ts).toContain("A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda.");
+    expect(ts).toContain("A tabela de preços desta moto não está preenchida. Preencha para alugar.");
     expect(ts).toContain("Desligado");
   });
 
@@ -277,7 +277,7 @@ describe("Preços deste carro (VEI-11, T-522)", () => {
   });
 
   it("vei_11_ficha_de_carro_sem_plano_mostra_o_aviso_da_api", () => {
-    const aviso = "A tabela de preços deste carro não está preenchida. Preencha para alugar ou colocar à venda.";
+    const aviso = "A tabela de preços deste carro não está preenchida. Preencha para alugar.";
     const t = texto(ficha({ ...comoCarro(semPlano), aviso_preco: aviso }));
     expect(t).toContain("Preços deste carro");
     expect(t).toContain(aviso);
