@@ -61,7 +61,9 @@ describe("tela de preços do veículo", () => {
     expect(t).toContain("Honda Pop 110i");
     expect(t).toContain("R$ 13.800,00");
     expect(t).toContain("compra R$ 13.490,00 + despesas R$ 310,00");
-    expect(t).toContain("FIPE R$ 13.900,00");
+    // T-543 (VEN-01): o valor de venda é opcional e a referência FIPE só se lê.
+    expect(t).toContain("Opcional. É o preço de tabela da venda.");
+    expect(t).toContain("Referência FIPE: R$ 13.900,00");
     expect(t).toContain("R$ 530,00");
     expect(t).toContain("Revenda estimada em 24 meses");
     expect(h).toContain('value="R$ 9.000,00"');
@@ -92,28 +94,6 @@ describe("tela de preços do veículo", () => {
     expect(h).toContain('value="1.000 km"');
   });
 
-  it("vei_16_locacao_com_compra_mostra_o_resultado_da_api_sem_conta_no_cliente", () => {
-    expect(t).toContain("O cliente paga");
-    expect(t).toContain("R$ 191,01");
-    expect(t).toContain("R$ 161,24 da moto + R$ 29,77 de adicional");
-    expect(t).toContain("R$ 17.768,96");
-    expect(t).toContain("R$ 3.968,96");
-    expect(t).toContain("R$ 1.868,96");
-    expect(t).toContain("28,8%");
-    expect(t).toContain("Financia R$ 14.900,00");
-    expect(t).toContain("104 semanas = 24 meses");
-    expect(t).toContain("0,23% por semana · Price");
-    for (const v of ["R$ 27,19", "R$ 382,39", "R$ 830,39"]) expect(t).toContain(v);
-    expect(h).toContain('aria-pressed="true">Semanais');
-    expect(h).toContain('aria-pressed="true">Calcular pelos juros');
-  });
-
-  it("vei_16_barra_usa_a_divisao_da_api", () => {
-    expect(h).toContain("width:77.67%");
-    expect(h).toContain("width:22.33%");
-    expect(texto(pagina(vendedor))).not.toContain("do total recebido");
-  });
-
   it("vei_12_caucao_parcelada_vem_da_api", () => {
     expect(t).toContain("2 parcelas de R$ 250,00");
   });
@@ -127,11 +107,6 @@ describe("tela de preços do veículo", () => {
   it("vei_15_aviso_de_tabela_nao_preenchida_so_quando_a_api_manda", () => {
     expect(t).not.toContain("não está preenchida");
     expect(texto(pagina(semPlano))).toContain("A tabela de preços desta moto não está preenchida. Preencha para alugar.");
-  });
-
-  it("vei_16_alertas_da_api_aparecem_no_resultado", () => {
-    const alerta = { codigo: "VEI-16", mensagem: "Locadora não é financeira: juros acima de 1% ao mês (12% ao ano) pedem confirmação. Valide o contrato com seu advogado." };
-    expect(texto(pagina({ ...PRECOS_POP, alertas: [alerta] }))).toContain(alerta.mensagem);
   });
 
   it("vei_12_gerente_so_le: sem salvar, sem editar custos, campos desabilitados", () => {
@@ -149,7 +124,7 @@ describe("tela de preços do veículo", () => {
     expect(tv).not.toContain("Custos por mês");
     expect(tv).not.toContain("56,3%");
     expect(tv).not.toContain("Lucro");
-    expect(tv).toContain("Recebe pela moto");
+    expect(tv).not.toContain("Recebe pela moto");
   });
 
   it("vei_13_sem_valor_de_compra_marca_a_margem_sem_faixa_amarela", () => {
@@ -168,15 +143,6 @@ describe("tela de preços do veículo", () => {
     expect(hb).toMatch(/whitespace-nowrap[^"]*"[^>]*>sem custo de compra</);
     expect(texto(pagina(PRECOS_POP))).not.toContain("sem custo de compra");
     expect(pagina(PRECOS_POP)).not.toContain("wl-note--info");
-  });
-
-  it("vei_16_sem_valor_de_compra_sem_lucro_nem_margem_sobre_o_pago", () => {
-    const tb = texto(pagina(PRECOS_BIZ_SEM_COMPRA));
-    expect(tb).toContain("R$ 191,01");
-    expect(tb).toContain("R$ 17.768,96");
-    expect(tb).not.toContain("Margem sobre o pago");
-    expect(tb).not.toContain("R$ 3.968,96");
-    expect(pagina(PRECOS_BIZ_SEM_COMPRA)).toMatch(/class="wl-note wl-note--info"[^>]*>(<[^>]+>)*Lucro e margem sem custo de compra\./);
   });
 
   it("vei_13_revenda_acima_do_pago_mostra_a_dica", () => {
@@ -216,14 +182,12 @@ describe("Preços desta moto na ficha", () => {
     expect(t).toContain("Lucro R$ 681,82 por mês");
   });
 
-  it("vei_16_cartao_da_compra", () => {
-    expect(t).toContain("Locação com compra");
-    expect(t).toContain("a moto vira do cliente");
-    expect(t).toContain("R$ 191,01");
-    expect(t).toContain("juros 1,00% ao mês");
-    expect(t).toContain("Recebe pela moto");
-    expect(t).toContain("R$ 17.768,96");
-    expect(h).toContain(`/veiculos/900/precos`);
+  it("t543_sem_locacao_com_compra_na_ficha_nem_na_tela_de_precos", () => {
+    // VEN-29 (T-543): a locação com compra nasce na venda; nada dela em Planos e preços nem no cartão da ficha.
+    for (const fora of ["Locação com compra", "Oferecer locação com compra", "vira do cliente", "Recebe pela moto"]) {
+      expect(t).not.toContain(fora);
+      expect(texto(pagina(PRECOS_POP))).not.toContain(fora);
+    }
   });
 
   it("vei_14_regras_e_plano_desligado", () => {
@@ -269,9 +233,6 @@ describe("Preços deste carro (VEI-11, T-522)", () => {
     const t = texto(ficha(carro));
     expect(t).toContain("Preços deste carro");
     expect(t).toContain("Margem calculada sobre o custo deste carro: R$ 530,00 por mês");
-    expect(t).toContain("o carro vira do cliente");
-    expect(t).toContain("Pago no carro");
-    expect(t).toContain("Recebe pelo carro");
     expect(t).toContain("Não aparece na nova locação. Ligue e defina valor, caução e franquia só para este carro.");
     expect(t).not.toMatch(/moto/i);
   });
@@ -290,9 +251,6 @@ describe("Preços deste carro (VEI-11, T-522)", () => {
     expect(t).toContain("Pago no carro");
     expect(t).toContain("Quanto você espera vender o carro daqui a 24 meses. Vazio: sem desvalorização no custo.");
     expect(t).toContain("Ligue os planos que este carro oferece. Margem = lucro por mês ÷ receita, já com a desvalorização até a venda.");
-    expect(t).toContain("O cliente paga o valor de venda em parcelas e o carro é dele no fim.");
-    expect(t).toContain("do carro + ");
-    expect(t).toContain("Recebe pelo carro");
     expect(t).toContain("Regras deste carro");
     expect(t).not.toMatch(/moto/i);
   });
@@ -306,6 +264,6 @@ describe("Preços deste carro (VEI-11, T-522)", () => {
 
   it("vei_11_moto_continua_desta_moto", () => {
     const t = texto(pagina(PRECOS_POP));
-    for (const frase of ["Base de todas as margens desta moto.", "Pago na moto", "Recebe pela moto", "Regras desta moto", "Ligue os planos que esta moto oferece.", "a moto é dele no fim", "da moto + "]) expect(t).toContain(frase);
+    for (const frase of ["Base de todas as margens desta moto.", "Pago na moto", "Regras desta moto", "Ligue os planos que esta moto oferece."]) expect(t).toContain(frase);
   });
 });

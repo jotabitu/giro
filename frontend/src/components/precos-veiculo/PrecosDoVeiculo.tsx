@@ -9,7 +9,6 @@ import { useAmbiente } from "@/lib/ambiente";
 import { useAtrasado } from "@/lib/atrasado";
 import { mensagemDoErro } from "@/lib/erros";
 import { dinheiro, placa as placaComHifen } from "@/lib/formatos";
-import { useCompraDesligada } from "@/lib/tipos-de-locacao";
 import {
   DICA_REVENDA_ACIMA_DO_PAGO,
   MARCA_SEM_CUSTO_COMPRA,
@@ -18,8 +17,6 @@ import {
   textosDaConfirmacao,
   centavosDoCampo,
   chaveDoPlano,
-  compraParaRascunho,
-  corpoDaCompra,
   corpoDaDiferenca,
   corpoDoPlano,
   ehOUltimoLigado,
@@ -27,7 +24,6 @@ import {
   planoParaRascunho,
   rascunhoDoDocumento,
   textoDaOcupacao,
-  type CompraRascunho,
   type CorpoMontado,
   type ErrosDeCampo,
   type PlanoRascunho,
@@ -35,7 +31,6 @@ import {
   type Rascunho,
 } from "@/lib/precos-veiculo";
 import { CustosMensais } from "./CustosMensais";
-import { LocacaoComCompra } from "./LocacaoComCompra";
 import { PlanosDeAluguel, type AcoesDoPlano } from "./PlanosDeAluguel";
 
 // Referência: docs/telas/html/Veiculo-Precos-Desktop.dc.html e Veiculo-Precos-Mobile.dc.html (T-496, ADR 0041, VEI-12 a VEI-17).
@@ -56,7 +51,7 @@ function Quadro({ rotulo, children, apoio }: { rotulo: string; children: ReactNo
 
 const NUMERO_GRANDE = "text-[22px] font-semibold leading-7 tracking-[-0.01em]";
 
-type Confirmacao = { tipo: "plano" | "compra"; chave: string; nome: string; ligar: boolean; ultimo: boolean };
+type Confirmacao = { tipo: "plano"; chave: string; nome: string; ligar: boolean; ultimo: boolean };
 const textosPara = (c: Confirmacao, tipo: TipoVeiculo) => textosDaConfirmacao({ alvo: c.tipo, nome: c.nome, ligar: c.ligar, ultimo: c.ultimo, tipo });
 type Juros = { mensagem: string; aoConfirmar: () => void };
 
@@ -95,8 +90,6 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
   const [confirmando, setConfirmando] = useState<Confirmacao | null>(null);
   const [juros, setJuros] = useState<Juros | null>(null);
   const [aluguelPara, setAluguelPara] = useState<boolean | null>(null);
-  // LOC-18: desligada, o bloco "Locação com compra" não aparece; o plano fica guardado.
-  const compraDesligada = useCompraDesligada();
   const somenteLeitura = !dados.pode_editar;
   // VEI-11: "desta moto" ou "deste carro" pelo tipo que a API manda.
   const tipo = dados.veiculo.tipo_veiculo;
@@ -210,11 +203,6 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
     );
   }
 
-  async function mudarLigadoDaCompra(ligado: boolean, confirmarJuros = false) {
-    const m = corpoDaCompra({ ...rascunho.compra, ligado }, { confirmarJuros });
-    await gravarLiga("compra", m, (resposta) => setRascunho((r) => ({ ...r, compra: compraParaRascunho(resposta.plano_compra) })), () => void mudarLigadoDaCompra(ligado, true));
-  }
-
   /** VEI-21: grava só o liga e desliga do aluguel; os planos ficam como estão (a API guarda). */
   async function mudarAluguel(ligado: boolean) {
     setErroGeral(null);
@@ -262,11 +250,6 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
     setRascunho((r) => ({ ...r, planos: r.planos.map((p) => (p.chave === chave ? { ...p, ...mudanca } : p)) }));
     setAviso(null);
     setErrosSalvar((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith(`plano.${chave}.`))));
-  };
-  const editarCompra = (mudanca: Partial<CompraRascunho>) => {
-    setRascunho((r) => ({ ...r, compra: { ...r.compra, ...mudanca } }));
-    setAviso(null);
-    setErrosSalvar((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith("compra."))));
   };
   const editarRegra = (campo: keyof RegrasRascunho, valor: string) => {
     setRascunho((r) => ({ ...r, regras: { ...r.regras, [campo]: valor } }));
@@ -399,7 +382,9 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
                 setErrosSalvar((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== "valor_venda_centavos")));
               }}
             />
-            <span className={`text-[13px] ${venda ? "text-critical-ink" : "text-ink-muted"}`}>{venda ?? (exibido.fipe_centavos != null ? `FIPE ${dinheiro(exibido.fipe_centavos)}` : "")}</span>
+            <span className={`text-[13px] ${venda ? "text-critical-ink" : "text-ink-muted"}`}>{venda ?? "Opcional. É o preço de tabela da venda."}</span>
+            {/* VEN-01 (T-543): a referência FIPE vem da rotina da API; aqui só se lê, nunca se digita. */}
+            {exibido.fipe_centavos != null && <span className="text-[13px] text-ink-muted">Referência FIPE: {dinheiro(exibido.fipe_centavos)}</span>}
           </label>
           {exibido.custos && (
             <label className={`flex min-w-0 flex-col gap-[2px] rounded-md bg-surface-sunken px-4 py-[14px] ${erros["custos.revenda_estimada_centavos"] ? "wl-field--error" : ""}`}>
@@ -461,21 +446,6 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
         aoLigarAluguel={setAluguelPara}
       />
 
-      {!compraDesligada && (
-        <LocacaoComCompra
-          c={rascunho.compra}
-          atual={exibido.plano_compra}
-          alertas={exibido.alertas}
-          pagoNaMoto={exibido.pago_na_moto?.total_centavos}
-          tipo={tipo}
-          erros={erros}
-          somenteLeitura={somenteLeitura}
-          ocupado={ocupado === "compra"}
-          aoEditar={editarCompra}
-          aoLigar={(ligar) => setConfirmando({ tipo: "compra", chave: "compra", nome: "", ligar, ultimo: !ligar && ehOUltimoLigado(dados, "compra") })}
-        />
-      )}
-
       <Panel titulo={`Regras ${w.desta}`}>
         <div className="mt-4 grid gap-3 md:grid-cols-4">
           {campoDaRegra("Km excedente", "kmExcedente")}
@@ -526,8 +496,7 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
                 const c = confirmando;
                 setConfirmando(null);
                 if (!c) return;
-                if (c.tipo === "compra") void mudarLigadoDaCompra(c.ligar);
-                else void mudarLigadoDoPlano(c.chave, c.ligar);
+                void mudarLigadoDoPlano(c.chave, c.ligar);
               }}
             >
               {confirmando ? textos(confirmando).confirmar : ""}
