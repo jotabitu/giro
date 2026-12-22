@@ -2,6 +2,7 @@
 // (docs/api/vendas.md); aqui só rótulos, tons e formatação do que a pessoa digita. Nenhuma conta de negócio.
 import type { QueryClient } from "@tanstack/react-query";
 import type { CalculoDaVenda, FormaDaVenda, StatusDaVenda, Venda } from "@/lib/api";
+import type { CompraSimulada } from "@/lib/compra-da-venda";
 import { dataCurta, dinheiro } from "@/lib/formatos";
 
 export const FORMAS: { valor: FormaDaVenda; titulo: string; apoio: string }[] = [
@@ -90,6 +91,24 @@ export function linhasDoResumo(c: { preco_tabela_centavos: number | null } & Pic
     }
   }
   linhas.push({ rotulo: "Comissão", valor: dinheiro(c.comissao_centavos) });
+  return linhas;
+}
+
+/** O resumo da proposta da locação com compra (VEN-30): tudo como a API simulou; sem comissão de venda (VEN-29). Custo e lucro só vêm para quem os vê. */
+export function linhasDoResumoDaCompra(c: { preco_tabela_centavos: number | null; desconto_pct: string; desconto_centavos: number; preco_final_centavos: number }, compra: CompraSimulada | null, periodicidade: string): { rotulo: string; valor: string }[] {
+  const linhas = [{ rotulo: "Preço de tabela", valor: c.preco_tabela_centavos != null ? dinheiro(c.preco_tabela_centavos) : "" }];
+  if (c.desconto_centavos > 0) linhas.push({ rotulo: `Desconto ${pctTexto(c.desconto_pct)}`, valor: `− ${dinheiro(c.desconto_centavos)}` });
+  linhas.push({ rotulo: "Preço final", valor: dinheiro(c.preco_final_centavos) });
+  if (!compra) return linhas;
+  linhas.push({ rotulo: "Financiado (preço final − entrada)", valor: dinheiro(compra.financiado_centavos) });
+  const n = compra.nas_periodicidades.find((p) => p.periodicidade === periodicidade)?.parcelas;
+  linhas.push({ rotulo: "Parcela do cliente", valor: n ? `${n} × ${dinheiro(compra.parcela_cliente_centavos)}` : dinheiro(compra.parcela_cliente_centavos) });
+  linhas.push({ rotulo: "Recebe pela moto", valor: dinheiro(compra.recebe_pela_moto_centavos) });
+  linhas.push({ rotulo: "Juros no prazo", valor: dinheiro(compra.juros_no_prazo_centavos) });
+  if (compra.lucro_centavos != null) {
+    const margem = compra.margem_sobre_pago_pct != null && !compra.sem_custo_compra ? ` · ${Number(compra.margem_sobre_pago_pct).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% sobre o pago` : "";
+    linhas.push({ rotulo: `Lucro${margem}`, valor: dinheiro(compra.lucro_centavos) });
+  }
   return linhas;
 }
 

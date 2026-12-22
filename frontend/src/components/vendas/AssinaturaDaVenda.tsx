@@ -103,9 +103,12 @@ export function DocumentosDaVenda({ venda }: { venda: VendaDetalhe }) {
             Completar cadastro
           </Link>
         )}
-        <Button variante="solido" disabled={!pode || preparar.isPending} onClick={() => preparar.mutate()}>
-          {preparar.isPending ? "Preparando…" : "Preparar assinatura"}
-        </Button>
+        {/* VEN-29: na locação com compra não há assinatura da venda; o passo 3 é "Locação" (GerarLocacao). */}
+        {venda.modalidade !== "locacao_compra" && (
+          <Button variante="solido" disabled={!pode || preparar.isPending} onClick={() => preparar.mutate()}>
+            {preparar.isPending ? "Preparando…" : "Preparar assinatura"}
+          </Button>
+        )}
       </div>
       {preparar.isError && <Erro erro={preparar.error} />}
     </Painel>
@@ -277,7 +280,7 @@ export function TransferenciaDaVenda({ venda }: { venda: VendaDetalhe }) {
   const hoje = diaDe(agoraDaTela().toISOString());
   const [data, setData] = useState(hoje);
   const registrar = useMutation({ mutationFn: () => vendas.registrarTransferencia(venda.id, data), onSuccess: () => atualizarVendas(cliente) });
-  if (venda.status !== "vendida" || venda.origem !== "balcao") return null;
+  if (venda.status !== "vendida" || venda.origem !== "balcao" || venda.modalidade === "locacao_compra") return null;
   const t = venda.transferencia;
   return (
     <Painel
