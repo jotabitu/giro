@@ -59,10 +59,23 @@ def juntar(listas: list[list[catalogo.Modelo]]) -> list[catalogo.Modelo]:
     for lista in reversed(listas):
         em_ordem += sorted(lista, key=lambda m: m.tipo != "carro")  # estável: carros primeiro
     grafias: dict[str, str] = {}
+    # T-422: a linha da lista própria que vence a da Parallelum herda os ids dela.
+    ids: dict[tuple[str, str], tuple[int | None, int | None]] = {}
     for modelo in em_ordem:
         grafias.setdefault(modelo.marca_normalizada, modelo.marca)
+        if modelo.marca_id is not None and modelo.modelo_id is not None:
+            ids.setdefault((modelo.chave, modelo.tipo), (modelo.marca_id, modelo.modelo_id))
     return [
-        catalogo.Modelo(grafias[m.marca_normalizada], m.modelo, m.tipo, m.marca_id, m.modelo_id)
+        catalogo.Modelo(
+            grafias[m.marca_normalizada],
+            m.modelo,
+            m.tipo,
+            *(
+                (m.marca_id, m.modelo_id)
+                if m.marca_id is not None and m.modelo_id is not None
+                else ids.get((m.chave, m.tipo), (None, None))
+            ),
+        )
         for m in em_ordem
     ]
 

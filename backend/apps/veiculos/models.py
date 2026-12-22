@@ -314,6 +314,7 @@ class Veiculo(MaquinaDeEstados, ModeloBase):
             "excluido_em",
             "excluido_por",
             "tipo_veiculo",
+            "fipe_ano_nome",  # T-422: o ano como a FIPE escreve ("2023 Flex")
         ]
     }
     # ADR 0043: a categoria é dado antigo e sai do retrato dos eventos novos.

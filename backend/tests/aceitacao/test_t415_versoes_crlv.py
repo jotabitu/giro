@@ -71,8 +71,24 @@ def test_vei_08_ca_521_01_varias_versoes_preenche_a_escolhida_pela_api(moto) -> 
     assert corpo["rotulo"] == "CRLV-e lido · 16 campos preenchidos"
     assert corpo["dicas"] == {
         "marca_modelo": "CHEVROLET/CRUZE LT NB",
-        "candidatos": [{"marca": m.marca, "modelo": m.modelo, "tipo": m.tipo} for m in CRUZE_LT],
-        "escolhido": {"marca": CHEVROLET, "modelo": escolhido.modelo, "tipo": "carro"},
+        # Com os ids da Parallelum (T-422), que a tela devolve no bloco `fipe` do cadastro.
+        "candidatos": [
+            {
+                "marca": m.marca,
+                "modelo": m.modelo,
+                "tipo": m.tipo,
+                "marca_id": m.marca_id,
+                "modelo_id": m.modelo_id,
+            }
+            for m in CRUZE_LT
+        ],
+        "escolhido": {
+            "marca": CHEVROLET,
+            "modelo": escolhido.modelo,
+            "tipo": "carro",
+            "marca_id": escolhido.marca_id,
+            "modelo_id": escolhido.modelo_id,
+        },
     }
     # A ordem é pela semelhança: a palavra "AUT" põe a 1.8 Aut. na frente.
     ordem = catalogo.por_semelhanca("CHEVROLET/CRUZE LT AUT NB", CRUZE_LT[:2])

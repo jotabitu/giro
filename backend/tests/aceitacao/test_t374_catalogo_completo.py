@@ -88,20 +88,21 @@ def test_vei_08_catalogo_crlv_detran_carro_com_versoes_vai_para_a_dica(moto) -> 
 def test_vei_08_catalogo_comando_junta_arquivos(catalogo_temporario, tmp_path) -> None:
     parallelum = tmp_path / "parallelum.csv"
     parallelum.write_text(
-        "marca,modelo,tipo\n"
-        "Honda,City EX 1.5,carro\n"
-        "HONDA,POP 110i ES,moto\n"
-        "YAMAHA,FACTOR 150 ED,moto\n",
+        "marca,modelo,tipo,marca_id,modelo_id\n"
+        "Honda,City EX 1.5,carro,25,2\n"
+        "HONDA,POP 110i ES,moto,80,3\n"
+        "YAMAHA,FACTOR 150 ED,moto,101,7\n",
         encoding="utf-8",
     )
     propria = tmp_path / "propria.csv"
     propria.write_text("marca,modelo,tipo\nHonda,Pop 110i ES,moto\n", encoding="utf-8")
     call_command("atualizar_catalogo_modelos", str(parallelum), str(propria))
     # A lista própria vence a duplicata; "Honda" dos carros vale para as motos; "YAMAHA" fica
-    # como veio; o modelo nunca muda de grafia.
+    # como veio; o modelo nunca muda de grafia. A linha da lista própria herda os ids da
+    # Parallelum (T-422).
     assert catalogo_temporario.read_text(encoding="utf-8") == (
-        "marca,modelo,tipo\n"
-        "Honda,City EX 1.5,carro\n"
-        "Honda,Pop 110i ES,moto\n"
-        "YAMAHA,FACTOR 150 ED,moto\n"
+        "marca,modelo,tipo,marca_id,modelo_id\n"
+        "Honda,City EX 1.5,carro,25,2\n"
+        "Honda,Pop 110i ES,moto,80,3\n"
+        "YAMAHA,FACTOR 150 ED,moto,101,7\n"
     )

@@ -1062,6 +1062,9 @@ class PrecoFipe(ModeloBase):
     modelo_id = models.PositiveIntegerField(null=True, blank=True)
     consultado_em = models.DateTimeField()
 
+    # Tabela pública da FIPE: nome do modelo e do ano, nada de pessoa.
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"inteiro": ["modelo_nome", "ano_nome"]}
+
     class Meta:
         verbose_name = "preço FIPE"
         verbose_name_plural = "preços FIPE"
@@ -1089,6 +1092,9 @@ class AnosFipe(ModeloBase):
     chave = models.CharField(max_length=30)
     anos = models.JSONField(default=list, blank=True)  # [{"code": "2017-5", "name": "2017 Flex"}]
     consultado_em = models.DateTimeField()
+
+    # A chave é o par de ids ou o código FIPE: dado da tabela, não de pessoa.
+    CAMPOS_AUDITORIA: ClassVar[dict[str, list[str]]] = {"inteiro": ["chave"]}
 
     class Meta:
         verbose_name = "anos FIPE"
