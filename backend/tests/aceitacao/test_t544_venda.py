@@ -134,7 +134,11 @@ def test_ven_04_simular_sem_entrada_400_nao_cobre(cenario):  # noqa: F811
 
 
 def test_ven_30_ven_04_juros_acima_de_1_pct_pedem_confirmacao(cenario):  # noqa: F811
-    corpo = {"forma": "entrada_parcelas", "desconto_pct": "8.00", "parcelamento": SEM_ENTRADA_450}
+    corpo: dict[str, Any] = {
+        "forma": "entrada_parcelas",
+        "desconto_pct": "8.00",
+        "parcelamento": SEM_ENTRADA_450,
+    }
     recusa = _criar(cenario, "pedir_aprovacao", **corpo)
     assert recusa.status_code == 409, recusa.json()
     assert recusa.json()["codigo"] == "VEN-30"

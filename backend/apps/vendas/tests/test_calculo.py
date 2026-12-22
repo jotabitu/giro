@@ -22,7 +22,7 @@ VEN_0177 = calculo.Entrada(
 )
 
 
-def _parcelada(**kwargs):  # type: ignore[no-untyped-def]
+def _parcelada(**kwargs):
     base = {
         "preco_tabela_centavos": 1000000,
         "forma": "entrada_parcelas",
@@ -126,7 +126,7 @@ def test_ven_04_vencimentos_no_mesmo_dia_e_no_fim_do_mes():
 # --- T-544: a entrada + parcelas com as condições da VEN-30 (`dados-de-teste.md`) ---
 
 
-def _ven_0177(**kwargs):  # type: ignore[no-untyped-def]
+def _ven_0177(**kwargs):
     """VEN-0177: preço final R$ 21.068,00, entrada R$ 5.000,00 (financia R$ 16.068,00)."""
     return calculo.calcular(replace(VEN_0177, **kwargs))
 
