@@ -1,6 +1,6 @@
 # Referência de preço FIPE pela Parallelum, com rotina mensal
 
-**Status:** aceita · 05 nov 2026 · T-422 · revista pela segurança em 05 nov 2026 (PR #480, `tarefas/handoffs/T-422-seguranca.md`; item 9) e com os textos do produto (PR #481, `tarefas/handoffs/T-422-produto-textos.md`) (regras: `VEN-01`, `VEI-08`; decisões do dono de 29 out 2026) · provisória até o contrato com a FIPE (T-338) · complementa a 0031 (agora com preço e com o servidor chamando a API) e detalha a 0011 e a 0012
+**Status:** aceita · 05 nov 2026 · T-422 · revisão da implementação em 21 dez 2026 (#934, seção no fim) · revista pela segurança em 05 nov 2026 (PR #480, `tarefas/handoffs/T-422-seguranca.md`; item 9) e com os textos do produto (PR #481, `tarefas/handoffs/T-422-produto-textos.md`) (regras: `VEN-01`, `VEI-08`; decisões do dono de 29 out 2026) · provisória até o contrato com a FIPE (T-338) · complementa a 0031 (agora com preço e com o servidor chamando a API) e detalha a 0011 e a 0012
 
 ## Contexto
 
@@ -140,6 +140,16 @@ Os nomes da FIPE que vão para PDF não usam `|safe`; em CSV, valem as defesas d
 **9.4 Situação e origem só pelo servidor (B-04).** `fipe_situacao`, `referencia_fipe_origem`, `referencia_fipe_mes` e, com `fipe_situacao = ok`, `referencia_fipe_centavos` são só de leitura na API; o valor ignorado em "Colocar à venda" volta no 200 com o valor que vale. `fipe_situacao` é status: muda só em `veiculos.services`, com auditoria. Na rotina, o autor é o Sistema, com **um evento de lote por empresa a cada aplicação** (`veiculo.referencia_fipe_rotina`, objeto: a empresa), com a lista dos veículos que mudaram e, para cada um, a situação, o valor e o mês de antes e de depois. A escolha feita pela pessoa gera o evento de edição do veículo, como os outros campos.
 
 **Fica para a implementação** (listado no handoff do arquiteto): M-03 (placa fora dos breadcrumbs do Sentry e do log), B-01, B-02, B-03 e B-06. O B-05 é decisão do dono antes de ligar a consulta por placa e não segura o resto.
+
+## Revisão de 21 dez 2026 (implementação, PR #934)
+
+Conferida pelo arquiteto no #934. Os pontos abaixo refinam a decisão sem mudar o que é caro de desfazer (onde fica o preço, como a rotina passa pelas empresas, o que o veículo guarda); por isso ficam aqui, e não numa ADR nova.
+
+- **Item 1, cliente:** o `Protocol` ganha `preco_do_modelo(tipo, marca_id, modelo_id, ano_codigo, referencia)` (`/brands/{m}/models/{n}/years/{ano}`), para o veículo casado pela lista sem código conhecido: o código chega na resposta do preço, sem o pedido a mais dos anos pelo código. Mesmas defesas do 9.1 e do 9.2, menos a conferência do `codeFipe` contra o pedido (não há código pedido); o formato dele e o mês continuam conferidos.
+- **Item 2, `PrecoFipe`:** `valor_centavos` aceita nulo, para guardar o 404 de um código e ano no mês e não pedir de novo no dia seguinte (o veículo fica com o último valor, item 6.5); ganha `marca_id` e `modelo_id`, nulos, preenchidos quando o preço veio pelo modelo. A falta pelo modelo (404 em `preco_do_modelo`) também é guardada, para sair da fila (pedido no #934). `RodadaFipe` ganha `dia_dos_pedidos` e `pedidos_no_dia` (o orçamento do dia, que vale entre duas execuções) e `avisado_em` (o aviso do dia 15, uma vez por dia). `AnosFipe` com validade de 183 dias (os 6 meses do item 2).
+- **Item 3, veículo:** ganha `fipe_ano_nome` texto(30) ("2017 Flex"), para a ficha mostrar o ano da versão. Com o combustível vazio e mais de um ano da versão no ano do modelo, o veículo fica `nao_encontrado` (a pessoa completa o combustível ou escolhe).
+- **Item 6.6, rodada concluída:** até a próxima virada, a tarefa diária continua passando pelas empresas (local: casa, aplica e lê as pendências, sem pedido) e só pede à API o que apareceu depois, como a versão escolhida pela pessoa. Isso cumpre o item 3 ("o preço chega na próxima rodada") e muda o "só faz o pedido do item 1". O aviso do dia 15 vale só para a rodada **não concluída**.
+- **Item 8, placa:** o formato da resposta de `/plates` (rota em Alpha) é suposto; qualquer resposta fora dele vira `{"disponivel": false}`, como o item 8 já manda. O formato se confere com um pedido real antes de ligar `GIRO_FIPE_PLACA_ATIVA` (junto do B-05). O `GET` da consulta também é proibido ao suporte.
 
 ## Consequências
 
