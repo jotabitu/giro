@@ -44,7 +44,12 @@ def ler_tabela(caminho: Path) -> tuple[list[catalogo.Modelo], int]:
             if not (tipo and marca and modelo):
                 ignoradas += 1
                 continue
-            modelos.append(catalogo.Modelo(marca, modelo, tipo))
+            # T-422: os ids da Parallelum, quando a tabela os traz (ADR 0038, item 4).
+            ids = (
+                catalogo.id_da_parallelum(dados.get("marca_id")),
+                catalogo.id_da_parallelum(dados.get("modelo_id")),
+            )
+            modelos.append(catalogo.Modelo(marca, modelo, tipo, *ids))
     return modelos, ignoradas
 
 
@@ -56,7 +61,10 @@ def juntar(listas: list[list[catalogo.Modelo]]) -> list[catalogo.Modelo]:
     grafias: dict[str, str] = {}
     for modelo in em_ordem:
         grafias.setdefault(modelo.marca_normalizada, modelo.marca)
-    return [catalogo.Modelo(grafias[m.marca_normalizada], m.modelo, m.tipo) for m in em_ordem]
+    return [
+        catalogo.Modelo(grafias[m.marca_normalizada], m.modelo, m.tipo, m.marca_id, m.modelo_id)
+        for m in em_ordem
+    ]
 
 
 class Command(BaseCommand):

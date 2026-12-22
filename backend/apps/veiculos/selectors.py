@@ -29,6 +29,9 @@ from comum.erros import ErroDeValidacao
 from comum.permissoes import filiais_permitidas
 
 from . import exclusao, precos
+from .fipe import FORA_DA_ROTINA as FORA_DA_ROTINA_FIPE
+from .fipe import bloco_referencia_fipe
+from .fipe import pendencias_fipe as pendencias_fipe  # T-422 (ADR 0038, item 6.2)
 from .models import (
     A_VENDA_ANTIGO,
     FORA_DA_FROTA,
@@ -47,6 +50,7 @@ from .models import (
     PlanoVeiculo,
     PrecoCategoria,
     RegrasVeiculo,
+    SituacaoFipe,
     StatusVeiculo,
     TipoPlano,
     TipoVeiculo,
@@ -154,12 +158,15 @@ def filtrar(
     status: str | None = None,
     busca: str | None = None,
     vendavel: bool = False,
+    fipe_situacao: str | None = None,
 ) -> QuerySet[Veiculo]:
     """`vendido` e `baixado` só aparecem com o filtro explícito (histórico). `vendavel`: os da
-    Nova venda (VEN-01, T-543)."""
+    Nova venda (VEN-01, T-543). `fipe_situacao`: "veículos sem referência FIPE" (T-422)."""
     qs = qs.filter(status=status) if status in S.values else qs.exclude(status__in=FORA_DA_FROTA)
     if vendavel:
         qs = qs.filter(status__in=sorted(VENDAVEIS))
+    if fipe_situacao in SituacaoFipe.values:
+        qs = qs.filter(fipe_situacao=fipe_situacao)
     texto = (busca or "").strip()
     if texto:
         placa = normalizar_placa(texto)
@@ -313,6 +320,8 @@ def acoes(
         "motivo_trocar_tipo": (
             motivo_de_nao_trocar_tipo(veiculo, blocos) if gestao and na_frota else None
         ),
+        # T-422: escolher, trocar ou limpar a versão FIPE, fora do vendido e do baixado.
+        "escolher_versao_fipe": gestao and status not in FORA_DA_ROTINA_FIPE,
         # O diálogo da baixa avisa que a movimentação aberta será cancelada (T-311).
         "aviso_baixar": (
             f"A {blocos['movimentacao_aberta']['codigo']} será cancelada."
@@ -409,6 +418,10 @@ def representacao(
         "capacidade_tanque_litros": veiculo.capacidade_tanque_litros,
         "valor_venda_centavos": veiculo.valor_venda_centavos,
         "referencia_fipe_centavos": veiculo.referencia_fipe_centavos,
+        # T-422 (VEN-01): o aviso depende de quem pode escolher a versão.
+        "referencia_fipe": bloco_referencia_fipe(
+            veiculo, gestao and veiculo.status not in FORA_DA_ROTINA_FIPE
+        ),
         # Dados de compra só para administrador e gerente.
         "valor_compra_centavos": veiculo.valor_compra_centavos if gestao else None,
         "data_compra": veiculo.data_compra if gestao else None,

@@ -34,6 +34,9 @@ from comum.erros import Conflito, SemPermissao
 
 from . import catalogo
 from .calendario import MESES_DE_PAUSA, dia_e_mes, dia_mes_e_ano, periodo_da_pausa
+from .fipe import anos_fipe as anos_fipe  # T-422 (ADR 0038, item 2)
+from .fipe import preco_fipe as preco_fipe
+from .fipe import rodada_fipe as rodada_fipe
 from .models import (
     TENTATIVAS_DO_CARTAO,
     AcessoSuporte,

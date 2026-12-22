@@ -47,7 +47,10 @@ from comum.erros import (
 )
 from comum.eventos import publicar
 
-from . import exclusao, fotos, precos
+from . import exclusao, fipe, fotos, precos
+from .fipe import aplicar_referencias_fipe as aplicar_referencias_fipe  # T-422 (ADR 0038)
+from .fipe import casar_fipe as casar_fipe
+from .fipe import escolher_versao_fipe as escolher_versao_fipe
 from .models import (
     CAMPOS_DA_VEI_09,
     COMO_PAGA_DO_PERIODO,
@@ -694,8 +697,14 @@ def cadastrar(dados: dict[str, Any], *, origem: OrigemDaMudanca | None = None) -
     no limite. Nasce `indisponivel` "sem preço" (VEI-15, ADR 0043, item 5), com os planos em
     R$ 0,00 desligados, o histórico inicial e a primeira leitura de km.
 
-    A importação por planilha (IMP-02) passa `origem=OrigemDaMudanca("importacao", id)`."""
+    A importação por planilha (IMP-02) passa `origem=OrigemDaMudanca("importacao", id)`.
+
+    O bloco `fipe` opcional (T-422) grava a versão escolhida, `aguardando` a rotina."""
+    dados = dict(dados)
+    bloco_fipe = dados.pop("fipe", None)
     limpos = _limpar_cadastro(dados)
+    if bloco_fipe is not None:
+        limpos.update(fipe.campos_da_escolha(limpos["tipo_veiculo"], bloco_fipe))
     with transaction.atomic():
         _conferir_unicos(limpos["placa"], limpos["chassi"])
         exigir_limite("veiculos")
@@ -919,6 +928,17 @@ def editar(
         motivo = motivo_de_nao_trocar_tipo(veiculo)
         if motivo:
             raise Conflito("tipo_com_locacao_aberta", motivo)
+    # T-422 (ADR 0038, item 3): o bloco `fipe` escolhe ou limpa a versão; sem ele, mudar marca,
+    # modelo, ano do modelo ou combustível limpa a versão, como `fipe: null`.
+    if "fipe" in dados:
+        if veiculo.status in fipe.FORA_DA_ROTINA:
+            raise Conflito("transicao_veiculo", "Este veículo não pode mais ser editado.")
+        tipo = novo_tipo or veiculo.tipo_veiculo
+        limpos.update(fipe.campos_da_escolha(tipo, dados["fipe"], veiculo.fipe_versoes))
+    elif fipe.mudou_a_identidade(veiculo, limpos) or (
+        novo_tipo is not None and novo_tipo != veiculo.tipo_veiculo
+    ):
+        limpos.update(fipe.campos_limpos())
     with transaction.atomic():
         antes = retrato(Veiculo._base_manager.get(pk=veiculo.pk))
         for campo, valor in limpos.items():

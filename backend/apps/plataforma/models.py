@@ -1031,3 +1031,95 @@ class PreferenciaAvisoEquipe(models.Model):
 
     def __str__(self) -> str:
         return f"{self.usuario_id} · {self.grupo} · {self.ligado}"
+
+
+# --- Referência FIPE (ADR 0038, item 2; T-422) ---
+# Dado público da Tabela FIPE, igual para todas as empresas: nenhum dado de empresa (placa,
+# veículo, schema) entra aqui. Só `plataforma.services` escreve; nenhuma rota de empresa lista.
+
+
+class TipoFipe(models.TextChoices):
+    MOTO = "moto", "Moto"
+    CARRO = "carro", "Carro"
+
+
+class PrecoFipe(ModeloBase):
+    """O preço de um código e ano FIPE num mês. Um pedido por código e ano no mês, qualquer que
+    seja o número de empresas. `valor_centavos` nulo: a FIPE não tem preço para o código e o ano
+    naquele mês (404), para não pedir de novo no dia seguinte."""
+
+    tipo = models.CharField(max_length=10, choices=TipoFipe.choices)
+    codigo_fipe = models.CharField(max_length=10)
+    ano_codigo = models.CharField(max_length=10)
+    referencia_codigo = models.CharField(max_length=6)
+    referencia_mes = models.DateField()
+    valor_centavos = CentavosField(null=True, blank=True)
+    modelo_nome = models.CharField(max_length=120, blank=True, default="")
+    ano_nome = models.CharField(max_length=30, blank=True, default="")
+    # Os ids da Parallelum, quando o preço foi pedido pelo modelo (o código ainda não era
+    # conhecido): é como o veículo casado pela lista acha o código.
+    marca_id = models.PositiveIntegerField(null=True, blank=True)
+    modelo_id = models.PositiveIntegerField(null=True, blank=True)
+    consultado_em = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "preço FIPE"
+        verbose_name_plural = "preços FIPE"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tipo", "codigo_fipe", "ano_codigo", "referencia_codigo"],
+                name="preco_fipe_unico",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["tipo", "marca_id", "modelo_id", "ano_codigo"], name="preco_fipe_modelo"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.tipo} {self.codigo_fipe} {self.ano_codigo} {self.referencia_codigo}"
+
+
+class AnosFipe(ModeloBase):
+    """Os anos de um modelo (`chave` "80/7329") ou de um código FIPE (`chave` "811134-0"),
+    renovados a cada 6 meses. `anos` vazio: a FIPE não achou (404)."""
+
+    tipo = models.CharField(max_length=10, choices=TipoFipe.choices)
+    chave = models.CharField(max_length=30)
+    anos = models.JSONField(default=list, blank=True)  # [{"code": "2017-5", "name": "2017 Flex"}]
+    consultado_em = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "anos FIPE"
+        verbose_name_plural = "anos FIPE"
+        constraints = [
+            models.UniqueConstraint(fields=["tipo", "chave"], name="anos_fipe_unico"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.tipo} {self.chave}"
+
+
+class RodadaFipe(ModeloBase):
+    """A rodada de um mês da tabela. `pedidos` é do mês; `pedidos_no_dia` com `dia_dos_pedidos`
+    é o orçamento do dia, que sobrevive a duas execuções (B-02 da T-422). `ultimo_erro` guarda
+    só o tipo do erro e o status, sem URL, corpo nem dado de empresa."""
+
+    referencia_codigo = models.CharField(max_length=6, unique=True)
+    referencia_mes = models.DateField()
+    aberta_em = models.DateTimeField()
+    concluida_em = models.DateTimeField(null=True, blank=True)
+    pedidos = models.PositiveIntegerField(default=0)
+    dia_dos_pedidos = models.DateField(null=True, blank=True)
+    pedidos_no_dia = models.PositiveIntegerField(default=0)
+    parada_ate = models.DateTimeField(null=True, blank=True)
+    ultimo_erro = models.CharField(max_length=200, blank=True, default="")
+    avisado_em = models.DateField(null=True, blank=True)  # o aviso do dia 15, uma vez por dia
+
+    class Meta:
+        verbose_name = "rodada FIPE"
+        verbose_name_plural = "rodadas FIPE"
+
+    def __str__(self) -> str:
+        return f"{self.referencia_codigo} ({self.referencia_mes:%m/%Y})"

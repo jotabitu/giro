@@ -179,6 +179,23 @@ class Combustivel(models.TextChoices):
     HIBRIDO = "hibrido", "Híbrido"
 
 
+class SituacaoFipe(models.TextChoices):
+    """A versão FIPE do veículo (ADR 0038, item 3). Muda só em `veiculos.services`."""
+
+    SEM_VERSAO = "sem_versao", "Sem versão"
+    ESCOLHER_VERSAO = "escolher_versao", "Escolher versão"
+    AGUARDANDO = "aguardando", "Aguardando"
+    OK = "ok", "Ok"
+    NAO_ENCONTRADO = "nao_encontrado", "Não encontrado"
+
+
+class OrigemFipe(models.TextChoices):
+    """Quem é o dono de `referencia_fipe_centavos`: a rotina ou a pessoa (antes da T-543)."""
+
+    FIPE = "fipe", "FIPE"
+    MANUAL = "manual", "Manual"
+
+
 class Especie(models.TextChoices):
     """Espécie do veículo no CRLV-e (CTB, art. 96; VEI-09)."""
 
@@ -240,6 +257,22 @@ class Veiculo(MaquinaDeEstados, ModeloBase):
     data_compra = models.DateField(null=True, blank=True)
     valor_venda_centavos = CentavosField(null=True, blank=True)  # VEN-01
     referencia_fipe_centavos = CentavosField(null=True, blank=True)
+    # Referência FIPE (T-422, ADR 0038, item 3): a versão, o ano e o mês do preço. Só
+    # `veiculos.services` (e `veiculos.fipe`) escreve; a situação e a origem nunca vêm do cliente.
+    fipe_codigo = models.CharField(max_length=10, blank=True, default="")
+    fipe_ano_codigo = models.CharField(max_length=10, blank=True, default="")
+    fipe_marca_id = models.PositiveIntegerField(null=True, blank=True)
+    fipe_modelo_id = models.PositiveIntegerField(null=True, blank=True)
+    fipe_versao = models.CharField(max_length=120, blank=True, default="")
+    fipe_ano_nome = models.CharField(max_length=30, blank=True, default="")  # "2017 Flex"
+    fipe_situacao = models.CharField(
+        max_length=15, choices=SituacaoFipe.choices, default=SituacaoFipe.SEM_VERSAO
+    )
+    fipe_versoes = models.JSONField(default=list, blank=True)  # até 5 {marca_id, modelo_id, versao}
+    referencia_fipe_mes = models.DateField(null=True, blank=True)
+    referencia_fipe_origem = models.CharField(  # noqa: DJ001 (o contrato publica `null`)
+        max_length=6, choices=OrigemFipe.choices, null=True, blank=True
+    )
     entrou_na_frota_em = models.DateField()
     km_ultima_manutencao = models.PositiveIntegerField(null=True, blank=True)  # MAN-05
     data_ultima_manutencao = models.DateField(null=True, blank=True)
@@ -293,6 +326,12 @@ class Veiculo(MaquinaDeEstados, ModeloBase):
         indexes = [
             models.Index(fields=["filial", "status"], name="veiculo_filial_status"),
             models.Index(fields=["filial", "tipo_veiculo"], name="veiculo_filial_tipo"),
+            # Filtro da Frota e pendências da rotina FIPE (T-422).
+            models.Index(
+                fields=["fipe_situacao"],
+                condition=~models.Q(fipe_situacao="ok"),
+                name="veiculo_fipe_pendente",
+            ),
         ]
         constraints = [
             models.CheckConstraint(
@@ -332,6 +371,12 @@ class Veiculo(MaquinaDeEstados, ModeloBase):
             models.CheckConstraint(
                 condition=models.Q(peso_bruto_kg__isnull=True) | models.Q(peso_bruto_kg__gt=0),
                 name="veiculo_peso_bruto_positivo",
+            ),
+            # ADR 0038, item 9.1 (M-01): o código FIPE tem formato fechado.
+            models.CheckConstraint(
+                condition=models.Q(fipe_codigo="")
+                | models.Q(fipe_codigo__regex=r"^[0-9]{6}-[0-9]$"),
+                name="veiculo_fipe_codigo_formato",
             ),
         ]
 
