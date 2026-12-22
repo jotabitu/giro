@@ -566,8 +566,10 @@ T-420, `LOC-16`, ADR 0037 (padrão A do ponto em aberto 1). Cadastro do administ
 | `preco_final_centavos` | centavos | 2290000 × 0,92 = 2106800 |
 | `forma` | enum `a_vista`, `entrada_parcelas`, `financiamento` | `VEN-03` |
 | `entrada_centavos` | centavos | |
-| `num_parcelas` | int | |
-| `juros_pct` | pct | padrão 0 (`VEN-04`) |
+| `num_parcelas` | int | 2 a 24 mensais até a T-544; desde ela, 2 a 1000 (`VEN-04`) |
+| `periodicidade`, `parcela_modo` | enum, nulos | T-544 (`VEN-04`): só na `entrada_parcelas`; as de antes, `mensal` e `calcular` |
+| `juros_pct` | pct | padrão 0 (`VEN-04`); desde a T-544, o da proposta, sem cópia da empresa |
+| `juros_confirmados_pct`, `juros_confirmados_por`, `juros_confirmados_em` | pct, FK, momento, nulos | T-544: os `compra_juros_confirmados_*` da T-543 renomeados, nas duas modalidades (`VEN-04`, `VEN-30`) |
 | `troca_veiculo` | FK → `Veiculo`, nulo | `VEN-05` |
 | `troca_valor_centavos` | centavos, nulo | |
 | `status` | enum `interessado`, `proposta`, `negociacao`, `aguardando_aprovacao`, `vendida`, `perdida`, `cancelada` | `cancelada` só a partir de `vendida`, por gerente ou administrador, com motivo (`VEN-07`) |
