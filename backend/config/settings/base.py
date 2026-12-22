@@ -439,6 +439,11 @@ TAREFAS_DA_FILA_BANCO = (
 )
 CELERY_TASK_ROUTES = {nome: {"queue": FILA_BANCO} for nome in TAREFAS_DA_FILA_BANCO}
 CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
+    # Referência FIPE (T-422, ADR 0038, item 6): todo dia; a rodada começa na virada da tabela.
+    "fipe_rodada_do_dia": {
+        "task": "fipe_rodada_do_dia",
+        "schedule": crontab(hour=4, minute=30),
+    },
     # Pedidos da compra pública vencidos e os dados pessoais deles, 7 dias depois (compra.md).
     "plataforma_expirar_pedidos_compra": {
         "task": "plataforma_expirar_pedidos_compra",
@@ -654,6 +659,14 @@ GIRO_TELAS_PLATAFORMA = env.list(
 GIRO_PROVEDOR_CEP = env("GIRO_PROVEDOR_CEP", default="falso")
 # Consulta de CNPJ da compra pública (ADR 0039): "falso" em dev e testes, "brasilapi" fora.
 GIRO_PROVEDOR_CNPJ = env("GIRO_PROVEDOR_CNPJ", default="falso")
+# Referência FIPE (T-422, ADR 0038, item 1): "falso" em dev, testes e CI; "parallelum" fora.
+# O token (plano Pro) vem só do cofre de segredos (ADR 0033), nunca do repositório.
+GIRO_PROVEDOR_FIPE = env("GIRO_PROVEDOR_FIPE", default="falso")
+GIRO_FIPE_URL_BASE = env("GIRO_FIPE_URL_BASE", default="https://fipe.parallelum.com.br/api/v2")
+GIRO_FIPE_TOKEN = env("GIRO_FIPE_TOKEN", default="")
+GIRO_FIPE_PEDIDOS_POR_DIA = env.int("GIRO_FIPE_PEDIDOS_POR_DIA", default=400)
+# Consulta por placa (ADR 0038, item 8): desligada até o dono decidir o B-05 da segurança.
+GIRO_FIPE_PLACA_ATIVA = env.bool("GIRO_FIPE_PLACA_ATIVA", default=False)
 # Teto diário de empresas criadas pela compra pública (D-430-08). Acima, a equipe libera.
 GIRO_COMPRA_TETO_DIARIO = env.int("GIRO_COMPRA_TETO_DIARIO", default=50)
 # Versão dos Termos de uso e do Acordo de tratamento de dados aceita na compra. Os textos ainda

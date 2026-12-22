@@ -78,11 +78,11 @@ def test_vei_08_parallelum_tipos_e_csv(script, tmp_path, capsys) -> None:
     assert not any("trucks" in url for url in api.pedidos)
     assert api.esperas == [1.0] * (len(api.pedidos) - 1)
     assert saida.read_text(encoding="utf-8") == (
-        "marca,modelo,tipo\n"
-        "Fiat,MOBI LIKE 1.0 Fire Flex 5p.,carro\n"
-        "Honda,City Sedan EX 1.5 Flex 16V Aut.,carro\n"
-        "HONDA,POP 110i ES,moto\n"
-        "HONDA,CG 160 FAN Flex,moto\n"
+        "marca,modelo,tipo,marca_id,modelo_id\n"
+        "Fiat,MOBI LIKE 1.0 Fire Flex 5p.,carro,21,1\n"
+        "Honda,City Sedan EX 1.5 Flex 16V Aut.,carro,25,2\n"
+        "HONDA,POP 110i ES,moto,80,3\n"
+        "HONDA,CG 160 FAN Flex,moto,80,4\n"
     )
     assert "4 modelos gravados" in capsys.readouterr().out
 

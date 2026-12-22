@@ -6,7 +6,8 @@ Roda fora do servidor, na máquina de alguém da equipe, só com a biblioteca pa
 `/{tipo}/brands` e `/{tipo}/brands/{code}/models` de `cars` (carro) e `motorcycles` (moto), sem
 `trucks`, com um pedido por segundo. Sem token, a API permite 500 pedidos por dia, e uma carga
 usa cerca de 213. No 429, para com a mensagem e não grava nada. A saída é um CSV
-`marca,modelo,tipo`, que vai para o comando `atualizar_catalogo_modelos` junto com a lista
+`marca,modelo,tipo,marca_id,modelo_id` (os ids são os `code` das listas, ADR 0038), que vai
+para o comando `atualizar_catalogo_modelos` junto com a lista
 própria da equipe. Não é importado pelo Django.
 """
 
@@ -26,7 +27,7 @@ TIPOS = {"cars": "carro", "motorcycles": "moto"}
 INTERVALO = 1.0  # segundos entre pedidos
 TENTATIVAS = 3  # para a conexão que cai no meio, não para o 429
 ESPERA_ANTES_DE_TENTAR_DE_NOVO = 5.0
-CABECALHO = ("marca", "modelo", "tipo")
+CABECALHO = ("marca", "modelo", "tipo", "marca_id", "modelo_id")  # ids: ADR 0038, item 4
 
 
 class LimiteAtingido(Exception):
@@ -58,10 +59,10 @@ def buscar(url: str, esperar: Callable[[float], None] = time.sleep) -> Any:
 def baixar(
     buscar: Callable[[str], Any] = buscar,
     esperar: Callable[[float], None] = time.sleep,
-) -> list[tuple[str, str, str]]:
+) -> list[tuple[str, str, str, str, str]]:
     """Todas as linhas `(marca, modelo, tipo)`, um pedido por segundo. O 429 sobe como
     `LimiteAtingido`, antes de qualquer gravação."""
-    linhas: list[tuple[str, str, str]] = []
+    linhas: list[tuple[str, str, str, str, str]] = []
     primeiro = True
 
     def pedir(caminho: str) -> Any:
@@ -74,11 +75,13 @@ def baixar(
     for tipo_api, tipo in TIPOS.items():
         for marca in pedir(f"{tipo_api}/brands"):
             for modelo in pedir(f"{tipo_api}/brands/{marca['code']}/models"):
-                linhas.append((" ".join(marca["name"].split()), modelo["name"].strip(), tipo))
+                nome_da_marca = " ".join(marca["name"].split())
+                ids = (str(marca["code"]), str(modelo["code"]))
+                linhas.append((nome_da_marca, modelo["name"].strip(), tipo, *ids))
     return linhas
 
 
-def gravar(linhas: list[tuple[str, str, str]], saida: Path) -> None:
+def gravar(linhas: list[tuple[str, str, str, str, str]], saida: Path) -> None:
     with saida.open("w", encoding="utf-8", newline="") as arquivo:
         escritor = csv.writer(arquivo, lineterminator="\n")
         escritor.writerow(CABECALHO)

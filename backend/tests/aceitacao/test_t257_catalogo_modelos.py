@@ -88,12 +88,12 @@ def test_vei_08_lista_de_modelos_filtra(moto, lista_propria) -> None:
 
     carros = api.get("/api/veiculos/modelos/", {"tipo": "carro"}).json()["resultados"]
     assert carros and {m["tipo"] for m in carros} == {"carro"}
-    assert {"marca": "Renault", "modelo": "Kwid", "tipo": "carro"} in carros
+    assert ("Renault", "Kwid", "carro") in {(m["marca"], m["modelo"], m["tipo"]) for m in carros}
 
     pops = api.get("/api/veiculos/modelos/", {"marca": "honda", "busca": "pop"}).json()
-    assert pops["resultados"] == [
-        {"marca": "Honda", "modelo": "Pop 110i", "tipo": "moto"},
-        {"marca": "Honda", "modelo": "Pop 110i ES", "tipo": "moto"},
+    assert [(m["marca"], m["modelo"], m["tipo"]) for m in pops["resultados"]] == [
+        ("Honda", "Pop 110i", "moto"),
+        ("Honda", "Pop 110i ES", "moto"),
     ]
     busca = api.get("/api/veiculos/modelos/", {"busca": "yamaha nmax"}).json()["resultados"]
     assert [m["modelo"] for m in busca] == ["NMax 160"]
@@ -132,7 +132,8 @@ def test_vei_08_comando_regrava_o_catalogo(catalogo_temporario, tmp_path) -> Non
     )
     call_command("atualizar_catalogo_modelos", str(fipe))
     assert catalogo_temporario.read_text(encoding="utf-8") == (
-        "marca,modelo,tipo\nFiat,Mobi,carro\nHonda,Pop 110i ES,moto\nYamaha,NMax 160,moto\n"
+        "marca,modelo,tipo,marca_id,modelo_id\n"
+        "Fiat,Mobi,carro,,\nHonda,Pop 110i ES,moto,,\nYamaha,NMax 160,moto,,\n"
     )
     assert catalogo.achar_modelo("YAMAHA/NMAX 160") == Modelo("Yamaha", "NMax 160", "moto")
 

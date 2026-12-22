@@ -10,6 +10,8 @@ from typing import Any
 from rest_framework import serializers
 
 from .. import exclusao
+from ..fipe import MENSAGEM_CODIGO as MENSAGEM_CODIGO_FIPE
+from ..fipe import MENSAGEM_VERSAO as MENSAGEM_VERSAO_FIPE
 from ..models import (
     Combustivel,
     ComoPaga,
@@ -17,8 +19,10 @@ from ..models import (
     Extra,
     FormaAceita,
     ModoParcela,
+    OrigemFipe,
     Periodicidade,
     PeriodoPlano,
+    SituacaoFipe,
     StatusVeiculo,
     TipoDocumento,
     TipoPlano,
@@ -86,13 +90,30 @@ class RastreadorEntradaSerializer(serializers.Serializer[Any]):
     empresa = _texto("rastreador.empresa", 60)
 
 
+class FipeEntradaSerializer(serializers.Serializer[Any]):
+    """O bloco `fipe` (T-422, ADR 0038, item 3): `{marca_id, modelo_id}`, `{codigo_fipe}` ou,
+    no atalho da ficha, `{limpar: true}`. O formato do código e a linha do catálogo são
+    conferidos no serviço (item 9.1, M-01); o ano e a referência nunca vêm do cliente."""
+
+    marca_id = serializers.IntegerField(required=False, min_value=1)
+    modelo_id = serializers.IntegerField(required=False, min_value=1)
+    codigo_fipe = serializers.CharField(required=False, allow_blank=True, max_length=20)
+    limpar = serializers.BooleanField(required=False)
+
+
 def _pontuar(erros: Any) -> Any:
     """Erro dos blocos com a chave pontuada: `{"documento.potencia_cv": [...]}` (CA-421-07)."""
     if not isinstance(erros, dict):
         return erros
     achatados: dict[str, Any] = {}
     for chave, valor in erros.items():
-        if chave in ("documento", "rastreador") and isinstance(valor, dict):
+        if chave == "fipe" and isinstance(valor, dict):
+            # T-422: os textos do produto (VEN-01), não os do DRF.
+            if "codigo_fipe" in valor:
+                achatados["fipe.codigo_fipe"] = [MENSAGEM_CODIGO_FIPE]
+            else:
+                achatados["fipe"] = [MENSAGEM_VERSAO_FIPE]
+        elif chave in ("documento", "rastreador") and isinstance(valor, dict):
             achatados.update({f"{chave}.{campo}": v for campo, v in valor.items()})
         else:
             achatados[chave] = valor
@@ -143,6 +164,7 @@ class VeiculoEntradaSerializer(ComBlocosDaVei09, serializers.Serializer[Any]):
     documento = DocumentoDoVeiculoEntradaSerializer(required=False)
     rastreador = RastreadorEntradaSerializer(required=False)
     anotacoes = _texto("anotacoes", 500)
+    fipe = FipeEntradaSerializer(required=False, allow_null=True)  # T-422
 
 
 class VeiculoComCrlvEntradaSerializer(VeiculoEntradaSerializer):
@@ -218,6 +240,9 @@ class ModeloSerializer(serializers.Serializer[Any]):
     marca = serializers.CharField()
     modelo = serializers.CharField()
     tipo = serializers.ChoiceField(choices=["moto", "carro"])
+    # Os ids da Parallelum (T-422, ADR 0038, item 4); `null` na lista própria da equipe.
+    marca_id = serializers.IntegerField(allow_null=True)
+    modelo_id = serializers.IntegerField(allow_null=True)
 
     class Meta:
         # Nome próprio no OpenAPI: `contratos` já tem um `Modelo` (T-265).
@@ -273,6 +298,8 @@ class VeiculoEdicaoSerializer(ComBlocosDaVei09, serializers.Serializer[Any]):
     documento = DocumentoDoVeiculoEntradaSerializer(required=False)
     rastreador = RastreadorEntradaSerializer(required=False)
     anotacoes = _texto("anotacoes", 500)
+    # T-422: sem a chave, nada muda; `null` limpa a versão FIPE.
+    fipe = FipeEntradaSerializer(required=False, allow_null=True)
     # O comprovante da leitura no editar (POST /api/veiculos/{id}/leitura-crlv/).
     leitura = serializers.CharField(
         required=False, allow_blank=True, allow_null=True, max_length=4000
@@ -363,6 +390,30 @@ class AcoesDoVeiculoSerializer(serializers.Serializer[Any]):
     aviso_baixar = serializers.CharField(allow_null=True)  # MOV-03 (T-311)
     lancar_despesa = serializers.BooleanField()  # FIN-17 (T-417)
     motivo_trocar_tipo = serializers.CharField(allow_null=True)  # VEI-11 (T-438)
+    # T-422: "Escolher versão" e "Trocar versão" da referência FIPE.
+    escolher_versao_fipe = serializers.BooleanField()
+
+
+class VersaoFipeSerializer(serializers.Serializer[Any]):
+    marca_id = serializers.IntegerField()
+    modelo_id = serializers.IntegerField()
+    versao = serializers.CharField()
+
+
+class ReferenciaFipeSerializer(serializers.Serializer[Any]):
+    """O bloco `referencia_fipe` (T-422, `VEN-01`); os textos vêm prontos da API. O vistoriador
+    o recebe sem `valor_centavos` (USR-09)."""
+
+    valor_centavos = serializers.IntegerField(allow_null=True, required=False)
+    mes = serializers.CharField(allow_null=True)  # "AAAA-MM"
+    rotulo = serializers.CharField(allow_null=True)
+    origem = serializers.ChoiceField(choices=OrigemFipe.choices, allow_null=True)
+    situacao = serializers.ChoiceField(choices=SituacaoFipe.choices)
+    aviso = serializers.CharField(allow_null=True)
+    versao = serializers.CharField(allow_null=True)
+    codigo_fipe = serializers.CharField(allow_null=True)
+    ano = serializers.CharField(allow_null=True)
+    versoes = VersaoFipeSerializer(many=True)
 
 
 class MovimentacaoAbertaSerializer(serializers.Serializer[Any]):
@@ -415,6 +466,7 @@ class VeiculoSerializer(serializers.Serializer[Any]):
     # Ausentes para o vistoriador, que não vê valores (D-25, USR-09).
     valor_venda_centavos = serializers.IntegerField(allow_null=True, required=False)
     referencia_fipe_centavos = serializers.IntegerField(allow_null=True, required=False)
+    referencia_fipe = ReferenciaFipeSerializer()  # T-422 (VEN-01, ADR 0038)
     valor_compra_centavos = serializers.IntegerField(allow_null=True, required=False)
     data_compra = serializers.DateField(allow_null=True, required=False)
     entrou_na_frota_em = serializers.DateField()
@@ -982,3 +1034,35 @@ class PrecosDoVeiculoSerializer(serializers.Serializer[Any]):
     # Só para administrador, gerente e financeiro (VEI-13, USR-09): para os outros, ausentes.
     pago_na_moto = PagoNaMotoSerializer(required=False)
     custos = CustosDoVeiculoSerializer(required=False)
+
+
+# --- Consulta por placa (T-422, ADR 0038, item 8) ---
+
+
+class ConsultaPlacaEntradaSerializer(serializers.Serializer[Any]):
+    placa = serializers.CharField(max_length=10)
+
+
+class ConsultaPlacaSituacaoSerializer(serializers.Serializer[Any]):
+    ativa = serializers.BooleanField()
+    restantes_hoje = serializers.IntegerField(required=False)
+
+
+class VersaoDaPlacaSerializer(serializers.Serializer[Any]):
+    codigo_fipe = serializers.CharField()
+    versao = serializers.CharField()
+    ano = serializers.CharField()
+    valor_centavos = serializers.IntegerField(allow_null=True)
+    mes = serializers.CharField(allow_null=True)
+
+
+class ConsultaPlacaSerializer(serializers.Serializer[Any]):
+    """`disponivel: false` com a `mensagem` em todos os casos sem resultado, sem o motivo."""
+
+    disponivel = serializers.BooleanField()
+    mensagem = serializers.CharField(required=False)
+    marca = serializers.CharField(required=False)
+    modelo = serializers.CharField(required=False)
+    ano_modelo = serializers.IntegerField(required=False, allow_null=True)
+    combustivel = serializers.CharField(required=False, allow_null=True)
+    versoes = VersaoDaPlacaSerializer(many=True, required=False)

@@ -103,6 +103,12 @@ from .calendario import (
     proximo_periodo,
     vencimento_da_reativacao,
 )
+from .fipe import abrir_rodada_fipe as abrir_rodada_fipe  # T-422 (ADR 0038, item 2)
+from .fipe import concluir_rodada_fipe as concluir_rodada_fipe
+from .fipe import guardar_anos_fipe as guardar_anos_fipe
+from .fipe import guardar_preco_fipe as guardar_preco_fipe
+from .fipe import parar_rodada_fipe as parar_rodada_fipe
+from .fipe import registrar_pedidos_fipe as registrar_pedidos_fipe
 from .models import (
     CAMPOS_DO_ENDERECO,
     DADOS_APAGADOS_DA_EMPRESA,

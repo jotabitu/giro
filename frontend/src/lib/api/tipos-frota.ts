@@ -139,6 +139,8 @@ export type Veiculo = {
     lancar_despesa?: boolean;
     /** VEI-11 (T-438): com locação aberta, a frase que trava o Tipo no editar; `null` quando troca livre. */
     motivo_trocar_tipo?: string | null;
+    /** VEN-01 (T-422): escolher, trocar ou limpar a versão FIPE; gestão, fora de vendido e baixado. */
+    escolher_versao_fipe?: boolean;
     /** VEI-10 (T-414): administrador e gerente, com o veículo fora de vendido e baixado. */
     editar_fotos: boolean;
     /** VEI-22 (T-515): só na ficha; `null` para quem não exclui. A confirmação ou o aviso com o histórico vêm prontos. */

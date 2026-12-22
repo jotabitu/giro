@@ -44,7 +44,12 @@ def ler_tabela(caminho: Path) -> tuple[list[catalogo.Modelo], int]:
             if not (tipo and marca and modelo):
                 ignoradas += 1
                 continue
-            modelos.append(catalogo.Modelo(marca, modelo, tipo))
+            # T-422: os ids da Parallelum, quando a tabela os traz (ADR 0038, item 4).
+            ids = (
+                catalogo.id_da_parallelum(dados.get("marca_id")),
+                catalogo.id_da_parallelum(dados.get("modelo_id")),
+            )
+            modelos.append(catalogo.Modelo(marca, modelo, tipo, *ids))
     return modelos, ignoradas
 
 
@@ -54,9 +59,25 @@ def juntar(listas: list[list[catalogo.Modelo]]) -> list[catalogo.Modelo]:
     for lista in reversed(listas):
         em_ordem += sorted(lista, key=lambda m: m.tipo != "carro")  # estável: carros primeiro
     grafias: dict[str, str] = {}
+    # T-422: a linha da lista própria que vence a da Parallelum herda os ids dela.
+    ids: dict[tuple[str, str], tuple[int | None, int | None]] = {}
     for modelo in em_ordem:
         grafias.setdefault(modelo.marca_normalizada, modelo.marca)
-    return [catalogo.Modelo(grafias[m.marca_normalizada], m.modelo, m.tipo) for m in em_ordem]
+        if modelo.marca_id is not None and modelo.modelo_id is not None:
+            ids.setdefault((modelo.chave, modelo.tipo), (modelo.marca_id, modelo.modelo_id))
+    return [
+        catalogo.Modelo(
+            grafias[m.marca_normalizada],
+            m.modelo,
+            m.tipo,
+            *(
+                (m.marca_id, m.modelo_id)
+                if m.marca_id is not None and m.modelo_id is not None
+                else ids.get((m.chave, m.tipo), (None, None))
+            ),
+        )
+        for m in em_ordem
+    ]
 
 
 class Command(BaseCommand):
