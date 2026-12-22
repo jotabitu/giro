@@ -6,7 +6,10 @@ from django.db import migrations, models
 
 def marcar_referencia_manual(apps, schema_editor):
     Veiculo = apps.get_model("veiculos", "Veiculo")
-    Veiculo._base_manager.filter(referencia_fipe_centavos__isnull=False).update(
+    # A conexão da migração, não a `default` (ADR 0040; a mesma lição da `veiculos` 0010):
+    # na empresa nova, o schema nasce pela conexão do papel de migração.
+    db = schema_editor.connection.alias
+    Veiculo._base_manager.using(db).filter(referencia_fipe_centavos__isnull=False).update(
         referencia_fipe_origem="manual"
     )
 
