@@ -11,6 +11,7 @@ const sessao = vi.hoisted(() => ({ eu: null as unknown }));
 vi.mock("@/lib/sessao", () => ({ useSessao: () => ({ eu: sessao.eu as Eu, sair: async () => {} }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, replace() {} }), usePathname: () => "/vendas", useSearchParams: () => new URLSearchParams("") }));
 
+import { EscolherVeiculo } from "@/components/locacoes/SeletoresDaLocacao";
 import { formularioDaVenda, FormularioDaVenda, passoDaVenda, propostaDoFormulario, TelaDaVenda } from "./TelaDaVenda";
 
 sessao.eu = { filiais: [{ id: 1, nome: "Filial Centro" }], pode: { vendas_criar: true } };
@@ -234,6 +235,22 @@ describe("Venda: preço de tabela digitado (VEN-01)", () => {
     expect(propostaDoFormulario({ ...base, forma: "a_vista" })).toEqual({ forma: "a_vista", desconto_pct: "0" });
     // Voltar da locação com compra para a venda normal: a API pede a modalidade explícita.
     expect(propostaDoFormulario({ ...base, forma: "a_vista" }, "locacao_compra")).toEqual({ forma: "a_vista", desconto_pct: "0", modalidade: "venda" });
+  });
+});
+
+describe("Escolha do veículo na Nova venda (VEN-01, VEN-19)", () => {
+  it("test_ven_01_veiculo_sem_valor_de_venda_traz_o_aviso_e_o_com_valor_nao", () => {
+    const c = new QueryClient();
+    c.setQueryData(["veiculos", "escolher", undefined, null, ""], {
+      resultados: [
+        { id: 701, marca: "Honda", modelo: "CG 160", placa: "SAK1D39", km_atual: 3120, valor_venda_centavos: null },
+        { id: 702, marca: "Honda", modelo: "Pop 110i", placa: "PVE1A07", km_atual: 6420, valor_venda_centavos: 1590000 },
+      ],
+    });
+    const t = texto(renderToStaticMarkup(<QueryClientProvider client={c}><EscolherVeiculo aVenda aoEscolher={() => {}} aoFechar={() => {}} /></QueryClientProvider>));
+    expect(t.match(/Este veículo não tem valor de venda\. Informe o preço de tabela na proposta\./g)).toHaveLength(1);
+    expect(t).toContain("SAK-1D39");
+    expect(t).toContain("PVE-1A07");
   });
 });
 

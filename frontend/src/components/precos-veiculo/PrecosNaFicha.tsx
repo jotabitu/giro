@@ -194,6 +194,12 @@ export function PrecosNaFicha({ id, tipo }: { id: number; tipo: TipoVeiculo }) {
           <Aviso>{d.aviso_preco}</Aviso>
         </div>
       )}
+      {/* VEN-01 (T-543): vender não pede valor de venda; sem ele, o preço de tabela se digita na proposta. */}
+      {d.valor_venda_centavos == null && !["vendido", "baixado", "alugado", "reservado"].includes(d.veiculo.status) && (
+        <div className="mb-3 mt-3">
+          <Aviso tom="atencao">Este veículo não tem valor de venda. Informe o preço de tabela na proposta.</Aviso>
+        </div>
+      )}
       {/* VEI-21: com o aluguel desligado, a ficha não mostra os planos de aluguel. */}
       {!d.aluguel_ligado && (
         <div className="mb-3 mt-3">
