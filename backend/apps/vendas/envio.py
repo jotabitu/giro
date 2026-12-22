@@ -41,7 +41,7 @@ from comum.dinheiro import formatar_reais
 from comum.documentos import placa_com_hifen
 from comum.erros import Conflito
 
-from . import services
+from . import compra, services
 from .models import FormaVenda, StatusVenda, Venda
 
 VALIDADE_DO_LINK = timedelta(days=7)  # S-15, como o contrato, o recibo e o convite
@@ -89,7 +89,10 @@ def corpo(venda: Venda) -> str:
         ),
         ("Preço final", formatar_reais(conta.preco_final_centavos)),
     ]
-    if conta.forma == FormaVenda.A_VISTA:
+    e_compra = compra.e_compra(venda)
+    if e_compra:
+        linhas += _linhas_da_compra(venda)
+    elif conta.forma == FormaVenda.A_VISTA:
         linhas.append(("Forma de pagamento", "À vista, por Pix ou TED"))
     elif conta.forma == FormaVenda.ENTRADA_PARCELAS and conta.num_parcelas:
         linhas += [
@@ -100,8 +103,9 @@ def corpo(venda: Venda) -> str:
         if conta.juros_pct:
             linhas.append(("Juros", f"{_pct(conta.juros_pct)} ao mês"))
     tabela = "".join(f"<tr><td>{_e(r)}</td><td>{_e(v)}</td></tr>" for r, v in linhas)
+    titulo = "Proposta de locação com intenção de compra" if e_compra else "Proposta de venda"
     partes = [
-        f"<h1>Proposta de venda · {_e(venda.codigo)}</h1>",
+        f"<h1>{titulo} · {_e(venda.codigo)}</h1>",
         f"<p>Cliente: {_e(cliente.nome if cliente else venda.interessado_nome)}<br>",
         f"Veículo: {_e(_veiculo(venda))}<br>",
         f"Ano: {_e(venda.veiculo.ano_fabricacao)}/{_e(venda.veiculo.ano_modelo)}</p>",
@@ -113,17 +117,42 @@ def corpo(venda: Venda) -> str:
             f"<p>Esta proposta vale até {vence:%d/%m/%Y}. "
             "Depois disso, fale com a loja para uma nova proposta.</p>"
         )
-    partes.append(
-        "<p>As parcelas começam um mês depois da conclusão da venda, com o contrato assinado e "
-        "a entrada paga.</p>"
-        if conta.forma == FormaVenda.ENTRADA_PARCELAS
-        else "<p>A venda se conclui com o contrato assinado e o pagamento feito.</p>"
-    )
+    if e_compra:
+        partes.append(f"<p>{_e(AO_QUITAR)}</p>")
+    else:
+        partes.append(
+            "<p>As parcelas começam um mês depois da conclusão da venda, com o contrato assinado "
+            "e a entrada paga.</p>"
+            if conta.forma == FormaVenda.ENTRADA_PARCELAS
+            else "<p>A venda se conclui com o contrato assinado e o pagamento feito.</p>"
+        )
     vendedor = venda.vendedor
     partes.append(
         f"<p>Atendimento: {_e(vendedor.nome if vendedor else '')} · {_e(venda.filial.nome)}</p>"
     )
     return "".join(partes)
+
+
+AO_QUITAR = "Ao quitar a última parcela, o veículo passa para o seu nome."  # VEN-30, CA-543-33
+PERIODICIDADE = {
+    "diaria": "Diária",
+    "semanal": "Semanal",
+    "quinzenal": "Quinzenal",
+    "mensal": "Mensal",
+}
+
+
+def _linhas_da_compra(venda: Venda) -> list[tuple[str, str]]:
+    """`VEN-30` (T-543): a entrada, a periodicidade, as parcelas, a parcela do cliente e a
+    caução da locação com intenção de compra. Sem troca."""
+    parcela = (venda.compra_parcela_moto_centavos or 0) + (venda.compra_adicional_centavos or 0)
+    return [
+        ("Entrada", formatar_reais(venda.compra_entrada_centavos or 0)),
+        ("Periodicidade", PERIODICIDADE.get(venda.compra_periodicidade or "", "")),
+        ("Parcelas", str(venda.compra_parcelas or "")),
+        ("Parcela", formatar_reais(parcela)),
+        ("Caução", formatar_reais(venda.compra_caucao_centavos or 0)),
+    ]
 
 
 def _texto_das_parcelas(conta: Any) -> str:
@@ -207,11 +236,22 @@ def enviar(venda_id: int, momento: str) -> None:
 def texto_do_email(venda: Venda, nome_da_marca: str) -> str:
     nome = venda.cliente.nome if venda.cliente is not None else venda.interessado_nome
     veiculo = f"{venda.veiculo.marca} {venda.veiculo.modelo}"
-    texto = (
-        f"Olá, {nome}.\n"
-        f"{nome_da_marca}: proposta de venda da {veiculo} ({venda.codigo}), por "
-        f"{formatar_reais(venda.preco_final_centavos)}. A proposta segue anexa, em PDF."
-    )
+    if compra.e_compra(venda):
+        # VEN-30 (T-543, CA-543-33): as condições e a frase da quitação.
+        condicoes = compra.texto_das_condicoes(venda, com_valor=True) or ""
+        caucao = formatar_reais(venda.compra_caucao_centavos or 0)
+        texto = (
+            f"Olá, {nome}.\n"
+            f"{nome_da_marca}: proposta de locação com intenção de compra da {veiculo} "
+            f"({venda.codigo}), por {formatar_reais(venda.preco_final_centavos)}: {condicoes}, "
+            f"com caução de {caucao}. {AO_QUITAR} A proposta segue anexa, em PDF."
+        )
+    else:
+        texto = (
+            f"Olá, {nome}.\n"
+            f"{nome_da_marca}: proposta de venda da {veiculo} ({venda.codigo}), por "
+            f"{formatar_reais(venda.preco_final_centavos)}. A proposta segue anexa, em PDF."
+        )
     vence = services.vence_em(venda)
     if vence is not None:
         texto += f" Ela vale até {vence:%d/%m/%Y}."

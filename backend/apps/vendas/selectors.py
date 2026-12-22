@@ -33,7 +33,7 @@ from comum.documentos import placa_com_hifen
 from comum.empresa import STATUS_OPERANDO, tem_recurso
 from comum.permissoes import PERFIS_QUE_VEEM_TODAS, filiais_permitidas
 
-from . import calculo, resumo, services
+from . import calculo, compra, resumo, services
 from .models import (
     EM_ANDAMENTO,
     ConfiguracaoVitrine,
@@ -49,6 +49,7 @@ RELACIONADOS = (
     "filial",
     "cliente",
     "veiculo",
+    "preco_tabela_digitado_por",
     "vendedor",
     "locacao",
     "transferencia_registrada_por",
@@ -222,11 +223,14 @@ def _pdf_disponivel(venda: Venda, com_pdf: set[int] | None) -> bool:
     return bool(contrato is not None and (contrato.pdf_assinado or contrato.pdf))
 
 
-def _calculo(venda: Venda) -> dict[str, Any] | None:
+def _calculo(venda: Venda, usuario: Any = None) -> dict[str, Any] | None:
     if venda.origem != OrigemVenda.BALCAO or venda.preco_tabela_centavos is None:
         return None
     conta = services.calculo_da_venda(venda)
     return {
+        "compra": services.bloco_da_compra(
+            venda, conta.preco_final_centavos, getattr(usuario, "perfil", "")
+        ),
         "preco_tabela_centavos": conta.preco_tabela_centavos,
         "desconto_pct": conta.desconto_pct,
         "desconto_centavos": conta.desconto_centavos,
@@ -349,14 +353,27 @@ def _trocar_vendedor(venda: Venda, usuario: Any, *, com_janela: bool = False) ->
 
 def _acoes(venda: Venda, usuario: Any) -> dict[str, Any]:
     mexe = services.pode_mexer(venda, usuario)
-    edita = mexe and venda.contrato_id is None and venda.status in EDITAVEIS
-    na_assinatura = mexe and venda.status in services.NA_ASSINATURA
+    # VEN-29 (T-543): com a locação gerada, a proposta não se edita mais.
+    gerada = services.locacao_gerada(venda)
+    edita = mexe and not gerada and venda.contrato_id is None and venda.status in EDITAVEIS
+    e_compra = compra.e_compra(venda)
+    # Na locação com compra não há contrato de compra e venda (VEN-29).
+    na_assinatura = mexe and not e_compra and venda.status in services.NA_ASSINATURA
     sem_assinatura = venda.contrato_assinado_em is None and venda.entrada_paga_em is None
     return {
         "editar": edita,
         "enviar": edita,
-        "registrar_resposta": mexe and venda.status == StatusVenda.PROPOSTA,
+        "registrar_resposta": mexe and not gerada and venda.status == StatusVenda.PROPOSTA,
         "pedir_aprovacao": edita,
+        "gerar_locacao": (
+            mexe
+            and e_compra
+            and not gerada
+            and venda.status in services.NA_ASSINATURA
+            and not getattr(usuario, "e_suporte", False)
+        ),
+        # Com a chave desligada (LOC-18), só a venda que já é compra muda, para voltar à normal.
+        "mudar_modalidade": edita and (e_compra or services.compra_ligada_agora()),
         "perder": services.pode_perder(venda, usuario),
         # O cancelamento da venda de balcão é da fase 2; a da quitação nunca (VEN-11).
         "cancelar": False,
@@ -562,6 +579,15 @@ def representacao(
         # VEN-29: a etiqueta do tipo de contrato, outra coisa que a origem (balcão ou site).
         "tipo_contrato": tipo_contrato(venda),
         "tipo_contrato_rotulo": TipoContrato(tipo_contrato(venda)).label,
+        # VEN-01 (T-543): o preço do veículo vem travado; o digitado traz quem digitou.
+        "preco_tabela_travado": services.preco_travado(venda),
+        "modalidade": venda.modalidade,
+        "condicoes_compra": compra.na_resposta(venda),
+        "preco_tabela_digitado_por": (
+            {"id": por.pk, "nome": por.nome}
+            if (por := venda.preco_tabela_digitado_por) is not None
+            else None
+        ),
         "motivo_cancelamento": venda.motivo_cancelamento or None,
         "descricao": venda.descricao,
         "cliente": _cliente(venda),
@@ -611,7 +637,9 @@ def detalhe(venda: Venda, usuario: Any) -> dict[str, Any]:
     item["acoes"]["trocar_vendedor"] = _trocar_vendedor(venda, usuario, com_janela=True)
     return {
         **item,
-        "calculo": _calculo(venda),
+        "calculo": _calculo(venda, usuario),
+        "condicoes_texto": compra.texto_das_condicoes(venda, com_valor=True),
+        "preco_tabela_digitado_texto": services.preco_digitado_texto(venda),
         "aprovacao": _aprovacao(venda),
         "contrato": _contrato(venda, usuario),
         "conta_entrada": _conta_entrada(venda),
@@ -626,8 +654,9 @@ def detalhe(venda: Venda, usuario: Any) -> dict[str, Any]:
 
 
 def tipo_contrato(venda: Venda) -> str:
-    """VEN-29: "Locação com compra" na venda da locação; "Venda" em todas as outras."""
-    if venda.origem == OrigemVenda.LOCACAO_COMPRA:
+    """VEN-29: "Locação com compra" na modalidade dela (T-543) e na venda que nasceu na retirada;
+    "Venda" em todas as outras."""
+    if venda.modalidade == "locacao_compra" or venda.origem == OrigemVenda.LOCACAO_COMPRA:
         return TipoContrato.LOCACAO_COMPRA
     return TipoContrato.VENDA
 
@@ -819,22 +848,22 @@ MODALIDADE_VENDA = {
     "valor": "venda",
     "rotulo": "Venda normal",
     "ajuda": "Proposta, assinatura e pagamento da venda.",
-    "destino": None,
 }
+# T-543: sem o `destino`; a escolha fica gravada na própria venda (`modalidade`).
 MODALIDADE_LOCACAO_COMPRA = {
     "valor": "locacao_compra",
     "rotulo": "Locação com intenção de compra",
-    "ajuda": "O cliente paga as parcelas e fica com o veículo ao quitar. Abre a Nova locação.",
-    # A tela acrescenta `&cliente=<id>` quando o cliente já foi escolhido (ponto T-523 · 5).
-    "destino": "/locacoes/nova?tipo=intencao_compra",
+    "ajuda": (
+        "O cliente paga as parcelas e fica com o veículo ao quitar. A proposta leva as parcelas, "
+        "e a locação sai daqui."
+    ),
 }
 
 
 def modalidades() -> dict[str, Any]:
     """`GET /api/vendas/modalidades/` (VEN-29): a seção "Modalidade" da Nova venda. Vem só com a
     locação com intenção de compra ligada (LOC-18) e o módulo de locação no plano; sem ela, a
-    seção não aparece. A escolha não grava nada: "Locação com intenção de compra" leva à Nova
-    locação com o tipo já escolhido."""
+    seção não aparece. Desde a T-543, a escolha fica gravada na venda (`modalidade`)."""
     mostrar = empresas_selectors.locacao_compra_ligada() and tem_recurso(Recurso.LOCACOES_VISTORIA)
     return {
         "mostrar": mostrar,

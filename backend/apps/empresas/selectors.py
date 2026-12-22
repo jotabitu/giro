@@ -71,6 +71,14 @@ def locacao_compra_ligada() -> bool:
     return True if valor is None else bool(valor)
 
 
+def com_modulo_de_vendas() -> bool:
+    """LOC-18 (T-543 · 12): a locação com intenção de compra nasce na venda (VEN-29) e é do módulo
+    de vendas (PLT-12). Sem ele (Essencial), não nasce locação com compra nova e a chave some."""
+    from comum.empresa import tem_recurso
+
+    return tem_recurso(Recurso.VENDAS_COMISSOES)
+
+
 def texto_da_chave(ligada: bool) -> str:
     """O resumo do cartão e o aviso ao mudar: "Locação com intenção de compra ligada"."""
     return f"{LOCACAO_COMPRA} {'ligada' if ligada else 'desligada'}"
@@ -84,6 +92,7 @@ def regras_de_negocio(usuario: Any) -> dict[str, Any]:
         "subtitulo": SUBTITULO_DAS_REGRAS,
         "pode_mudar": not suporte,
         "aviso": SUPORTE_NAO_MUDA_REGRAS if suporte else None,
+        # LOC-18 (T-543 · 12): sem o módulo de vendas, a chave não aparece.
         "regras": [
             {
                 "chave": "locacao_compra",
@@ -92,7 +101,9 @@ def regras_de_negocio(usuario: Any) -> dict[str, Any]:
                 "ligada": locacao_compra_ligada(),
                 "desligar": DESLIGAR_A_COMPRA,
             }
-        ],
+        ]
+        if com_modulo_de_vendas()
+        else [],
     }
 
 
@@ -113,9 +124,10 @@ def atividade() -> str:
     return str(valor or Atividade.AMBOS)
 
 
-def resumo_do_ramo() -> str:
-    """O cartão `ramo` de Configurações: "Locação e venda · motos" (`configuracoes.md`)."""
-    guardado = configuracao()
+def resumo_do_ramo(guardado: ConfiguracaoEmpresa | None = None) -> str:
+    """O cartão `ramo` de Configurações: "Locação e venda · motos" (`configuracoes.md`).
+    `guardado`: a linha já lida no mesmo pedido."""
+    guardado = guardado or configuracao()
     return f"{Atividade(guardado.atividade).label} · {TrabalhaCom(guardado.trabalha_com).label}"
 
 

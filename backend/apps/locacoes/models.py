@@ -251,6 +251,9 @@ class Locacao(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
         blank=True,
         related_name="locacoes",
     )
+    # LOC-16, VEN-29 (T-543): a locação com intenção de compra gerada pela venda, com as condições
+    # da proposta (VEN-30) congeladas nos `compra_*`, sem plano de compra.
+    compra_da_venda = models.BooleanField(default=False)
     plano_compra_veiculo = models.ForeignKey(
         "veiculos.PlanoCompraVeiculo",
         on_delete=models.PROTECT,
@@ -316,6 +319,7 @@ class Locacao(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
                         & (
                             models.Q(plano_compra__isnull=False)
                             | models.Q(plano_compra_veiculo__isnull=False)
+                            | models.Q(compra_da_venda=True)
                         )
                         & (
                             models.Q(status="rascunho")

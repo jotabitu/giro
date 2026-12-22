@@ -40,6 +40,7 @@ from comum.erros import Conflito
 from .frota import com_planos_do_grupo, criar_categorias, criar_veiculo
 from .test_t015_locacoes import INICIO, LISTA, SIMULAR, Cenario, _assinar, _vistoriar
 from .test_t015_locacoes import cenario as cenario
+from .test_t420_locacao_com_compra import nova_locacao_de_antes
 
 FUSO = ZoneInfo("America/Sao_Paulo")
 AVISO = veiculos_services.AVISO_PRECO
@@ -338,9 +339,11 @@ def test_loc_09_troca_pede_plano_do_mesmo_tipo(cenario: Cenario) -> None:
 
 
 @pytest.fixture
-def pop(cenario: Cenario) -> Veiculo:
+def pop(cenario: Cenario, monkeypatch: Any) -> Veiculo:
     """A Pop 110i TBC-5H21: compra R$ 13.490,00, R$ 310,00 de despesas, venda R$ 15.900,00 e a
-    locação com compra ligada (dados-de-teste.md), com o modelo da compra publicado."""
+    locação com compra ligada (dados-de-teste.md), com o modelo da compra publicado. A compra pela
+    Nova locação é a de antes da T-543 (`nova_locacao_de_antes`)."""
+    nova_locacao_de_antes(monkeypatch)
     veiculo = criar_veiculo(
         900,
         URBANA,

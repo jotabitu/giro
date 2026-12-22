@@ -116,6 +116,9 @@ class AcoesDaVendaSerializer(serializers.Serializer[Any]):
     cancelar_assinatura = serializers.BooleanField()
     copiar_link_contrato = serializers.BooleanField()
     reenviar_contrato = serializers.BooleanField()
+    # T-543 (VEN-29): "Gerar locação" e a seção "Modalidade" da venda já salva.
+    gerar_locacao = serializers.BooleanField()
+    mudar_modalidade = serializers.BooleanField()
     # T-483 (VEN-28): a venda do site sem vendedor.
     assumir = AcaoDaVendaSerializer()
     # T-483 (VEN-28, AUD-06): "Apagar dados do interessado", do administrador.
@@ -141,6 +144,13 @@ class VendaSerializer(serializers.Serializer[Any]):
         help_text="VEN-29: a etiqueta do tipo de contrato, outra coisa que a origem.",
     )
     tipo_contrato_rotulo = serializers.CharField(help_text='"Venda" ou "Locação com compra".')
+    # VEN-01 (T-543): travado quando veio do veículo; quem digitou, quando não veio.
+    preco_tabela_travado = serializers.BooleanField()
+    preco_tabela_digitado_por = RefDaVendaSerializer(allow_null=True)
+    modalidade = serializers.ChoiceField(choices=["venda", "locacao_compra"])  # VEN-29
+    condicoes_compra = serializers.JSONField(
+        allow_null=True, help_text="VEN-30: as condições da locação com compra; nulo na venda."
+    )
     motivo_cancelamento = serializers.CharField(
         allow_null=True, help_text="Na cancelada (VEN-29: a locação encerrada antes do fim)."
     )
@@ -198,6 +208,9 @@ class CalculoDaVendaSerializer(serializers.Serializer[Any]):
     parcela_centavos = serializers.IntegerField(allow_null=True)
     ultima_parcela_centavos = serializers.IntegerField(allow_null=True)
     total_parcelas_centavos = serializers.IntegerField()
+    compra = serializers.JSONField(
+        allow_null=True, required=False, help_text="VEN-30: a conta da locação com compra."
+    )
     comissao_centavos = serializers.IntegerField()
     comissao_pct = serializers.DecimalField(
         max_digits=5, decimal_places=2, help_text="FIN-09: o percentual da comissão (3,00)"
@@ -269,6 +282,12 @@ class DocumentosDaVendaSerializer(serializers.Serializer[Any]):
 
 class VendaDetalheSerializer(VendaSerializer):
     calculo = CalculoDaVendaSerializer(allow_null=True)
+    condicoes_texto = serializers.CharField(
+        allow_null=True, help_text='VEN-30: "entrada + 104× semanais de R$ 191,01".'
+    )
+    preco_tabela_digitado_texto = serializers.CharField(
+        allow_null=True, help_text='VEN-01: "Preço de tabela digitado por Bruna Alves".'
+    )
     aprovacao = AprovacaoDaVendaSerializer(allow_null=True)
     # Fase 1b (VEN-15, VEN-19): assinatura e entrada, com os textos prontos.
     contrato = ContratoDaVendaSerializer(allow_null=True)
@@ -307,6 +326,26 @@ class TransferenciaEntradaSerializer(serializers.Serializer[Any]):
 # --- Entrada do fluxo de balcão (T-502, fase 1a) ---
 
 
+class CondicoesCompraSerializer(serializers.Serializer[Any]):
+    """VEN-30 (T-543): as condições da locação com compra na proposta."""
+
+    class Meta:
+        ref_name = "CondicoesCompraEntrada"
+
+    periodicidade = serializers.ChoiceField(
+        choices=["diaria", "semanal", "quinzenal", "mensal"], required=False, allow_null=True
+    )
+    parcelas = serializers.IntegerField(required=False, allow_null=True)
+    entrada_centavos = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    modo = serializers.ChoiceField(choices=["calcular", "digitar"], required=False, allow_null=True)
+    juros_mes_pct = serializers.DecimalField(
+        max_digits=5, decimal_places=2, required=False, allow_null=True, min_value=0
+    )
+    parcela_moto_centavos = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    adicional_centavos = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    caucao_centavos = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+
+
 class PropostaSerializer(serializers.Serializer[Any]):
     """Os campos da proposta que a pessoa digita (VEN-02, VEN-03, VEN-04)."""
 
@@ -314,6 +353,12 @@ class PropostaSerializer(serializers.Serializer[Any]):
     desconto_pct = serializers.DecimalField(required=False, **PCT)  # type: ignore[arg-type]
     entrada_centavos = serializers.IntegerField(required=False, allow_null=True, min_value=0)
     num_parcelas = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    # VEN-01 (T-543): só quando o veículo não tem valor de venda.
+    preco_tabela_centavos = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    # VEN-29, VEN-30 (T-543): a modalidade, as condições e a confirmação dos juros acima de 1%.
+    modalidade = serializers.ChoiceField(choices=["venda", "locacao_compra"], required=False)
+    condicoes_compra = CondicoesCompraSerializer(required=False, allow_null=True)
+    confirmar_juros = serializers.BooleanField(required=False)
 
 
 class SimularVendaSerializer(PropostaSerializer):
@@ -332,6 +377,9 @@ class SimulacaoSerializer(CalculoDaVendaSerializer):
     class Meta:
         ref_name = "SimulacaoDaVenda"
 
+    preco_tabela_centavos = serializers.IntegerField(allow_null=True)
+    preco_tabela_travado = serializers.BooleanField()  # VEN-01 (T-543)
+    aviso_preco = serializers.CharField(allow_null=True)
     erros = serializers.DictField(child=serializers.ListField(child=serializers.CharField()))
 
 
@@ -355,6 +403,26 @@ class RespostaSerializer(serializers.Serializer[Any]):
 class PedirAprovacaoSerializer(serializers.Serializer[Any]):
     desconto_pct = serializers.DecimalField(**PCT)  # type: ignore[arg-type]
     motivo = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    confirmar_juros = serializers.BooleanField(required=False)  # VEN-30 (T-543)
+
+
+class ConfirmarJurosSerializer(serializers.Serializer[Any]):
+    """VEN-30 (T-543): `POST /enviar/` e `POST /locacao/`; só pesa com juros acima de 1%."""
+
+    confirmar_juros = serializers.BooleanField(required=False)
+
+
+class LocacaoGeradaSerializer(serializers.Serializer[Any]):
+    id = serializers.IntegerField()
+    codigo = serializers.CharField()
+    link = serializers.CharField(help_text='"/locacoes/2910"')
+
+
+class GerarLocacaoRespostaSerializer(serializers.Serializer[Any]):
+    """`POST /api/vendas/{id}/locacao/` (VEN-29, T-543)."""
+
+    venda = VendaDetalheSerializer()
+    locacao = LocacaoGeradaSerializer()
 
 
 class PerderSerializer(serializers.Serializer[Any]):
@@ -406,10 +474,6 @@ class OpcaoDeModalidadeSerializer(serializers.Serializer[Any]):
     )
     rotulo = serializers.CharField()
     ajuda = serializers.CharField()
-    destino = serializers.CharField(
-        allow_null=True,
-        help_text="Para onde a escolha leva; a tela acrescenta `&cliente=<id>`. Nulo na venda.",
-    )
 
 
 class ModalidadesSerializer(serializers.Serializer[Any]):

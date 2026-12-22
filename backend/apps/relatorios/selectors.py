@@ -940,11 +940,17 @@ def configuracoes(usuario: Any, suporte: bool) -> dict[str, Any]:
     visiveis = textos_de_configuracoes.visiveis(_modulo_do_cartao(), modulos, suporte)
     # Uma leitura da empresa com o plano serve à assinatura e aos passos (PLT-12).
     empresa = plataforma_selectors.empresa_carregada()
+    # Uma leitura da configuração serve ao ramo e à chave da LOC-18.
+    guardado = empresas_selectors.configuracao()
+    recursos = plataforma_selectors.recursos_para(empresa.plano, guardado.atividade)
+    if Recurso.VENDAS_COMISSOES not in recursos:
+        # LOC-18 (T-543 · 12): sem o módulo de vendas, a tela "Regras de negócio" fica vazia.
+        visiveis = [chave for chave in visiveis if chave != "regras_negocio"]
     assinatura = plataforma_selectors.assinatura(empresa, carregada=True)
     fontes = textos_de_configuracoes.Fontes(
-        ramo=empresas_selectors.resumo_do_ramo() if "ramo" in visiveis else None,
+        ramo=empresas_selectors.resumo_do_ramo(guardado) if "ramo" in visiveis else None,
         regras_negocio=(
-            empresas_selectors.texto_da_chave(empresas_selectors.locacao_compra_ligada())
+            empresas_selectors.texto_da_chave(guardado.locacao_compra_ligada)
             if "regras_negocio" in visiveis
             else None
         ),

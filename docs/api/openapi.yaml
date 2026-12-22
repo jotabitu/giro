@@ -8930,7 +8930,7 @@ paths:
       operationId: vendas_enviar_create
       description: 'As ações do fluxo: só quem vende (administrador, gerente, vendedor).'
       summary: Enviar ou reenviar a proposta, com o PDF por e-mail (VEN-13, VEN-15,
-        VEN-19)
+        VEN-19, VEN-30)
       parameters:
       - in: path
         name: id
@@ -8939,6 +8939,17 @@ paths:
         required: true
       tags:
       - vendas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmarJuros'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmarJuros'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmarJuros'
       security:
       - jwtAuth: []
       responses:
@@ -8947,6 +8958,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VendaEnviada'
+          description: ''
+  /api/vendas/{id}/locacao/:
+    post:
+      operationId: vendas_locacao_create
+      description: |-
+        "Gerar locação" (`VEN-29`, T-543): a locação com intenção de compra sai da proposta. O
+        suporte não gera: a locação leva o vendedor da comissão (PLT-07).
+      summary: Gerar a locação com intenção de compra da proposta (VEN-29, VEN-30,
+        LOC-16)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - vendas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmarJuros'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmarJuros'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmarJuros'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GerarLocacaoResposta'
           description: ''
   /api/vendas/{id}/pedir-aprovacao/:
     post:
@@ -10360,6 +10407,10 @@ components:
           type: boolean
         reenviar_contrato:
           type: boolean
+        gerar_locacao:
+          type: boolean
+        mudar_modalidade:
+          type: boolean
         assumir:
           $ref: '#/components/schemas/AcaoDaVenda'
         apagar_dados_interessado:
@@ -10374,6 +10425,8 @@ components:
       - copiar_link_contrato
       - editar
       - enviar
+      - gerar_locacao
+      - mudar_modalidade
       - pedir_aprovacao
       - perder
       - preparar_assinatura
@@ -11559,6 +11612,9 @@ components:
           nullable: true
         total_parcelas_centavos:
           type: integer
+        compra:
+          nullable: true
+          description: 'VEN-30: a conta da locação com compra.'
         comissao_centavos:
           type: integer
         comissao_pct:
@@ -13081,6 +13137,64 @@ components:
           type: string
           format: uri
           nullable: true
+    CondicoesCompraEntrada:
+      type: object
+      description: 'VEN-30 (T-543): as condições da locação com compra na proposta.'
+      properties:
+        periodicidade:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CondicoesCompraEntradaPeriodicidadeEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        parcelas:
+          type: integer
+          nullable: true
+        entrada_centavos:
+          type: integer
+          minimum: 0
+          nullable: true
+        modo:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CondicoesCompraEntradaModoEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        juros_mes_pct:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        parcela_moto_centavos:
+          type: integer
+          minimum: 0
+          nullable: true
+        adicional_centavos:
+          type: integer
+          minimum: 0
+          nullable: true
+        caucao_centavos:
+          type: integer
+          minimum: 0
+          nullable: true
+    CondicoesCompraEntradaModoEnum:
+      enum:
+      - calcular
+      - digitar
+      type: string
+      description: |-
+        * `calcular` - calcular
+        * `digitar` - digitar
+    CondicoesCompraEntradaPeriodicidadeEnum:
+      enum:
+      - diaria
+      - semanal
+      - quinzenal
+      - mensal
+      type: string
+      description: |-
+        * `diaria` - diaria
+        * `semanal` - semanal
+        * `quinzenal` - quinzenal
+        * `mensal` - mensal
     CondicoesLocacao:
       type: object
       properties:
@@ -13231,6 +13345,13 @@ components:
           type: string
       required:
       - nome
+    ConfirmarJuros:
+      type: object
+      description: 'VEN-30 (T-543): `POST /enviar/` e `POST /locacao/`; só pesa com
+        juros acima de 1%.'
+      properties:
+        confirmar_juros:
+          type: boolean
     ConfirmarLocacao:
       type: object
       properties:
@@ -14457,6 +14578,18 @@ components:
           type: integer
           minimum: 0
           nullable: true
+        preco_tabela_centavos:
+          type: integer
+          minimum: 0
+          nullable: true
+        modalidade:
+          $ref: '#/components/schemas/ModalidadeEnum'
+        condicoes_compra:
+          allOf:
+          - $ref: '#/components/schemas/CondicoesCompraEntrada'
+          nullable: true
+        confirmar_juros:
+          type: boolean
         veiculo_id:
           type: integer
         cliente_id:
@@ -18062,6 +18195,17 @@ components:
       - esperado_centavos
       - saidas_dinheiro_centavos
       - troco_centavos
+    GerarLocacaoResposta:
+      type: object
+      description: '`POST /api/vendas/{id}/locacao/` (VEN-29, T-543).'
+      properties:
+        venda:
+          $ref: '#/components/schemas/VendaDetalhe'
+        locacao:
+          $ref: '#/components/schemas/LocacaoGerada'
+      required:
+      - locacao
+      - venda
     Gerente:
       type: object
       properties:
@@ -20702,6 +20846,20 @@ components:
       - forma_pagamento
       - inicio
       - veiculo_id
+    LocacaoGerada:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        link:
+          type: string
+          description: '"/locacoes/2910"'
+      required:
+      - codigo
+      - id
+      - link
     LocacaoQuePrecisaDeAcao:
       type: object
       properties:
@@ -21011,6 +21169,14 @@ components:
       required:
       - pode_escolher_todas
       - resultados
+    ModalidadeEnum:
+      enum:
+      - venda
+      - locacao_compra
+      type: string
+      description: |-
+        * `venda` - venda
+        * `locacao_compra` - locacao_compra
     Modalidades:
       type: object
       properties:
@@ -21864,14 +22030,8 @@ components:
           type: string
         ajuda:
           type: string
-        destino:
-          type: string
-          nullable: true
-          description: Para onde a escolha leva; a tela acrescenta `&cliente=<id>`.
-            Nulo na venda.
       required:
       - ajuda
-      - destino
       - rotulo
       - valor
     OpcaoDeModalidadeValorEnum:
@@ -22859,6 +23019,18 @@ components:
           type: integer
           minimum: 0
           nullable: true
+        preco_tabela_centavos:
+          type: integer
+          minimum: 0
+          nullable: true
+        modalidade:
+          $ref: '#/components/schemas/ModalidadeEnum'
+        condicoes_compra:
+          allOf:
+          - $ref: '#/components/schemas/CondicoesCompraEntrada'
+          nullable: true
+        confirmar_juros:
+          type: boolean
         cliente_id:
           type: integer
           nullable: true
@@ -23478,6 +23650,8 @@ components:
         motivo:
           type: string
           maxLength: 300
+        confirmar_juros:
+          type: boolean
       required:
       - desconto_pct
     PedirTrocaEmail:
@@ -26336,6 +26510,7 @@ components:
       properties:
         preco_tabela_centavos:
           type: integer
+          nullable: true
         desconto_pct:
           type: string
           format: decimal
@@ -26366,6 +26541,9 @@ components:
           nullable: true
         total_parcelas_centavos:
           type: integer
+        compra:
+          nullable: true
+          description: 'VEN-30: a conta da locação com compra.'
         comissao_centavos:
           type: integer
         comissao_pct:
@@ -26379,6 +26557,11 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        preco_tabela_travado:
+          type: boolean
+        aviso_preco:
+          type: string
+          nullable: true
         erros:
           type: object
           additionalProperties:
@@ -26386,6 +26569,7 @@ components:
             items:
               type: string
       required:
+      - aviso_preco
       - comissao_centavos
       - comissao_pct
       - desconto_centavos
@@ -26400,6 +26584,7 @@ components:
       - precisa_aprovacao
       - preco_final_centavos
       - preco_tabela_centavos
+      - preco_tabela_travado
       - saldo_centavos
       - total_parcelas_centavos
       - ultima_parcela_centavos
@@ -26550,6 +26735,18 @@ components:
           type: integer
           minimum: 0
           nullable: true
+        preco_tabela_centavos:
+          type: integer
+          minimum: 0
+          nullable: true
+        modalidade:
+          $ref: '#/components/schemas/ModalidadeEnum'
+        condicoes_compra:
+          allOf:
+          - $ref: '#/components/schemas/CondicoesCompraEntrada'
+          nullable: true
+        confirmar_juros:
+          type: boolean
         venda_id:
           type: integer
         veiculo_id:
@@ -29006,6 +29203,17 @@ components:
         tipo_contrato_rotulo:
           type: string
           description: '"Venda" ou "Locação com compra".'
+        preco_tabela_travado:
+          type: boolean
+        preco_tabela_digitado_por:
+          allOf:
+          - $ref: '#/components/schemas/RefDaVenda'
+          nullable: true
+        modalidade:
+          $ref: '#/components/schemas/ModalidadeEnum'
+        condicoes_compra:
+          nullable: true
+          description: 'VEN-30: as condições da locação com compra; nulo na venda.'
         motivo_cancelamento:
           type: string
           nullable: true
@@ -29098,6 +29306,7 @@ components:
       - comissao_centavos
       - comprador_celular
       - comprador_nome
+      - condicoes_compra
       - contrato_pdf_disponivel
       - descricao
       - filial
@@ -29106,6 +29315,7 @@ components:
       - id
       - interessado
       - locacao
+      - modalidade
       - motivo_cancelamento
       - motivo_perda
       - nome_no_site
@@ -29114,6 +29324,8 @@ components:
       - origem_site
       - perdida_em
       - preco_final_centavos
+      - preco_tabela_digitado_por
+      - preco_tabela_travado
       - proposta_enviada_em
       - proposta_vence_em
       - situacao_texto
@@ -29153,6 +29365,17 @@ components:
         tipo_contrato_rotulo:
           type: string
           description: '"Venda" ou "Locação com compra".'
+        preco_tabela_travado:
+          type: boolean
+        preco_tabela_digitado_por:
+          allOf:
+          - $ref: '#/components/schemas/RefDaVenda'
+          nullable: true
+        modalidade:
+          $ref: '#/components/schemas/ModalidadeEnum'
+        condicoes_compra:
+          nullable: true
+          description: 'VEN-30: as condições da locação com compra; nulo na venda.'
         motivo_cancelamento:
           type: string
           nullable: true
@@ -29242,6 +29465,14 @@ components:
           allOf:
           - $ref: '#/components/schemas/CalculoDaVenda'
           nullable: true
+        condicoes_texto:
+          type: string
+          nullable: true
+          description: 'VEN-30: "entrada + 104× semanais de R$ 191,01".'
+        preco_tabela_digitado_texto:
+          type: string
+          nullable: true
+          description: 'VEN-01: "Preço de tabela digitado por Bruna Alves".'
         aprovacao:
           allOf:
           - $ref: '#/components/schemas/AprovacaoDaVenda'
@@ -29287,6 +29518,8 @@ components:
       - comprador_celular
       - comprador_nome
       - conclusao_texto
+      - condicoes_compra
+      - condicoes_texto
       - conta_entrada
       - contrato
       - contrato_pdf_disponivel
@@ -29300,6 +29533,7 @@ components:
       - id
       - interessado
       - locacao
+      - modalidade
       - motivo_cancelamento
       - motivo_perda
       - nome_no_site
@@ -29309,6 +29543,9 @@ components:
       - perder_texto
       - perdida_em
       - preco_final_centavos
+      - preco_tabela_digitado_por
+      - preco_tabela_digitado_texto
+      - preco_tabela_travado
       - proposta_enviada_em
       - proposta_vence_em
       - situacao_texto
@@ -29365,6 +29602,17 @@ components:
         tipo_contrato_rotulo:
           type: string
           description: '"Venda" ou "Locação com compra".'
+        preco_tabela_travado:
+          type: boolean
+        preco_tabela_digitado_por:
+          allOf:
+          - $ref: '#/components/schemas/RefDaVenda'
+          nullable: true
+        modalidade:
+          $ref: '#/components/schemas/ModalidadeEnum'
+        condicoes_compra:
+          nullable: true
+          description: 'VEN-30: as condições da locação com compra; nulo na venda.'
         motivo_cancelamento:
           type: string
           nullable: true
@@ -29454,6 +29702,14 @@ components:
           allOf:
           - $ref: '#/components/schemas/CalculoDaVenda'
           nullable: true
+        condicoes_texto:
+          type: string
+          nullable: true
+          description: 'VEN-30: "entrada + 104× semanais de R$ 191,01".'
+        preco_tabela_digitado_texto:
+          type: string
+          nullable: true
+          description: 'VEN-01: "Preço de tabela digitado por Bruna Alves".'
         aprovacao:
           allOf:
           - $ref: '#/components/schemas/AprovacaoDaVenda'
@@ -29493,6 +29749,8 @@ components:
       - comprador_celular
       - comprador_nome
       - conclusao_texto
+      - condicoes_compra
+      - condicoes_texto
       - conta_entrada
       - contrato
       - contrato_pdf_disponivel
@@ -29505,6 +29763,7 @@ components:
       - id
       - interessado
       - locacao
+      - modalidade
       - motivo_cancelamento
       - motivo_perda
       - nome_no_site
@@ -29514,6 +29773,9 @@ components:
       - perder_texto
       - perdida_em
       - preco_final_centavos
+      - preco_tabela_digitado_por
+      - preco_tabela_digitado_texto
+      - preco_tabela_travado
       - proposta_enviada_em
       - proposta_vence_em
       - situacao_texto

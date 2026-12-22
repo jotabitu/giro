@@ -48,6 +48,8 @@ urlpatterns: list[URLPattern] = [
         name="venda-pedir-aprovacao",
     ),
     path("vendas/<int:pk>/perder/", views.PerderView.as_view(), name="venda-perder"),
+    # T-543 (VEN-29, VEN-30): "Gerar locação" da locação com intenção de compra.
+    path("vendas/<int:pk>/locacao/", views.GerarLocacaoView.as_view(), name="venda-locacao"),
     # T-483 (VEN-28, ADR 0045, item 12): a venda do site sem vendedor.
     path("vendas/<int:pk>/assumir/", views.AssumirView.as_view(), name="venda-assumir"),
     path(

@@ -1713,11 +1713,9 @@ def sem_preco(veiculo: Veiculo) -> Conflito:
 
 
 def tem_plano_ligado(veiculo: Veiculo) -> bool:
-    """VEI-15: algum plano de aluguel ativo e ligado, ou a locação com compra ligada."""
-    return (
-        PlanoVeiculo.objects.filter(veiculo_id=veiculo.pk, ativo=True, ligado=True).exists()
-        or PlanoCompraVeiculo.objects.filter(veiculo_id=veiculo.pk, ligado=True).exists()
-    )
+    """VEI-15: algum plano de aluguel ativo e ligado. Desde a T-543 o plano de compra não conta
+    (CA-543-18): a locação com compra se negocia na venda (VEN-30), e vender não pede plano."""
+    return PlanoVeiculo.objects.filter(veiculo_id=veiculo.pk, ativo=True, ligado=True).exists()
 
 
 def _alinhar_status_sem_preco(veiculo: Veiculo) -> None:
@@ -1831,6 +1829,25 @@ class _Lote:
 
 def _novo_lote(veiculo: Veiculo, origem: str, por_id: int | None) -> _Lote:
     return _Lote(veiculo, origem, por_id, uuid.uuid4(), relogio.agora(), [])
+
+
+def gravar_valor_venda_pela_venda(
+    veiculo: Veiculo, valor_centavos: int, usuario: Any, venda_codigo: str
+) -> bool:
+    """VEN-01, VEI-13 (T-543): o primeiro preço de tabela digitado na venda grava o valor de venda
+    do veículo, na transação de quem chama e com o veículo travado: o histórico de preços
+    (origem `venda`, VEI-17) e o evento de edição do veículo, com quem digitou e a venda. Se o
+    veículo já tem valor de venda (outra venda gravou antes), nada muda. Devolve se gravou."""
+    travado = _travar(veiculo)
+    if travado.valor_venda_centavos:
+        return False
+    lote = _novo_lote(travado, OrigemPreco.VENDA, getattr(usuario, "pk", None))
+    lote.mudou(AlvoPreco.VALOR_VENDA, "valor_venda_centavos", None, valor_centavos)
+    travado.valor_venda_centavos = valor_centavos
+    travado.save(update_fields=["valor_venda_centavos", "atualizado_em"])
+    lote.gravar("veiculo.precos_salvar", {"venda": venda_codigo})
+    _recarregar(veiculo)
+    return True
 
 
 def _valores(objeto: Any, campos: tuple[str, ...]) -> dict[str, Any]:

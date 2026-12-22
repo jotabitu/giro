@@ -481,8 +481,10 @@ def _montar_compra(
     (moto + adicional), o prazo, a entrada e a caução do plano; o dia de atraso do veículo (base
     da LOC-10 depois de um encerramento). Sem o plano ligado, 409 `VEI-15`. A última parcela
     nasce com a caução abatida."""
-    plano = veiculos_selectors.plano_compra_para_locacao(veiculo)
-    _recusar_fora_do_plano(dados, plano)
+    plano = dados.get("compra_da_venda")  # VEN-29 (T-543): as condições da proposta
+    if plano is None:
+        plano = veiculos_selectors.plano_compra_para_locacao(veiculo)
+        _recusar_fora_do_plano(dados, plano)
     entrada = calculo.Entrada(
         periodicidade=plano.periodicidade,
         inicio=dados["inicio"],
@@ -544,7 +546,7 @@ def _preencher(locacao: Locacao, dados: dict[str, Any], montagem: Montagem) -> N
     # locações de antes) não se escolhe mais (ADR 0041, item 2).
     locacao.tipo = COMPRA if compra is not None else TipoLocacao.COMUM
     locacao.plano_compra = None
-    locacao.plano_compra_veiculo_id = compra.plano_id if compra else None
+    locacao.plano_compra_veiculo_id = (compra.plano_id or None) if compra else None
     locacao.compra_parcelas = compra.parcelas if compra else None
     locacao.compra_valor_parcela_centavos = compra.parcela_cliente_centavos if compra else None
     locacao.compra_entrada_centavos = compra.entrada_centavos if compra else None
@@ -583,25 +585,30 @@ COMPRA_DESLIGADA = (
 )
 
 
-RASCUNHO_DA_COMPRA_DESLIGADA = f"{COMPRA_DESLIGADA} Mude para Comum ou descarte este rascunho."
+# LOC-16 (T-543 · 10 e 11): a locação com intenção de compra nasce só pela venda (VEN-29); a Nova
+# locação não oferece mais o tipo, com a chave ligada ou desligada.
+COMPRA_EM_VENDAS = "A locação com intenção de compra agora começa em Vendas."
+RASCUNHO_DA_COMPRA_DESLIGADA = f"{COMPRA_EM_VENDAS} Mude para Comum ou descarte este rascunho."
 
 
 def compra_ligada() -> bool:
-    """LOC-18: a empresa oferece a locação com intenção de compra."""
-    return empresas_selectors.locacao_compra_ligada()
+    """LOC-18: a empresa oferece a locação com intenção de compra: a chave ligada e o módulo de
+    vendas no plano (T-543 · 12, PLT-12)."""
+    return empresas_selectors.locacao_compra_ligada() and empresas_selectors.com_modulo_de_vendas()
 
 
 def exigir_compra_ligada(tipo: str | None) -> None:
-    """LOC-18: com a chave desligada, criar, editar ou confirmar uma locação com intenção de
-    compra é recusado (409), também o rascunho que já existia. As abertas seguem."""
-    if tipo == COMPRA and not compra_ligada():
-        raise Conflito("LOC-18", COMPRA_DESLIGADA)
+    """LOC-16 (T-543): pela Nova locação, criar, editar ou confirmar uma locação com intenção de
+    compra é recusado (409 `LOC-16`), também o rascunho que já existia: ela nasce só pelo "Gerar
+    locação" da venda (VEN-29). As abertas seguem."""
+    if tipo == COMPRA:
+        raise Conflito("LOC-16", RASCUNHO_DA_COMPRA_DESLIGADA)
 
 
 def compra_desligada_no_rascunho(locacao: Locacao) -> bool:
-    """LOC-18 (ponto T-523 · 7): o rascunho com intenção de compra que já existia quando a chave
-    desligou. Ele fica como está (some com 24 h sem uso); a tela trava o tipo e o Confirmar."""
-    return locacao.status == S.RASCUNHO and e_compra(locacao) and not compra_ligada()
+    """LOC-16, LOC-18 (T-543): o rascunho com intenção de compra que já existia, com a chave ligada
+    ou desligada. Ele fica como está (some com 24 h sem uso); a tela trava o tipo e o Confirmar."""
+    return locacao.status == S.RASCUNHO and e_compra(locacao)
 
 
 def criar_rascunho(dados: dict[str, Any], filial: Filial, vendedor: Any) -> Locacao:
@@ -673,7 +680,103 @@ def _formulario(locacao: Locacao) -> dict[str, Any]:
         "parcelamento_mensal": locacao.parcelamento_mensal or None,
         "primeiro_vencimento": locacao.primeiro_vencimento,
         "tipo": locacao.tipo,
+        "compra_da_venda": _compra_gravada(locacao) if locacao.compra_da_venda else None,
     }
+
+
+# --- Locação gerada pela venda (LOC-16, VEN-29, VEN-30; T-543) ---
+
+
+@dataclass(frozen=True)
+class CondicoesDaVenda:
+    """As condições da proposta (`VEN-30`), congeladas na locação (`LOC-15`)."""
+
+    periodicidade: str
+    parcelas: int
+    entrada_centavos: int
+    juros_mes_pct: Decimal
+    parcela_moto_centavos: int
+    adicional_centavos: int  # por parcela
+    caucao_centavos: int
+    valor_venda_centavos: int  # o preço final da venda (VEN-29, ponto 13)
+
+
+def _preco_das_condicoes(
+    condicoes: CondicoesDaVenda, veiculo: Veiculo
+) -> veiculos_selectors.PrecoDaCompra:
+    regras = veiculos_selectors.regras_para_locacao(veiculo)
+    return veiculos_selectors.PrecoDaCompra(
+        plano_id=0,
+        periodicidade=condicoes.periodicidade,
+        parcelas=condicoes.parcelas,
+        entrada_centavos=condicoes.entrada_centavos,
+        parcela_moto_centavos=condicoes.parcela_moto_centavos,
+        adicional_centavos=condicoes.adicional_centavos,
+        parcela_cliente_centavos=condicoes.parcela_moto_centavos + condicoes.adicional_centavos,
+        caucao_centavos=condicoes.caucao_centavos,
+        valor_venda_centavos=condicoes.valor_venda_centavos,
+        juros_mes_pct=condicoes.juros_mes_pct,
+        dia_atraso_centavos=regras["dia_atraso_centavos"],
+        multa_minima_centavos=regras["multa_minima_centavos"],
+        km_excedente_centavos=regras["km_excedente_centavos"],
+        prazo_devolucao_caucao_dias=regras["prazo_devolucao_caucao_dias"],
+    )
+
+
+def _compra_gravada(locacao: Locacao) -> veiculos_selectors.PrecoDaCompra | None:
+    """As condições da venda pelos `compra_*` da locação (para refazer a montagem)."""
+    if locacao.veiculo is None or locacao.compra_parcelas is None:
+        return None
+    adicional = int(locacao.compra_adicional_centavos or 0)
+    condicoes = CondicoesDaVenda(
+        periodicidade=locacao.periodicidade,
+        parcelas=int(locacao.compra_parcelas),
+        entrada_centavos=int(locacao.compra_entrada_centavos or 0),
+        juros_mes_pct=Decimal(locacao.compra_juros_mes_pct or 0),
+        parcela_moto_centavos=int(locacao.compra_valor_parcela_centavos or 0) - adicional,
+        adicional_centavos=adicional,
+        caucao_centavos=int(locacao.caucao_centavos or 0),
+        valor_venda_centavos=int(locacao.compra_valor_venda_centavos or 0),
+    )
+    return _preco_das_condicoes(condicoes, locacao.veiculo)
+
+
+def criar_locacao_da_venda(
+    *,
+    filial: Filial,
+    cliente_id: int,
+    veiculo_id: int,
+    vendedor: Any,
+    usuario: Any,
+    venda_codigo: str,
+    condicoes: CondicoesDaVenda,
+) -> Locacao:
+    """`LOC-16`, `VEN-29` (T-543): o "Gerar locação" da venda cria e confirma a locação com
+    intenção de compra, já em `aguardando_retirada`, na transação de quem chama. É o único
+    caminho que cria o tipo. A chave (409 `LOC-18`) e o modelo publicado (422 `LOC-16`) ainda
+    valem; o veículo e o cliente vêm conferidos pela venda."""
+    if not compra_ligada():
+        raise Conflito("LOC-18", COMPRA_DESLIGADA)
+    if contratos_selectors.modelo_publicado(Finalidade.LOCACAO_COMPRA) is None:
+        raise sem_modelo_da_compra()
+    veiculo = Veiculo.objects.get(pk=veiculo_id)
+    dados: dict[str, Any] = {
+        "tipo": COMPRA,
+        "cliente_id": cliente_id,
+        "veiculo_id": veiculo_id,
+        "inicio": relogio.agora(),
+        "forma_pagamento": "pix",
+        "desconto_pct": Decimal("0.00"),
+        "compra_da_venda": _preco_das_condicoes(condicoes, veiculo),
+    }
+    montagem = montar(dados, filial)
+    locacao = Locacao(filial=filial, vendedor=vendedor, compra_da_venda=True)
+    _preencher(locacao, dados, montagem)
+    with auditar(
+        locacao, "locacao.criar", Categoria.OPERACAO, motivo=f"Gerada pela {venda_codigo}"
+    ):
+        locacao.save()
+    return confirmar(locacao, usuario, pela_venda=True)
 
 
 def cancelar_rascunhos_sem_uso() -> int:
@@ -761,7 +864,13 @@ def _contas(locacao: Locacao, conta: calculo.Calculo) -> list[financeiro.NovaCon
     return contas
 
 
-def confirmar(locacao: Locacao, usuario: Any, primeiro_vencimento: date | None = None) -> Locacao:
+def confirmar(
+    locacao: Locacao,
+    usuario: Any,
+    primeiro_vencimento: date | None = None,
+    *,
+    pela_venda: bool = False,
+) -> Locacao:
     """`rascunho` → `aguardando_retirada`. Na mesma transação: preços de hoje congelados
     (LOC-15), contas a receber (parcelas e caução) à espera da retirada (LOC-05), comissão
     `pendente` (FIN-09), reserva do veículo com qualquer data de início (T-410), com desconto
@@ -776,7 +885,11 @@ def confirmar(locacao: Locacao, usuario: Any, primeiro_vencimento: date | None =
             raise inicio_vencido(travada.inicio, travada.filial)
         # LOC-16 (CA-420-03): sem o modelo da compra publicado, antes de tudo o mais.
         compra = e_compra(travada)
-        exigir_compra_ligada(travada.tipo)  # LOC-18
+        if pela_venda:  # VEN-29 (T-543): o único caminho da compra; a chave ainda vale
+            if not compra_ligada():
+                raise Conflito("LOC-18", COMPRA_DESLIGADA)
+        else:
+            exigir_compra_ligada(travada.tipo)  # LOC-16: a Nova locação só tem a comum
         if compra and contratos_selectors.modelo_publicado(Finalidade.LOCACAO_COMPRA) is None:
             raise sem_modelo_da_compra()
         if travada.veiculo_id is not None:
@@ -2320,6 +2433,14 @@ def _aplicar_cancelamento(
             "automatico": automatico,
             "motivo": motivo,
         }
+        if e_compra(locacao):
+            # VEN-29 (T-543): na transação, a venda que gerou a locação vai para `perdida`.
+            publicar(
+                "locacoes.compra_cancelada_antes_da_retirada",
+                locacao_id=locacao.pk,
+                codigo=locacao.codigo,
+                automatico=automatico,
+            )
         transaction.on_commit(lambda: publicar("locacoes.locacao_cancelada", **dados_do_evento))
         return
     locacao.encerramento_antecipado_aprovado_em = relogio.agora()

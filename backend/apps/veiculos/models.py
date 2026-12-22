@@ -627,6 +627,7 @@ class OrigemPreco(models.TextChoices):
     IMPORTACAO = "importacao", "Importação"
     MIGRACAO = "migracao", "Migração"
     AGENDAMENTO = "agendamento", "Preço agendado"
+    VENDA = "venda", "Venda"  # VEN-01 (T-543): o primeiro preço de tabela digitado na venda
 
 
 class AlvoPreco(models.TextChoices):

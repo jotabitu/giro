@@ -506,12 +506,14 @@ def test_vei_15_desbloquear_sem_plano_fica_sem_preco(moto, frota) -> None:
     assert (sak.status, sak.motivo_status) == ("disponivel", "")
 
 
-def test_vei_15_compra_ligada_conta_como_preco(moto, frota) -> None:
+def test_vei_15_ca_543_18_so_a_compra_ligada_nao_conta_como_preco(moto, frota) -> None:
+    """VEI-15, CA-543-18 (T-543): o plano de compra não conta como preço. Com só ele ligado, o
+    veículo fica `indisponivel` "sem preço", como sem plano nenhum."""
     pop = _pop(moto, frota)
     _put(moto, pop, {"valor_venda_centavos": 1590000, "plano_compra": COMPRA_POP})
     _desligar_todos(moto, pop)
     pop.refresh_from_db()
-    assert pop.status == "disponivel"
+    assert (pop.status, pop.motivo_status) == ("indisponivel", services.MOTIVO_SEM_PRECO)
 
 
 # --- Preço agendado (VEI-12, ADR 0041, item 1) ---
