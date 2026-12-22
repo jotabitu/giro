@@ -29,6 +29,7 @@ Sem histórico de preço da categoria: o seed não grava mais a troca da tabela 
 | Total pago LOC-2836 | 2 semanas de 329,00 + caução 300,00 | R$ 958,00 | `LOC-05` |
 | Venda VEN-0177 | tabela 22.900,00; desconto 8%; entrada 5.000,00; 12 parcelas | final 21.068,00; 12 × 1.339,00; vai para aprovação | `VEN-02`, `VEN-04` |
 | Comissão da venda VEN-0177 | 3% de 21.068,00 | R$ 632,04 pendente | `FIN-09` |
+| Parcelas da VEN-0177 em outras condições (T-544) | financiado 16.068,00 (21.068,00 − 5.000,00) | sem juros: 52 semanais de 309,00; juros 1,00% ao mês, calcular: 12 mensais de 1.427,62 (total a prazo 22.131,44, juros 1.063,44) ou 52 semanais de 328,19 (total a prazo 22.065,88, juros 997,88); 1,00% ao mês = 12,68% ao ano | `VEN-04`, `VEN-15` |
 | Comissões de outubro (Bruna) | 4 vendas somando 31.200,00 + 2 locações | R$ 968,00 confirmados | `FIN-10` |
 | Comissões de setembro | Bruna: 3 vendas (36.000,00) + 10 locações; Felipe: 1 venda (19.000,00) + 5 locações | R$ 1.240,00 + R$ 650,00 = R$ 1.890,00 | `FIN-09` |
 | Caixa de 07 out | troco 200,00; entradas: Pix 329,00 (Juliana, LOC-2836) e 44,90 (diária Urbana retirada hoje), cartão 109,00 (Diego, LOC-2848, renovação de 1 diária), dinheiro 629,00 (Lucas, 1ª semana e caução); saídas em dinheiro 548,00 | gaveta R$ 281,00; total recebido R$ 1.111,90 em 5 entradas | `FIN-07`, `LOC-08` |
