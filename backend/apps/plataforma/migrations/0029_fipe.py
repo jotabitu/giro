@@ -87,9 +87,15 @@ class Migration(migrations.Migration):
                 ],
                 "constraints": [
                     models.UniqueConstraint(
+                        condition=models.Q(("codigo_fipe", ""), _negated=True),
                         fields=("tipo", "codigo_fipe", "ano_codigo", "referencia_codigo"),
                         name="preco_fipe_unico",
-                    )
+                    ),
+                    models.UniqueConstraint(
+                        condition=models.Q(("marca_id__isnull", False)),
+                        fields=("tipo", "marca_id", "modelo_id", "ano_codigo", "referencia_codigo"),
+                        name="preco_fipe_unico_modelo",
+                    ),
                 ],
             },
         ),

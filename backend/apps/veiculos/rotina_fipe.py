@@ -74,7 +74,10 @@ class Pedido:
             try:
                 preco = provedor.preco_do_modelo(tipo, marca_id, modelo_id, ano, referencia)
             except NaoEncontrado:
-                logger.info("FIPE: modelo sem preço no mês")  # sem código, não há o que guardar
+                # Fica guardada pelos ids, sem código: a chave não volta à fila no mês.
+                publico.guardar_preco_fipe(
+                    tipo, referencia, ano, None, marca_id=marca_id, modelo_id=modelo_id
+                )
                 return
             _conferir_variacao(tipo, preco.codigo_fipe, ano, preco, referencia.mes)
             publico.guardar_preco_fipe(
@@ -210,7 +213,12 @@ def _rodar(
     aplicar(referencia.mes)
     if not sobrou and rodada.concluida_em is None:
         publico.concluir_rodada_fipe(rodada)
-    elif sobrou and relogio.hoje().day >= DIA_DO_AVISO and publico.marcar_aviso_da_rodada(rodada):
+    elif (
+        sobrou
+        and rodada.concluida_em is None  # a concluída só pede o que apareceu depois
+        and relogio.hoje().day >= DIA_DO_AVISO
+        and publico.marcar_aviso_da_rodada(rodada)
+    ):
         logger.error(
             "FIPE: a rodada de %s não foi concluída até o dia %s",
             referencia.mes.strftime("%Y-%m"),

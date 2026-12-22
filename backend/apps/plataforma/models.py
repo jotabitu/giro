@@ -1069,9 +1069,18 @@ class PrecoFipe(ModeloBase):
         verbose_name = "preço FIPE"
         verbose_name_plural = "preços FIPE"
         constraints = [
+            # Pelo código, quando ele é conhecido.
             models.UniqueConstraint(
                 fields=["tipo", "codigo_fipe", "ano_codigo", "referencia_codigo"],
+                condition=~models.Q(codigo_fipe=""),
                 name="preco_fipe_unico",
+            ),
+            # Pelo modelo: o 404 do pedido pelo modelo fica guardado sem código, para a chave
+            # não voltar à fila todo dia (revisão do Arquiteto no #934).
+            models.UniqueConstraint(
+                fields=["tipo", "marca_id", "modelo_id", "ano_codigo", "referencia_codigo"],
+                condition=models.Q(marca_id__isnull=False),
+                name="preco_fipe_unico_modelo",
             ),
         ]
         indexes = [

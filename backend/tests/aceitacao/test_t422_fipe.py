@@ -5,7 +5,7 @@ catálogo é trocado por linhas fictícias com os ids da Parallelum; o SAK-1D39 
 160 Fan 2023 flex. O provedor falso responde outubro de 2026 (referência 338) como o mês mais novo.
 """
 
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
@@ -192,6 +192,58 @@ def test_ven_01_orcamento_do_dia(cenario: Cenario, com_catalogo: list[Modelo]) -
     _cg(cenario.sak)
     assert _rodar()["situacao"] == "orcamento"
     assert RodadaFipe.objects.get(referencia_codigo="338").pedidos_no_dia == 2
+
+
+def _avisos_da_rodada(caplog: pytest.LogCaptureFixture) -> int:
+    return sum("não foi concluída" in r.getMessage() for r in caplog.records)
+
+
+def test_ven_01_modelo_sem_preco_nao_volta_a_fila(
+    cenario: Cenario, com_catalogo: list[Modelo], relogio: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Revisão do Arquiteto no #934: o 404 do preço pelo modelo fica guardado pelos ids, sem
+    código; a chave não volta à fila, a rodada conclui e o dia 15 não avisa o Sentry."""
+    sak = _cg(cenario.sak)
+    provedor = Contadora({"preco": fipe.NaoEncontrado("HTTPError 404")})
+    assert _rodar(provedor)["situacao"] == "concluida"
+    falta = PrecoFipe.objects.get(marca_id=80, modelo_id=7329, ano_codigo="2023-5")
+    assert (falta.codigo_fipe, falta.valor_centavos, falta.referencia_codigo) == ("", None, "338")
+    sak.refresh_from_db()
+    assert sak.fipe_situacao == "nao_encontrado"
+    relogio.em("2026-10-20 04:30")
+    assert _rodar(provedor)["situacao"] == "concluida"
+    assert provedor.pedidos.count("preco") == 1  # não pediu de novo
+    assert _avisos_da_rodada(caplog) == 0
+
+
+@override_settings(GIRO_FIPE_PEDIDOS_POR_DIA=2)
+def test_ven_01_aviso_do_dia_15_so_para_a_rodada_aberta(
+    cenario: Cenario, com_catalogo: list[Modelo], relogio: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    _cg(cenario.sak)
+    relogio.em("2026-10-16 04:30")
+    assert _rodar()["situacao"] == "orcamento"
+    assert _avisos_da_rodada(caplog) == 1
+    _rodar()  # mesmo dia: o aviso é um só
+    assert _avisos_da_rodada(caplog) == 1
+
+
+@override_settings(GIRO_FIPE_PEDIDOS_POR_DIA=2)
+def test_ven_01_orcamento_do_dia_soma_a_rodada_do_mes_anterior(
+    cenario: Cenario, com_catalogo: list[Modelo], relogio: Any
+) -> None:
+    """Na virada do mês, a rodada nova começa do zero, mas o orçamento é do dia."""
+    _cg(cenario.sak)
+    relogio.em("2026-10-07 04:30")
+    with schema_context("public"):
+        RodadaFipe.objects.create(
+            referencia_codigo="337",
+            referencia_mes=date(2026, 9, 1),
+            aberta_em=datetime(2026, 10, 7, 7, 0, tzinfo=UTC),
+            dia_dos_pedidos=date(2026, 10, 7),
+            pedidos_no_dia=2,
+        )
+    assert _rodar() == {"situacao": "orcamento", "pedidos": 0}
 
 
 def test_ven_01_ultimo_valor_quando_a_api_cai(

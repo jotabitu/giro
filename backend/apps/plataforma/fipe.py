@@ -7,8 +7,10 @@ segurança da T-422: pela presença no cache, uma empresa descobriria a frota de
 """
 
 from datetime import date, datetime, timedelta
+from typing import Any
 
-from django.db.models import F
+from django.db import transaction
+from django.db.models import F, Sum
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from comum import relogio
@@ -36,27 +38,43 @@ def guardar_preco_fipe(
     marca_id: int | None = None,
     modelo_id: int | None = None,
 ) -> PrecoFipe | None:
-    """O preço do mês. `preco=None` (404) guarda a falta, com o código conhecido; pedido pelo
-    modelo, sem preço e sem código, não há o que guardar."""
+    """O preço do mês. `preco=None` (404) guarda a falta: pelo código, quando ele é conhecido;
+    pedido pelo modelo, sem código, pelos ids da Parallelum (`codigo_fipe` vazio), para a chave
+    não voltar à fila todo dia (revisão do Arquiteto no #934)."""
     codigo = preco.codigo_fipe if preco else codigo_fipe
-    if not codigo:
+    tem_ids = marca_id is not None and modelo_id is not None
+    if not codigo and not tem_ids:
         return None
-    with schema_context(get_public_schema_name()):
-        registro, _ = PrecoFipe.objects.update_or_create(
-            tipo=tipo,
-            codigo_fipe=codigo,
-            ano_codigo=ano_codigo,
-            referencia_codigo=referencia.codigo,
-            defaults={
-                "referencia_mes": referencia.mes,
-                "valor_centavos": preco.valor_centavos if preco else None,
-                "modelo_nome": preco.modelo_nome if preco else "",
-                "ano_nome": preco.ano_nome if preco else "",
-                "marca_id": marca_id,
-                "modelo_id": modelo_id,
-                "consultado_em": relogio.agora(),
-            },
-        )
+    defaults: dict[str, Any] = {
+        "referencia_mes": referencia.mes,
+        "valor_centavos": preco.valor_centavos if preco else None,
+        "modelo_nome": preco.modelo_nome if preco else "",
+        "ano_nome": preco.ano_nome if preco else "",
+        "consultado_em": relogio.agora(),
+    }
+    if tem_ids:  # o pedido pelo código não apaga os ids de quem pediu pelo modelo
+        defaults.update(marca_id=marca_id, modelo_id=modelo_id)
+    chave: dict[str, Any] = {
+        "tipo": tipo,
+        "ano_codigo": ano_codigo,
+        "referencia_codigo": referencia.codigo,
+    }
+    if codigo:
+        chave["codigo_fipe"] = codigo
+    else:
+        chave.update(codigo_fipe="", marca_id=marca_id, modelo_id=modelo_id)
+    with schema_context(get_public_schema_name()), transaction.atomic():
+        if codigo and tem_ids:
+            # O modelo achou o código: a falta guardada antes pelo modelo dá lugar ao preço.
+            PrecoFipe.objects.filter(
+                tipo=tipo,
+                codigo_fipe="",
+                marca_id=marca_id,
+                modelo_id=modelo_id,
+                ano_codigo=ano_codigo,
+                referencia_codigo=referencia.codigo,
+            ).delete()
+        registro, _ = PrecoFipe.objects.update_or_create(**chave, defaults=defaults)
     return registro
 
 
@@ -125,7 +143,14 @@ def rodada_fipe(referencia_codigo: str) -> RodadaFipe | None:
 
 
 def pedidos_de_hoje(rodada: RodadaFipe) -> int:
-    return rodada.pedidos_no_dia if rodada.dia_dos_pedidos == relogio.hoje() else 0
+    """Os pedidos do dia somando as rodadas: na virada do mês, a rodada nova começa do zero,
+    mas o orçamento é do dia (revisão do Arquiteto no #934)."""
+    hoje = relogio.hoje()
+    with schema_context(get_public_schema_name()):
+        total = RodadaFipe.objects.filter(dia_dos_pedidos=hoje).aggregate(
+            total=Sum("pedidos_no_dia")
+        )["total"]
+    return int(total or 0)
 
 
 def anos_fipe(tipo: str, chave: str) -> list[dict[str, str]] | None:
