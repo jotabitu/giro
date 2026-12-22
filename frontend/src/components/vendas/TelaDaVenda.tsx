@@ -58,30 +58,19 @@ export function formularioDaVenda(v?: VendaDetalhe): Formulario {
 }
 
 /**
- * VEN-29: a seção "Modalidade" da Nova venda, como a API manda (some com a LOC-18 desligada). A opção com `destino` abre a
- * Nova locação levando só o cliente; nada é gravado na escolha.
+ * VEN-29: a seção "Modalidade" da Nova venda, como a API manda (some com a LOC-18 desligada). Desde a T-543 a escolha fica
+ * gravada na venda (`modalidade`), com as condições da compra; a tela das condições vem no PR do Frontend.
  */
-function Modalidade({ clienteId }: { clienteId: number | null }) {
-  const router = useRouter();
+function Modalidade() {
   const consulta = useQuery({ queryKey: ["vendas-modalidades"], queryFn: () => vendas.modalidades(), retry: false });
   const m = consulta.data;
   if (!m?.mostrar) return null;
   return (
     <Painel titulo={m.titulo}>
-      <Escolha
-        rotulo={m.titulo}
-        opcoes={m.opcoes.map((o) => ({ valor: o.valor, titulo: o.rotulo, apoio: o.ajuda }))}
-        valor={m.padrao}
-        aoMudar={(valor) => {
-          const destino = m.opcoes.find((o) => o.valor === valor)?.destino;
-          if (destino) router.push(destinoDaModalidade(destino, clienteId));
-        }}
-      />
+      <Escolha rotulo={m.titulo} opcoes={m.opcoes.map((o) => ({ valor: o.valor, titulo: o.rotulo, apoio: o.ajuda }))} valor={m.padrao} aoMudar={() => {}} />
     </Painel>
   );
 }
-
-export const destinoDaModalidade = (destino: string, clienteId: number | null) => (clienteId ? `${destino}${destino.includes("?") ? "&" : "?"}cliente=${clienteId}` : destino);
 
 /** O que se digitou, no formato da API. Nenhuma conta: entrada em centavos e desconto com 2 casas. */
 export function propostaDoFormulario(f: Formulario): PropostaDaVenda {
@@ -278,7 +267,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-col gap-6 lg:flex-[999_1_560px]">
-          {nova && <Modalidade clienteId={semCadastro ? null : (comprador?.id ?? null)} />}
+          {nova && <Modalidade />}
           <Painel titulo="Veículo e cliente">
             {nova ? (
               <Cartao
@@ -381,7 +370,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
             <Escolha rotulo="Forma de pagamento" opcoes={FORMAS} valor={form.forma} aoMudar={(f) => definir({ forma: f as FormaDaVenda })} desabilitado={!editavel} />
             {erro("forma") && <p className="m-0 text-caption text-critical-ink">{erro("forma")}</p>}
             <div className="grid gap-3 md:grid-cols-2">
-              <TextField cheio rotulo="Preço de tabela" value={calculo ? dinheiro(calculo.preco_tabela_centavos) : ""} readOnly disabled />
+              <TextField cheio rotulo="Preço de tabela" value={calculo?.preco_tabela_centavos != null ? dinheiro(calculo.preco_tabela_centavos) : ""} readOnly disabled />
               <TextField
                 cheio
                 rotulo="Desconto"

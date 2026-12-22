@@ -77,8 +77,8 @@ export function comPorcento(t: string): string {
 export const pctTexto = (pct: string): string => `${Number(pct).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
 /** O resumo da proposta, linha por linha, como a API calculou (VEN-02, VEN-04, FIN-09). */
-export function linhasDoResumo(c: Pick<CalculoDaVenda, "preco_tabela_centavos" | "desconto_pct" | "desconto_centavos" | "preco_final_centavos" | "forma" | "entrada_centavos" | "num_parcelas" | "parcela_centavos" | "ultima_parcela_centavos" | "comissao_centavos">): { rotulo: string; valor: string }[] {
-  const linhas = [{ rotulo: "Preço de tabela", valor: dinheiro(c.preco_tabela_centavos) }];
+export function linhasDoResumo(c: { preco_tabela_centavos: number | null } & Pick<CalculoDaVenda, "desconto_pct" | "desconto_centavos" | "preco_final_centavos" | "forma" | "entrada_centavos" | "num_parcelas" | "parcela_centavos" | "ultima_parcela_centavos" | "comissao_centavos">): { rotulo: string; valor: string }[] {
+  const linhas = [{ rotulo: "Preço de tabela", valor: c.preco_tabela_centavos != null ? dinheiro(c.preco_tabela_centavos) : "" }];
   if (c.desconto_centavos > 0) linhas.push({ rotulo: `Desconto ${pctTexto(c.desconto_pct)}`, valor: `− ${dinheiro(c.desconto_centavos)}` });
   linhas.push({ rotulo: "Preço final", valor: dinheiro(c.preco_final_centavos) });
   if (c.forma === "entrada_parcelas") {

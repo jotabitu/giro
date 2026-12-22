@@ -22,7 +22,7 @@ function html(el: ReactElement, semear?: (c: QueryClient) => void) {
   return renderToStaticMarkup(<QueryClientProvider client={c}>{el}</QueryClientProvider>);
 }
 
-const NENHUMA = { editar: false, enviar: false, registrar_resposta: false, pedir_aprovacao: false, perder: false, cancelar: false, registrar_transferencia: false, preparar_assinatura: false, cancelar_assinatura: false, copiar_link_contrato: false, reenviar_contrato: false, assumir: { permitido: false, motivo: null }, apagar_dados_interessado: { permitido: false, motivo: null, janela: null }, trocar_vendedor: { permitido: false, motivo: null, janela: null } };
+const NENHUMA = { editar: false, enviar: false, registrar_resposta: false, pedir_aprovacao: false, perder: false, cancelar: false, registrar_transferencia: false, preparar_assinatura: false, cancelar_assinatura: false, copiar_link_contrato: false, reenviar_contrato: false, gerar_locacao: false, mudar_modalidade: false, assumir: { permitido: false, motivo: null }, apagar_dados_interessado: { permitido: false, motivo: null, janela: null }, trocar_vendedor: { permitido: false, motivo: null, janela: null } };
 
 const PROPOSTA: VendaDetalhe = {
   id: 177,
@@ -32,6 +32,10 @@ const PROPOSTA: VendaDetalhe = {
   origem_rotulo: "Balcão",
   tipo_contrato: "venda",
   tipo_contrato_rotulo: "Venda",
+  preco_tabela_travado: true,
+  preco_tabela_digitado_por: null,
+  modalidade: "venda",
+  condicoes_compra: null,
   motivo_cancelamento: null,
   descricao: "",
   cliente: { id: 1312, nome: "Diego Martins" },
@@ -84,6 +88,8 @@ const PROPOSTA: VendaDetalhe = {
   perder_texto: "A venda sai das abertas e o veículo fica livre para outra proposta.",
   conclusao_texto: null,
   envio_texto: null,
+  condicoes_texto: null,
+  preco_tabela_digitado_texto: null,
 };
 
 const CONTRATO_ENVIADO = { id: 88, status: "enviado" as const, modelo: "Compra e venda", versao: 1, enviado_em: "2026-10-07T13:20:00Z", assinado_em: null, pdf_disponivel: true, situacao_texto: "Aguardando assinatura. O cliente assina pelo celular.", enviado_para: "diego.martins@exemplo.com.br", enviado_texto: "Contrato enviado · 07 out, 10:20 · diego.martins@exemplo.com.br" };

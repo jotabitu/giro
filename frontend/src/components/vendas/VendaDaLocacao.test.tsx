@@ -17,7 +17,7 @@ import { Chaves, ConfirmarDesligar } from "@/components/admin/RegrasDeNegocio";
 import { NovaLocacao } from "@/components/locacoes/NovaLocacao";
 import { EscolherVeiculo } from "@/components/locacoes/SeletoresDaLocacao";
 import { ListaDeVendas as TelaVendas } from "./ListaDeVendas";
-import { destinoDaModalidade, FormularioDaVenda } from "./TelaDaVenda";
+import { FormularioDaVenda } from "./TelaDaVenda";
 import { DetalheDaVendaDaLocacao } from "./VendaDaLocacao";
 
 sessao.eu = { filiais: [{ id: 1, nome: "Filial Centro" }], pode: { vendas_criar: true } };
@@ -90,15 +90,15 @@ describe("Nova venda: Modalidade (VEN-29, LOC-18)", () => {
     titulo: "Modalidade",
     padrao: "venda",
     opcoes: [
-      { valor: "venda", rotulo: "Venda normal", ajuda: "Proposta, assinatura e pagamento da venda.", destino: null },
-      { valor: "locacao_compra", rotulo: "Locação com intenção de compra", ajuda: "O cliente paga as parcelas e fica com o veículo ao quitar. Abre a Nova locação.", destino: "/locacoes/nova?tipo=intencao_compra" },
+      { valor: "venda", rotulo: "Venda normal", ajuda: "Proposta, assinatura e pagamento da venda." },
+      { valor: "locacao_compra", rotulo: "Locação com intenção de compra", ajuda: "O cliente paga as parcelas e fica com o veículo ao quitar. A proposta leva as parcelas, e a locação sai daqui." },
     ],
   };
 
   it("test_ven_29_secao_no_topo_com_venda_normal_escolhida", () => {
     const pagina = html(<FormularioDaVenda />, (c) => c.setQueryData(["vendas-modalidades"], modalidades));
     const t = texto(pagina);
-    for (const esperado of ["Modalidade", "Venda normal", "Proposta, assinatura e pagamento da venda.", "Locação com intenção de compra", "Abre a Nova locação."]) expect(t, esperado).toContain(esperado);
+    for (const esperado of ["Modalidade", "Venda normal", "Proposta, assinatura e pagamento da venda.", "Locação com intenção de compra", "a locação sai daqui."]) expect(t, esperado).toContain(esperado);
     expect(t.indexOf("Modalidade")).toBeLessThan(t.indexOf("Veículo e cliente"));
     expect(pagina).toMatch(/aria-checked="true"[^>]*><span[^>]*>Venda normal/);
   });
@@ -108,11 +108,6 @@ describe("Nova venda: Modalidade (VEN-29, LOC-18)", () => {
     expect(desligada).not.toContain("Modalidade");
     const salva = texto(html(<FormularioDaVenda venda={{ ...VEN_0179, tipo_contrato: "venda", locacao: null, status: "proposta" }} />, (c) => c.setQueryData(["vendas-modalidades"], modalidades)));
     expect(salva).not.toContain("Modalidade");
-  });
-
-  it("test_ven_29_o_destino_leva_so_o_cliente", () => {
-    expect(destinoDaModalidade("/locacoes/nova?tipo=intencao_compra", 1310)).toBe("/locacoes/nova?tipo=intencao_compra&cliente=1310");
-    expect(destinoDaModalidade("/locacoes/nova?tipo=intencao_compra", null)).toBe("/locacoes/nova?tipo=intencao_compra");
   });
 });
 
