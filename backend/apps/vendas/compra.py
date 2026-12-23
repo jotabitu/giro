@@ -191,35 +191,58 @@ def aplicar(venda: Venda, condicoes: dict[str, Any] | None, resultado: Any = Non
     elif condicoes is not None:
         venda.compra_juros_mes_pct = _decimal(condicoes.get("juros_mes_pct"))
     if condicoes is None or venda.compra_juros_mes_pct != juros_antes:
-        venda.compra_juros_confirmados_pct = None
-        venda.compra_juros_confirmados_por = None
-        venda.compra_juros_confirmados_em = None
+        venda.juros_confirmados_pct = None
+        venda.juros_confirmados_por = None
+        venda.juros_confirmados_em = None
 
 
 CAMPOS_GRAVADOS = (
     *(f"compra_{campo}" for campo in CAMPOS),
-    "compra_juros_confirmados_pct",
-    "compra_juros_confirmados_por",
-    "compra_juros_confirmados_em",
+    "juros_confirmados_pct",
+    "juros_confirmados_por",
+    "juros_confirmados_em",
 )
+CAMPOS_DA_CONFIRMACAO = ("juros_confirmados_pct", "juros_confirmados_por", "juros_confirmados_em")
+
+
+def parcelada(venda: Venda) -> bool:
+    """VEN-04 (T-544): a venda normal com entrada + parcelas."""
+    return venda.modalidade == Modalidade.VENDA and venda.forma == "entrada_parcelas"
+
+
+def juros_da_venda(venda: Venda) -> Decimal | None:
+    """Os juros que a confirmação acima de 1% olha: os das condições na locação com compra
+    (`VEN-30`) e os do parcelamento na venda normal (`VEN-04`); nulo nas outras formas."""
+    if e_compra(venda):
+        juros = venda.compra_juros_mes_pct
+        return None if juros is None else Decimal(juros)
+    if parcelada(venda):
+        return Decimal(venda.juros_pct)
+    return None
+
+
+def limpar_confirmacao(venda: Venda) -> None:
+    venda.juros_confirmados_pct = None
+    venda.juros_confirmados_por = None
+    venda.juros_confirmados_em = None
 
 
 def pede_confirmacao(venda: Venda) -> bool:
-    juros = venda.compra_juros_mes_pct
+    juros = juros_da_venda(venda)
     return (
-        e_compra(venda)
-        and juros is not None
+        juros is not None
         and juros > precos.JUROS_SEM_CONFIRMACAO_PCT
-        and venda.compra_juros_confirmados_pct != juros
+        and venda.juros_confirmados_pct != juros
     )
 
 
 def exigir_juros_confirmados(venda: Venda, confirmar: bool, por: Any) -> None:
-    """`VEN-30`: juros acima de 1% pedem a confirmação de quem envia ou gera a locação (409);
-    com ela, grava quem, quando e os juros, com o evento `venda.confirmar_juros`."""
+    """`VEN-30` e `VEN-04` (T-544): juros acima de 1% pedem a confirmação de quem envia, pede a
+    aprovação, prepara a assinatura ou gera a locação (409 `VEN-30`, o mesmo texto nas duas
+    modalidades); com ela, grava quem, quando e os juros, com o evento `venda.confirmar_juros`."""
     if not pede_confirmacao(venda):
         return
-    juros = venda.compra_juros_mes_pct
+    juros = juros_da_venda(venda)
     if juros is None:
         return
     if not confirmar:
@@ -228,23 +251,23 @@ def exigir_juros_confirmados(venda: Venda, confirmar: bool, por: Any) -> None:
             AVISO_JUROS,
             {"juros_mes_pct": f"{juros:.2f}", "confirmar": texto_de_confirmar(juros)},
         )
-    with auditar(venda, "venda.confirmar_juros", Categoria.OPERACAO, regra="VEN-30"):
-        venda.compra_juros_confirmados_pct = juros
-        venda.compra_juros_confirmados_por = por if getattr(por, "pk", None) else None
-        venda.compra_juros_confirmados_em = relogio.agora()
-        venda.save(
-            update_fields=[
-                "compra_juros_confirmados_pct",
-                "compra_juros_confirmados_por",
-                "compra_juros_confirmados_em",
-                "atualizado_em",
-            ]
-        )
+    regra = "VEN-30" if e_compra(venda) else "VEN-04"
+    with auditar(venda, "venda.confirmar_juros", Categoria.OPERACAO, regra=regra):
+        venda.juros_confirmados_pct = juros
+        venda.juros_confirmados_por = por if getattr(por, "pk", None) else None
+        venda.juros_confirmados_em = relogio.agora()
+        venda.save(update_fields=[*CAMPOS_DA_CONFIRMACAO, "atualizado_em"])
 
 
-def recusar_pagamento_na_compra(dados: dict[str, Any], modalidade: str) -> None:
+USE_O_PARCELAMENTO = "Use o parcelamento."
+PARCELAMENTO_SO_NA_ENTRADA_PARCELAS = "Use o parcelamento só na entrada + parcelas."
+
+
+def recusar_pagamento_na_compra(dados: dict[str, Any], modalidade: str, forma: str = "") -> None:
     """400 no campo: na compra não há `forma`, entrada nem parcelas da venda; na venda normal,
-    não há `condicoes_compra`."""
+    não há `condicoes_compra`. Desde a T-544, a entrada e as parcelas da venda normal vêm só no
+    `parcelamento`, e ele só com a forma (a mandada, ou a gravada) `entrada_parcelas`."""
+    erros: dict[str, list[str]] = {}
     if modalidade == Modalidade.LOCACAO_COMPRA:
         erros = {
             campo: [USE_AS_CONDICOES]
@@ -252,7 +275,16 @@ def recusar_pagamento_na_compra(dados: dict[str, Any], modalidade: str) -> None:
             if dados.get(campo) not in (None, "")
         }
     else:
-        erros = {"condicoes_compra": [USE_O_PAGAMENTO]} if dados.get("condicoes_compra") else {}
+        if dados.get("condicoes_compra"):
+            erros["condicoes_compra"] = [USE_O_PAGAMENTO]
+        for campo in ("entrada_centavos", "num_parcelas"):
+            if dados.get(campo) is not None:
+                erros[campo] = [USE_O_PARCELAMENTO]
+    forma_efetiva = dados.get("forma", forma)
+    if dados.get("parcelamento") and (
+        modalidade == Modalidade.LOCACAO_COMPRA or forma_efetiva != "entrada_parcelas"
+    ):
+        erros["parcelamento"] = [PARCELAMENTO_SO_NA_ENTRADA_PARCELAS]
     if erros:
         raise ErroDeValidacao(erros)
 
@@ -261,34 +293,75 @@ def texto_das_condicoes(venda: Venda, com_valor: bool) -> str | None:
     """ "entrada + 104× semanais" (lista) e "... de R$ 191,01" (detalhe, `condicoes_texto`)."""
     if not e_compra(venda) or not venda.compra_parcelas or not venda.compra_periodicidade:
         return None
-    from comum.dinheiro import formatar_reais
-
-    plural = PERIODICIDADE_NO_PLURAL.get(venda.compra_periodicidade, venda.compra_periodicidade)
-    texto = f"{venda.compra_parcelas}× {plural}"
-    if venda.compra_entrada_centavos:
-        texto = f"entrada + {texto}"
+    parcela = None
     if com_valor and venda.compra_parcela_moto_centavos is not None:
         parcela = venda.compra_parcela_moto_centavos + (venda.compra_adicional_centavos or 0)
+    return _texto_das_parcelas(
+        venda.compra_parcelas,
+        venda.compra_periodicidade,
+        bool(venda.compra_entrada_centavos),
+        parcela,
+    )
+
+
+def texto_do_parcelamento(venda: Venda) -> str | None:
+    """`VEN-03` (T-544): "entrada + 52× semanais de R$ 328,19" (sem entrada, "52× semanais de
+    R$ 328,19"); nulo fora da entrada + parcelas ou com o parcelamento incompleto."""
+    if not parcelada(venda) or not venda.num_parcelas or not venda.periodicidade:
+        return None
+    return _texto_das_parcelas(
+        venda.num_parcelas,
+        venda.periodicidade,
+        bool(venda.entrada_centavos),
+        venda.parcela_centavos,
+    )
+
+
+def _texto_das_parcelas(n: int, periodicidade: str, com_entrada: bool, parcela: int | None) -> str:
+    from comum.dinheiro import formatar_reais
+
+    plural = PERIODICIDADE_NO_PLURAL.get(periodicidade, periodicidade)
+    texto = f"{n}× {plural}"
+    if com_entrada:
+        texto = f"entrada + {texto}"
+    if parcela is not None:
         texto = f"{texto} de {formatar_reais(parcela)}"
     return texto
+
+
+def _confirmados(venda: Venda, juros: Decimal | None) -> dict[str, Any] | None:
+    """`juros_confirmados`: vale enquanto os juros gravados forem os confirmados."""
+    if venda.juros_confirmados_pct is None or venda.juros_confirmados_pct != juros:
+        return None
+    por = venda.juros_confirmados_por
+    return {
+        "juros_mes_pct": f"{venda.juros_confirmados_pct:.2f}",
+        "por": {"id": por.pk, "nome": por.nome} if por is not None else None,
+        "em": venda.juros_confirmados_em,
+    }
 
 
 def na_resposta(venda: Venda) -> dict[str, Any] | None:
     """`condicoes_compra` da lista e do detalhe; nulo na venda normal."""
     if not e_compra(venda):
         return None
-    confirmados = None
-    if (
-        venda.compra_juros_confirmados_pct is not None
-        and venda.compra_juros_confirmados_pct == venda.compra_juros_mes_pct
-    ):
-        por = venda.compra_juros_confirmados_por
-        confirmados = {
-            "juros_mes_pct": f"{venda.compra_juros_confirmados_pct:.2f}",
-            "por": {"id": por.pk, "nome": por.nome} if por is not None else None,
-            "em": venda.compra_juros_confirmados_em,
-        }
     condicoes = gravadas(venda)
     if condicoes["juros_mes_pct"] is not None:  # "1.00", como no contrato
         condicoes["juros_mes_pct"] = f"{condicoes['juros_mes_pct']:.2f}"
-    return {**condicoes, "juros_confirmados": confirmados}
+    return {**condicoes, "juros_confirmados": _confirmados(venda, venda.compra_juros_mes_pct)}
+
+
+def parcelamento_na_resposta(venda: Venda) -> dict[str, Any] | None:
+    """`parcelamento` da lista e do detalhe (`VEN-04`, T-544): o gravado, como `condicoes_compra`,
+    mais `juros_confirmados`; nulo fora da entrada + parcelas da venda normal."""
+    if not parcelada(venda):
+        return None
+    return {
+        "periodicidade": venda.periodicidade,
+        "parcelas": venda.num_parcelas,
+        "entrada_centavos": venda.entrada_centavos or 0,
+        "modo": venda.parcela_modo,
+        "juros_mes_pct": f"{Decimal(venda.juros_pct):.2f}",
+        "parcela_centavos": venda.parcela_centavos,
+        "juros_confirmados": _confirmados(venda, Decimal(venda.juros_pct)),
+    }

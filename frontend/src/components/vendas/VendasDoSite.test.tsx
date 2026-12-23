@@ -36,6 +36,7 @@ const DO_SITE: Venda = {
   preco_tabela_digitado_por: null,
   modalidade: "venda",
   condicoes_compra: null,
+  parcelamento: null,
   motivo_cancelamento: null,
   descricao: "",
   cliente: null,

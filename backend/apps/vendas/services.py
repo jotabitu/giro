@@ -419,8 +419,19 @@ CAMPOS_DO_CALCULO = (
     "num_parcelas",
     "juros_pct",
     "parcela_centavos",
+    "periodicidade",  # VEN-04 (T-544)
+    "parcela_modo",
+    *compra.CAMPOS_DA_CONFIRMACAO,  # a edição que muda os juros limpa a confirmação
 )
-EDITAVEIS = ("forma", "desconto_pct", "entrada_centavos", "num_parcelas")
+EDITAVEIS = ("forma", "desconto_pct", "parcelamento")
+CAMPOS_DO_PARCELAMENTO = (
+    "periodicidade",
+    "parcelas",
+    "entrada_centavos",
+    "modo",
+    "juros_mes_pct",
+    "parcela_centavos",
+)
 
 
 def _pct_texto(pct: Decimal) -> str:
@@ -496,32 +507,68 @@ def _valor(dados: dict[str, Any], campo: str, atual: Any) -> Any:
     return dados.get(campo, atual)
 
 
-def _entrada(venda: Venda, dados: dict[str, Any], juros_pct: Decimal) -> calculo.Entrada:
+def parcelamento_gravado(venda: Venda) -> dict[str, Any]:
+    """O `parcelamento` gravado (`VEN-04`, T-544), com os nomes do contrato."""
+    return {
+        "periodicidade": venda.periodicidade,
+        "parcelas": venda.num_parcelas,
+        "entrada_centavos": venda.entrada_centavos,
+        "modo": venda.parcela_modo,
+        "juros_mes_pct": venda.juros_pct,
+        "parcela_centavos": venda.parcela_centavos,
+    }
+
+
+def _parcelamento(venda: Venda, dados: dict[str, Any]) -> dict[str, Any]:
+    """O gravado com o `parcelamento` de `dados` por cima. Mudar a forma limpa o gravado: só
+    vale o que veio (juros de partida 0%, `VEN-04`, ponto 3B)."""
+    forma = _valor(dados, "forma", venda.forma) or ""
+    base = parcelamento_gravado(venda) if forma == venda.forma else {"juros_mes_pct": Decimal(0)}
+    novos = dados.get("parcelamento") or {}
+    return {
+        **base,
+        **{campo: valor for campo, valor in novos.items() if campo in CAMPOS_DO_PARCELAMENTO},
+    }
+
+
+def _pago_na_moto(venda: Venda) -> int | None:
+    """VEI-13: o custo do veículo, para o lucro e a margem de quem vê o custo (`USR-09`)."""
+    return compra.precos_pago(venda.veiculo) if venda.veiculo_id is not None else None
+
+
+def _entrada(venda: Venda, dados: dict[str, Any]) -> calculo.Entrada:
     """A proposta da venda com as mudanças de `dados` por cima (para simular e editar)."""
     configuracao = empresas_selectors.configuracao()
+    parcelamento = _parcelamento(venda, dados)
+    juros = parcelamento.get("juros_mes_pct")
     return calculo.Entrada(
         preco_tabela_centavos=venda.preco_tabela_centavos or 0,
         desconto_pct=Decimal(_valor(dados, "desconto_pct", venda.desconto_pct) or 0),
         forma=_valor(dados, "forma", venda.forma) or "",
-        entrada_centavos=_valor(dados, "entrada_centavos", venda.entrada_centavos),
-        num_parcelas=_valor(dados, "num_parcelas", venda.num_parcelas),
-        juros_pct=Decimal(juros_pct),
+        entrada_centavos=parcelamento.get("entrada_centavos"),
+        num_parcelas=parcelamento.get("parcelas"),
+        juros_pct=None if juros is None else Decimal(str(juros)),
         comissao_pct=Decimal(configuracao.comissao_venda_pct),
         desconto_aprovado_pct=venda.desconto_aprovado_pct,
+        troca_centavos=venda.troca_valor_centavos or 0,
+        periodicidade=parcelamento.get("periodicidade"),
+        modo=parcelamento.get("modo"),
+        parcela_digitada_centavos=parcelamento.get("parcela_centavos"),
+        pago_na_moto_centavos=_pago_na_moto(venda),
     )
-
-
-def _juros_da_empresa() -> Decimal:
-    """`VEN-04`: copiados da empresa ao criar e a cada edição antes da assinatura."""
-    return Decimal(empresas_selectors.configuracao().juros_venda_mes_pct)
 
 
 def calculo_da_venda(venda: Venda) -> calculo.Calculo:
     """O cálculo com o que está gravado (o detalhe e a lista mostram)."""
-    return calculo.calcular(_entrada(venda, {}, Decimal(venda.juros_pct)))
+    return calculo.calcular(_entrada(venda, {}))
 
 
 def _aplicar(venda: Venda, conta: calculo.Calculo) -> None:
+    """Grava a conta. No `calcular`, a parcela do PMT; no `digitar`, a digitada e os juros da
+    bisseção (`VEN-04`). Mudar a forma ou os juros limpa a confirmação dos juros (`VEN-30`)."""
+    parcelada = conta.forma == calculo.ENTRADA_PARCELAS
+    if conta.forma != venda.forma or Decimal(conta.juros_pct) != Decimal(venda.juros_pct or 0):
+        compra.limpar_confirmacao(venda)
     venda.desconto_pct = conta.desconto_pct
     venda.desconto_centavos = conta.desconto_centavos
     venda.preco_final_centavos = conta.preco_final_centavos
@@ -529,7 +576,12 @@ def _aplicar(venda: Venda, conta: calculo.Calculo) -> None:
     venda.entrada_centavos = conta.entrada_centavos
     venda.num_parcelas = conta.num_parcelas
     venda.juros_pct = conta.juros_pct
-    venda.parcela_centavos = conta.parcela_centavos
+    parcela = conta.parcela_centavos
+    if parcela is None and conta.modo == calculo.DIGITAR:
+        parcela = conta.parcela_digitada_centavos  # o parcelamento parcial do `interessado`
+    venda.parcela_centavos = parcela if parcelada else None
+    venda.periodicidade = conta.periodicidade if parcelada else None
+    venda.parcela_modo = conta.modo if parcelada else None
 
 
 def _veiculo_para_venda(veiculo_id: Any, usuario: Any, *, travar: bool = False) -> Veiculo:
@@ -685,7 +737,7 @@ def _exigir_proposta_completa(
             raise ErroDeValidacao(compra_erros)
         return
     if not conta.completo:
-        raise ErroDeValidacao({"forma": ["Escolha a forma de pagamento."]})
+        raise ErroDeValidacao(conta.faltam or {"forma": ["Escolha a forma de pagamento."]})
 
 
 def locacao_ja_gerada(venda: Venda) -> Conflito:
@@ -796,18 +848,17 @@ def simular(dados: dict[str, Any], usuario: Any) -> tuple[calculo.Calculo, Decim
         )
         if venda is None or not pode_mexer(venda, usuario):
             raise ErroDeValidacao({"venda_id": ["Venda não encontrada."]})
-        juros = _juros_da_empresa() if venda.contrato_id is None else Decimal(venda.juros_pct)
         if not preco_travado(venda) and dados.get("preco_tabela_centavos") is not None:
             venda.preco_tabela_centavos = int(dados["preco_tabela_centavos"])
         travado = preco_travado(venda)
     else:
         veiculo = _veiculo_para_venda(dados.get("veiculo_id"), usuario)
-        venda = Venda(preco_tabela_centavos=_preco_de_tabela(veiculo, dados, None))
-        juros = _juros_da_empresa()
+        venda = Venda(veiculo=veiculo, preco_tabela_centavos=_preco_de_tabela(veiculo, dados, None))
         travado = bool(veiculo.valor_venda_centavos)
-    conta = calculo.calcular(_entrada(venda, dados, juros))
-    # VEN-29, VEN-30 (T-543): na compra, a conta das condições, sem 400 (a cada tecla).
     venda.modalidade = dados.get("modalidade") or venda.modalidade
+    compra.recusar_pagamento_na_compra(dados, venda.modalidade, venda.forma)
+    conta = calculo.calcular(_entrada(venda, dados))
+    # VEN-29, VEN-30 (T-543): na compra, a conta das condições, sem 400 (a cada tecla).
     bloco: dict[str, Any] | None = None
     compra_erros: dict[str, list[str]] = {}
     if compra.e_compra(venda):
@@ -820,7 +871,9 @@ def simular(dados: dict[str, Any], usuario: Any) -> tuple[calculo.Calculo, Decim
     # VEN-01 (T-543): a tela sabe se o campo abre; sem preço, `null` e o aviso.
     extras = {
         "compra": bloco,
-        "erros": {**conta.erros, **compra_erros},
+        "erros": {**conta.faltam, **conta.erros, **compra_erros},
+        # VEN-04 (T-544): a conta da entrada + parcelas; o custo só para quem vê (USR-09).
+        "parcelamento": calculo.parcelamento(conta, _perfil(usuario) in compra.VEEM_CUSTO),
         "preco_tabela_travado": travado,
         "aviso_preco": None if travado else SEM_VALOR_DE_VENDA,
         "preco_tabela_centavos": venda.preco_tabela_centavos,
@@ -958,7 +1011,7 @@ def criar(dados: dict[str, Any], por: Any, acao: str) -> Venda:
         )
         if not veiculo.valor_venda_centavos and venda.preco_tabela_centavos is not None:
             venda.preco_tabela_digitado_por = por if getattr(por, "pk", None) else None
-        conta = calculo.calcular(_entrada(venda, dados, _juros_da_empresa()))
+        conta = calculo.calcular(_entrada(venda, dados))
         if conta.erros:
             raise ErroDeValidacao(conta.erros)
         if acao != Acao.PEDIR_APROVACAO and conta.precisa_aprovacao:
@@ -1032,7 +1085,7 @@ def editar(venda: Venda, dados: dict[str, Any], por: Any) -> Venda:
             nome, celular = _interessado(dados["interessado"])
         modalidade_antes = venda.modalidade
         venda.modalidade = dados.get("modalidade") or venda.modalidade
-        compra.recusar_pagamento_na_compra(dados, venda.modalidade)
+        compra.recusar_pagamento_na_compra(dados, venda.modalidade, venda.forma)
         mudou_modalidade = venda.modalidade != modalidade_antes
         if venda.modalidade == Modalidade.LOCACAO_COMPRA:
             _exigir_compra_ligada()  # LOC-18: só voltar para a venda normal passa
@@ -1049,7 +1102,7 @@ def editar(venda: Venda, dados: dict[str, Any], por: Any) -> Venda:
         sem_valor = not veiculo.valor_venda_centavos  # VEN-01: o primeiro preço digitado
         if preco_antes is None and venda.preco_tabela_centavos is not None and sem_valor:
             venda.preco_tabela_digitado_por = por if getattr(por, "pk", None) else None
-        conta = calculo.calcular(_entrada(venda, propostos, _juros_da_empresa()))
+        conta = calculo.calcular(_entrada(venda, propostos))
         if conta.erros:
             raise ErroDeValidacao(conta.erros)
         if conta.precisa_aprovacao:
@@ -1256,7 +1309,7 @@ def pedir_desconto(
             raise Conflito("VEN-06", COM_ASSINATURA)
         if compra.e_compra(venda):
             _exigir_compra_ligada()  # LOC-18
-        conta = calculo.calcular(_entrada(venda, {"desconto_pct": pct}, _juros_da_empresa()))
+        conta = calculo.calcular(_entrada(venda, {"desconto_pct": pct}))
         if conta.erros:
             raise ErroDeValidacao(conta.erros)
         if not conta.precisa_aprovacao:
@@ -1277,6 +1330,9 @@ def pedir_desconto(
             _conferir_ven_10(venda.veiculo_id, venda.pk)
         antes = venda.status
         _aplicar(venda, conta)
+        if condicoes is None:
+            # VEN-04 (T-544, ponto 9A): na entrada + parcelas, a mesma confirmação da VEN-30.
+            compra.exigir_juros_confirmados(venda, confirmar_juros, por)
         # T-517 (Segurança no #650, a): os valores mudaram, como no `editar`.
         soltos = _soltar_link_e_pdf(venda)
         agora = relogio.agora()
@@ -1352,7 +1408,7 @@ def aplicar_decisao_desconto(
                 SituacaoAprovacao.RECUSADO if recusado else SituacaoAprovacao.CANCELADO
             )
             venda.motivo_recusa = (motivo or "")[:300] if recusado else ""
-            _aplicar(venda, calculo.calcular(_entrada(venda, {"desconto_pct": 0}, venda.juros_pct)))
+            _aplicar(venda, calculo.calcular(_entrada(venda, {"desconto_pct": 0})))
             campos += [*CAMPOS_DO_CALCULO, "motivo_recusa", *_refazer_compra(venda)]
             destino = antes
             acao = "venda.recusar_desconto" if recusado else "venda.cancelar_desconto"
@@ -1555,7 +1611,7 @@ def _exigir_cliente_que_compra(cliente: Cliente) -> None:
         raise ErroDeRegra("CLI-03", CADASTRO_INCOMPLETO, {"pendencias": pendencias})
 
 
-def preparar_assinatura(venda: Venda, por: Any) -> Venda:
+def preparar_assinatura(venda: Venda, por: Any, confirmar_juros: bool = False) -> Venda:
     """ "Preparar assinatura" (`VEN-15`, ADR 0042, item 6): da etapa "Documentos" para a
     "Assinatura". A venda continua em `proposta` ou `negociacao`.
 
@@ -1581,6 +1637,8 @@ def preparar_assinatura(venda: Venda, por: Any) -> Venda:
         cliente = venda.cliente
         if cliente is None:  # já conferido acima; para o mypy
             raise ErroDeValidacao({"cliente_id": ["Cadastre o cliente."]})
+        # VEN-04 (T-544): os juros podem ter mudado depois do envio, em `negociacao`.
+        compra.exigir_juros_confirmados(venda, confirmar_juros, por)
         _exigir_cliente_que_compra(cliente)
         veiculo = veiculos_services.travar(venda.veiculo)
         motivo = motivo_de_nao_vender(veiculo, assinatura=True)
@@ -1592,6 +1650,11 @@ def preparar_assinatura(venda: Venda, por: Any) -> Venda:
         )
         contrato = contrato_da_venda.gerar(venda)
         hoje = _data_local(venda.filial, relogio.agora())
+        # VEN-04 (T-544, ponto 5B): só a entrada em dinheiro (entrada − troca) maior que zero
+        # vira conta; sem ela, a venda conclui só com a assinatura.
+        em_dinheiro = (venda.entrada_centavos or 0) - (venda.troca_valor_centavos or 0)
+        if venda.forma == FormaVenda.A_VISTA:
+            em_dinheiro = venda.entrada_centavos or 0
         contas = financeiro.criar_contas(
             _origem(venda),
             filial_id=venda.filial_id,
@@ -1600,10 +1663,12 @@ def preparar_assinatura(venda: Venda, por: Any) -> Venda:
                 financeiro.NovaConta(
                     tipo=TipoConta.ENTRADA,
                     vencimento=hoje,
-                    valor_centavos=venda.entrada_centavos or 0,
+                    valor_centavos=em_dinheiro,
                     observacao=OBSERVACAO_A_VISTA if venda.forma == FormaVenda.A_VISTA else "",
                 )
-            ],
+            ]
+            if em_dinheiro > 0
+            else [],
             aguarda_retirada=True,
         )
         with auditar(venda, "venda.preparar_assinatura", Categoria.OPERACAO, regra="VEN-15"):
@@ -1780,9 +1845,9 @@ def _avisar_fora_do_estoque(venda: Venda) -> None:
 
 
 def _criar_parcelas(venda: Venda, dia: date) -> int:
-    """`VEN-04`: as parcelas em Contas a receber, a 1ª um mês depois do dia da venda, as outras
-    no mesmo dia dos meses seguintes; a diferença de centavos na última. Nascem normais (régua,
-    multa e juros da `FIN-03`)."""
+    """`VEN-04`: as parcelas em Contas a receber, a 1ª um período depois do dia da venda e as
+    outras a cada período (T-544, ponto 2A); com juros 0, a diferença de centavos na última.
+    Nascem normais, em qualquer periodicidade (régua, multa e juros da `FIN-03`, ponto 6A)."""
     if venda.forma != FormaVenda.ENTRADA_PARCELAS or not venda.num_parcelas:
         return 0
     if venda.cliente_id is None:
@@ -1799,7 +1864,9 @@ def _criar_parcelas(venda: Venda, dia: date) -> int:
             numero_parcela=numero,
             total_parcelas=n,
         )
-        for numero, vencimento in enumerate(calculo.vencimentos(dia, n), start=1)
+        for numero, vencimento in enumerate(
+            calculo.vencimentos(dia, n, venda.periodicidade or "mensal"), start=1
+        )
     ]
     criadas = financeiro.criar_contas(
         _origem(venda), filial_id=venda.filial_id, cliente_id=venda.cliente_id, contas=novas
@@ -1896,15 +1963,17 @@ def _plano_da_locacao(venda: Venda) -> str:
 
 
 def forma_texto(venda: Venda) -> str:
-    """ "Pix à vista", "entrada + 12×" (ADR 0042, item 14); na venda da locação, o plano dela."""
+    """ "Pix à vista", "entrada + 12× mensais de R$ 1.339,00" (ADR 0042, item 14; `VEN-03`); na
+    venda da locação, o plano dela."""
     if venda.origem == OrigemVenda.LOCACAO_COMPRA:
         return _plano_da_locacao(venda)
     if compra.e_compra(venda):  # VEN-30 (T-543): "entrada + 104× semanais"
         return compra.texto_das_condicoes(venda, com_valor=False) or ""
     if venda.forma == FormaVenda.A_VISTA:
         return "Pix à vista"
-    if venda.forma == FormaVenda.ENTRADA_PARCELAS and venda.num_parcelas:
-        return f"entrada + {venda.num_parcelas}×"
+    if venda.forma == FormaVenda.ENTRADA_PARCELAS:
+        # VEN-03 (T-544): "entrada + 52× semanais de R$ 328,19" (sem entrada, sem o "entrada +").
+        return compra.texto_do_parcelamento(venda) or ""
     return ""
 
 

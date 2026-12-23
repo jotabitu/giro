@@ -195,7 +195,7 @@ def test_ven_30_juros_acima_de_1_pedem_confirmacao(cenario, pop):  # noqa: F811
     criada = _api(cenario).post(VENDAS, {**corpo, "confirmar_juros": True}, format="json")
     assert criada.status_code == 201, criada.json()
     venda = Venda.objects.get(pk=criada.json()["id"])
-    assert (venda.modalidade, str(venda.compra_juros_confirmados_pct)) == ("locacao_compra", "1.46")
+    assert (venda.modalidade, str(venda.juros_confirmados_pct)) == ("locacao_compra", "1.46")
     assert criada.json()["forma_texto"] == "entrada + 104× semanais"
 
 

@@ -8893,7 +8893,7 @@ paths:
       operationId: vendas_assinatura_create
       description: A etapa "Assinatura" (VEN-15, VEN-19; ADR 0042, item 6).
       summary: 'Preparar a assinatura: contrato e conta da entrada (VEN-15, VEN-14,
-        CLI-03, CLI-05, IMP-04)'
+        CLI-03, CLI-05, IMP-04; VEN-04: juros acima de 1% pedem `confirmar_juros`)'
       parameters:
       - in: path
         name: id
@@ -8902,6 +8902,17 @@ paths:
         required: true
       tags:
       - vendas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmarJuros'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmarJuros'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmarJuros'
       security:
       - jwtAuth: []
       responses:
@@ -11715,6 +11726,10 @@ components:
         compra:
           nullable: true
           description: 'VEN-30: a conta da locação com compra.'
+        parcelamento:
+          nullable: true
+          description: 'VEN-04 (T-544): a conta da entrada + parcelas; nula nas outras
+            formas.'
         comissao_centavos:
           type: integer
         comissao_pct:
@@ -13244,7 +13259,7 @@ components:
         periodicidade:
           nullable: true
           oneOf:
-          - $ref: '#/components/schemas/CondicoesCompraEntradaPeriodicidadeEnum'
+          - $ref: '#/components/schemas/PeriodicidadeC68Enum'
           - $ref: '#/components/schemas/NullEnum'
         parcelas:
           type: integer
@@ -13256,7 +13271,7 @@ components:
         modo:
           nullable: true
           oneOf:
-          - $ref: '#/components/schemas/CondicoesCompraEntradaModoEnum'
+          - $ref: '#/components/schemas/Modo7d6Enum'
           - $ref: '#/components/schemas/NullEnum'
         juros_mes_pct:
           type: string
@@ -13275,26 +13290,6 @@ components:
           type: integer
           minimum: 0
           nullable: true
-    CondicoesCompraEntradaModoEnum:
-      enum:
-      - calcular
-      - digitar
-      type: string
-      description: |-
-        * `calcular` - calcular
-        * `digitar` - digitar
-    CondicoesCompraEntradaPeriodicidadeEnum:
-      enum:
-      - diaria
-      - semanal
-      - quinzenal
-      - mensal
-      type: string
-      description: |-
-        * `diaria` - diaria
-        * `semanal` - semanal
-        * `quinzenal` - quinzenal
-        * `mensal` - mensal
     CondicoesLocacao:
       type: object
       properties:
@@ -14714,11 +14709,15 @@ components:
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
         entrada_centavos:
           type: integer
-          minimum: 0
           nullable: true
+          description: 'Saiu na T-544: 400 "Use o parcelamento."'
         num_parcelas:
           type: integer
-          minimum: 0
+          nullable: true
+          description: 'Saiu na T-544: 400 "Use o parcelamento."'
+        parcelamento:
+          allOf:
+          - $ref: '#/components/schemas/ParcelamentoEntrada'
           nullable: true
         preco_tabela_centavos:
           type: integer
@@ -21539,6 +21538,14 @@ components:
       - status
       - tem_rascunho
       - versao_publicada
+    Modo7d6Enum:
+      enum:
+      - calcular
+      - digitar
+      type: string
+      description: |-
+        * `calcular` - calcular
+        * `digitar` - digitar
     ModoParcelaEnum:
       enum:
       - calcular
@@ -22821,6 +22828,38 @@ components:
       - numero
       - valor_centavos
       - vencimento
+    ParcelamentoEntrada:
+      type: object
+      description: |-
+        VEN-04 (T-544): a entrada + parcelas da venda normal, com as chaves de `condicoes_compra`
+        sem adicional e caução. No `calcular`, `juros_mes_pct`; no `digitar`, `parcela_centavos`.
+      properties:
+        periodicidade:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PeriodicidadeC68Enum'
+          - $ref: '#/components/schemas/NullEnum'
+        parcelas:
+          type: integer
+          nullable: true
+        entrada_centavos:
+          type: integer
+          minimum: 0
+          nullable: true
+        modo:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/Modo7d6Enum'
+          - $ref: '#/components/schemas/NullEnum'
+        juros_mes_pct:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        parcela_centavos:
+          type: integer
+          minimum: 0
+          nullable: true
     ParcelamentoMensalEnum:
       enum:
       - a_vista
@@ -23181,11 +23220,15 @@ components:
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
         entrada_centavos:
           type: integer
-          minimum: 0
           nullable: true
+          description: 'Saiu na T-544: 400 "Use o parcelamento."'
         num_parcelas:
           type: integer
-          minimum: 0
+          nullable: true
+          description: 'Saiu na T-544: 400 "Use o parcelamento."'
+        parcelamento:
+          allOf:
+          - $ref: '#/components/schemas/ParcelamentoEntrada'
           nullable: true
         preco_tabela_centavos:
           type: integer
@@ -23945,6 +23988,18 @@ components:
         * `vendedor` - Vendedor
         * `vistoriador` - Vistoriador
         * `financeiro` - Financeiro
+    PeriodicidadeC68Enum:
+      enum:
+      - diaria
+      - semanal
+      - quinzenal
+      - mensal
+      type: string
+      description: |-
+        * `diaria` - diaria
+        * `semanal` - semanal
+        * `quinzenal` - quinzenal
+        * `mensal` - mensal
     PeriodicidadeEnum:
       enum:
       - diaria
@@ -26786,6 +26841,10 @@ components:
         compra:
           nullable: true
           description: 'VEN-30: a conta da locação com compra.'
+        parcelamento:
+          nullable: true
+          description: 'VEN-04 (T-544): a conta da entrada + parcelas; nula nas outras
+            formas.'
         comissao_centavos:
           type: integer
         comissao_pct:
@@ -26971,11 +27030,15 @@ components:
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
         entrada_centavos:
           type: integer
-          minimum: 0
           nullable: true
+          description: 'Saiu na T-544: 400 "Use o parcelamento."'
         num_parcelas:
           type: integer
-          minimum: 0
+          nullable: true
+          description: 'Saiu na T-544: 400 "Use o parcelamento."'
+        parcelamento:
+          allOf:
+          - $ref: '#/components/schemas/ParcelamentoEntrada'
           nullable: true
         preco_tabela_centavos:
           type: integer
@@ -29473,6 +29536,10 @@ components:
         condicoes_compra:
           nullable: true
           description: 'VEN-30: as condições da locação com compra; nulo na venda.'
+        parcelamento:
+          nullable: true
+          description: 'VEN-04 (T-544): o parcelamento gravado da entrada + parcelas,
+            com `juros_confirmados`; nulo nas outras formas e na locação com compra.'
         motivo_cancelamento:
           type: string
           nullable: true
@@ -29581,6 +29648,7 @@ components:
       - origem
       - origem_rotulo
       - origem_site
+      - parcelamento
       - perdida_em
       - preco_final_centavos
       - preco_tabela_digitado_por
@@ -29635,6 +29703,10 @@ components:
         condicoes_compra:
           nullable: true
           description: 'VEN-30: as condições da locação com compra; nulo na venda.'
+        parcelamento:
+          nullable: true
+          description: 'VEN-04 (T-544): o parcelamento gravado da entrada + parcelas,
+            com `juros_confirmados`; nulo nas outras formas e na locação com compra.'
         motivo_cancelamento:
           type: string
           nullable: true
@@ -29799,6 +29871,7 @@ components:
       - origem
       - origem_rotulo
       - origem_site
+      - parcelamento
       - perder_texto
       - perdida_em
       - preco_final_centavos
@@ -29872,6 +29945,10 @@ components:
         condicoes_compra:
           nullable: true
           description: 'VEN-30: as condições da locação com compra; nulo na venda.'
+        parcelamento:
+          nullable: true
+          description: 'VEN-04 (T-544): o parcelamento gravado da entrada + parcelas,
+            com `juros_confirmados`; nulo nas outras formas e na locação com compra.'
         motivo_cancelamento:
           type: string
           nullable: true
@@ -30029,6 +30106,7 @@ components:
       - origem
       - origem_rotulo
       - origem_site
+      - parcelamento
       - perder_texto
       - perdida_em
       - preco_final_centavos

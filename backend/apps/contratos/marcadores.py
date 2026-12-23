@@ -98,9 +98,14 @@ MARCADORES_VENDA: tuple[Marcador, ...] = (
     Marcador(
         "venda.forma_pagamento",
         "Forma de pagamento com os valores",
-        "entrada de R$ 5.000,00 e 12 parcelas mensais de R$ 1.339,00, a primeira um mês "
-        "depois da conclusão da venda",
+        "entrada de R$ 5.000,00 e 52 parcelas semanais de R$ 328,19, a primeira 7 dias depois "
+        "da conclusão da venda, com juros de 1,00% ao mês (12,68% ao ano), total a prazo de "
+        "R$ 22.065,88",
     ),
+    # VEN-04, VEN-15 (T-544): a periodicidade, os juros ao ano e o total a prazo (CDC art. 52).
+    Marcador("venda.periodicidade", "Periodicidade das parcelas", "semanais"),
+    Marcador("venda.juros_ano", "Juros das parcelas por ano", "12,68%"),
+    Marcador("venda.total_a_prazo", "Total a prazo", "R$ 22.065,88"),
     # Km do veículo ao gerar o contrato + 3.000 (texto do dono; ponto em aberto da T-532).
     Marcador("venda.garantia_km", "Km limite da garantia", "6.120"),
 )

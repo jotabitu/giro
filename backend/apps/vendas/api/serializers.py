@@ -151,6 +151,11 @@ class VendaSerializer(serializers.Serializer[Any]):
     condicoes_compra = serializers.JSONField(
         allow_null=True, help_text="VEN-30: as condições da locação com compra; nulo na venda."
     )
+    parcelamento = serializers.JSONField(
+        allow_null=True,
+        help_text="VEN-04 (T-544): o parcelamento gravado da entrada + parcelas, com"
+        " `juros_confirmados`; nulo nas outras formas e na locação com compra.",
+    )
     motivo_cancelamento = serializers.CharField(
         allow_null=True, help_text="Na cancelada (VEN-29: a locação encerrada antes do fim)."
     )
@@ -210,6 +215,11 @@ class CalculoDaVendaSerializer(serializers.Serializer[Any]):
     total_parcelas_centavos = serializers.IntegerField()
     compra = serializers.JSONField(
         allow_null=True, required=False, help_text="VEN-30: a conta da locação com compra."
+    )
+    parcelamento = serializers.JSONField(
+        allow_null=True,
+        required=False,
+        help_text="VEN-04 (T-544): a conta da entrada + parcelas; nula nas outras formas.",
     )
     comissao_centavos = serializers.IntegerField()
     comissao_pct = serializers.DecimalField(
@@ -346,13 +356,38 @@ class CondicoesCompraSerializer(serializers.Serializer[Any]):
     caucao_centavos = serializers.IntegerField(required=False, allow_null=True, min_value=0)
 
 
+class ParcelamentoSerializer(serializers.Serializer[Any]):
+    """VEN-04 (T-544): a entrada + parcelas da venda normal, com as chaves de `condicoes_compra`
+    sem adicional e caução. No `calcular`, `juros_mes_pct`; no `digitar`, `parcela_centavos`."""
+
+    class Meta:
+        ref_name = "ParcelamentoEntrada"
+
+    periodicidade = serializers.ChoiceField(
+        choices=["diaria", "semanal", "quinzenal", "mensal"], required=False, allow_null=True
+    )
+    parcelas = serializers.IntegerField(required=False, allow_null=True)
+    entrada_centavos = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    modo = serializers.ChoiceField(choices=["calcular", "digitar"], required=False, allow_null=True)
+    juros_mes_pct = serializers.DecimalField(
+        max_digits=5, decimal_places=2, required=False, allow_null=True, min_value=0
+    )
+    parcela_centavos = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+
+
 class PropostaSerializer(serializers.Serializer[Any]):
     """Os campos da proposta que a pessoa digita (VEN-02, VEN-03, VEN-04)."""
 
     forma = serializers.ChoiceField(choices=FormaVenda.choices, required=False, allow_blank=True)
     desconto_pct = serializers.DecimalField(required=False, **PCT)  # type: ignore[arg-type]
-    entrada_centavos = serializers.IntegerField(required=False, allow_null=True, min_value=0)
-    num_parcelas = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    # VEN-04 (T-544): a entrada e as parcelas vêm no `parcelamento`; soltos, 400.
+    entrada_centavos = serializers.IntegerField(
+        required=False, allow_null=True, help_text='Saiu na T-544: 400 "Use o parcelamento."'
+    )
+    num_parcelas = serializers.IntegerField(
+        required=False, allow_null=True, help_text='Saiu na T-544: 400 "Use o parcelamento."'
+    )
+    parcelamento = ParcelamentoSerializer(required=False, allow_null=True)
     # VEN-01 (T-543): só quando o veículo não tem valor de venda.
     preco_tabela_centavos = serializers.IntegerField(required=False, allow_null=True, min_value=0)
     # VEN-29, VEN-30 (T-543): a modalidade, as condições e a confirmação dos juros acima de 1%.
