@@ -24,7 +24,13 @@ urlpatterns: list[URLPattern] = [
         name="veiculos-leitura-crlv-do-veiculo",
     ),
     path("veiculos/modelos/", views.ModelosView.as_view(), name="veiculos-modelos"),
+    path(
+        "veiculos/consulta-placa/",
+        views.ConsultaPlacaView.as_view(),
+        name="veiculos-consulta-placa",
+    ),
     path("veiculos/<int:pk>/", views.VeiculoView.as_view(), name="veiculo"),
+    path("veiculos/<int:pk>/fipe/", views.FipeDoVeiculoView.as_view(), name="veiculo-fipe"),
     *[
         path(f"veiculos/<int:pk>/{acao}/", view.as_view(), name=f"veiculo-{acao}")
         for acao, view in ACOES.items()

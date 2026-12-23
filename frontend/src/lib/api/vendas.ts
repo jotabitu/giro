@@ -101,9 +101,9 @@ export const vendasApi = {
     return http.patch(`/api/vendas/${id}/vendedor/`, { vendedor_id: vendedorId });
   },
 
-  /** "Preparar assinatura" (VEN-15): o contrato de compra e venda e a conta da entrada, na mesma transação. */
-  prepararAssinatura(id: number): Promise<VendaDetalhe> {
-    return http.post(`/api/vendas/${id}/assinatura/`, {});
+  /** "Preparar assinatura" (VEN-15): o contrato de compra e venda e a conta da entrada, na mesma transação. Juros acima de 1% pedem `confirmar_juros` (VEN-04, VEN-30). */
+  prepararAssinatura(id: number, confirmarJuros = false): Promise<VendaDetalhe> {
+    return http.post(`/api/vendas/${id}/assinatura/`, confirmarJuros ? { confirmar_juros: true } : {});
   },
 
   /** "Cancelar assinatura" (VEN-19): contrato e cobrança da entrada cancelados; a proposta volta a se editar. */

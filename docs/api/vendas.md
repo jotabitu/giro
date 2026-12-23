@@ -1,6 +1,6 @@
 # Vendas
 
-**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 17 dez 2026 (T-543, arquiteto: modalidade gravada na venda, condições da `VEN-30`, simulação, "Gerar locação" e preço de tabela digitado, na seção "Locação com compra na negociação da venda"); 06 dez 2026 (T-503: `texto` e `email_enviado` no `POST /api/vendas/` com `enviar`, `envio_texto` no detalhe, `comissao_prevista` no resumo e `status` e `forma_texto` nas propostas para retornar); 05 dez 2026 (T-503: `?busca=` da lista, `vendido.comissao_centavos` e `em_negociacao.aguardando_texto` no resumo); 03 dez 2026 (T-523: a locação com intenção de compra é uma venda, `VEN-29`, e a seção "Modalidade" da Nova venda; antes, 30 nov 2026, T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, VEN-29, LOC-18, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Vitrine, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16), `docs/qa/criterios/T-523.md`
+**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 22 dez 2026 (T-544, arquiteto: entrada + parcelas da venda normal com as condições da `VEN-30`, seção própria); 17 dez 2026 (T-543, arquiteto: modalidade gravada na venda, condições da `VEN-30`, simulação, "Gerar locação" e preço de tabela digitado, na seção "Locação com compra na negociação da venda"); 06 dez 2026 (T-503: `texto` e `email_enviado` no `POST /api/vendas/` com `enviar`, `envio_texto` no detalhe, `comissao_prevista` no resumo e `status` e `forma_texto` nas propostas para retornar); 05 dez 2026 (T-503: `?busca=` da lista, `vendido.comissao_centavos` e `em_negociacao.aguardando_texto` no resumo); 03 dez 2026 (T-523: a locação com intenção de compra é uma venda, `VEN-29`, e a seção "Modalidade" da Nova venda; antes, 30 nov 2026, T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, VEN-29, LOC-18, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Vitrine, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16), `docs/qa/criterios/T-523.md`
 
 Convenções gerais em `docs/api/README.md`. Modelo: item 17 (`Venda`) em `docs/decisoes/modelo-de-dados.md` e item 3 da ADR 0042.
 
@@ -57,6 +57,7 @@ Duas origens de venda: a **de balcão** (o fluxo da `VEN-01` à `VEN-19`) e a **
 A API calcula; a tela só mostra. `Decimal` nas contas intermediárias, `ROUND_HALF_UP` no centavo.
 
 - `desconto_centavos = preco_tabela × desconto_pct ÷ 100`; `preco_final = preco_tabela − desconto`. O preço de tabela é copiado do valor de venda do veículo na criação (`VEN-01`) e não muda depois.
+- **Desde a T-544**, a `entrada_parcelas` segue a seção "Entrada + parcelas da venda normal" (periodicidade, 2 a 1000 parcelas, entrada desde zero, juros da proposta começando em 0%); os dois itens abaixo valem para as vendas de antes.
 - Formas (`VEN-03`, `VEN-18`): `a_vista` (a entrada é o preço final) e `entrada_parcelas` (2 a 24 parcelas). `financiamento` é recusado no campo `forma`: "O financiamento ainda não está disponível.". Não há cartão.
 - Parcelas: sem juros, `saldo // n`, e a última leva a diferença; com juros (`ConfiguracaoEmpresa.juros_venda_mes_pct`, começa em 0%, copiado na criação e a cada edição), a parcela da tabela Price (`veiculos.precos.pmt`, a mesma conta da `VEI-16`), igual nas `n`.
 - Comissão (`FIN-09`): `preco_final × ConfiguracaoEmpresa.comissao_venda_pct ÷ 100` (padrão 3%).
@@ -690,6 +691,104 @@ Recusas, na ordem em que são conferidas (a tela mostra a `mensagem`):
 1. `forma_pagamento` da locação gerada: ponto T-543 · 15, aberto com o dono; padrão A = `pix`, o que vale até a decisão.
 2. Vendedor da venda do site sem vendedor: a `VEN-28` cobre (enviar assume a venda). Se o caso aparecer, "Gerar locação" assume a venda (`vendas.services.assumir`, evento `venda.assumir`) e quem gerou vira o vendedor da venda e da locação.
 3. Textos aprovados pelo Produto, com dois trocados: "Esta venda é uma venda normal e não gera locação." e "A locação só sai de uma proposta enviada.".
+
+## Entrada + parcelas da venda normal (`VEN-03`, `VEN-04`, T-544)
+
+**Versão:** 22 dez 2026 (arquiteto; regras do #937, pontos T-544 · 1 a 10: 1B, 2A, 3B, 4A, 5B, 6A a 10A). A forma `entrada_parcelas` da venda normal passa a ter as condições da `VEN-30`, sem adicional e sem caução, com a mesma conta, a mesma simulação e a mesma confirmação dos juros. A forma `a_vista` não muda. Esta seção substitui, para as vendas novas, o que a seção "Contas" diz das parcelas (2 a 24 mensais, juros da empresa).
+
+### Modelo (`vendas.Venda` e `empresas.ConfiguracaoEmpresa`)
+
+Reaproveita os campos que a venda normal já tem (`entrada_centavos`, `num_parcelas`, `juros_pct`, `parcela_centavos`) e acrescenta só o que falta. Os `compra_*` do #929 continuam só da `locacao_compra`: misturar as duas modalidades nos mesmos campos quebraria a restrição `venda_compra_so_na_modalidade` e a leitura da venda da locação.
+
+| Campo | Mudança | Regra |
+| --- | --- | --- |
+| `periodicidade` | novo: `diaria`, `semanal`, `quinzenal`, `mensal` (`veiculos.Periodicidade`), nulo | `VEN-04` |
+| `parcela_modo` | novo: `calcular` \| `digitar` (`veiculos.ModoParcela`), nulo | `VEN-04` (ponto 4A) |
+| `num_parcelas` | restrição `venda_parcelas_2_a_24` vira `venda_parcelas_2_a_1000` | ponto 1B |
+| `entrada_centavos` | passa a aceitar 0 na `entrada_parcelas` | ponto 5B |
+| `juros_pct` | deixa de ser copiado da empresa: nasce 0,00 e é o que a proposta grava (no `digitar`, os da bisseção) | ponto 3B |
+| `parcela_centavos` | no `calcular`, a do PMT (com juros 0, `financiado // n`); no `digitar`, a digitada | `VEN-04` |
+| `compra_juros_confirmados_pct`, `_por`, `_em` | **renomeados** para `juros_confirmados_pct`, `juros_confirmados_por`, `juros_confirmados_em` (`RenameField`, sem perda), e valem nas duas modalidades | `VEN-04`, `VEN-30` |
+
+- Restrições novas: `forma = entrada_parcelas` ⇒ `periodicidade` e `parcela_modo` não nulos (fora de `interessado`, onde a proposta pode estar parcial: a condição fica `status = interessado OR ...`); `forma <> entrada_parcelas` ⇒ `periodicidade` e `parcela_modo` nulos; `modalidade = locacao_compra` ⇒ os dois nulos.
+- Migração de dados (idempotente, sem evento): as vendas com `forma = entrada_parcelas` ganham `periodicidade = mensal` e `parcela_modo = calcular`, com os juros e as parcelas que gravaram ("Vendas de antes" da `VEN-04`). A restrição nova entra depois desse passo, na mesma migração.
+- **`ConfiguracaoEmpresa.juros_venda_mes_pct` sai** (ponto 3B): `RemoveField` em `empresas`, com a restrição `juros_venda_mes_pct >= 0`. Não tinha tela; `vendas.services` deixa de lê-lo. A ADR 0042, item 4 e "Configuração da empresa", fica com a nota da T-544. É uma configuração, não registro de negócio: tirar a coluna não apaga venda nenhuma, porque cada venda já gravou os juros dela.
+
+### Corpo do criar, do editar e do simular
+
+```json
+{
+  "forma": "entrada_parcelas",
+  "parcelamento": {
+    "periodicidade": "semanal", "parcelas": 52, "entrada_centavos": 500000,
+    "modo": "calcular", "juros_mes_pct": "1.00", "parcela_centavos": null
+  },
+  "confirmar_juros": false
+}
+```
+
+- `parcelamento` tem as chaves de `condicoes_compra` (`VEN-30`) sem `adicional_centavos` e `caucao_centavos`, e com `parcela_centavos` no lugar de `parcela_moto_centavos`, para a tela usar o mesmo componente. Só com `forma = entrada_parcelas` e `modalidade = venda`; com `a_vista` ou na `locacao_compra`, 400 no campo: "Use o parcelamento só na entrada + parcelas.".
+- **Saem do corpo** os campos soltos `entrada_centavos` e `num_parcelas` da venda normal: mandados, 400 "Use o parcelamento.". O frontend roda `npm run api:gerar`; a resposta continua com eles (abaixo).
+- `modo = calcular`: `juros_mes_pct` obrigatório (padrão de tela 0,00), `parcela_centavos` ignorado. `modo = digitar`: `parcela_centavos` obrigatório, `juros_mes_pct` ignorado (a API grava os da bisseção). `entrada_centavos` ausente vale 0.
+- Completude e mensagens como na `VEN-30` (400 em `parcelamento.<campo>`): "A entrada tem que ser menor que o preço final."; "A parcela não cobre o preço final." (parcela digitada menor que financiado ÷ `n`); `parcelas` fora de 2 a 1000, "Use de 2 a 1000 parcelas.". Com troca (`VEN-05`, fase 2), "A entrada não pode ser menor que a troca.".
+- Em `interessado`, o `parcelamento` pode vir parcial; para enviar, pedir aprovação e em `proposta` e `negociacao`, completo.
+- Mudar a `forma` (de `entrada_parcelas` para `a_vista` ou o contrário) limpa o parcelamento e a confirmação dos juros.
+
+### Conta (`vendas.calculo`)
+
+Financiado = preço final − entrada (a troca está dentro da entrada). A conta é `veiculos.precos.simular_compra(valor_venda=<preço final>, entrada, parcelas, periodicidade, modo, juros_mes_pct, parcela_digitada, adicional=0, pago_na_moto)`, a mesma da `VEN-30`, com uma exceção da `VEN-04`: **com juros 0 no `calcular`**, a parcela é `financiado // n` (para baixo no centavo) e a última leva a diferença, como hoje; `vendas.calculo` sobrepõe esse caso (e a parcela de cada periodicidade em `nas_periodicidades`, para a comparação mostrar o mesmo valor). Total a prazo = entrada + soma das parcelas (o `recebe_pela_moto` da `VEN-30`); juros no prazo = total a prazo − preço final.
+
+- Juros ao ano (`VEN-15`, CDC art. 52): `(1 + juros ao mês) ^ 12 − 1`, `Decimal`, 2 casas, `ROUND_HALF_UP` (1,00% → 12,68%).
+- Exemplos para os testes (`dados-de-teste.md`): VEN-0177, financiado R$ 16.068,00: sem juros, 52 × R$ 309,00 ou 12 × R$ 1.339,00; 1,00%, `calcular`: 12 × R$ 1.427,62 (total R$ 22.131,44, juros R$ 1.063,44) e 52 × R$ 328,19 (total R$ 22.065,88, juros R$ 997,88). Sem entrada, 52 semanais, `digitar`: R$ 400,00 recusada (mínimo R$ 405,16); R$ 450,00 = 1,76% ao mês, pede a confirmação (total R$ 23.400,00, juros R$ 2.332,00).
+
+### Na resposta
+
+O `calculo` do detalhe e do `simular` mantém os campos de hoje (`entrada_centavos`, `saldo_centavos`, `num_parcelas`, `juros_pct`, `parcela_centavos`, `ultima_parcela_centavos`, `total_parcelas_centavos`, `comissao_centavos`, `comissao_pct`) e ganha `calculo.parcelamento` na `entrada_parcelas` (nulo nas outras formas):
+
+```json
+{
+  "periodicidade": "semanal", "parcelas": 52, "modo": "calcular",
+  "entrada_centavos": 500000, "financiado_centavos": 1606800,
+  "juros_mes_pct": "1.00", "juros_ano_pct": "12.68", "meses_do_prazo": "12.00", "taxa_periodo_pct": "0.23",
+  "parcela_centavos": 32819, "ultima_parcela_centavos": 32819,
+  "total_a_prazo_centavos": 2206588, "juros_no_prazo_centavos": 99788,
+  "primeiro_vencimento_texto": "7 dias depois da conclusão da venda",
+  "nas_periodicidades": [ { "periodicidade": "semanal", "parcelas": 52, "parcela_centavos": 32819 }, "... as 4" ],
+  "pede_confirmacao_juros": false, "confirmacao_juros_texto": null, "aviso_juros": null,
+  "pago_na_moto_centavos": 1900000, "lucro_centavos": 306588, "margem_sobre_pago_pct": "16.14",
+  "pago_sobre_recebe_pct": "86.11", "lucro_sobre_recebe_pct": "13.89",
+  "sem_custo_compra": false, "venda_abaixo_do_pago": false, "alerta": null
+}
+```
+
+(Os números de custo, lucro e margem do exemplo são ilustrativos; os de teste são os da `dados-de-teste.md`.)
+
+- Os mesmos campos e regras de `calculo.compra` (`VEN-30`), com `parcela_centavos` no lugar de `parcela_moto_centavos`/`parcela_cliente_centavos`, `total_a_prazo_centavos` no lugar de `recebe_pela_moto_centavos`, sem adicional e sem caução, mais `juros_ano_pct` e `primeiro_vencimento_texto` ("no dia seguinte à conclusão da venda", "7 dias depois...", "14 dias depois...", "um mês depois..."). Custo, lucro, margem e `alerta` só para administrador, gerente e financeiro (`USR-09`, ponto 7A); para o vendedor, as chaves não vêm.
+- Lista e detalhe: `parcelamento` (o gravado, como `condicoes_compra`, mais `juros_confirmados`), nulo fora da `entrada_parcelas`. `forma_texto` (`VEN-03`): "entrada + 52× semanais de R$ 328,19" (sem entrada, "52× semanais de R$ 328,19"); à vista, "Pix à vista", como hoje. As vendas de antes: "entrada + 12× mensais de R$ 1.339,00".
+- `juros_confirmados` passa a vir das colunas renomeadas nas duas modalidades (o formato de `condicoes_compra.juros_confirmados` não muda).
+
+### Juros acima de 1% (`confirmar_juros`)
+
+As mesmas regras, o mesmo 409 `VEN-30` e o mesmo evento `venda.confirmar_juros` da seção da `VEN-30` (ponto 9A: mesmo texto), na venda normal com `entrada_parcelas`: no criar com `enviar` ou `pedir_aprovacao`, no `/enviar/`, no `/pedir-aprovacao/` e também no `POST /assinatura/` (preparar), porque a proposta em `negociacao` pode ter os juros mudados depois do envio. A confirmação vale enquanto os juros gravados forem os mesmos; editar a periodicidade, o número, a entrada, a parcela digitada ou os juros de um jeito que mude os juros limpa a confirmação.
+
+### Assinatura e conclusão (`VEN-15`, ponto 5B)
+
+- `POST /assinatura/` cria a conta da entrada só com valor em dinheiro maior que zero (entrada − troca). Com a entrada zero (ou só a troca), não há conta: `conta_entrada` vem `null`, os passos da etapa não mostram "Entrada" (a tela lê `conta_entrada`), e a venda conclui só com a assinatura: `concluir_se_pronto` trata "sem conta de entrada" como pago (o texto da seção "Conclusão" já previa "ou sem conta de entrada").
+- Na conclusão, as parcelas nascem com `vendas.calculo.vencimentos(dia, n, periodicidade)` (ponto 2A): diária, a 1ª no dia seguinte e as outras a cada dia; semanal, a cada 7 dias; quinzenal, a cada 14 (`VEN-30`); mensal, como hoje (mesmo dia, ou o último dia do mês). O dia é a data local de `vendida_em` no fuso da filial. `total_parcelas = n`, e o rótulo é o da `FIN-19` ("Parcela 3 de 52"). Com juros 0, a última leva a diferença; com juros, as `n` iguais.
+- Régua, aviso de atraso, multa e juros por atraso (`AUT-03`, `AUT-21`, `FIN-03`) valem em qualquer periodicidade, sem nada novo: as parcelas são contas a receber comuns da origem `venda` (ponto 6A).
+- Comissão sobre o preço final, sem os juros (ponto 8A, `FIN-09`); com a entrada zero, confirmada na assinatura, quando a venda vira `vendida`. O valor da venda (`VEN-12`) também é o preço final.
+- `conclusao_texto`: "Venda concluída. As 52 parcelas estão em Contas a receber, ..." como hoje, com o número da venda.
+
+### Proposta, PDF e contrato (`VEN-15`, CDC art. 52)
+
+- O PDF e o e-mail da proposta com `entrada_parcelas` trazem a periodicidade, o número, o valor e a data da 1ª ("7 dias depois da conclusão da venda"), os juros ao mês e ao ano, o total a prazo e o preço à vista (o preço final).
+- Marcadores do contrato (`vendas.contrato`): `venda.forma_pagamento` passa a ser a frase inteira da `VEN-15` ("entrada de R$ 5.000,00 e 52 parcelas semanais de R$ 328,19, a primeira 7 dias depois da conclusão da venda, com juros de 1,00% ao mês (12,68% ao ano), total a prazo de R$ 22.065,88"; sem juros, sem a parte dos juros; sem entrada, sem a parte da entrada); novos `venda.periodicidade` ("semanais"), `venda.juros_ano` e `venda.total_a_prazo`. Os de hoje (`venda.entrada`, `venda.parcelas`, `venda.juros_mes`, `venda.primeiro_vencimento`) continuam, para os modelos já publicados.
+
+### Na auditoria e na interface interna
+
+- `venda.editar` grava o antes e o depois do `parcelamento`; `venda.confirmar_juros` (`VEN-30`) vale para as duas modalidades, com a regra `VEN-04` na venda normal.
+- `vendas.calculo.vencimentos(dia, n, periodicidade="mensal")`, `vendas.calculo.parcelamento(...)` (o bloco acima, por cima de `veiculos.precos.simular_compra`) e `vendas.calculo.juros_ao_ano(juros_mes_pct)`.
+- `vendas.services` deixa de ler `empresas.selectors.configuracao().juros_venda_mes_pct`.
 
 ## A tarefa da transferência
 

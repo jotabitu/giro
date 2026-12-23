@@ -24,8 +24,15 @@ DADOS = Path(__file__).resolve().parent / "dados"
 ARQUIVO = DADOS / "catalogo_modelos.csv"
 ARQUIVO_PROPRIO = DADOS / "catalogo_modelos_proprios.csv"
 CABECALHO = ("marca", "modelo", "tipo")
+# ADR 0038, item 4 (T-422): os ids da Parallelum (`code` das listas), vazios na lista própria.
+CABECALHO_COM_IDS = (*CABECALHO, "marca_id", "modelo_id")
 TIPOS = ("moto", "carro")
 LIMITE_DA_LISTA = 50
+
+
+def id_da_parallelum(texto: str | None) -> int | None:
+    texto = (texto or "").strip()
+    return int(texto) if texto.isdigit() and int(texto) > 0 else None
 
 
 @dataclass(frozen=True)
@@ -33,6 +40,9 @@ class Modelo:
     marca: str
     modelo: str
     tipo: str
+    # Os ids da Parallelum (T-422): fora da igualdade, que continua por marca, modelo e tipo.
+    marca_id: int | None = field(default=None, compare=False)
+    modelo_id: int | None = field(default=None, compare=False)
     # Calculadas uma vez, na criação (na leitura do CSV), e não a cada pedido.
     chave: str = field(init=False, compare=False, repr=False)
     marca_normalizada: str = field(init=False, compare=False, repr=False)
@@ -64,7 +74,13 @@ def organizar(modelos: Iterable[Modelo]) -> list[Modelo]:
 def ler_csv(caminho: Path) -> list[Modelo]:
     with caminho.open(encoding="utf-8", newline="") as arquivo:
         return [
-            Modelo(linha["marca"].strip(), linha["modelo"].strip(), linha["tipo"].strip())
+            Modelo(
+                linha["marca"].strip(),
+                linha["modelo"].strip(),
+                linha["tipo"].strip(),
+                id_da_parallelum(linha.get("marca_id")),
+                id_da_parallelum(linha.get("modelo_id")),
+            )
             for linha in csv.DictReader(arquivo)
         ]
 
@@ -73,8 +89,10 @@ def gravar_csv(modelos: Iterable[Modelo], caminho: Path | None = None) -> int:
     organizados = organizar(modelos)
     with (caminho or ARQUIVO).open("w", encoding="utf-8", newline="") as arquivo:
         escritor = csv.writer(arquivo, lineterminator="\n")
-        escritor.writerow(CABECALHO)
-        escritor.writerows((m.marca, m.modelo, m.tipo) for m in organizados)
+        escritor.writerow(CABECALHO_COM_IDS)
+        escritor.writerows(
+            (m.marca, m.modelo, m.tipo, m.marca_id or "", m.modelo_id or "") for m in organizados
+        )
     return len(organizados)
 
 
@@ -82,6 +100,37 @@ def gravar_csv(modelos: Iterable[Modelo], caminho: Path | None = None) -> int:
 def modelos() -> tuple[Modelo, ...]:
     """O catálogo inteiro, lido do arquivo na primeira chamada do processo."""
     return tuple(ler_csv(ARQUIVO))
+
+
+def pelos_ids(tipo: str, marca_id: int, modelo_id: int) -> Modelo | None:
+    """A linha do catálogo com os ids da Parallelum e do tipo dado (T-422, bloco `fipe`)."""
+    return next(
+        (
+            m
+            for m in modelos()
+            if m.modelo_id == modelo_id and m.marca_id == marca_id and m.tipo == tipo
+        ),
+        None,
+    )
+
+
+def versoes_fipe(marca: str, modelo: str, tipo: str) -> list[Modelo]:
+    """Casamento local (ADR 0038, item 5): as linhas com ids, da marca (também pelo apelido do
+    Detran) e do tipo, cujo nome normalizado começa pelo modelo normalizado do veículo ("CG 160
+    Fan" casa "CG 160 FAN Flex" e "CG 160 FAN ESDi FLEXONE")."""
+    marcas = _marcas_pelo_apelido(normalizar(marca))
+    inicio = normalizar(modelo)
+    if not inicio:
+        return []
+    return [
+        m
+        for m in modelos()
+        if m.tipo == tipo
+        and m.marca_id is not None
+        and m.modelo_id is not None
+        and m.marca_normalizada in marcas
+        and _comeca_com(normalizar(m.modelo), inicio)
+    ]
 
 
 def _marcas_pelo_apelido(marca_normalizada: str) -> set[str]:

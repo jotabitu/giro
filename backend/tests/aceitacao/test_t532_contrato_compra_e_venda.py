@@ -96,9 +96,10 @@ def test_ven_15_valores_da_venda_para_o_pronto_do_dono(cenario, modelo_de_venda,
     km = f"{veiculo.km_atual:,}".replace(",", ".")
     assert valores["venda.km_veiculo"] == km
     assert valores["venda.garantia_km"] == f"{veiculo.km_atual + 3000:,}".replace(",", ".")
+    # VEN-15 (T-544): sem juros, sem a parte dos juros, com o total a prazo.
     assert valores["venda.forma_pagamento"] == (
         "entrada de R$ 5.000,00 e 12 parcelas mensais de R$ 1.339,00, a primeira um mês depois "
-        "da conclusão da venda"
+        "da conclusão da venda, total a prazo de R$ 21.068,00"
     )
     assert valores["contrato.data_extenso"] == "07 de outubro de 2026"
     assert valores["filial.email"] == venda.filial.email

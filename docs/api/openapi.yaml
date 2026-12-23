@@ -7803,6 +7803,16 @@ paths:
         schema:
           type: boolean
       - in: query
+        name: fipe_situacao
+        schema:
+          type: string
+          enum:
+          - aguardando
+          - escolher_versao
+          - nao_encontrado
+          - ok
+          - sem_versao
+      - in: query
         name: movimentavel
         schema:
           type: boolean
@@ -8197,6 +8207,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/VeiculoExcluido'
           description: ''
+  /api/veiculos/{id}/fipe/:
+    post:
+      operationId: veiculos_fipe_create
+      description: |-
+        Atalho na ficha: escolher a versão FIPE, digitar o código ou limpar, sem abrir o editar.
+        Sem chamada à API: o veículo fica `aguardando` até a próxima rodada.
+      summary: Escolher a versão FIPE (VEN-01, T-422)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - veiculos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FipeEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FipeEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FipeEntrada'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VeiculoComDadosDoDocumento'
+          description: ''
   /api/veiculos/{id}/fotos/:
     get:
       operationId: veiculos_fotos_list
@@ -8542,6 +8587,55 @@ paths:
               schema:
                 $ref: '#/components/schemas/PrecosDoVeiculo'
           description: ''
+  /api/veiculos/consulta-placa/:
+    get:
+      operationId: veiculos_consulta_placa_retrieve
+      description: |-
+        Consulta por placa (ADR 0038, item 8), desligada por padrão (`GIRO_FIPE_PLACA_ATIVA`).
+        Não grava nada; a placa não vai para log nem Sentry (M-03). Ordem (B-05): perfil, formato,
+        limite da empresa e só então a chamada.
+      summary: Consulta por placa ligada?
+      tags:
+      - veiculos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultaPlacaSituacao'
+          description: ''
+    post:
+      operationId: veiculos_consulta_placa_create
+      description: |-
+        Consulta por placa (ADR 0038, item 8), desligada por padrão (`GIRO_FIPE_PLACA_ATIVA`).
+        Não grava nada; a placa não vai para log nem Sentry (M-03). Ordem (B-05): perfil, formato,
+        limite da empresa e só então a chamada.
+      summary: Consultar a placa na FIPE (VEI-08, T-422)
+      tags:
+      - veiculos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultaPlacaEntrada'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConsultaPlacaEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConsultaPlacaEntrada'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultaPlaca'
+          description: ''
   /api/veiculos/leitura-crlv/:
     post:
       operationId: veiculos_leitura_crlv_create
@@ -8799,7 +8893,7 @@ paths:
       operationId: vendas_assinatura_create
       description: A etapa "Assinatura" (VEN-15, VEN-19; ADR 0042, item 6).
       summary: 'Preparar a assinatura: contrato e conta da entrada (VEN-15, VEN-14,
-        CLI-03, CLI-05, IMP-04)'
+        CLI-03, CLI-05, IMP-04; VEN-04: juros acima de 1% pedem `confirmar_juros`)'
       parameters:
       - in: path
         name: id
@@ -8808,6 +8902,17 @@ paths:
         required: true
       tags:
       - vendas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmarJuros'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmarJuros'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmarJuros'
       security:
       - jwtAuth: []
       responses:
@@ -10310,6 +10415,8 @@ components:
         motivo_trocar_tipo:
           type: string
           nullable: true
+        escolher_versao_fipe:
+          type: boolean
         editar_fotos:
           type: boolean
         excluir:
@@ -10324,6 +10431,7 @@ components:
       - desbloquear
       - editar
       - editar_fotos
+      - escolher_versao_fipe
       - excluir
       - lancar_despesa
       - motivo_movimentar
@@ -10544,6 +10652,8 @@ components:
         motivo_trocar_tipo:
           type: string
           nullable: true
+        escolher_versao_fipe:
+          type: boolean
       required:
       - aviso_baixar
       - baixar
@@ -10551,6 +10661,7 @@ components:
       - corrigir_km
       - desbloquear
       - editar
+      - escolher_versao_fipe
       - lancar_despesa
       - motivo_movimentar
       - motivo_trocar_tipo
@@ -11615,6 +11726,10 @@ components:
         compra:
           nullable: true
           description: 'VEN-30: a conta da locação com compra.'
+        parcelamento:
+          nullable: true
+          description: 'VEN-04 (T-544): a conta da entrada + parcelas; nula nas outras
+            formas.'
         comissao_centavos:
           type: integer
         comissao_pct:
@@ -13144,7 +13259,7 @@ components:
         periodicidade:
           nullable: true
           oneOf:
-          - $ref: '#/components/schemas/CondicoesCompraEntradaPeriodicidadeEnum'
+          - $ref: '#/components/schemas/PeriodicidadeC68Enum'
           - $ref: '#/components/schemas/NullEnum'
         parcelas:
           type: integer
@@ -13156,7 +13271,7 @@ components:
         modo:
           nullable: true
           oneOf:
-          - $ref: '#/components/schemas/CondicoesCompraEntradaModoEnum'
+          - $ref: '#/components/schemas/Modo7d6Enum'
           - $ref: '#/components/schemas/NullEnum'
         juros_mes_pct:
           type: string
@@ -13175,26 +13290,6 @@ components:
           type: integer
           minimum: 0
           nullable: true
-    CondicoesCompraEntradaModoEnum:
-      enum:
-      - calcular
-      - digitar
-      type: string
-      description: |-
-        * `calcular` - calcular
-        * `digitar` - digitar
-    CondicoesCompraEntradaPeriodicidadeEnum:
-      enum:
-      - diaria
-      - semanal
-      - quinzenal
-      - mensal
-      type: string
-      description: |-
-        * `diaria` - diaria
-        * `semanal` - semanal
-        * `quinzenal` - quinzenal
-        * `mensal` - mensal
     CondicoesLocacao:
       type: object
       properties:
@@ -13438,6 +13533,48 @@ components:
       required:
       - empresa
       - recibo
+    ConsultaPlaca:
+      type: object
+      description: '`disponivel: false` com a `mensagem` em todos os casos sem resultado,
+        sem o motivo.'
+      properties:
+        disponivel:
+          type: boolean
+        mensagem:
+          type: string
+        marca:
+          type: string
+        modelo:
+          type: string
+        ano_modelo:
+          type: integer
+          nullable: true
+        combustivel:
+          type: string
+          nullable: true
+        versoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/VersaoDaPlaca'
+      required:
+      - disponivel
+    ConsultaPlacaEntrada:
+      type: object
+      properties:
+        placa:
+          type: string
+          maxLength: 10
+      required:
+      - placa
+    ConsultaPlacaSituacao:
+      type: object
+      properties:
+        ativa:
+          type: boolean
+        restantes_hoje:
+          type: integer
+      required:
+      - ativa
     Conta:
       type: object
       properties:
@@ -14572,11 +14709,15 @@ components:
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
         entrada_centavos:
           type: integer
-          minimum: 0
           nullable: true
+          description: 'Saiu na T-544: 400 "Use o parcelamento."'
         num_parcelas:
           type: integer
-          minimum: 0
+          nullable: true
+          description: 'Saiu na T-544: 400 "Use o parcelamento."'
+        parcelamento:
+          allOf:
+          - $ref: '#/components/schemas/ParcelamentoEntrada'
           nullable: true
         preco_tabela_centavos:
           type: integer
@@ -17647,6 +17788,24 @@ components:
         * `locacao` - Locação
         * `locacao_compra` - Locação com intenção de compra
         * `venda` - Compra e venda
+    FipeEntrada:
+      type: object
+      description: |-
+        O bloco `fipe` (T-422, ADR 0038, item 3): `{marca_id, modelo_id}`, `{codigo_fipe}` ou,
+        no atalho da ficha, `{limpar: true}`. O formato do código e a linha do catálogo são
+        conferidos no serviço (item 9.1, M-01); o ano e a referência nunca vêm do cliente.
+      properties:
+        marca_id:
+          type: integer
+          minimum: 1
+        modelo_id:
+          type: integer
+          minimum: 1
+        codigo_fipe:
+          type: string
+          maxLength: 20
+        limpar:
+          type: boolean
     FormaAceitaEnum:
       enum:
       - pix
@@ -21277,9 +21436,17 @@ components:
           type: string
         tipo:
           $ref: '#/components/schemas/ModeloDoCatalogoTipoEnum'
+        marca_id:
+          type: integer
+          nullable: true
+        modelo_id:
+          type: integer
+          nullable: true
       required:
       - marca
+      - marca_id
       - modelo
+      - modelo_id
       - tipo
     ModeloDoCatalogoTipoEnum:
       enum:
@@ -21371,6 +21538,14 @@ components:
       - status
       - tem_rascunho
       - versao_publicada
+    Modo7d6Enum:
+      enum:
+      - calcular
+      - digitar
+      type: string
+      description: |-
+        * `calcular` - calcular
+        * `digitar` - digitar
     ModoParcelaEnum:
       enum:
       - calcular
@@ -22653,6 +22828,38 @@ components:
       - numero
       - valor_centavos
       - vencimento
+    ParcelamentoEntrada:
+      type: object
+      description: |-
+        VEN-04 (T-544): a entrada + parcelas da venda normal, com as chaves de `condicoes_compra`
+        sem adicional e caução. No `calcular`, `juros_mes_pct`; no `digitar`, `parcela_centavos`.
+      properties:
+        periodicidade:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PeriodicidadeC68Enum'
+          - $ref: '#/components/schemas/NullEnum'
+        parcelas:
+          type: integer
+          nullable: true
+        entrada_centavos:
+          type: integer
+          minimum: 0
+          nullable: true
+        modo:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/Modo7d6Enum'
+          - $ref: '#/components/schemas/NullEnum'
+        juros_mes_pct:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        parcela_centavos:
+          type: integer
+          minimum: 0
+          nullable: true
     ParcelamentoMensalEnum:
       enum:
       - a_vista
@@ -23013,11 +23220,15 @@ components:
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
         entrada_centavos:
           type: integer
-          minimum: 0
           nullable: true
+          description: 'Saiu na T-544: 400 "Use o parcelamento."'
         num_parcelas:
           type: integer
-          minimum: 0
+          nullable: true
+          description: 'Saiu na T-544: 400 "Use o parcelamento."'
+        parcelamento:
+          allOf:
+          - $ref: '#/components/schemas/ParcelamentoEntrada'
           nullable: true
         preco_tabela_centavos:
           type: integer
@@ -23303,6 +23514,10 @@ components:
           type: string
           nullable: true
           maxLength: 500
+        fipe:
+          allOf:
+          - $ref: '#/components/schemas/FipeEntrada'
+          nullable: true
         leitura:
           type: string
           nullable: true
@@ -23773,6 +23988,18 @@ components:
         * `vendedor` - Vendedor
         * `vistoriador` - Vistoriador
         * `financeiro` - Financeiro
+    PeriodicidadeC68Enum:
+      enum:
+      - diaria
+      - semanal
+      - quinzenal
+      - mensal
+      type: string
+      description: |-
+        * `diaria` - diaria
+        * `semanal` - semanal
+        * `quinzenal` - quinzenal
+        * `mensal` - mensal
     PeriodicidadeEnum:
       enum:
       - diaria
@@ -25686,6 +25913,76 @@ components:
           type: string
           nullable: true
           maxLength: 20
+    ReferenciaFipe:
+      type: object
+      description: |-
+        O bloco `referencia_fipe` (T-422, `VEN-01`); os textos vêm prontos da API. O vistoriador
+        o recebe sem `valor_centavos` (USR-09).
+      properties:
+        valor_centavos:
+          type: integer
+          nullable: true
+        mes:
+          type: string
+          nullable: true
+        rotulo:
+          type: string
+          nullable: true
+        origem:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ReferenciaFipeOrigemEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        situacao:
+          $ref: '#/components/schemas/ReferenciaFipeSituacaoEnum'
+        aviso:
+          type: string
+          nullable: true
+        versao:
+          type: string
+          nullable: true
+        codigo_fipe:
+          type: string
+          nullable: true
+        ano:
+          type: string
+          nullable: true
+        versoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/VersaoFipe'
+      required:
+      - ano
+      - aviso
+      - codigo_fipe
+      - mes
+      - origem
+      - rotulo
+      - situacao
+      - versao
+      - versoes
+    ReferenciaFipeOrigemEnum:
+      enum:
+      - fipe
+      - manual
+      type: string
+      description: |-
+        * `fipe` - FIPE
+        * `manual` - Manual
+    ReferenciaFipeSituacaoEnum:
+      enum:
+      - sem_versao
+      - escolher_versao
+      - aguardando
+      - ok
+      - nao_encontrado
+      type: string
+      description: |-
+        * `sem_versao` - Sem versão
+        * `escolher_versao` - Escolher versão
+        * `aguardando` - Aguardando
+        * `ok` - Ok
+        * `nao_encontrado` - Não encontrado
     RegistrarRetirada:
       type: object
       description: O botão "Registrar retirada" (LOC-17) e a confirmação, com textos
@@ -26544,6 +26841,10 @@ components:
         compra:
           nullable: true
           description: 'VEN-30: a conta da locação com compra.'
+        parcelamento:
+          nullable: true
+          description: 'VEN-04 (T-544): a conta da entrada + parcelas; nula nas outras
+            formas.'
         comissao_centavos:
           type: integer
         comissao_pct:
@@ -26729,11 +27030,15 @@ components:
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
         entrada_centavos:
           type: integer
-          minimum: 0
           nullable: true
+          description: 'Saiu na T-544: 400 "Use o parcelamento."'
         num_parcelas:
           type: integer
-          minimum: 0
+          nullable: true
+          description: 'Saiu na T-544: 400 "Use o parcelamento."'
+        parcelamento:
+          allOf:
+          - $ref: '#/components/schemas/ParcelamentoEntrada'
           nullable: true
         preco_tabela_centavos:
           type: integer
@@ -28390,6 +28695,8 @@ components:
         referencia_fipe_centavos:
           type: integer
           nullable: true
+        referencia_fipe:
+          $ref: '#/components/schemas/ReferenciaFipe'
         valor_compra_centavos:
           type: integer
           nullable: true
@@ -28450,6 +28757,7 @@ components:
       - motivo_status
       - movimentacao_aberta
       - placa
+      - referencia_fipe
       - renavam
       - reserva
       - situacao
@@ -28518,6 +28826,10 @@ components:
           type: string
           nullable: true
           maxLength: 500
+        fipe:
+          allOf:
+          - $ref: '#/components/schemas/FipeEntrada'
+          nullable: true
         crlv_arquivo:
           type: string
           format: uri
@@ -28599,6 +28911,8 @@ components:
         referencia_fipe_centavos:
           type: integer
           nullable: true
+        referencia_fipe:
+          $ref: '#/components/schemas/ReferenciaFipe'
         valor_compra_centavos:
           type: integer
           nullable: true
@@ -28669,6 +28983,7 @@ components:
       - movimentacao_aberta
       - placa
       - rastreador
+      - referencia_fipe
       - renavam
       - reserva
       - situacao
@@ -28927,6 +29242,8 @@ components:
         referencia_fipe_centavos:
           type: integer
           nullable: true
+        referencia_fipe:
+          $ref: '#/components/schemas/ReferenciaFipe'
         valor_compra_centavos:
           type: integer
           nullable: true
@@ -29018,6 +29335,7 @@ components:
       - ocupacao
       - placa
       - rastreador
+      - referencia_fipe
       - renavam
       - reserva
       - situacao
@@ -29109,6 +29427,10 @@ components:
           type: string
           nullable: true
           maxLength: 500
+        fipe:
+          allOf:
+          - $ref: '#/components/schemas/FipeEntrada'
+          nullable: true
       required:
       - ano_fabricacao
       - ano_modelo
@@ -29214,6 +29536,10 @@ components:
         condicoes_compra:
           nullable: true
           description: 'VEN-30: as condições da locação com compra; nulo na venda.'
+        parcelamento:
+          nullable: true
+          description: 'VEN-04 (T-544): o parcelamento gravado da entrada + parcelas,
+            com `juros_confirmados`; nulo nas outras formas e na locação com compra.'
         motivo_cancelamento:
           type: string
           nullable: true
@@ -29322,6 +29648,7 @@ components:
       - origem
       - origem_rotulo
       - origem_site
+      - parcelamento
       - perdida_em
       - preco_final_centavos
       - preco_tabela_digitado_por
@@ -29376,6 +29703,10 @@ components:
         condicoes_compra:
           nullable: true
           description: 'VEN-30: as condições da locação com compra; nulo na venda.'
+        parcelamento:
+          nullable: true
+          description: 'VEN-04 (T-544): o parcelamento gravado da entrada + parcelas,
+            com `juros_confirmados`; nulo nas outras formas e na locação com compra.'
         motivo_cancelamento:
           type: string
           nullable: true
@@ -29540,6 +29871,7 @@ components:
       - origem
       - origem_rotulo
       - origem_site
+      - parcelamento
       - perder_texto
       - perdida_em
       - preco_final_centavos
@@ -29613,6 +29945,10 @@ components:
         condicoes_compra:
           nullable: true
           description: 'VEN-30: as condições da locação com compra; nulo na venda.'
+        parcelamento:
+          nullable: true
+          description: 'VEN-04 (T-544): o parcelamento gravado da entrada + parcelas,
+            com `juros_confirmados`; nulo nas outras formas e na locação com compra.'
         motivo_cancelamento:
           type: string
           nullable: true
@@ -29770,6 +30106,7 @@ components:
       - origem
       - origem_rotulo
       - origem_site
+      - parcelamento
       - perder_texto
       - perdida_em
       - preco_final_centavos
@@ -29914,6 +30251,27 @@ components:
         codigo_recuperacao:
           type: string
           maxLength: 20
+    VersaoDaPlaca:
+      type: object
+      properties:
+        codigo_fipe:
+          type: string
+        versao:
+          type: string
+        ano:
+          type: string
+        valor_centavos:
+          type: integer
+          nullable: true
+        mes:
+          type: string
+          nullable: true
+      required:
+      - ano
+      - codigo_fipe
+      - mes
+      - valor_centavos
+      - versao
     VersaoDoModelo:
       type: object
       properties:
@@ -29927,6 +30285,19 @@ components:
       required:
       - contratos_gerados
       - publicado_em
+      - versao
+    VersaoFipe:
+      type: object
+      properties:
+        marca_id:
+          type: integer
+        modelo_id:
+          type: integer
+        versao:
+          type: string
+      required:
+      - marca_id
+      - modelo_id
       - versao
     VisaoGeral:
       type: object

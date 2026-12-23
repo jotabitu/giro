@@ -72,7 +72,7 @@ Todo dinheiro que entra ou sai passa por uma conta a receber, uma despesa ou um 
     | outra | "Outra cobrança" | "Outra cobrança · {descrição}" |
     | renegociação (conta nascida de um acordo) | o tipo da conta original, e "Renegociação" ao lado | "Renegociação · 1 de 3", contando as contas do acordo |
 
-  - **Número e total da parcela.** O detalhe da conta mostra o número da parcela e o total, por extenso: "1 de 128 parcelas", ex.: semanal de 128 semanas. O total é o de parcelas da locação até o fim previsto em vigor, sem a caução e sem as outras cobranças (multa, avaria, acerto). A renovação (`LOC-08`) aumenta o total das parcelas da locação, e o rótulo passa a "Parcela 2 de 7". O encerramento antes do fim não diminui o total: as parcelas canceladas continuam contadas.
+  - **Número e total da parcela.** O detalhe da conta mostra o número da parcela e o total, por extenso: "1 de 128 parcelas", ex.: semanal de 128 semanas. O total é o de parcelas da locação até o fim previsto em vigor, sem a caução e sem as outras cobranças (multa, avaria, acerto). Na venda com entrada + parcelas (`VEN-04`), o total é o `n` da venda, sem a entrada: "Parcela 3 de 52", "3 de 52 parcelas", com a origem "VEN-0177 · RTA-2C55". A renovação (`LOC-08`) aumenta o total das parcelas da locação, e o rótulo passa a "Parcela 2 de 7". O encerramento antes do fim não diminui o total: as parcelas canceladas continuam contadas.
   - **Junto do tipo,** o detalhe mostra a origem (código da locação, venda ou OS, e a placa), como já mostra.
   - **Ex.: LOC-2841** (Carlos, semanal de 23 set a 28 out, 5 parcelas, em 07 out):
     - a conta de R$ 299,40 que venceu em 30 set é "Parcela 2 de 5", tipo "Parcela", com "2 de 5 parcelas" no detalhe e a origem "LOC-2841 · QXA-4B21";

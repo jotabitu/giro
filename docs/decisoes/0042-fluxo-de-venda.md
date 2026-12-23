@@ -92,7 +92,7 @@ Todos em `vendas.Venda`, migration `vendas` 0002, nulos ou com padrão (as venda
 
 **Dados pessoais.** `interessado_nome` e `interessado_celular` são dado pessoal sem cadastro: vão mascarados na auditoria (`CAMPOS_AUDITORIA`, como o celular do cliente) e, na venda `perdida` sem cliente, entram na anonimização da `CLI` pela mesma rotina que já apaga os dados do cliente inativo (a Segurança confere na T-502).
 
-**Configuração da empresa** (`empresas` 00NN): `ConfiguracaoEmpresa.juros_venda_mes_pct`, pct, padrão 0.00, `CHECK >= 0` (`VEN-04`). O limite do desconto da venda **não** é campo: é a constante `vendas.services.LIMITE_DESCONTO_PCT = Decimal("5.00")` (`VEN-02`). A comissão usa o `comissao_venda_pct` que já existe (3.00).
+**Configuração da empresa** (`empresas` 00NN): `ConfiguracaoEmpresa.juros_venda_mes_pct`, pct, padrão 0.00, `CHECK >= 0` (`VEN-04`). **Sai na T-544** (ponto 3B, 22 dez 2026): toda proposta começa com juros de 0% e grava os dela; ver `docs/api/vendas.md`, "Entrada + parcelas da venda normal". O limite do desconto da venda **não** é campo: é a constante `vendas.services.LIMITE_DESCONTO_PCT = Decimal("5.00")` (`VEN-02`). A comissão usa o `comissao_venda_pct` que já existe (3.00).
 
 #### `vendas.MetaVenda` (`VEN-09`)
 

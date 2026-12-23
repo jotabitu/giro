@@ -81,7 +81,21 @@ Assina `aprovacoes.pedido_decidido` em `eventos.py` (T-081): `APR-06` aprovado c
 ## Catálogo de marcas e modelos (T-257)
 
 - `catalogo.py`: lê `dados/catalogo_modelos.csv` uma vez por processo (`modelos()`, com `cache`); `listar` para `GET /api/veiculos/modelos/` e `achar_modelo` para a leitura do CRLV-e (`VEI-08`, ADR 0026, item 7). Sem tabela nem migração.
-- `management/commands/atualizar_catalogo_modelos.py`: regrava o CSV a partir da tabela FIPE baixada pela equipe, sem duplicata e em ordem. Nada consulta a internet.
+- `management/commands/atualizar_catalogo_modelos.py`: regrava o CSV a partir da tabela FIPE baixada pela equipe, sem duplicata e em ordem, mantendo os ids da Parallelum (T-422). O comando não consulta a internet.
+
+## Referência FIPE automática (T-422, VEN-01, VEI-08, ADR 0038)
+
+- O CSV do catálogo tem 5 colunas: `marca,modelo,tipo,marca_id,modelo_id`. Os ids são os `code` da Parallelum. Quando a linha da lista própria vence uma duplicata da Parallelum, ela herda os ids. `catalogo.pelos_ids` e `catalogo.versoes_fipe` usam esses ids.
+- Campos `fipe_*` no `Veiculo` e `referencia_fipe_mes`/`referencia_fipe_origem` (migração 0021). A referência digitada antes da T-422 fica com origem `manual` ("informada à mão"). Situação e origem só mudam pelo servidor.
+- `fipe.py` concentra a máquina de estados. `casar_fipe` casa a versão. `escolher_versao_fipe` atende o `POST /api/veiculos/{id}/fipe/` (409 no vendido e no baixado). `aplicar_referencias_fipe` grava o evento de lote `veiculo.referencia_fipe_rotina` e `bloco_referencia_fipe` monta o bloco `referencia_fipe` do detalhe.
+- `rotina_fipe.py` tem a rodada diária, a task `fipe_rodada_do_dia` às 04:30 no Beat:
+  - Faz um pedido por (código, ano) por mês e respeita o orçamento de `GIRO_FIPE_PEDIDOS_POR_DIA`.
+  - Para no 429, em 3 erros seguidos ou com menos de 20 pedidos restantes, e mantém a trava de 70 min.
+  - Uma variação acima de 50% não é aplicada e vira aviso no Sentry.
+  - Se a API cair, o último valor fica.
+  - O cache de preços, anos e rodada vive no `public` (`apps/plataforma/fipe.py`).
+- `placa_fipe.py` atende o `GET/POST /api/veiculos/consulta-placa/`. Fica desligado sem `GIRO_FIPE_PLACA_ATIVA`; o limite é 3 por dia por empresa, com uma cota única no `public`. A placa nunca vai para o log nem para o Sentry (`comum/sentry.py`).
+- O cliente fica em `integracoes/fipe/` (`Parallelum` e `FipeFalsa`), escolhido por `GIRO_PROVEDOR_FIPE`.
 
 ## Leitura do CRLV-e (T-265, VEI-08, ADR 0026)
 

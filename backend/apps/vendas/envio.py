@@ -41,7 +41,7 @@ from comum.dinheiro import formatar_reais
 from comum.documentos import placa_com_hifen
 from comum.erros import Conflito
 
-from . import compra, services
+from . import calculo, compra, services
 from .models import FormaVenda, StatusVenda, Venda
 
 VALIDADE_DO_LINK = timedelta(days=7)  # S-15, como o contrato, o recibo e o convite
@@ -95,13 +95,7 @@ def corpo(venda: Venda) -> str:
     elif conta.forma == FormaVenda.A_VISTA:
         linhas.append(("Forma de pagamento", "À vista, por Pix ou TED"))
     elif conta.forma == FormaVenda.ENTRADA_PARCELAS and conta.num_parcelas:
-        linhas += [
-            ("Forma de pagamento", "Entrada e parcelas mensais, por boleto ou Pix"),
-            ("Entrada", formatar_reais(conta.entrada_centavos or 0)),
-            ("Parcelas", _texto_das_parcelas(conta)),
-        ]
-        if conta.juros_pct:
-            linhas.append(("Juros", f"{_pct(conta.juros_pct)} ao mês"))
+        linhas += _linhas_do_parcelamento(conta)
     tabela = "".join(f"<tr><td>{_e(r)}</td><td>{_e(v)}</td></tr>" for r, v in linhas)
     titulo = "Proposta de locação com intenção de compra" if e_compra else "Proposta de venda"
     partes = [
@@ -121,8 +115,8 @@ def corpo(venda: Venda) -> str:
         partes.append(f"<p>{_e(AO_QUITAR)}</p>")
     else:
         partes.append(
-            "<p>As parcelas começam um mês depois da conclusão da venda, com o contrato assinado "
-            "e a entrada paga.</p>"
+            f"<p>A 1ª parcela vence {_e(_primeiro(conta))}, com o contrato assinado"
+            f"{' e a entrada paga' if conta.entrada_centavos else ''}.</p>"
             if conta.forma == FormaVenda.ENTRADA_PARCELAS
             else "<p>A venda se conclui com o contrato assinado e o pagamento feito.</p>"
         )
@@ -155,14 +149,39 @@ def _linhas_da_compra(venda: Venda) -> list[tuple[str, str]]:
     ]
 
 
+def _primeiro(conta: Any) -> str:
+    return calculo.PRIMEIRO_VENCIMENTO.get(conta.periodicidade or "mensal", "")
+
+
+def _linhas_do_parcelamento(conta: Any) -> list[tuple[str, str]]:
+    """`VEN-15` (T-544, CDC art. 52): a periodicidade, o número, o valor e a data da 1ª, os
+    juros ao mês e ao ano, o total a prazo e o preço à vista (o preço final)."""
+    p = conta.parcelamento
+    plural = compra.PERIODICIDADE_NO_PLURAL.get(conta.periodicidade or "mensal", "mensais")
+    linhas = [
+        ("Forma de pagamento", f"Entrada e parcelas {plural}, por boleto ou Pix"),
+        ("Entrada", formatar_reais(conta.entrada_centavos or 0)),
+        ("Parcelas", _texto_das_parcelas(conta)),
+        ("1ª parcela", _primeiro(conta)),
+    ]
+    if p is not None:
+        linhas += [
+            ("Juros", f"{_pct(p.juros_mes_pct)} ao mês ({_pct(p.juros_ano_pct)} ao ano)"),
+            ("Total a prazo", formatar_reais(p.total_a_prazo_centavos)),
+            ("Preço à vista", formatar_reais(conta.preco_final_centavos)),
+        ]
+    return linhas
+
+
 def _texto_das_parcelas(conta: Any) -> str:
-    """ "12 parcelas mensais de R$ 1.339,00", e a última à parte quando muda."""
+    """ "52 parcelas semanais de R$ 328,19", e a última à parte quando muda."""
     n = conta.num_parcelas
-    texto = f"{n} parcelas mensais de {formatar_reais(conta.parcela_centavos or 0)}"
+    plural = compra.PERIODICIDADE_NO_PLURAL.get(conta.periodicidade or "mensal", "mensais")
+    texto = f"{n} parcelas {plural} de {formatar_reais(conta.parcela_centavos or 0)}"
     ultima = conta.ultima_parcela_centavos
     if ultima is not None and ultima != conta.parcela_centavos:
         texto = (
-            f"{n - 1} parcelas mensais de {formatar_reais(conta.parcela_centavos or 0)} "
+            f"{n - 1} parcelas {plural} de {formatar_reais(conta.parcela_centavos or 0)} "
             f"e a última de {formatar_reais(ultima)}"
         )
     return texto

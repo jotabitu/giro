@@ -10,6 +10,7 @@ from typing import Any
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
@@ -25,11 +26,14 @@ from comum.paginacao import PaginacaoPorCursor
 from comum.permissoes import com_padrao, exige_perfil
 from integracoes.leitura_documentos import LeituraOcupada
 
-from .. import catalogo, leitura, selectors, services
-from ..models import Extra, Veiculo
+from .. import catalogo, leitura, placa_fipe, selectors, services
+from ..models import Extra, SituacaoFipe, Veiculo
 from .serializers import (
     BaixarSerializer,
     BloquearVeiculoSerializer,
+    ConsultaPlacaEntradaSerializer,
+    ConsultaPlacaSerializer,
+    ConsultaPlacaSituacaoSerializer,
     CorrigirIdentificacaoSerializer,
     CorrigirKmSerializer,
     DesbloquearVeiculoSerializer,
@@ -38,6 +42,7 @@ from .serializers import (
     ExtraEntradaSerializer,
     ExtraSerializer,
     FiltroDeModelosSerializer,
+    FipeEntradaSerializer,
     FotoDaGaleriaEntradaSerializer,
     GaleriaAlteradaSerializer,
     GaleriaDoEditarSerializer,
@@ -61,6 +66,7 @@ from .serializers import (
     VeiculoEntradaSerializer,
     VeiculoExcluidoSerializer,
     VeiculoSerializer,
+    _pontuar,
 )
 
 SO_ADMINISTRADOR: list[type[BasePermission]] = com_padrao(exige_perfil("administrador"))
@@ -130,6 +136,7 @@ class VeiculosView(APIView):
             OpenApiParameter("tipo_veiculo", enum=["moto", "carro"]),
             OpenApiParameter("busca", str),
             OpenApiParameter("ordem", enum=list(selectors.ORDENS)),
+            OpenApiParameter("fipe_situacao", enum=list(SituacaoFipe.values)),  # T-422
             OpenApiParameter("em_movimentacao", bool),
             OpenApiParameter("movimentavel", bool),
             OpenApiParameter(
@@ -163,6 +170,7 @@ class VeiculosView(APIView):
             status=parametros.get("status"),
             busca=parametros.get("busca"),
             vendavel=parametros.get("vendavel") == "true",
+            fipe_situacao=parametros.get("fipe_situacao"),
         )
         qs = selectors.com_movimentacao(
             qs,
@@ -282,7 +290,16 @@ class ModelosView(APIView):
     def get(self, request: Request) -> Response:
         filtro = _entrada_da_query(FiltroDeModelosSerializer, request)
         modelos = catalogo.listar(**filtro)
-        dados = [{"marca": m.marca, "modelo": m.modelo, "tipo": m.tipo} for m in modelos]
+        dados = [
+            {
+                "marca": m.marca,
+                "modelo": m.modelo,
+                "tipo": m.tipo,
+                "marca_id": m.marca_id,  # T-422 (ADR 0038, item 4)
+                "modelo_id": m.modelo_id,
+            }
+            for m in modelos
+        ]
         return Response({"resultados": ModeloSerializer(dados, many=True).data})
 
 
@@ -715,3 +732,48 @@ class DesativarExtraView(APIView):
     @extend_schema(request=None, responses=ExtraSerializer, summary="Desativar extra")
     def post(self, request: Request, pk: int) -> Response:
         return _extra(services.desativar_extra(get_object_or_404(Extra, pk=pk)))
+
+
+# --- Referência FIPE (T-422, ADR 0038) ---
+
+
+class FipeDoVeiculoView(APIView):
+    """Atalho na ficha: escolher a versão FIPE, digitar o código ou limpar, sem abrir o editar.
+    Sem chamada à API: o veículo fica `aguardando` até a próxima rodada."""
+
+    permission_classes = GESTAO
+
+    @extend_schema(
+        request=FipeEntradaSerializer,
+        responses=VeiculoComDadosDoDocumentoSerializer,
+        summary="Escolher a versão FIPE (VEN-01, T-422)",
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        entrada = FipeEntradaSerializer(data=request.data)
+        if not entrada.is_valid():
+            raise ValidationError(_pontuar({"fipe": entrada.errors}))
+        veiculo = services.escolher_versao_fipe(_veiculo(request, pk), dict(entrada.validated_data))
+        return _representacao(veiculo, request)
+
+
+class ConsultaPlacaView(APIView):
+    """Consulta por placa (ADR 0038, item 8), desligada por padrão (`GIRO_FIPE_PLACA_ATIVA`).
+    Não grava nada; a placa não vai para log nem Sentry (M-03). Ordem (B-05): perfil, formato,
+    limite da empresa e só então a chamada."""
+
+    permission_classes = GESTAO
+    suporte_proibido = True  # o suporte Giro não gasta a cota de todas as empresas (B-05)
+
+    @extend_schema(responses=ConsultaPlacaSituacaoSerializer, summary="Consulta por placa ligada?")
+    def get(self, request: Request) -> Response:
+        return Response(placa_fipe.situacao())
+
+    @extend_schema(
+        request=ConsultaPlacaEntradaSerializer,
+        responses=ConsultaPlacaSerializer,
+        summary="Consultar a placa na FIPE (VEI-08, T-422)",
+    )
+    def post(self, request: Request) -> Response:
+        dados = _entrada(ConsultaPlacaEntradaSerializer, request)
+        # Sem resultado, só `disponivel` e `mensagem`: o serializer poria as outras chaves nulas.
+        return Response(placa_fipe.consultar(dados["placa"]))

@@ -36,6 +36,7 @@ const PROPOSTA: VendaDetalhe = {
   preco_tabela_digitado_por: null,
   modalidade: "venda",
   condicoes_compra: null,
+  parcelamento: null,
   motivo_cancelamento: null,
   descricao: "",
   cliente: { id: 1312, nome: "Diego Martins" },

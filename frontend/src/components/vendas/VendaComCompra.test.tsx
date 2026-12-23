@@ -73,6 +73,7 @@ const VEN_0179: VendaDetalhe = {
   preco_tabela_travado: true,
   preco_tabela_digitado_por: null,
   modalidade: "locacao_compra",
+  parcelamento: null,
   condicoes_compra: { periodicidade: "semanal", parcelas: 104, entrada_centavos: 100000, modo: "calcular", juros_mes_pct: "1.00", parcela_moto_centavos: 16124, adicional_centavos: 2977, caucao_centavos: 30000, juros_confirmados: null },
   motivo_cancelamento: null,
   descricao: "",

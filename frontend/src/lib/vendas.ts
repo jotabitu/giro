@@ -2,12 +2,13 @@
 // (docs/api/vendas.md); aqui só rótulos, tons e formatação do que a pessoa digita. Nenhuma conta de negócio.
 import type { QueryClient } from "@tanstack/react-query";
 import type { CalculoDaVenda, FormaDaVenda, StatusDaVenda, Venda } from "@/lib/api";
-import type { CompraSimulada } from "@/lib/compra-da-venda";
+import type { CompraSimulada, ParcelamentoSimulado } from "@/lib/compra-da-venda";
 import { dataCurta, dinheiro } from "@/lib/formatos";
+import { ROTULO_DA_PERIODICIDADE_DA_COMPRA, textoDosJuros } from "@/lib/precos-veiculo";
 
 export const FORMAS: { valor: FormaDaVenda; titulo: string; apoio: string }[] = [
   { valor: "a_vista", titulo: "À vista", apoio: "Pix ou TED" },
-  { valor: "entrada_parcelas", titulo: "Entrada + parcelas", apoio: "boleto ou Pix mensal" },
+  { valor: "entrada_parcelas", titulo: "Entrada + parcelas", apoio: "Entrada e parcelas diárias, semanais, quinzenais ou mensais." },
 ];
 
 /** Os estados em que a venda ainda está em andamento (VEN-13). */
@@ -78,11 +79,13 @@ export function comPorcento(t: string): string {
 export const pctTexto = (pct: string): string => `${Number(pct).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
 /** O resumo da proposta, linha por linha, como a API calculou (VEN-02, VEN-04, FIN-09). */
-export function linhasDoResumo(c: { preco_tabela_centavos: number | null } & Pick<CalculoDaVenda, "desconto_pct" | "desconto_centavos" | "preco_final_centavos" | "forma" | "entrada_centavos" | "num_parcelas" | "parcela_centavos" | "ultima_parcela_centavos" | "comissao_centavos">): { rotulo: string; valor: string }[] {
+export function linhasDoResumo(c: { preco_tabela_centavos: number | null } & Pick<CalculoDaVenda, "desconto_pct" | "desconto_centavos" | "preco_final_centavos" | "forma" | "entrada_centavos" | "num_parcelas" | "parcela_centavos" | "ultima_parcela_centavos" | "comissao_centavos">, parcelamento?: ParcelamentoSimulado | null): { rotulo: string; valor: string }[] {
   const linhas = [{ rotulo: "Preço de tabela", valor: c.preco_tabela_centavos != null ? dinheiro(c.preco_tabela_centavos) : "" }];
   if (c.desconto_centavos > 0) linhas.push({ rotulo: `Desconto ${pctTexto(c.desconto_pct)}`, valor: `− ${dinheiro(c.desconto_centavos)}` });
   linhas.push({ rotulo: "Preço final", valor: dinheiro(c.preco_final_centavos) });
-  if (c.forma === "entrada_parcelas") {
+  if (c.forma === "entrada_parcelas" && parcelamento) {
+    linhas.push(...linhasDoParcelamento(parcelamento));
+  } else if (c.forma === "entrada_parcelas") {
     if (c.entrada_centavos != null) linhas.push({ rotulo: "Entrada", valor: dinheiro(c.entrada_centavos) });
     if (c.num_parcelas && c.parcela_centavos != null) {
       linhas.push({ rotulo: "Saldo", valor: `${c.num_parcelas} × ${dinheiro(c.parcela_centavos)}` });
@@ -91,6 +94,26 @@ export function linhasDoResumo(c: { preco_tabela_centavos: number | null } & Pic
     }
   }
   linhas.push({ rotulo: "Comissão", valor: dinheiro(c.comissao_centavos) });
+  return linhas;
+}
+
+const plural = (p: string) => (ROTULO_DA_PERIODICIDADE_DA_COMPRA[p as keyof typeof ROTULO_DA_PERIODICIDADE_DA_COMPRA] ?? p).toLowerCase();
+
+/** "28.76" → "28,8% sobre o pago" (a API manda a margem; a tela só formata). */
+const textoDaMargem = (pct: string): string => `${Number(pct).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% sobre o pago`;
+
+/** A entrada + parcelas da venda normal (VEN-04, T-544), como a API simulou: financiado, parcelas, juros ao mês e ao ano, total a prazo. Lucro e margem só para quem vê o custo (USR-09). */
+export function linhasDoParcelamento(p: ParcelamentoSimulado): { rotulo: string; valor: string }[] {
+  const linhas: { rotulo: string; valor: string }[] = [];
+  if (p.entrada_centavos > 0) linhas.push({ rotulo: "Entrada", valor: dinheiro(p.entrada_centavos) });
+  linhas.push({ rotulo: "Financiado", valor: dinheiro(p.financiado_centavos) });
+  linhas.push({ rotulo: "Parcelas", valor: `${p.parcelas}× ${plural(p.periodicidade)} de ${dinheiro(p.parcela_centavos)}` });
+  // A diferença de centavos vai na última (VEN-04), numa linha própria.
+  if (p.ultima_parcela_centavos !== p.parcela_centavos) linhas.push({ rotulo: "Última parcela", valor: dinheiro(p.ultima_parcela_centavos) });
+  linhas.push({ rotulo: "Juros", valor: `${textoDosJuros(p.juros_mes_pct)} ao mês (${textoDosJuros(p.juros_ano_pct)} ao ano)` });
+  linhas.push({ rotulo: "Total a prazo", valor: dinheiro(p.total_a_prazo_centavos) });
+  linhas.push({ rotulo: "Juros no prazo", valor: dinheiro(p.juros_no_prazo_centavos) });
+  if (p.lucro_centavos != null) linhas.push({ rotulo: `Lucro${p.margem_sobre_pago_pct != null && !p.sem_custo_compra ? ` · ${textoDaMargem(p.margem_sobre_pago_pct)}` : ""}`, valor: dinheiro(p.lucro_centavos) });
   return linhas;
 }
 

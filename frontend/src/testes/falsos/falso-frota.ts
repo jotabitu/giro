@@ -340,6 +340,7 @@ function montarCompleto(s: Semente): Veiculo {
       // T-275 (MOV-03): só o veículo disponível se movimenta; o alugado diz por quê.
       ...(editar ? { movimentar: s.status === "disponivel", motivo_movimentar: s.status === "alugado" && s.locacao ? `Veículo alugado não se movimenta. O botão volta quando a ${s.locacao.codigo} for devolvida.` : null } : {}),
       motivo_trocar_tipo: editar ? motivoDeNaoTrocarTipo(s) : null,
+      escolher_versao_fipe: editar && s.status !== "vendido" && s.status !== "baixado", // VEN-01 (T-422)
       editar_fotos: editar && s.status !== "vendido" && s.status !== "baixado",
     },
   };
@@ -511,9 +512,9 @@ export const veiculosFalso = {
     // T-415, T-521 (VEI-08): "CHEVROLET/CRUZE LT NB" bate com 3 versões; a API preenche a mais parecida e manda as outras para trocar.
     if (/cruze/i.test(arquivo.name)) {
       const cruze = [
-        { marca: "GM - Chevrolet", modelo: "CRUZE LT 1.4 16V Turbo Flex 4p Aut.", tipo: "carro" as const },
-        { marca: "GM - Chevrolet", modelo: "CRUZE LT 1.8 16V FlexPower 4p Aut.", tipo: "carro" as const },
-        { marca: "GM - Chevrolet", modelo: "CRUZE LT 1.8 16V FlexPower 4p Mec.", tipo: "carro" as const },
+        { marca: "GM - Chevrolet", modelo: "CRUZE LT 1.4 16V Turbo Flex 4p Aut.", tipo: "carro" as const, marca_id: 23, modelo_id: 7618 },
+        { marca: "GM - Chevrolet", modelo: "CRUZE LT 1.8 16V FlexPower 4p Aut.", tipo: "carro" as const, marca_id: 23, modelo_id: 5635 },
+        { marca: "GM - Chevrolet", modelo: "CRUZE LT 1.8 16V FlexPower 4p Mec.", tipo: "carro" as const, marca_id: 23, modelo_id: 5636 },
       ];
       return {
         documento: "crlv",

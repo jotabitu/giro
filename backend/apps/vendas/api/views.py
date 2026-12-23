@@ -402,13 +402,19 @@ class AssinaturaView(ViewDeAcao):
     """A etapa "Assinatura" (VEN-15, VEN-19; ADR 0042, item 6)."""
 
     @extend_schema(
-        request=None,
+        request=ConfirmarJurosSerializer,
         responses=VendaDetalheSerializer,
         summary="Preparar a assinatura: contrato e conta da entrada (VEN-15, VEN-14, CLI-03,"
-        " CLI-05, IMP-04)",
+        " CLI-05, IMP-04; VEN-04: juros acima de 1% pedem `confirmar_juros`)",
     )
     def post(self, request: Request, pk: int) -> Response:
-        venda = services.preparar_assinatura(_venda(request, pk), request.user)
+        entrada = ConfirmarJurosSerializer(data=request.data or {})
+        entrada.is_valid(raise_exception=True)
+        venda = services.preparar_assinatura(
+            _venda(request, pk),
+            request.user,
+            confirmar_juros=bool(entrada.validated_data.get("confirmar_juros")),
+        )
         return Response(_detalhe(venda, request))
 
     @extend_schema(
