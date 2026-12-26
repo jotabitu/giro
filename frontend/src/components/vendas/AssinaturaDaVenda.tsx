@@ -11,9 +11,11 @@ import { PixGerado } from "@/components/financeiro/DetalheDaConta";
 import { ErroApi, financeiro, vendas, type CobrancaDaConta, type VendaDetalhe } from "@/lib/api";
 import { agoraDaTela } from "@/lib/ambiente";
 import { ROTULO_PENDENCIA } from "@/lib/clientes";
+import { comoCompra, parcelamentoConfirmado, parcelamentoSimulado } from "@/lib/compra-da-venda";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
 import { dataCompleta, dataHoraCurta, diaDe } from "@/lib/formatos";
 import { atualizarVendas, comMaiuscula } from "@/lib/vendas";
+import { ConfirmarJuros } from "./ConfirmarJuros";
 
 // Fase 1b da T-502 (docs/api/vendas.md): passos 2 · Documentos e 3 · Assinatura, a conclusão em `vendida` e a
 // transferência no Detran (VEN-14, VEN-15, VEN-17, VEN-19). Os textos de situação vêm prontos da API (`documentos.texto`,
@@ -73,7 +75,11 @@ export function BotaoDoContrato({ vendaId, rotulo = "Contrato" }: { vendaId: num
 export function DocumentosDaVenda({ venda }: { venda: VendaDetalhe }) {
   const cliente = useQueryClient();
   const d = venda.documentos;
-  const preparar = useMutation({ mutationFn: () => vendas.prepararAssinatura(venda.id), onSuccess: () => atualizarVendas(cliente) });
+  // VEN-04 (T-544): a proposta em negociação pode ter os juros mudados depois do envio; acima de 1% ao mês, preparar a assinatura pede a confirmação de novo.
+  const parcelas = parcelamentoSimulado(venda.calculo);
+  const jurosPedem = !!parcelas?.pede_confirmacao_juros && !parcelamentoConfirmado(venda);
+  const [confirmaJuros, setConfirmaJuros] = useState(false);
+  const preparar = useMutation({ mutationFn: () => vendas.prepararAssinatura(venda.id, confirmaJuros), onSuccess: () => atualizarVendas(cliente) });
   if (!d) return null;
   const pode = d.pode_preparar && venda.acoes.preparar_assinatura;
   return (
@@ -103,10 +109,14 @@ export function DocumentosDaVenda({ venda }: { venda: VendaDetalhe }) {
             Completar cadastro
           </Link>
         )}
-        <Button variante="solido" disabled={!pode || preparar.isPending} onClick={() => preparar.mutate()}>
-          {preparar.isPending ? "Preparando…" : "Preparar assinatura"}
-        </Button>
+        {/* VEN-29: na locação com compra não há assinatura da venda; o passo 3 é "Locação" (GerarLocacao). */}
+        {venda.modalidade !== "locacao_compra" && (
+          <Button variante="solido" disabled={!pode || preparar.isPending} onClick={() => preparar.mutate()}>
+            {preparar.isPending ? "Preparando…" : "Preparar assinatura"}
+          </Button>
+        )}
       </div>
+      {venda.modalidade !== "locacao_compra" && jurosPedem && parcelas && <ConfirmarJuros compra={comoCompra(parcelas)} marcado={confirmaJuros} aoMudar={setConfirmaJuros} />}
       {preparar.isError && <Erro erro={preparar.error} />}
     </Painel>
   );
@@ -277,7 +287,7 @@ export function TransferenciaDaVenda({ venda }: { venda: VendaDetalhe }) {
   const hoje = diaDe(agoraDaTela().toISOString());
   const [data, setData] = useState(hoje);
   const registrar = useMutation({ mutationFn: () => vendas.registrarTransferencia(venda.id, data), onSuccess: () => atualizarVendas(cliente) });
-  if (venda.status !== "vendida" || venda.origem !== "balcao") return null;
+  if (venda.status !== "vendida" || venda.origem !== "balcao" || venda.modalidade === "locacao_compra") return null;
   const t = venda.transferencia;
   return (
     <Painel

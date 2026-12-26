@@ -53,17 +53,22 @@ export type PropostaDaVenda = {
   desconto_pct?: string;
   /** VEN-04 (T-544): a entrada e as parcelas vêm aqui, com as chaves de `condicoes_compra`. */
   parcelamento?: ParcelamentoDaVenda | null;
+  /** VEN-01 (T-543): só quando o veículo não tem valor de venda; com ele, a API recusa um valor diferente. */
+  preco_tabela_centavos?: number | null;
+  /** VEN-29 (T-543): `locacao_compra` troca `forma` e `parcelamento` por `condicoes_compra`. */
+  modalidade?: "venda" | "locacao_compra";
+  condicoes_compra?: CondicoesDaCompra | null;
+  /** VEN-30: a confirmação dos juros acima de 1% ao mês; vale ao enviar, ao preparar a assinatura e ao gerar a locação. */
+  confirmar_juros?: boolean;
 };
 
 /** VEN-04 (T-544): a entrada + parcelas da venda normal (sem adicional e sem caução). */
-export type ParcelamentoDaVenda = {
-  periodicidade?: "diaria" | "semanal" | "quinzenal" | "mensal" | null;
-  parcelas?: number | null;
-  entrada_centavos?: number | null;
-  modo?: "calcular" | "digitar" | null;
-  juros_mes_pct?: string | null;
-  parcela_centavos?: number | null;
-};
+export type ParcelamentoDaVenda = S["ParcelamentoEntrada"];
+
+/** VEN-30 (T-543): o corpo das condições da locação com compra. */
+export type CondicoesDaCompra = S["CondicoesCompraEntrada"];
+/** `POST /api/vendas/{id}/locacao/`: a venda no detalhe e a locação criada. */
+export type LocacaoGerada = { venda: VendaDetalhe; locacao: { id: number; codigo: string; link: string } };
 
 export type NovaVenda = PropostaDaVenda & {
   veiculo_id: number;
