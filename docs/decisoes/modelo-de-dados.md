@@ -562,8 +562,11 @@ T-420, `LOC-16`, ADR 0037 (padrão A do ponto em aberto 1). Cadastro do administ
 | `veiculo` | FK → `Veiculo` | só `a_venda`; na quitação (`VEN-11`), o `alugado` da locação |
 | `vendedor` | FK → `contas.Usuario` | |
 | `preco_tabela_centavos` | centavos | `VEN-01` |
-| `desconto_pct` | pct | |
-| `preco_final_centavos` | centavos | 2290000 × 0,92 = 2106800 |
+| `desconto_pct` | pct | no `preco_final`, só exibição, 2 casas para cima (T-545, `VEN-02`) |
+| `desconto_por` | enum `percentual`, `preco_final`, padrão `percentual` | T-545 (`VEN-02`, ponto 1A): qual dos dois foi digitado |
+| `preco_final_centavos` | centavos | 2290000 × 0,92 = 2106800; no `preco_final`, o digitado, exato, e o desconto em reais é a diferença |
+| `desconto_aprovado_centavos` | centavos, nulo | T-545 (`APR-01`): o desconto em reais aprovado; "já aprovado" compara em reais |
+| `preco_tabela_digitado_por`, `preco_tabela_aumentado_por` | FK → `contas.Usuario`, nulos | T-543 (`VEN-01`) e T-545 (`VEN-02`, ponto 4B): quem digitou o preço de tabela e quem o subiu pelo preço final acima dele |
 | `forma` | enum `a_vista`, `entrada_parcelas`, `financiamento` | `VEN-03` |
 | `entrada_centavos` | centavos | |
 | `num_parcelas` | int | 2 a 24 mensais até a T-544; desde ela, 2 a 1000 (`VEN-04`) |
@@ -587,6 +590,7 @@ T-420, `LOC-16`, ADR 0037 (padrão A do ponto em aberto 1). Cadastro do administ
 - `VEN-07`: o cancelamento cancela as parcelas em aberto, estorna as pagas, estorna a comissão e devolve o veículo para `a_venda`, tudo na mesma transação.
 - **T-501 (ADR 0042):** o fluxo de balcão ganha `cliente` nulo com `interessado_nome` e `interessado_celular` (`VEN-14`), `desconto_centavos`, `parcela_centavos`, `status_antes_aprovacao`, `aprovacao`, `pedido_aprovacao_id`, `desconto_aprovado_pct`, `motivo_recusa`, `entrou_proposta_em`, `entrou_negociacao_em`, `perdida_em`, `ultimo_contato_em` (`VEN-16`), `contrato` (FK → `contratos.Contrato`), `contrato_assinado_em`, `conta_entrada` (FK → `financeiro.ContaReceber`), `entrada_paga_em` e, na fase 2, `troca_dados`. O índice da transferência passa a `status = 'vendida' AND transferencia_feita_em IS NULL` (as duas origens, `VEN-17`). Transições, restrições e serviços na ADR 0042; o cancelamento devolve por reembolso (`VEN-07`, fase 2).
 - **T-483 (ADR 0045, item 9):** `contato_site_em` (momento, nulo; só o formulário da vitrine preenche; é a origem "Site" na tela e a conta de `contatos_da_vitrine`) e `nome_no_site` (texto(80), vazio; mascarado na auditoria). Índice parcial `(contato_site_em)` com `contato_site_em IS NOT NULL`. A venda do site é `origem = 'balcao'`, para contar no funil, na meta e no ticket (`VEN-28`), e nasce sem `vendedor` até alguém assumir.
+- **T-545 (`VEN-02`, contrato em `docs/api/vendas.md`, "Preço final digitado"):** `desconto_por`, `desconto_aprovado_centavos` e `preco_tabela_aumentado_por`; `CHECK (desconto_por <> 'preco_final' OR preco_final_centavos > 0)`. Migração de dados: `desconto_aprovado_centavos` das vendas com `desconto_aprovado_pct`. O preço final acima da tabela grava o valor de venda do veículo pela `veiculos.services.subir_valor_venda_pela_venda`, que só sobe, nunca desce (`VEI-13`).
 - Apoio `MetaVenda` (ADR 0042, item 3): `vendedor`, `filial`, `mes` (data dia 1), `valor_centavos`, `definida_por`; único `(vendedor, filial, mes)` (`VEN-09`). Meta da filial = soma.
 
 ### 17a. Configuração da vitrine · `vendas.ConfiguracaoVitrine` · uma por empresa
