@@ -9,8 +9,15 @@ describe("BarraDeAcoes (T-514)", () => {
     expect(html).toContain("sticky bottom-[88px]");
     expect(html).toContain("md:bottom-4");
     expect(html).toContain("shadow-pop");
-    expect(html).toMatch(/<a [^>]*href="\/veiculos"[^>]*class="wl-btn wl-btn--quiet"[^>]*>Cancelar<\/a>|<a [^>]*class="wl-btn wl-btn--quiet"[^>]*href="\/veiculos"[^>]*>Cancelar<\/a>/);
-    expect(html).toMatch(/<button type="submit" class="wl-btn wl-btn--solid">Cadastrar veículo<\/button>/);
+    expect(html).toMatch(/<a [^>]*href="\/veiculos"[^>]*class="wl-btn wl-btn--quiet max-md:flex-1 max-md:justify-center"[^>]*>Cancelar<\/a>|<a [^>]*class="wl-btn wl-btn--quiet max-md:flex-1 max-md:justify-center"[^>]*href="\/veiculos"[^>]*>Cancelar<\/a>/);
+    expect(html).toMatch(/<button type="submit" class="wl-btn wl-btn--solid max-md:flex-1 max-md:justify-center">Cadastrar veículo<\/button>/);
+  });
+
+  it("no celular os botões ocupam a largura e quebram linha quando o rótulo é longo, sem passar da tela (T-544)", () => {
+    const html = renderToStaticMarkup(<BarraDeAcoes cancelar={{ aoClicar: () => {} }} principal={{ rotulo: "Salvar proposta e enviar ao cliente" }} />);
+    expect(html).toContain("max-md:w-full max-md:flex-wrap");
+    expect(html).not.toContain("shrink-0 gap-2");
+    expect(html).toContain("md:shrink-0");
   });
 
   it("no estado ocupado troca o texto por Salvando… e desabilita", () => {
@@ -28,8 +35,8 @@ describe("BarraDeAcoes (T-514)", () => {
 
   it("Cancelar em botão (desfazer) pode ficar inativo; o principal com aoClicar vira botão comum", () => {
     const html = renderToStaticMarkup(<BarraDeAcoes cancelar={{ aoClicar: () => {}, disabled: true }} principal={{ rotulo: "Salvar", aoClicar: () => {}, disabled: true }} />);
-    expect(html).toMatch(/<button type="button" disabled="" class="wl-btn wl-btn--quiet">Cancelar<\/button>/);
-    expect(html).toMatch(/<button type="button" disabled="" class="wl-btn wl-btn--solid">Salvar<\/button>/);
+    expect(html).toMatch(/<button type="button" disabled="" class="wl-btn wl-btn--quiet max-md:flex-1 max-md:justify-center">Cancelar<\/button>/);
+    expect(html).toMatch(/<button type="button" disabled="" class="wl-btn wl-btn--solid max-md:flex-1 max-md:justify-center">Salvar<\/button>/);
   });
 
   it("mostra o slot da esquerda antes dos botões", () => {
