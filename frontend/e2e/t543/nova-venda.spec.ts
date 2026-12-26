@@ -32,7 +32,7 @@ test("nova venda: locação com compra", async ({ browser }, info) => {
   await page.getByLabel("Juros ao mês").fill("1");
   await page.waitForTimeout(1500);
   await foto(page, "T-543", "nova-venda-compra-preenchida");
-  console.log("TEXTO:", (await page.locator("main").innerText()).replace(/\s+/g, " ").slice(0, 3000));
+  console.log("TEXTO:", (await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 3000));
   console.log("ERROS", erros);
   await context.close();
 });

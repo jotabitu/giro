@@ -1,4 +1,4 @@
-# Conferência da T-543 e da T-544 · 1ª rodada
+# Conferência da T-543 e da T-544 · 1ª e 2ª rodadas (a 2ª está no fim)
 
 **Data:** 26 dez 2026 (relógio simulado em 07 out) · **Base:** stack local da cópia principal, `develop` + #942 (inclui o #933) · **Critérios:** `docs/qa/criterios/T-543.md` e `T-544.md` · **Quem:** QA, como Mariana (administradora) na tela e na API; Bruna e Rodrigo na API até o limite de login por IP travar (cerca de 50 min). Capturas em `tarefas/handoffs/anexos/T-543/` e `T-544/` (arquivos `qa-*`, 1440 e 390 px). Nenhum código nem a stack foram alterados; os dados que criei (VEN-0002 a VEN-0006, LOC-2866, os dois modelos de contrato) ficaram na base local.
 
@@ -10,22 +10,22 @@
 
 ## Defeitos
 
-### D1 · BLOQUEANTE · A Nova venda e o detalhe da venda com compra quebram a tela
+### D1 · BLOQUEANTE (corrigido no #949, conferido na 2ª rodada) · A Nova venda e o detalhe da venda com compra quebram a tela
 "Locação com intenção de compra" + um veículo + condições na Nova venda, e o detalhe de qualquer venda com compra (`/vendas/4`), caem em "Runtime TypeError: pct.replace is not a function" (`frontend/src/lib/precos-veiculo.ts:146`, `textoDosJuros`, chamado de `ParcelaNasPeriodicidades`, `components/vendas/CondicoesDaCompra.tsx:32`).
 - **Causa:** `calculo.compra` (simulação e detalhe) devolve `juros_mes_pct`, `meses_do_prazo`, `taxa_periodo_pct`, `margem_sobre_pago_pct`, `pago_sobre_recebe_pct` e `lucro_sobre_recebe_pct` como número (1, 24, 0.23, 28.76). O contrato (`docs/api/vendas.md`) e a tela esperam texto com 2 casas ("1.00", "28.76"). Na venda normal (`calculo.parcelamento`) vêm como texto e a tela funciona.
 - **Reprodução:** Mariana, `/vendas/nova`, "Locação com intenção de compra", Escolher DNK-9C20, preencher parcelas, entrada e juros; ou abrir `/vendas/4`. Capturas: `T-543/qa-nova-venda-compra-preenchida-desktop.png`, `qa-venda-locacao-compra-desktop.png`.
 - **Efeito:** a tela inteira da locação com compra (CA-543-28 a 39, na tela) não funciona. Pela API, tudo passa.
 - **Dono:** Backend (serializar como texto, como no contrato) ou Frontend (aceitar número).
 
-### D2 · Detalhe · Texto de desligar a chave está antigo (CA-543-41)
+### D2 · Detalhe (corrigido no #949) · Texto de desligar a chave está antigo (CA-543-41)
 `GET /api/regras-de-negocio/` traz "A Nova locação deixa de oferecer a locação com intenção de compra, e os planos de compra dos veículos ficam guardados. ...". O critério pede "A Nova venda deixa de oferecer a locação com intenção de compra. As locações desse tipo já confirmadas continuam até o fim, com as parcelas, a quitação e a venda.". Também a explicação da chave diz "Cada locação desse tipo também aparece em Vendas."
 - **Dono:** Backend (texto vem da API).
 
-### D3 · Detalhe · Faixa da Vitrine diz "2 de 6 veículos à venda aparecem no site" (CA-543-24)
+### D3 · Detalhe (corrigido no #949) · Faixa da Vitrine diz "2 de 6 veículos à venda aparecem no site" (CA-543-24)
 O critério pede "2 de 12 veículos do mostruário aparecem no site". "à venda" é o texto do estado que acabou. (O 6 é o que o mostruário tem hoje: só 6 vendáveis com valor de venda.)
 - **Dono:** Frontend/Backend, conforme de onde vem o texto.
 
-### D4 · Detalhe · Rótulos crus na auditoria
+### D4 · Detalhe (corrigido em parte no #949, ver 2ª rodada) · Rótulos crus na auditoria
 Eventos da T-543 saem como "Veículo: reservar para venda", "Veículo: soltar da venda", "Contrato: gerar". A leitura da auditoria é do administrador (mesmo tipo do D2 da T-542).
 
 ### D5 · Observação · Ordem das recusas de "No site"
@@ -107,3 +107,57 @@ Depois do cancelamento da LOC-2867 (venda com compra), o DNK-9C20 volta `disponi
 
 ## 2ª rodada (depois que o limite de login passar)
 Bruna e Rodrigo: CA-543-05 (os 6 textos), 08, 16 (Rodrigo), 30, 35 (cadastro e cliente bloqueado); CA-544-13, 14, 15, 20, 24 (sem entrada). Pedidos ao Orquestrador: reabrir o caixa do dia ou andar o relógio para a entrada, rodar a rotina da FIPE e um veículo com foto.
+
+---
+
+# 2ª rodada · stack com develop + #942 + #948 + #949
+
+Bruna e Rodrigo voltaram a entrar (o limite por IP passou); a sessão da Mariana segue por renovação. O FIPE da rotina rodou (provedor falso). Dados criados nesta rodada: VEN-0007 a VEN-0015 (VEN-0014 = id 16), LOC-2868 e LOC-2869, MOV-0001 e a retirada da LOC-2866.
+
+## Os defeitos da 1ª rodada
+- **D1 corrigido.** `calculo.compra` agora manda texto ("1.00", "24.00", "0.23", "28.76"). A Nova venda com compra a 1440 e a 390 px, com veículo e condições preenchidos, mostra a comparação das 4 periodicidades (Semanais 104 × R$ 171,95 etc.) e o resumo sem erro; o detalhe da VEN-0004 e da VEN-0007 abre (`qa-nova-venda-compra-preenchida-*`, `qa-venda-compra-detalhe-*`). Os "passos" da venda são "Negócio", "Documentos" e "Locação".
+- **D2 corrigido:** "A Nova venda deixa de oferecer a locação com intenção de compra. As locações desse tipo já confirmadas continuam até o fim, com as parcelas, a quitação e a venda.".
+- **D3 corrigido:** "2 de 6 veículos do mostruário aparecem no site · 1 contato nos últimos 7 dias".
+- **D4 só em parte.** Saíram os rótulos da reserva do veículo. Continuam crus: "Veículo: referencia fipe rotina" (sem acento, da rotina nova), "Contrato: enviado", "Contrato: assinado" e "Contratos: contrato assinado" (também duplicado).
+- **D5 e D6** seguem como estavam (D5 sem como testar o caso só sem valor).
+
+## Defeito novo
+### D7 · Detalhe · A referência FIPE na tela de preços sai sem o mês
+Com o PVE-1A07 já com a referência da rotina, a API manda `rotulo: "Referência FIPE · outubro de 2026"`, mas a tela de preços mostra "Referência FIPE: R$ 15.330,00" e a ficha, "Referência FIPE R$ 15.330,00", sem "· outubro de 2026" (CA-543-13). A referência fica ao lado do "Valor de venda", só para leitura, e não há campo para digitá-la (conferido). Captura: `T-543/qa-fipe-precos-desktop.png`.
+
+## Resultado dos critérios que ficaram abertos
+
+| CA | Resultado | O que vi |
+| --- | --- | --- |
+| 543-03 | passou | ficha do CDL-0B10 com a VEN-0002 aberta: "Este veículo tem a venda VEN-0002 em andamento."; o veículo segue `disponivel` |
+| 543-05 | passou | 409 `VEN-01` com o texto certo: "Este veículo está na oficina. Prepare a assinatura depois da OS."; "...está em movimentação. Prepare a assinatura depois da chegada."; "...reservado na VEN-0006."; "...alugado na LOC-2791."; "...reservado na LOC-2857."; vendido: "Este veículo não pode mais ser vendido." A venda continua aberta |
+| 543-06 | não conferível | a rota de cancelar a venda não existe (`acoes.cancelar` é falso até a `VEN-07` da fase 2) |
+| 543-08 | passou | Mariana e Rodrigo digitam o preço de tabela (simulação); vistoriador 403 |
+| 543-13 | passou menos D7 | referência da rotina no veículo; mandar `referencia_fipe_centavos` na edição ou nos preços não grava |
+| 543-16 | passou | texto do Rodrigo: "...o administrador desativa o aluguel dela em Planos e preços. ... peça a baixa ao administrador (perda total, roubo ou sucata)." |
+| 543-28 | passou | modalidade muda em `proposta`; mudar para "Venda normal" limpa as condições (`condicoes_compra: null`) e mantém veículo, cliente e preço; a tela mostra "Condições da locação com compra" no lugar do "Pagamento" |
+| 543-30 | passou | R$ 170,00: 1,46%; enviar sem confirmar: 409 `VEN-30`; com `confirmar_juros`: enviada e evento `venda.confirmar_juros` (Bruna, hora, `VEN-30`) |
+| 543-34 | passou | na tela (VEN-0007): "Gerar locação" → LOC-2868, "Aguardando retirada · LOC-2868" e "Ver locação" |
+| 543-35 | passou | `LOC-16`, `LOC-18`, `CLI-03` (com a lista de pendências, Xavier), `CLI-05` ("O cliente está bloqueado e não pode comprar.", Rafael), `APR-01`, "A locação desta venda já foi gerada." |
+| 543-38 | passou | LOC-2866 retirada (vistoria de saída pela tela e retirada pela API): VEN-0004 vira `vendida` em 07 out com R$ 15.900,00, etiqueta "Locação com compra", TBC-5H21 `alugado`; as vendidas do mês contam a venda; sem comissão de venda |
+| 543-39 | passou | 8% aprovado: preço final R$ 14.628,00 (financiado R$ 13.628,00, parcela R$ 177,25); LOC-2869 retirada → VEN-0014 `vendida` com R$ 14.628,00, e o resumo do mês soma esse valor |
+| 543-40 | passou | `POST /api/locacoes/` com `intencao_compra`: 409 `LOC-16` "A locação com intenção de compra agora começa em Vendas. Mude para Comum ou descarte este rascunho." (a Nova locação não mostra o tipo; não abri o rascunho antigo) |
+| 543-44 | passou | SUD-7S46 (migrado) movimentado: `em_movimentacao`; o veículo reservado para venda: 409 `MOV-03`; o vendido: "Veículo vendido não se movimenta." |
+
+| CA | Resultado | O que vi |
+| --- | --- | --- |
+| 544-04 | em parte | trocar para "À vista" limpa o parcelamento (`parcelamento: null`, "Pix à vista"); voltar para "Entrada + parcelas" sem mandar os campos responde 400 (campos vazios, como o critério); não vi os juros em 0,00% na tela |
+| 544-12 | passou | 5% com 3,00%: sem aprovação, exige a confirmação dos juros (409 `VEN-30`); 8% vai para aprovação em qualquer forma |
+| 544-13 | passou | sem confirmar: 409 `VEN-30` com o texto e "Entendo e confirmo os juros de 1,76% ao mês"; confirmada: enviada, e a auditoria grava `venda.confirmar_juros` (Bruna, data e hora, regra `VEN-04`, juros 1,76% no detalhe). Vale na criação com pedido de aprovação e no "Preparar assinatura" |
+| 544-14 | passou | em `negociacao`, a parcela mudou para R$ 470,00 (2,52%): confirmação apagada; preparar sem confirmar: 409; reenviar com os mesmos juros não pede de novo |
+| 544-15 | passou | 1,00% ao mês: enviar sem confirmação (VEN-0015) |
+| 544-18 | passou | concluídas em 07 out: semanal 52 (1ª 14 out 2026, 52ª 06 out 2027), quinzenal 26 (21 out; 06 out 2027), mensal 12 (07 nov; 07 out 2027), diária 365 (08 out; 07 out 2027); somas exatas em R$ 16.068,00 (sem entrada: R$ 22.900,00) e a diferença na última. Não conferi o 31 jan |
+| 544-19 | passou | VEN-0008: 52 contas "Parcela 1 de 52" a "Parcela 52 de 52", origem "VEN-0008", detalhe "3 de 52 parcelas"; texto da conclusão: "As 52 parcelas estão em Contas a receber, a comissão de R$ 632,04 foi lançada e o veículo saiu da frota de locação.". A lista mostra só as 3 do mês (período padrão), não é defeito |
+| 544-20 | passou | sem entrada (R$ 450,00 semanais, 1,76%): "Preparar assinatura" não cria conta da entrada; ao assinar, a venda vira `vendida` na hora, o CB fica `vendido`, nascem as 52 parcelas e a comissão fica R$ 632,04 (no preço final de R$ 21.068,00) |
+| 544-23 | passou | comissão R$ 632,04 (3%) sobre o preço final; o valor da venda é R$ 21.068,00 |
+| 544-24 | passou | "52× semanais de R$ 450,00" (sem entrada) e "entrada + 52× semanais de R$ 328,19" na lista, no detalhe e no resumo |
+
+## Ainda não conferi
+- **CA-544-21 e 22:** o caixa do dia está `fechado_sem_conferencia` para 07 out. O relógio local fica em 07 out (a API responde `X-Giro-Data-Simulada: 2026-10-07`), então "abrir o caixa de hoje" responde 409. Sem baixa em dinheiro, não conclui a venda com entrada (VEN-0006 está com o contrato assinado e a entrada aberta), e a régua e o atraso exigem andar o relógio.
+- **CA-544-25 a 27:** PDF, e-mail e texto do contrato, e a venda de antes (o seed não tem a VEN-0177).
+- **CA-543-02** (troca de veículo `LOC-09`), **04** (sair da Nova locação), **22, 23, 25, 27, 31, 33, 36** (`AUT-19`), **37 pela tela, 41 pela tela, 42** (plano Essencial: preciso do código de 2 etapas do administrador da Pedalada), **43**, e o detalhe de **D5**.
