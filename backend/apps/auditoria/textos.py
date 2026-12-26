@@ -313,7 +313,36 @@ def _editar_filial(evento: EventoAuditoria, apoio: dict[str, Any]) -> Texto | No
     return Texto("Mudou o preço do litro", _juntar(str(nome), valores))
 
 
+def _do_evento(evento: EventoAuditoria, campo: str) -> str:
+    return str((evento.depois or {}).get(campo) or "").strip()
+
+
+def _veiculo_da_venda(com: str, sem: str) -> auditoria.Formatador:
+    """AUD-01 (T-543): "Reservou o veículo RTA-2C55 para a VEN-0177". O evento anterior à
+    T-543 não guarda a placa nem a venda: sai `sem`."""
+
+    def montar(evento: EventoAuditoria, _: dict[str, Any]) -> Texto:
+        placa, codigo = _do_evento(evento, "placa"), _do_evento(evento, "origem_codigo")
+        return Texto(com.format(placa=placa, codigo=codigo) if placa and codigo else sem)
+
+    return montar
+
+
+def _gerar_contrato(evento: EventoAuditoria, _: dict[str, Any]) -> Texto:
+    """AUD-01 (T-543): "Gerou o contrato da VEN-0177", com o código do contrato quando houver."""
+    origem = _do_evento(evento, "origem_codigo")
+    contrato = f"o contrato {evento.objeto_codigo}" if evento.objeto_codigo else "o contrato"
+    return Texto(f"Gerou {contrato} da {origem}" if origem else f"Gerou {contrato}")
+
+
 DESTE_APP: dict[str, auditoria.Formatador] = {
+    "veiculo.reservar_para_venda": _veiculo_da_venda(
+        "Reservou o veículo {placa} para a {codigo}", "Reservou o veículo para uma venda"
+    ),
+    "veiculo.soltar_da_venda": _veiculo_da_venda(
+        "Liberou o veículo {placa} da {codigo}", "Liberou o veículo da venda"
+    ),
+    "contrato.gerar": _gerar_contrato,
     "filial.editar": _editar_filial,
     "movimento_caixa.sangria": _sangria,
     "movimento_caixa.entrada": _movimento,

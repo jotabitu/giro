@@ -988,7 +988,7 @@ Filtra por `X-Filial` e `?filial=` (`USR-07`, como `vendas/resumo/`). Ordem `em_
     "aparecem": 2,
     "total": 12,
     "contatos_7_dias": 0,
-    "texto": "2 de 12 veículos à venda aparecem no site · 0 contatos nos últimos 7 dias",
+    "texto": "2 de 12 veículos do mostruário aparecem no site · 0 contatos nos últimos 7 dias",
     "acoes": { "publicar": true, "configurar": true }
   },
   "pdf_de_varios": { "maximo": 24, "motivo_acima": "Escolha até 24 veículos para o PDF." }

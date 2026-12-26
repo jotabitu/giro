@@ -195,8 +195,9 @@ def _plural(n: int, um: str, varios: str) -> str:
 
 
 def texto_da_faixa(aparecem: int, total: int, contatos: int) -> str:
-    """ "2 de 12 veículos à venda aparecem no site · 0 contatos nos últimos 7 dias"."""
-    veiculos = _plural(total, "veículo à venda", "veículos à venda")
+    """ "2 de 12 veículos do mostruário aparecem no site · 0 contatos nos últimos 7 dias"
+    (VEN-21, CA-543-24)."""
+    veiculos = _plural(total, "veículo do mostruário", "veículos do mostruário")
     verbo = _plural(aparecem, "aparece", "aparecem")
     contato = _plural(contatos, "contato", "contatos")
     return (

@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from apps.auditoria import textos
 from apps.auditoria.models import EventoAuditoria
 from apps.clientes import services as clientes_services
 from apps.clientes.models import Cliente
@@ -22,13 +23,14 @@ from apps.locacoes import services as locacoes_services
 from apps.locacoes.models import Locacao
 from apps.veiculos import services as veiculos_services
 from apps.veiculos.models import HistoricoPrecoVeiculo, PlanoCompraVeiculo, Veiculo
-from apps.vendas import envio, services
+from apps.vendas import envio, mostruario, services
 from apps.vendas.models import Venda
 from comum import relogio as relogio_do_giro
 
 from .test_t015_locacoes import Cenario, _assinar, _vistoriar, cenario  # noqa: F401
 from .test_t016_vistorias import _completar
 from .test_t502_fluxo_de_venda import VENDAS, _api, _pedido
+from .test_t502b_assinatura_e_vendida import _preparada, modelo_de_venda  # noqa: F401
 
 PRECO = 1248000
 
@@ -504,3 +506,51 @@ def test_loc_18_chave_desligada_volta_para_a_venda_normal(cenario, pop):  # noqa
     )
     assert volta.status_code == 200, volta.json()
     assert (volta.json()["modalidade"], volta.json()["condicoes_compra"]) == ("venda", None)
+
+
+def test_loc_18_texto_de_desligar_a_chave(cenario):  # noqa: F811
+    """CA-543-41 (D2 da QA, confirmado pelo Produto no #947): a chave é da Nova venda."""
+    tela = _api(cenario, "Mariana").get("/api/regras-de-negocio/").json()
+    (chave,) = tela["regras"]
+    assert chave["desligar"]["texto"] == (
+        "A Nova venda deixa de oferecer a locação com intenção de compra. As locações desse "
+        "tipo já confirmadas continuam até o fim, com as parcelas, a quitação e a venda."
+    )
+
+
+def test_ven_21_faixa_do_mostruario():
+    """CA-543-24 (D3 da QA): "do mostruário", não "à venda" (o estado que acabou)."""
+    assert mostruario.texto_da_faixa(2, 12, 0) == (
+        "2 de 12 veículos do mostruário aparecem no site · 0 contatos nos últimos 7 dias"
+    )
+    assert mostruario.texto_da_faixa(1, 1, 1).startswith(
+        "1 de 1 veículo do mostruário aparece no site"
+    )
+
+
+def _resumo(acao: str) -> str:
+    evento = EventoAuditoria.objects.filter(acao=acao).latest("id")
+    return textos.texto(evento, {}).resumo
+
+
+def test_aud_01_reserva_e_volta_da_venda_com_placa_e_codigo(cenario, pop):  # noqa: F811
+    """D4 da QA: "Veículo: reservar para venda" saía cru; agora com a placa e a venda."""
+    origem = veiculos_services.OrigemDaMudanca("venda", 177, "VEN-0177")
+    antes = veiculos_services.reservar_para_venda(pop, origem)
+    assert _resumo("veiculo.reservar_para_venda") == (
+        f"Reservou o veículo {pop.placa} para a VEN-0177"
+    )
+    veiculos_services.soltar_da_venda(pop, antes, origem)
+    assert _resumo("veiculo.soltar_da_venda") == f"Liberou o veículo {pop.placa} da VEN-0177"
+
+
+def test_aud_01_gerar_contrato_com_o_codigo_da_origem(cenario, modelo_de_venda):  # noqa: F811
+    """D4 da QA: "Contrato: gerar" saía cru; agora "Gerou o contrato da VEN-NNNN". A assinatura
+    preparada gera o contrato e reserva o veículo, com a placa e a venda no texto."""
+    venda = _preparada(cenario)
+    assert _resumo("contrato.gerar") == f"Gerou o contrato da {venda.codigo}"
+    assert _resumo("veiculo.reservar_para_venda") == (
+        f"Reservou o veículo {venda.veiculo.placa} para a {venda.codigo}"
+    )
+    antigo = EventoAuditoria(acao="contrato.gerar", depois={}, objeto_codigo="")
+    assert textos.texto(antigo, {}).resumo == "Gerou o contrato"

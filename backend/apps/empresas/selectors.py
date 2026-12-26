@@ -55,9 +55,8 @@ EXPLICACAO_DA_COMPRA = (
 DESLIGAR_A_COMPRA = {
     "titulo": "Desligar a locação com intenção de compra?",
     "texto": (
-        "A Nova locação deixa de oferecer a locação com intenção de compra, e os planos de "
-        "compra dos veículos ficam guardados. As locações desse tipo já confirmadas continuam "
-        "até o fim, com as parcelas, a quitação e a venda."
+        "A Nova venda deixa de oferecer a locação com intenção de compra. As locações desse "
+        "tipo já confirmadas continuam até o fim, com as parcelas, a quitação e a venda."
     ),
     "confirmar": "Desligar",
     "cancelar": "Continuar ligada",
