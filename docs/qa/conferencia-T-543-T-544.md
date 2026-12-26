@@ -169,3 +169,12 @@ Com o PVE-1A07 já com a referência da rotina, a API manda `rotulo: "Referênci
 | 543-42 | passou | Pedalada (Essencial), como o administrador (código de 2 etapas): `GET /api/vendas/modalidades/` responde 403 `PLT-12` "Seu plano não inclui Vendas e comissões." (a Nova venda nem existe, então não há "Modalidade"); `GET /api/regras-de-negocio/` volta com `regras: []`, sem a chave. Não conferi a locação com compra já confirmada seguir até o fim nem a volta ao Profissional |
 | 544-27 | passou | PDF do contrato assinado, texto de pagamento: com entrada (VEN-0006) "entrada de R$ 5.000,00 e 52 parcelas semanais de R$ 328,19, a primeira 7 dias depois da conclusão da venda, com juros de 1,00% ao mês (12,68% ao ano), total a prazo de R$ 22.065,88."; sem entrada e a 2,52% (VEN-0008) "52 parcelas semanais de R$ 470,00, a primeira 7 dias depois da conclusão da venda, com juros de 2,52% ao mês (34,80% ao ano), total a prazo de R$ 24.440,00.". Não conferi o modelo antigo com `{{venda.entrada}}` e os outros marcadores nem o contrato sem juros |
 | 544-25, 26 | não conferi | a proposta (PDF e e-mail) só sai pelo link público, desligado na stack local (`proposta_publica_desligada`), e não há como baixar o PDF pela API; o seed não tem a VEN-0177 de antes. Para ler o e-mail, preciso do registro do envio no log do backend (o Orquestrador pode copiar) |
+
+## CA-544-26 · PDF e e-mail da proposta (material gerado pelo Orquestrador com o serviço `vendas/envio.py`, VEN-0006 em 07 out)
+
+| CA | Resultado | O que vi |
+| --- | --- | --- |
+| 544-26 | passou | PDF (lido com `pdftotext`) e HTML trazem: preço de tabela R$ 22.900,00; desconto "8,00% · R$ 1.832,00"; preço final e "Preço à vista" R$ 21.068,00; entrada R$ 5.000,00; "52 parcelas semanais de R$ 328,19"; 1ª parcela "7 dias depois da conclusão da venda"; juros "1,00% ao mês (12,68% ao ano)"; total a prazo R$ 22.065,88; validade 14/10/2026 e atendimento "Bruna Alves · Filial Centro". O e-mail: assunto "(marca): proposta da VEN-0006" (o Orquestrador disse que "(marca)" é o nome da locadora) e corpo "Moto Rápida: proposta de venda da Honda Biz 125 (VEN-0006), por R$ 21.068,00. ... vale até 14/10/2026." Não conferi as variações: sem juros (linha de 0,00%) e sem entrada (linha fora) |
+| 544-25 | não conferi | o seed não tem a VEN-0177 de antes da T-544 |
+
+Observação: a "Forma de pagamento" do PDF diz "Entrada e parcelas semanais, por boleto ou Pix"; o critério não pede esse texto, só confirmo que está de acordo com a venda.
