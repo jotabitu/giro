@@ -512,11 +512,11 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <div class="cx">
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px;">
 <label class="wl-field"><span class="wl-field__label">Preço de tabela</span><input class="wl-input" value="R$ 23.000,00" disabled></label>
-<label class="wl-field"><span class="wl-field__label">Desconto (%)</span><input class="wl-input" value="0%"></label>
+<label class="wl-field"><span class="wl-field__label">Desconto (%)</span><input class="wl-input" value="0,00%"></label>
 <label class="wl-field"><span class="wl-field__label">Preço final</span><input class="wl-input" value="R$ 23.000,00"><span class="wl-field__hint">Vale o último campo que você digitar</span></label>
 </div>
 <div class="wl-note wl-note--info" role="note">O preço de tabela passa a R$ 23.000,00, e o valor de venda do veículo também.</div>
-<div class="wl-kv"><span>Preço de tabela</span><span>R$ 23.000,00</span></div><div class="wl-kv"><span>Desconto 0%</span><span>− R$ 0,00</span></div><div class="wl-kv"><span>Preço final</span><span>R$ 23.000,00</span></div><div class="wl-kv"><span>Comissão Bruna (3%)</span><span>R$ 690,00</span></div>
+<div class="wl-kv"><span>Preço de tabela</span><span>R$ 23.000,00</span></div><div class="wl-kv"><span>Desconto 0,00%</span><span>− R$ 0,00</span></div><div class="wl-kv"><span>Preço final</span><span>R$ 23.000,00</span></div><div class="wl-kv"><span>Comissão Bruna (3%)</span><span>R$ 690,00</span></div>
 <div class="acts"><button class="wl-btn wl-btn--solid">Salvar proposta e enviar ao cliente</button></div>
 </div>
 <span class="lbl">VEN-0177 com o preço final de R$ 23.000,00 (VEN-02, VEN-01, VEI-13). O aviso aparece ao vivo, só com a API calculando: o valor de venda do veículo continua R$ 22.900,00 até a Bruna salvar a proposta, e a venda não pede o gerente. Vale também para a vendedora, que não tem acesso a Planos e preços. Depois de salvar, o detalhe mostra "Preço de tabela aumentado por Bruna Alves na VEN-0177".</span></div>
@@ -542,9 +542,10 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <label class="wl-field"><span class="wl-field__label">Preço final</span><input class="wl-input" value="R$ 15.500,00"><span class="wl-field__hint">Preço à vista, antes dos juros</span></label>
 </div>
 <div class="wl-kv"><span>Preço de tabela</span><span>R$ 15.900,00</span></div><div class="wl-kv"><span>Desconto 2,52%</span><span>− R$ 400,00</span></div><div class="wl-kv"><span>Preço final</span><span>R$ 15.500,00</span></div><div class="wl-kv"><span>Entrada</span><span>R$ 1.000,00</span></div><div class="wl-kv"><span>Financiado (preço final − entrada)</span><span>R$ 14.500,00</span></div>
+<div class="wl-kv"><span>Parcela da moto</span><span>R$ 156,91</span></div><div class="wl-kv"><span>Adicional por parcela</span><span>R$ 29,77</span></div><div class="wl-kv"><span>Parcela do cliente</span><span>104 × R$ 186,68</span></div><div class="wl-kv"><span>Recebe pela moto</span><span>R$ 17.318,64</span></div><div class="wl-kv"><span>Lucro</span><span>R$ 3.518,64</span></div><div class="wl-kv"><span>Margem</span><span>25,5%</span></div>
 <div class="acts"><button class="wl-btn wl-btn--solid">Salvar proposta e enviar ao cliente</button></div>
 </div>
-<span class="lbl">Pop 110i TBC-5H21, modalidade "Locação com intenção de compra" (VEN-02, VEN-30). O desconto de R$ 400,00 é 2,5157%, mostrado 2,52%, e não pede o gerente. As condições da VEN-30 saem do financiado de R$ 14.500,00. Mudar a modalidade para "Venda normal" mantém o preço final (VEN-29).</span></div>
+<span class="lbl">Pop 110i TBC-5H21, modalidade "Locação com intenção de compra" (VEN-02, VEN-30). O desconto de R$ 400,00 é 2,5157%, mostrado 2,52%, e não pede o gerente. As condições da VEN-30 saem do financiado de R$ 14.500,00: parcela da moto de R$ 156,91 mais o adicional de R$ 29,77, R$ 186,68 por semana. Custo, lucro e margem só aparecem para administrador, gerente e financeiro (USR-09). Mudar a modalidade para "Venda normal" mantém o preço final (VEN-29).</span></div>
 
 <div class="est"><h3>Preço final digitado: aguardando o gerente e recusa</h3>
 <div class="cx">
@@ -561,7 +562,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 
 <div class="est"><h3>Aprovação do gerente: preço final digitado</h3>
 <div class="cx">
-<div class="lbl">VEN-0177</div><div style="display: flex; flex-wrap: wrap; gap: 8px;"><span class="wl-badge wl-badge--sm wl-badge--warning">Aguardando gerente</span></div><div class="wl-kv"><span>Veículo</span><span>Honda CB 300F Twister · RTA-2C55</span></div><div class="wl-kv"><span>Preço de tabela</span><span>R$ 22.900,00</span></div><div class="wl-kv"><span>Desconto 8,30%</span><span>− R$ 1.900,00</span></div><div class="wl-kv"><span>Preço final pedido</span><span>R$ 21.000,00</span></div><div class="lbl">Preço final digitado por Bruna Alves</div><div class="acts"><button class="wl-btn">Recusar</button><button class="wl-btn wl-btn--solid">Aprovar desconto</button></div>
+<div class="lbl">VEN-0177</div><div style="display: flex; flex-wrap: wrap; gap: 8px;"><span class="wl-badge wl-badge--sm wl-badge--warning">Aguardando gerente</span></div><div class="wl-kv"><span>Veículo</span><span>Honda CB 300F Twister · RTA-2C55</span></div><div class="wl-kv"><span>Preço de tabela</span><span>R$ 22.900,00</span></div><div class="wl-kv"><span>Desconto 8,30%</span><span>− R$ 1.900,00</span></div><div class="wl-kv"><span>Preço final pedido</span><span>R$ 21.000,00</span></div><div class="acts"><button class="wl-btn">Recusar</button><button class="wl-btn wl-btn--solid">Aprovar desconto</button></div>
 </div>
 <span class="lbl">O gerente vê o preço final que a vendedora pediu e o percentual (VEN-02, APR-01). Aprovar grava o preço exato.</span></div>
 
