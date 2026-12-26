@@ -178,3 +178,9 @@ Com o PVE-1A07 já com a referência da rotina, a API manda `rotulo: "Referênci
 | 544-25 | não conferi | o seed não tem a VEN-0177 de antes da T-544 |
 
 Observação: a "Forma de pagamento" do PDF diz "Entrada e parcelas semanais, por boleto ou Pix"; o critério não pede esse texto, só confirmo que está de acordo com a venda.
+
+## Reconferência do D4 (auditoria, backend reiniciado com o #949 atualizado)
+Gerei eventos novos (VEN-0015: preparar assinatura, copiar link, reenviar, assinar, concluir; VEN-0016: gerar locação e cancelar a locação) e li em `GET /api/auditoria/eventos/`.
+- **Corrigidos:** "Reservou o veículo GGK7E40 para a VEN-0015", "Gerou o contrato da VEN-0015", "Contrato da VEN-0015 enviado para assinatura", "Reenviou o contrato", "Copiou o link para assinar o contrato", "O cliente assinou o contrato da VEN-0015", "Assinatura do contrato da VEN-0015: link entregue por cópia", "Venda VEN-0015 concluída", "Vendeu o veículo GGK-7E40", "Marcou como perdida a venda VEN-0016".
+- **Ainda crus** (mesmo tipo, de outras ações do mesmo fluxo): "Veículo: disponivel" (ao cancelar a LOC-2870; também "Veículo: alugado" e "Veículo: reservado" nas retiradas e reservas de locação), "Vistoria: iniciar saida", "Vistoria: concluir saida", "Locação LOC-xxxx: vistoria saida", "Venda VEN-xxxx: gerar locacao" e "Venda VEN-xxxx: concluir da locacao" (estes três vistos antes do reinício; não regerei).
+- **Rotina da FIPE:** "Veículo: referencia fipe rotina" não foi reconferido; o evento só nasce quando a rotina roda de novo.
