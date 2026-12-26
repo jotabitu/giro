@@ -314,6 +314,7 @@ function montarCompleto(s: Semente): Veiculo {
     capacidade_tanque_litros: s.tanque !== undefined ? s.tanque : s.tipo === "moto" ? "16.0" : "47.0",
     valor_venda_centavos: s.vendaCentavos ?? null,
     referencia_fipe_centavos: s.id === 501 ? 1240000 : s.vendaCentavos ? 2190000 : null,
+    referencia_fipe: { rotulo: s.id === 501 || s.vendaCentavos ? "Referência FIPE · outubro de 2026" : null },
     valor_compra_centavos: editar ? (s.compraCentavos !== undefined ? s.compraCentavos : 1390000) : null,
     data_compra: editar ? (s.dataCompra !== undefined ? s.dataCompra : "2023-03-10") : null,
     entrou_na_frota_em: s.entrouEm ?? "2023-03-12",

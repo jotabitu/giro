@@ -341,7 +341,7 @@ function FichaDesktop({ v, docs, locacoes, manutencoes, abrir }: { v: VeiculoDet
                   {dinheiroSemZeros(v.valor_compra_centavos)}
                 </Linha>
               )}
-              {v.referencia_fipe_centavos != null && <Linha rotulo="Referência FIPE">{dinheiroSemZeros(v.referencia_fipe_centavos)}</Linha>}
+              {v.referencia_fipe_centavos != null && <Linha rotulo={v.referencia_fipe?.rotulo ?? "Referência FIPE"}>{dinheiroSemZeros(v.referencia_fipe_centavos)}</Linha>}
               {v.valor_venda_centavos != null && <Linha rotulo="Valor de venda">{dinheiroSemZeros(v.valor_venda_centavos)}</Linha>}
               <Linha rotulo="Veículo">{v.tipo_veiculo === "moto" ? "Moto" : "Carro"}</Linha>
             </dl>
