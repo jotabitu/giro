@@ -3,6 +3,7 @@
 <!-- ajustada no repositório: 01/12/2026, T-483 -->
 <!-- ajustada no repositório: 03/12/2026, T-483 -->
 <!-- ajustada no repositório: 03/12/2026, T-523 -->
+<!-- ajustada no repositório: 26/12/2026, T-544 (revisão): sem a caixa "Cliente vai dar um veículo como parte do pagamento · Fase 2" (a tela real não a mostra; decisão do dono, a troca fica fora) -->
 <!-- ajustada no repositório: 17/12/2026, T-543: preço de tabela digitado na venda (grava o valor de venda do veículo) e "Preço de tabela digitado por…" na aprovação; referência FIPE; modalidade "Locação com intenção de compra" com as condições na proposta e o passo "Locação" com "Gerar locação" [VEN-01, VEN-29, VEN-30, LOC-16] -->
 <!-- ajustada no repositório: 22/12/2026, T-544: "Entrada + parcelas" da venda normal igual às condições da locação com compra (periodicidade, 2 a 1000 parcelas, entrada que pode ser zero, juros de partida em 0%, digitar a parcela, quatro periodicidades, confirmação dos juros, lucro e margem), sem adicional e sem caução [VEN-03, VEN-04, VEN-15, VEN-30] -->
 <html lang="pt-BR">
@@ -109,7 +110,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 <div class="f2"><label class="wl-field"><span class="wl-field__label">Juros ao mês</span><input class="wl-input" value="0,00%"></label><div class="wl-field"><span class="wl-field__label">Modo da parcela</span><div class="wl-seg" role="group" aria-label="Modo da parcela" style="display: flex;"><button aria-pressed="true" style="flex: 1; padding: 0 6px;">Calcular</button><button aria-pressed="false" style="flex: 1; padding: 0 6px;">Digitar</button></div></div></div>
 <label class="wl-field"><span class="wl-field__label">Parcela</span><input class="wl-input" value="R$ 1.339,00" readonly></label>
 </div><!-- fase 2 (VEN-05): a troca não entra na primeira entrega; a caixa fica desligada e some da tela real até lá -->
-<div style="display: flex; align-items: center; gap: 12px; min-height: 52px; opacity: 0.6;"><input type="checkbox" disabled style="width: 22px; height: 22px; accent-color: var(--solid);"><span>Cliente vai dar um veículo como parte do pagamento</span><span class="wl-badge wl-badge--sm">Fase 2</span></div></section>
+</section>
 </div>
 <aside style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
 <section class="wl-panel"><h2 class="h2" style="margin-bottom: 4px;">Resumo</h2><div class="wl-kv"><span>Preço de tabela</span><span>R$ 22.900,00</span></div><div class="wl-kv"><span>Desconto 8%</span><span>− R$ 1.832,00</span></div><div class="wl-kv"><span>Preço final</span><span>R$ 21.068,00</span></div><div class="wl-kv"><span>Entrada</span><span>R$ 5.000,00</span></div><div class="wl-kv"><span>Financiado</span><span>R$ 16.068,00</span></div><div class="wl-kv"><span>Parcelas</span><span>12× mensais de R$ 1.339,00</span></div><div class="wl-kv"><span>Juros</span><span>0,00% ao mês</span></div><div class="wl-kv"><span>Total a prazo</span><span>R$ 21.068,00</span></div><div class="wl-kv"><span>Juros no prazo</span><span>R$ 0,00</span></div><div class="wl-kv"><span>Comissão Bruna (3%)</span><span>R$ 632,04</span></div>
