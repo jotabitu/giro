@@ -161,3 +161,11 @@ Com o PVE-1A07 já com a referência da rotina, a API manda `rotulo: "Referênci
 - **CA-544-21 e 22:** o caixa do dia está `fechado_sem_conferencia` para 07 out. O relógio local fica em 07 out (a API responde `X-Giro-Data-Simulada: 2026-10-07`), então "abrir o caixa de hoje" responde 409. Sem baixa em dinheiro, não conclui a venda com entrada (VEN-0006 está com o contrato assinado e a entrada aberta), e a régua e o atraso exigem andar o relógio.
 - **CA-544-25 a 27:** PDF, e-mail e texto do contrato, e a venda de antes (o seed não tem a VEN-0177).
 - **CA-543-02** (troca de veículo `LOC-09`), **04** (sair da Nova locação), **22, 23, 25, 27, 31, 33, 36** (`AUT-19`), **37 pela tela, 41 pela tela, 42** (plano Essencial: preciso do código de 2 etapas do administrador da Pedalada), **43**, e o detalhe de **D5**.
+
+## 3ª passada (mesmo dia)
+
+| CA | Resultado | O que vi |
+| --- | --- | --- |
+| 543-42 | passou | Pedalada (Essencial), como o administrador (código de 2 etapas): `GET /api/vendas/modalidades/` responde 403 `PLT-12` "Seu plano não inclui Vendas e comissões." (a Nova venda nem existe, então não há "Modalidade"); `GET /api/regras-de-negocio/` volta com `regras: []`, sem a chave. Não conferi a locação com compra já confirmada seguir até o fim nem a volta ao Profissional |
+| 544-27 | passou | PDF do contrato assinado, texto de pagamento: com entrada (VEN-0006) "entrada de R$ 5.000,00 e 52 parcelas semanais de R$ 328,19, a primeira 7 dias depois da conclusão da venda, com juros de 1,00% ao mês (12,68% ao ano), total a prazo de R$ 22.065,88."; sem entrada e a 2,52% (VEN-0008) "52 parcelas semanais de R$ 470,00, a primeira 7 dias depois da conclusão da venda, com juros de 2,52% ao mês (34,80% ao ano), total a prazo de R$ 24.440,00.". Não conferi o modelo antigo com `{{venda.entrada}}` e os outros marcadores nem o contrato sem juros |
+| 544-25, 26 | não conferi | a proposta (PDF e e-mail) só sai pelo link público, desligado na stack local (`proposta_publica_desligada`), e não há como baixar o PDF pela API; o seed não tem a VEN-0177 de antes. Para ler o e-mail, preciso do registro do envio no log do backend (o Orquestrador pode copiar) |
