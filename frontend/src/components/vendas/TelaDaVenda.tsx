@@ -226,15 +226,20 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
   // VEN-01: `travado` quando o preço veio do veículo; sem ele, quem edita a venda digita o preço (a API confere quem pode).
   const travado = simulacao.data?.preco_tabela_travado ?? venda?.preco_tabela_travado ?? true;
   const digitavel = editavel && !travado;
-  const avisoDoPreco = editavel ? (simulacao.data?.aviso_preco ?? null) : null;
+  // O aviso some quando a API devolve o preço (venda gravada com ele) ou quando ele está digitado.
+  const temPreco = venda?.calculo?.preco_tabela_centavos != null || !!form.precoTabela;
+  const avisoDoPreco = editavel && !temPreco ? (simulacao.data?.aviso_preco ?? null) : null;
   const precisaGerente = !!calculo?.precisa_aprovacao;
   const dicaDoDesconto = `Acima de ${pctTexto(calculo?.limite_desconto_pct ?? "5")} precisa do gerente`;
 
   const quem = semCadastro ? { interessado: { nome: interessado.nome.trim(), celular: soDigitos(interessado.celular) } } : { cliente_id: comprador?.id ?? null };
   // VEN-30 e VEN-04: a confirmação dos juros acima de 1% só pesa quando a API a pede (a caixa só aparece então).
   const confirma = form.confirmaJuros;
+  // Os erros da simulação nas condições só aparecem depois de tocar no campo ou de tentar gravar/enviar.
+  const [tentou, setTentou] = useState(false);
   const executar = useMutation({
     mutationFn: async (acao: Acao): Promise<{ venda: VendaDetalhe; texto?: string | null }> => {
+      setTentou(true);
       if (nova) {
         // VEN-19: com `enviar`, a criação devolve o mesmo texto do envio; nas outras ações, nulo.
         const criada = await vendas.criar({ veiculo_id: veiculoId ?? 0, ...quem, ...proposta, ...(confirma ? { confirmar_juros: true } : {}), acao: acao === "salvar" ? "interessado" : acao });
@@ -465,13 +470,13 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
           </Painel>
 
           {compraNaVenda ? (
-            <CondicoesDaCompra c={form.compra} editavel={editavel} compra={compra} erro={erro} aoEditar={editarCompra} precoDeTabela={campoPreco} desconto={campoDesconto} />
+            <CondicoesDaCompra c={form.compra} editavel={editavel} compra={compra} erro={erro} enviou={tentou} aoEditar={editarCompra}precoDeTabela={campoPreco} desconto={campoDesconto} />
           ) : (
             <Painel titulo="Pagamento">
               <Escolha rotulo="Forma de pagamento" opcoes={FORMAS} valor={form.forma} aoMudar={(f) => trocarForma(f as FormaDaVenda)} desabilitado={!editavel} />
               {erro("forma") && <p className="m-0 text-caption text-critical-ink">{erro("forma")}</p>}
               {form.forma === "entrada_parcelas" ? (
-                <CondicoesDaCompra naVenda c={form.parcelamento} editavel={editavel} compra={compra} erro={erro} aoEditar={editarParcelamento} precoDeTabela={campoPreco} desconto={campoDesconto} />
+                <CondicoesDaCompra naVenda c={form.parcelamento} editavel={editavel} compra={compra} erro={erro} enviou={tentou} aoEditar={editarParcelamento}precoDeTabela={campoPreco} desconto={campoDesconto} />
               ) : (
                 <div className="grid gap-3 md:grid-cols-2">
                   {campoPreco}

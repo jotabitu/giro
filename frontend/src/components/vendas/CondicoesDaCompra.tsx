@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Aviso, CampoDeDinheiro, SegmentedControl, TextField } from "@/design-system";
 import { dinheiro } from "@/lib/formatos";
 import { ROTULO_DA_PERIODICIDADE_DA_COMPRA, textoDeMeses, textoDosJuros } from "@/lib/precos-veiculo";
@@ -50,10 +51,11 @@ export function CondicoesDaCompra({
   editavel,
   compra,
   erro,
-  aoEditar,
+  aoEditar: aoEditarFora,
   precoDeTabela,
   desconto,
   naVenda = false,
+  enviou = false,
 }: {
   c: CondicoesDigitadas;
   editavel: boolean;
@@ -65,8 +67,19 @@ export function CondicoesDaCompra({
   desconto: React.ReactNode;
   /** VEN-04 (T-544): a entrada + parcelas da venda normal: sem adicional e sem caução, erros em `parcelamento.<campo>`, sem o painel próprio. */
   naVenda?: boolean;
+  /** Depois de tentar gravar ou enviar, todos os erros aparecem; antes, só os dos campos que a pessoa já tocou. */
+  enviou?: boolean;
 }) {
-  const e = (campo: string) => erro(naVenda ? `parcelamento.${campo === "parcela_moto_centavos" ? "parcela_centavos" : campo}` : `condicoes_compra.${campo}`);
+  const [tocados, setTocados] = useState<ReadonlySet<string>>(new Set());
+  const aoEditar = (parte: Partial<CondicoesDigitadas>) => {
+    setTocados((t) => new Set([...t, ...Object.keys(parte)]));
+    aoEditarFora(parte);
+  };
+  const CHAVE: Record<string, string> = { parcelas: "parcelas", entrada_centavos: "entrada", juros_mes_pct: "juros", parcela_moto_centavos: "parcelaMoto", adicional_centavos: "adicional", caucao_centavos: "caucao", periodicidade: "periodicidade" };
+  const e = (campo: string) => {
+    if (!enviou && !tocados.has(CHAVE[campo] ?? campo)) return undefined;
+    return erro(naVenda ? `parcelamento.${campo === "parcela_moto_centavos" ? "parcela_centavos" : campo}` : `condicoes_compra.${campo}`);
+  };
   const digitando = c.modo === "digitar";
   const unidade = ROTULO_DA_PERIODICIDADE_DA_COMPRA[c.periodicidade].toLowerCase();
   const campos = (
