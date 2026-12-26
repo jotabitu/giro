@@ -1,6 +1,6 @@
 # Vendas
 
-**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 22 dez 2026 (T-544, arquiteto: entrada + parcelas da venda normal com as condições da `VEN-30`, seção própria); 17 dez 2026 (T-543, arquiteto: modalidade gravada na venda, condições da `VEN-30`, simulação, "Gerar locação" e preço de tabela digitado, na seção "Locação com compra na negociação da venda"); 06 dez 2026 (T-503: `texto` e `email_enviado` no `POST /api/vendas/` com `enviar`, `envio_texto` no detalhe, `comissao_prevista` no resumo e `status` e `forma_texto` nas propostas para retornar); 05 dez 2026 (T-503: `?busca=` da lista, `vendido.comissao_centavos` e `em_negociacao.aguardando_texto` no resumo); 03 dez 2026 (T-523: a locação com intenção de compra é uma venda, `VEN-29`, e a seção "Modalidade" da Nova venda; antes, 30 nov 2026, T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, VEN-29, LOC-18, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Vitrine, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16), `docs/qa/criterios/T-523.md`
+**Dono:** backend (a partir da T-502, ADR 0042, item 14) · **Versão:** 26 dez 2026 (T-545, arquiteto: preço final digitado no lugar do desconto, em qualquer forma, e o preço acima da tabela que sobe o valor de venda do veículo, seção própria); 22 dez 2026 (T-544, arquiteto: entrada + parcelas da venda normal com as condições da `VEN-30`, seção própria); 17 dez 2026 (T-543, arquiteto: modalidade gravada na venda, condições da `VEN-30`, simulação, "Gerar locação" e preço de tabela digitado, na seção "Locação com compra na negociação da venda"); 06 dez 2026 (T-503: `texto` e `email_enviado` no `POST /api/vendas/` com `enviar`, `envio_texto` no detalhe, `comissao_prevista` no resumo e `status` e `forma_texto` nas propostas para retornar); 05 dez 2026 (T-503: `?busca=` da lista, `vendido.comissao_centavos` e `em_negociacao.aguardando_texto` no resumo); 03 dez 2026 (T-523: a locação com intenção de compra é uma venda, `VEN-29`, e a seção "Modalidade" da Nova venda; antes, 30 nov 2026, T-418: mostruário e controles da vitrine, ADR 0044; antes, 24 nov 2026, T-502, fase 1c: envio da proposta, link público, metas e resumo; a 1b, do mesmo dia, trouxe a assinatura e `vendida`, com as lacunas das telas do #655; a 1a, de 22 nov, estados, proposta e aprovação) · **App:** `vendas` (schema da empresa) · **Regras:** VEN-01 a VEN-19, VEN-29, LOC-18, APR-01, AUT-19, FIN-09, IMP-04, CLI-03, CLI-05, DEV-02, LOC-16, FIL-02, PLT-07, PLT-12, VEN-20 a VEN-23 · **ADRs:** 0011, 0015, 0019, 0024, 0037, 0042, 0044 · **Telas:** Vendas, Vitrine, Venda (Negócio → Documentos → Assinatura), Vendedor, Gerente, Locacao-Detalhe, Veiculo · **Critérios:** `docs/qa/criterios/T-420.md` (CA-420-11, 12, 16), `docs/qa/criterios/T-523.md`, `docs/qa/criterios/T-545.md`
 
 Convenções gerais em `docs/api/README.md`. Modelo: item 17 (`Venda`) em `docs/decisoes/modelo-de-dados.md` e item 3 da ADR 0042.
 
@@ -57,6 +57,7 @@ Duas origens de venda: a **de balcão** (o fluxo da `VEN-01` à `VEN-19`) e a **
 A API calcula; a tela só mostra. `Decimal` nas contas intermediárias, `ROUND_HALF_UP` no centavo.
 
 - `desconto_centavos = preco_tabela × desconto_pct ÷ 100`; `preco_final = preco_tabela − desconto`. O preço de tabela é copiado do valor de venda do veículo na criação (`VEN-01`) e não muda depois.
+- **Desde a T-545**, o desconto também vem do preço final digitado (`desconto_por = preco_final`): o preço é o gravado, o desconto em reais é a diferença e o percentual é só exibição; acima da tabela, ele sobe o preço de tabela da venda e o valor de venda do veículo. Ver a seção "Preço final digitado".
 - **Desde a T-544**, a `entrada_parcelas` segue a seção "Entrada + parcelas da venda normal" (periodicidade, 2 a 1000 parcelas, entrada desde zero, juros da proposta começando em 0%); os dois itens abaixo valem para as vendas de antes.
 - Formas (`VEN-03`, `VEN-18`): `a_vista` (a entrada é o preço final) e `entrada_parcelas` (2 a 24 parcelas). `financiamento` é recusado no campo `forma`: "O financiamento ainda não está disponível.". Não há cartão.
 - Parcelas: sem juros, `saldo // n`, e a última leva a diferença; com juros (`ConfiguracaoEmpresa.juros_venda_mes_pct`, começa em 0%, copiado na criação e a cada edição), a parcela da tabela Price (`veiculos.precos.pmt`, a mesma conta da `VEI-16`), igual nas `n`.
@@ -789,6 +790,111 @@ As mesmas regras, o mesmo 409 `VEN-30` e o mesmo evento `venda.confirmar_juros` 
 - `venda.editar` grava o antes e o depois do `parcelamento`; `venda.confirmar_juros` (`VEN-30`) vale para as duas modalidades, com a regra `VEN-04` na venda normal.
 - `vendas.calculo.vencimentos(dia, n, periodicidade="mensal")`, `vendas.calculo.parcelamento(...)` (o bloco acima, por cima de `veiculos.precos.simular_compra`) e `vendas.calculo.juros_ao_ano(juros_mes_pct)`.
 - `vendas.services` deixa de ler `empresas.selectors.configuracao().juros_venda_mes_pct`.
+
+## Preço final digitado (`VEN-02`, T-545)
+
+**Versão:** 26 dez 2026 (arquiteto; regras do #943, pontos T-545 · 1 a 5: 1A, 2A, 3A, 4B, 5A). Critérios: `docs/qa/criterios/T-545.md` (CA-545-01 a 19). Quem edita a venda (`VEN-13`) digita o desconto em percentual, como hoje, ou o preço final, em qualquer forma e nas duas modalidades. A API calcula o outro; a tela mostra os dois lado a lado e manda só o último digitado. Esta seção muda o que a seção "Contas" diz do desconto quando ele vem do preço final; o desconto em percentual segue como está.
+
+### Modelo (`vendas.Venda`, migration nova)
+
+| Campo | Mudança | Regra |
+| --- | --- | --- |
+| `desconto_por` | novo: `percentual` \| `preco_final`, padrão `percentual`: qual dos dois foi digitado por último | `VEN-02` (ponto 1A) |
+| `preco_final_centavos` | no `preco_final`, é o digitado, exato, e é a fonte: `desconto_centavos = preco_tabela − preco_final` | ponto 1A |
+| `desconto_pct` | no `preco_final`, só exibição: `desconto ÷ tabela × 100` com 2 casas **para cima** (`ROUND_UP`) | ponto 2A |
+| `desconto_aprovado_centavos` | novo, centavos, nulo: o desconto em reais aprovado pelo gerente, ao lado do `desconto_aprovado_pct` | `APR-01` |
+| `preco_tabela_aumentado_por` | novo, FK usuário, nulo: quem subiu o preço de tabela pelo preço final acima dele | `VEN-02` (ponto 4B), `VEN-01` |
+
+- Restrição: `desconto_por <> 'preco_final' OR preco_final_centavos > 0`.
+- Migração de dados (idempotente, sem evento): `desconto_aprovado_centavos = arredondar(preco_tabela × desconto_aprovado_pct ÷ 100)` nas vendas com `desconto_aprovado_pct`. As outras ficam `percentual`, sem mudar nada.
+- Não há campo "preço digitado" separado: no `preco_final`, `preco_final_centavos` já é o digitado, e mudar a forma, a modalidade ou o parcelamento não o recalcula (`VEN-29`, CA-545-15).
+
+### Corpo do criar, do editar, do simular e do pedir aprovação
+
+`POST /api/vendas/`, `PATCH /api/vendas/{id}/`, `POST /api/vendas/simular/` e `POST /api/vendas/{id}/pedir-aprovacao/` aceitam `preco_final_centavos` no lugar de `desconto_pct`:
+
+```json
+{ "forma": "a_vista", "preco_final_centavos": 2100000 }
+```
+
+- **Um ou outro** (ponto 3A): a tela manda só o último digitado. Com `preco_final_centavos`, a venda passa a `desconto_por = preco_final`; com `desconto_pct`, a `percentual`. Os dois no mesmo corpo: 400 em `preco_final_centavos`, "Mande o desconto ou o preço final, não os dois.". Sem nenhum dos dois (o `PATCH` que muda só a forma, o cliente ou o parcelamento), fica o que está gravado: no `preco_final`, o preço; no `percentual`, o percentual.
+- `preco_final_centavos` menor ou igual a zero: 400 no campo, "Informe o preço final." (CA-545-08).
+- Com troca (`VEN-05`, fase 2), preço final menor que a avaliação: 400 no campo, "A troca não pode passar do preço da venda.".
+- As recusas do desconto acima do limite (`interessado`, `enviar`, `PATCH`, `pedir_aprovacao`) são as de hoje, com o mesmo texto, no campo `preco_final_centavos` quando ele foi o digitado.
+- No parcelamento e na locação com compra, a entrada continua menor que o preço final ("A entrada tem que ser menor que o preço final.", CA-545-08); o financiado e as parcelas saem dele (ponto 5A).
+
+### Conta (`vendas.calculo`)
+
+`calculo.Entrada` ganha `desconto_por` e `preco_final_digitado_centavos`. Com `preco_final`:
+
+1. `final = preco_final_digitado`. Se `final > tabela`, ou a venda não tem preço de tabela: **sobe o preço de tabela** (abaixo), com `tabela = final`, desconto 0 e `desconto_pct = 0.00`.
+2. Senão, `desconto = tabela − final` e `desconto_pct = (desconto × 100 ÷ tabela)` com 2 casas, `ROUND_UP`. VEN-0177 (tabela R$ 22.900,00): R$ 21.000,00 → 8,30% (8,2969%); R$ 21.800,00 → 4,81% (4,8035%); R$ 21.755,00 → 5,00%; R$ 21.754,99 → 5,01% (5,00004%).
+3. **Alçada pela conta exata** (ponto 2A): acima do limite quando `desconto × 100 > tabela × 5`, em inteiros, sem arredondar. R$ 1.145,00 sobre R$ 22.900,00 passa; R$ 1.145,01 não.
+
+Com `percentual`, tudo como hoje (`desconto = arredondar(tabela × pct ÷ 100)`, alçada `pct > 5`), para não mudar venda nenhuma de antes.
+
+- **Já aprovado** (as duas formas): `precisa_aprovacao = acima_do_limite and desconto_centavos > (desconto_aprovado_centavos or 0)`. O aprovado passa a ser comparado em reais, porque o percentual do preço final é arredondado: o gerente aprovou R$ 1.900,00, e 8,30% digitado depois dá R$ 1.900,70 e pede de novo. `limite_efetivo` deixa de ser usado na decisão (fica só no texto).
+- Comissão, ticket médio e valor da venda: sobre o `preco_final_centavos` gravado, como hoje (`FIN-09`, `VEN-12`). R$ 21.000,00 → comissão R$ 630,00; R$ 23.000,00 → R$ 690,00.
+- Na entrada + parcelas e na locação com compra, `simular_compra(valor_venda=<preço final>)`, como hoje. CA-545-14: financiado R$ 16.000,00; sem juros, 11 × R$ 1.333,33 e a última R$ 1.333,37; 1,00% no `calcular`, 12 × R$ 1.421,58 (total a prazo R$ 22.058,96).
+
+### Preço final acima do preço de tabela (ponto 4B)
+
+**No `simular`** (ao vivo), só a conta. O `calculo` vem com a tabela nova e mais:
+
+```json
+{
+  "preco_tabela_centavos": 2300000, "desconto_pct": "0.00", "desconto_centavos": 0,
+  "preco_final_centavos": 2300000, "desconto_por": "preco_final", "precisa_aprovacao": false,
+  "preco_tabela_sobe": { "de_centavos": 2290000, "para_centavos": 2300000, "veiculo_sobe": true },
+  "aviso_preco_tabela": "O preço de tabela passa a R$ 23.000,00, e o valor de venda do veículo também."
+}
+```
+
+- `preco_tabela_sobe` é `null` quando o preço final não passa da tabela. `de_centavos` é `null` sem preço de tabela (CA-545-13).
+- `veiculo_sobe`: o veículo não tem valor de venda, ou tem um menor que o novo. Quando ele já tem um igual ou maior (outra venda já subiu, ou o administrador mudou), o aviso perde o fim: "O preço de tabela passa a R$ 23.000,00." (leitura do arquiteto, abaixo).
+- Nada se grava, e não há evento (CA-545-09).
+
+**Ao salvar** (criar ou `PATCH`), na mesma transação, com a venda e o veículo travados (`select_for_update`):
+
+1. A venda grava `preco_tabela_centavos = final`, `desconto_centavos = 0`, `desconto_pct = 0`, `desconto_por = preco_final`. Com preço de tabela antes, grava `preco_tabela_aumentado_por` = quem salvou. Sem preço de tabela antes, o caso é o da T-543: grava `preco_tabela_digitado_por`, e não o aumentado.
+2. `veiculos.services.subir_valor_venda_pela_venda(veiculo, valor_centavos, usuario, venda_codigo)` grava o `valor_venda_centavos` do veículo **se ele está vazio ou é menor**, com o histórico de preços (origem `venda`, `VEI-17`) e o evento `veiculo.precos_salvar` ("Valor de venda: de R$ 22.900,00 para R$ 23.000,00", com quem e `{"venda": "VEN-0177"}`, `AUD-01`). Igual ou maior: nada muda no veículo, e a função devolve `false`. Ela não desce o valor nunca: só o administrador o desce, em Planos e preços (`VEI-12`). A `gravar_valor_venda_pela_venda` da T-543 passa a chamá-la (o caso "vazio" é o mesmo).
+3. Evento `venda.editar` com o antes e o depois do preço de tabela, do desconto e do preço final.
+
+Vale para a vendedora, sem acesso a Planos e preços: a permissão é a de editar a venda (`VEN-13`). Vale com o campo do preço de tabela travado: é a exceção da `VEI-13`.
+
+- Depois de subir: um preço final menor na mesma venda dá desconto sobre a tabela nova, e o veículo não muda (CA-545-11). As outras vendas abertas mantêm o preço de tabela delas (`VEN-01`). O mostruário, a vitrine e o site leem o valor do veículo e mostram o novo sem nada a mais (`VEN-20`, `VEN-25`). Perder ou cancelar a venda não desfaz nada (CA-545-12).
+- **Mudar o preço de tabela digitado** (veículo sem valor de venda, campo aberto) com o `preco_final` gravado: o preço final fica, e o desconto se refaz sobre a tabela nova. Se o preço final passar da tabela nova, vale o 4B acima (leitura do arquiteto, abaixo).
+
+### Na resposta
+
+- `calculo` (detalhe e `simular`) ganha `desconto_por`, `preco_tabela_sobe` e `aviso_preco_tabela` (os dois nulos fora do 4B ao vivo).
+- Detalhe: `preco_tabela_aumentado_por` (`{ "id", "nome" }` ou `null`) e `preco_tabela_aumentado_texto`: "Preço de tabela aumentado por Bruna Alves na VEN-0177" (ou `null`), ao lado do `preco_tabela_digitado_texto` da T-543. O mesmo texto entra no `resumo` do pedido de desconto (`APR-01`).
+- `aprovacao.texto` (`VEN-19`) com o preço final digitado: "Pedido de 8,30% (preço final de R$ 21.000,00) enviado para Rodrigo Pinheiro. Você não edita a proposta até ele decidir." e "Desconto de 8,30% recusado por Rodrigo Pinheiro: margem baixa neste mês. Dê até 5% ou peça uma nova aprovação." (CA-545-07). No `preco_final`, o percentual vem com 2 casas sempre ("8,30%"); no `percentual`, como hoje ("8%"). O preço do texto do pendente é o `preco_final_centavos` da venda, que não se edita enquanto espera.
+- `aprovacao` ganha `desconto_aprovado_centavos`.
+
+### Pedido, decisão e recusa (`APR-01`)
+
+- `POST /pedir-aprovacao/` com `preco_final_centavos` grava o preço como no `PATCH` e abre o pedido como hoje: `valor_centavos` = desconto em reais, `pct` = o percentual mostrado, `dados` com `desconto_por` e `preco_final_centavos`, `detalhe` "VEN-0177 · Diego Martins · desconto de 8,30% · preço final R$ 21.000,00". O `resumo` não muda ("Com desconto" já é o preço final).
+- Aprovado: grava `desconto_aprovado_pct` e `desconto_aprovado_centavos`; a venda volta com o preço final exato (CA-545-07).
+- Recusado ou cancelado: desconto zero, `desconto_por = percentual`, preço final = preço de tabela, como hoje.
+
+### PDF, contrato e auditoria
+
+- PDF e e-mail da proposta (`VEN-15`): a linha do desconto com 2 casas e o valor, "Desconto de 8,30% (R$ 1.900,00)" (CA-545-17), nos dois modos ("Desconto de 8,00% (R$ 1.832,00)"). O preço de tabela é o da venda.
+- Contrato: os marcadores não mudam (`venda.preco_final` é o gravado).
+- `venda.editar` grava `desconto_por` no antes e depois. Nenhum evento novo em `vendas`.
+- Permissões: as de editar a venda (`VEN-13`): outro vendedor recebe 403, `aguardando_aprovacao` recebe 409 `APR-01` (CA-545-19).
+
+### Interface interna
+
+- `veiculos.services.subir_valor_venda_pela_venda(veiculo, valor_centavos, usuario, venda_codigo) -> bool` (nova; `vendas` chama pela camada de serviço, como na T-543).
+- `vendas.calculo.pct_para_cima(desconto_centavos, tabela_centavos) -> Decimal` e `vendas.calculo.acima_do_limite(desconto_centavos, tabela_centavos) -> bool`.
+
+### Leituras do arquiteto (para o Produto conferir)
+
+1. O 4B não desce o valor de venda do veículo também quando ele já está acima do preço desta venda (outra venda subiu antes): o veículo fica com o maior, e o aviso ao vivo perde "e o valor de venda do veículo também".
+2. Com o preço de tabela digitado na venda (campo aberto) e o preço final gravado, mudar o preço de tabela mantém o preço final, e o desconto se refaz.
+3. Os dois campos no mesmo corpo são recusados, em vez de valer um deles, porque a tela manda só o último digitado.
 
 ## A tarefa da transferência
 
