@@ -93,6 +93,18 @@ def test_ven_04_ven_0177_52_semanais_a_1_pct_de_328_19(cenario):  # noqa: F811
     assert "lucro_centavos" in gerente and "sem_custo_compra" in gerente
 
 
+def test_ven_04_percentuais_do_parcelamento_em_texto(cenario):  # noqa: F811
+    """Achado da QA na T-543: percentuais e prazo vêm em texto com 2 casas, nunca número."""
+    venda = _ven_0177(cenario, SEMANAIS_1_PCT)
+    gerente = _detalhe(cenario, venda, "Rodrigo")
+    conta = gerente["calculo"]["parcelamento"]
+    textos = ("juros_mes_pct", "juros_ano_pct", "meses_do_prazo", "taxa_periodo_pct")
+    assert all(isinstance(conta[campo], str) for campo in textos)
+    margens = ("margem_sobre_pago_pct", "pago_sobre_recebe_pct", "lucro_sobre_recebe_pct")
+    assert all(conta[campo] is None or isinstance(conta[campo], str) for campo in margens)
+    assert gerente["parcelamento"]["juros_mes_pct"] == "1.00"
+
+
 def test_ven_04_campos_soltos_e_parcelamento_fora_da_forma_recusados(cenario):  # noqa: F811
     soltos = _criar(
         cenario, "enviar", forma="entrada_parcelas", entrada_centavos=500000, num_parcelas=12

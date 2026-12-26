@@ -177,6 +177,43 @@ def test_ven_30_simulacao_da_pop_com_as_4_periodicidades(cenario, pop):  # noqa:
     assert "lucro_centavos" not in vendedora and "pago_na_moto_centavos" not in vendedora
 
 
+PERCENTUAIS_DA_COMPRA = (
+    "meses_do_prazo",
+    "taxa_periodo_pct",
+    "juros_mes_pct",
+    "margem_sobre_pago_pct",
+    "pago_sobre_recebe_pct",
+    "lucro_sobre_recebe_pct",
+)
+
+
+def test_ven_30_percentuais_da_compra_em_texto(cenario, pop, proposta_da_pop):  # noqa: F811
+    """Achado da QA na T-543: `calculo.compra` mandava os percentuais e o prazo como número
+    (1, 24, 0.23, 28.76) e a tela quebrava; o contrato é texto com 2 casas ("1.00"). Com o
+    pago na moto do exemplo do contrato (R$ 13.800,00), a margem é "28.76"."""
+    pop.valor_compra_centavos = 1380000
+    pop.save(update_fields=["valor_compra_centavos"])
+    corpo = {
+        "veiculo_id": pop.pk,
+        "modalidade": "locacao_compra",
+        "condicoes_compra": CONDICOES_POP,
+    }
+    simulada = _api(cenario, "Rodrigo").post(f"{VENDAS}simular/", corpo, format="json").json()
+    detalhe = _api(cenario, "Rodrigo").get(f"{VENDAS}{proposta_da_pop.pk}/").json()
+    for bloco in (simulada["compra"], detalhe["calculo"]["compra"]):
+        assert {campo: bloco[campo] for campo in PERCENTUAIS_DA_COMPRA} == {
+            "meses_do_prazo": "24.00",
+            "taxa_periodo_pct": "0.23",
+            "juros_mes_pct": "1.00",
+            "margem_sobre_pago_pct": "28.76",
+            "pago_sobre_recebe_pct": "77.66",
+            "lucro_sobre_recebe_pct": "22.34",
+        }
+    assert detalhe["condicoes_compra"]["juros_mes_pct"] == "1.00"
+    vendedora = _api(cenario).post(f"{VENDAS}simular/", corpo, format="json").json()["compra"]
+    assert (vendedora["juros_mes_pct"], vendedora["meses_do_prazo"]) == ("1.00", "24.00")
+
+
 def test_ven_30_juros_acima_de_1_pedem_confirmacao(cenario, pop):  # noqa: F811
     """CA-543-31: R$ 170,00 por semana = 1,46% ao mês; sem confirmar, 409 VEN-30."""
     digitada = {**CONDICOES_POP, "modo": "digitar", "parcela_moto_centavos": 17000}
