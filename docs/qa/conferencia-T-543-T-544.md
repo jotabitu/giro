@@ -1,0 +1,109 @@
+# Conferência da T-543 e da T-544 · 1ª rodada
+
+**Data:** 26 dez 2026 (relógio simulado em 07 out) · **Base:** stack local da cópia principal, `develop` + #942 (inclui o #933) · **Critérios:** `docs/qa/criterios/T-543.md` e `T-544.md` · **Quem:** QA, como Mariana (administradora) na tela e na API; Bruna e Rodrigo na API até o limite de login por IP travar (cerca de 50 min). Capturas em `tarefas/handoffs/anexos/T-543/` e `T-544/` (arquivos `qa-*`, 1440 e 390 px). Nenhum código nem a stack foram alterados; os dados que criei (VEN-0002 a VEN-0006, LOC-2866, os dois modelos de contrato) ficaram na base local.
+
+## Ambiente: diferenças do seed
+- O host é `motorapida.localhost`, não `moto-rapida`.
+- O seed local só tem a VEN-0001. Não há VEN-0177, RTA-2C55 nem SAK-1D39 livre (está `alugada`). Montei os casos por API com outros veículos e os mesmos números (preço de tabela R$ 22.900,00 digitado, 8%).
+- Não havia modelo de contrato de compra e venda nem de locação com compra publicado. Conferi as recusas `IMP-04` e `LOC-16` antes e publiquei os dois (modelos prontos) como Mariana.
+- O caixa de 07 out está `fechado_sem_conferencia`, então não há como baixar a entrada em dinheiro (ver "Não conferi").
+
+## Defeitos
+
+### D1 · BLOQUEANTE · A Nova venda e o detalhe da venda com compra quebram a tela
+"Locação com intenção de compra" + um veículo + condições na Nova venda, e o detalhe de qualquer venda com compra (`/vendas/4`), caem em "Runtime TypeError: pct.replace is not a function" (`frontend/src/lib/precos-veiculo.ts:146`, `textoDosJuros`, chamado de `ParcelaNasPeriodicidades`, `components/vendas/CondicoesDaCompra.tsx:32`).
+- **Causa:** `calculo.compra` (simulação e detalhe) devolve `juros_mes_pct`, `meses_do_prazo`, `taxa_periodo_pct`, `margem_sobre_pago_pct`, `pago_sobre_recebe_pct` e `lucro_sobre_recebe_pct` como número (1, 24, 0.23, 28.76). O contrato (`docs/api/vendas.md`) e a tela esperam texto com 2 casas ("1.00", "28.76"). Na venda normal (`calculo.parcelamento`) vêm como texto e a tela funciona.
+- **Reprodução:** Mariana, `/vendas/nova`, "Locação com intenção de compra", Escolher DNK-9C20, preencher parcelas, entrada e juros; ou abrir `/vendas/4`. Capturas: `T-543/qa-nova-venda-compra-preenchida-desktop.png`, `qa-venda-locacao-compra-desktop.png`.
+- **Efeito:** a tela inteira da locação com compra (CA-543-28 a 39, na tela) não funciona. Pela API, tudo passa.
+- **Dono:** Backend (serializar como texto, como no contrato) ou Frontend (aceitar número).
+
+### D2 · Detalhe · Texto de desligar a chave está antigo (CA-543-41)
+`GET /api/regras-de-negocio/` traz "A Nova locação deixa de oferecer a locação com intenção de compra, e os planos de compra dos veículos ficam guardados. ...". O critério pede "A Nova venda deixa de oferecer a locação com intenção de compra. As locações desse tipo já confirmadas continuam até o fim, com as parcelas, a quitação e a venda.". Também a explicação da chave diz "Cada locação desse tipo também aparece em Vendas."
+- **Dono:** Backend (texto vem da API).
+
+### D3 · Detalhe · Faixa da Vitrine diz "2 de 6 veículos à venda aparecem no site" (CA-543-24)
+O critério pede "2 de 12 veículos do mostruário aparecem no site". "à venda" é o texto do estado que acabou. (O 6 é o que o mostruário tem hoje: só 6 vendáveis com valor de venda.)
+- **Dono:** Frontend/Backend, conforme de onde vem o texto.
+
+### D4 · Detalhe · Rótulos crus na auditoria
+Eventos da T-543 saem como "Veículo: reservar para venda", "Veículo: soltar da venda", "Contrato: gerar". A leitura da auditoria é do administrador (mesmo tipo do D2 da T-542).
+
+### D5 · Observação · Ordem das recusas de "No site"
+Veículo sem valor de venda e sem foto (DRG-4P73) responde "Envie uma foto do veículo antes de colocá-lo no site.". O critério lista primeiro "Informe o valor de venda do veículo antes de colocá-lo no site.". Não consegui testar o caso só sem valor (não há como enviar foto pela API sem multipart; fica para a 2ª rodada).
+
+### D6 · Observação · Veículo volta com motivo antigo
+Depois do cancelamento da LOC-2867 (venda com compra), o DNK-9C20 volta `disponivel` com `motivo_status` "Cancelamento da LOC-2867". Só texto; confirmar se é esperado.
+
+## T-543 · resultado por critério
+
+| CA | Resultado | O que vi |
+| --- | --- | --- |
+| 01 | passou | `vendavel=true`: 60 = 28 disponíveis + 25 indisponíveis + 7 em manutenção; nenhum alugado, reservado, vendido ou baixado; 409 `VEN-01` "Este veículo está alugado na LOC-2791." e "...reservado na LOC-2857." Sem veículo `em_movimentacao` na base |
+| 02 | passou | NQU-7I66 (indisponível "sem preço", valor de venda R$ 9.000,00): proposta aceita (VEN-0003); ficha: "A tabela de preços desta moto não está preenchida. Preencha para alugar." Não conferi a recusa `VEI-15` nem a troca `LOC-09` |
+| 03 | não conferi | VEN-0002 aberta no CDL-0B10; falta ver o aviso na Nova locação (2ª rodada) |
+| 04 | passou | VEN-0006: preparar assinatura → CB `reservado` "Reservado na VEN-0006" (Frota e ficha, fora do `vendavel`); cancelar assinatura → `disponivel`; eventos gravados. Fora da Nova locação não conferi |
+| 05 | em parte | só `IMP-04` e os textos `alugado`/`reservado` da criação. Os 6 textos da assinatura ficam para a 2ª rodada |
+| 06 | não conferi | exige venda `vendida` cancelada |
+| 07 | passou | `simular` sem valor: "Este veículo não tem valor de venda. Informe o preço de tabela na proposta."; ficha mostra o aviso (captura `qa-ficha-sem-valor-*`); interessado registrado; enviar: 400 "Informe o preço de tabela." |
+| 08 | em parte | Mariana: aceita; vistoriador: 403. Falta Bruna/Rodrigo no mesmo caso e vendedora de outra pessoa |
+| 09 | passou | VEN-0002 com R$ 12.480,00 gravou o valor de venda do CDL-0B10; evento `veiculo.precos_salvar` (Bruna, `venda: VEN-0002`, `origem: venda`, de nulo para 1248000, `VEI-17`) |
+| 10 | passou | preço da VEN-0002 mudou para R$ 12.900,00; o veículo ficou R$ 12.480,00; nova venda: preço travado R$ 12.480,00 |
+| 11 | passou | 8%: desconto R$ 998,40, preço final R$ 11.481,60, vai para aprovação; pedido do gerente e detalhe: "Preço de tabela digitado por Bruna Alves" |
+| 12 | passou | valor de venda do veículo mudado para R$ 13.000,00 pela Mariana; a venda ficou R$ 12.480,00 |
+| 13 | em parte | referência mandada na edição e na tela de preços não grava. Não vi o valor da rotina (nenhum veículo tem preço da FIPE; a rotina não rodou na base local) |
+| 14 | em parte | textos "escolher_versao" (administrador/gerente e vendedora), "aguardando" ("A referência FIPE chega na próxima atualização, feita de madrugada.") passaram. Sem veículo com referência digitada nem de dois meses atrás |
+| 15 | passou | ficha de PVE-1A07: desktop, topo só "Editar", painel "Ações" com Movimentar, Transferir, Oficina, "Dar baixa", "Excluir" no fim; celular, "Mais ações" tem Editar e Dar baixa. Sem "Colocar à venda" nem "Voltar para a frota" em nenhuma tela. Rotas antigas: não testei |
+| 16 | passou (Mariana) | texto do diálogo bate (`qa-excluir-com-historico-desktop.png`). Falta o do Rodrigo |
+| 17 | passou (API) | 409 `VEN-10` "Este veículo tem uma venda em andamento (VEN-0002)."; o complemento "Encerre ou marque..." vem da tela (teste de unidade), não olhei o diálogo |
+| 18 | em parte | tela de preços sem o bloco da locação com compra; "Valor de venda: Opcional. É o preço de tabela da venda." A referência FIPE ao lado não apareceu (veículo sem referência) |
+| 19 | passou | os 12 migrados estão `disponivel` com "Aluguel desativado", contam em "Disponível" na Frota, sem chip "À venda"; PVE-1A07 no site, PVF-2B18 em destaque. Eventos do Sistema: não conferi |
+| 20 | passou | PVG-3C29: ligar o aluguel (`aluguel_ligado: true`) mantém `disponivel` e valor de venda. Não vi na Nova locação |
+| 21 | passou | nenhum dos termos aparece em Início, Frota, Vendas, Marca e ficha (desktop e celular); API de veículos sem `a_venda_desde`, `dias_em_estoque`, `parado`. Não conferi o início do Rodrigo nem o `Dashboard-Mobile` |
+| 22, 23 | não conferi | rotina das 07:00 e ocupação |
+| 24 | em parte | topo e ordem certos ("Entram aqui os veículos livres com valor de venda..."); a faixa diz outra coisa (D3) |
+| 25 | não conferi | exige locação do PVF-2B18 |
+| 26 | em parte | D5 |
+| 27 | não conferi | formulário público |
+| 28 | passou (API) | modalidade muda e limpa (venda ↔ compra), mantém veículo, cliente, preço; funil conta; a tela: D1 |
+| 29 | passou (API) | TBC-5H21, 4 periodicidades (730 × 27,19; 104 × 191,01; 52 × 382,39; 24 × 830,39), financiado 14.900, recebe 17.768,96, juros 1.868,96, lucro 3.968,96, margem 28,76 (Mariana e Rodrigo); Bruna sem custo, lucro e margem |
+| 30 | em parte | digitado R$ 170,00 → 1,46% e texto de confirmação certos; "A parcela não cobre o preço final." certo. Falta enviar sem e com confirmação |
+| 31 | não conferi | exige a CG livre |
+| 32 | passou (API) | 8%: preço final R$ 14.628,00, financiado R$ 13.628,00, precisa de aprovação |
+| 33 | não conferi | PDF e e-mail |
+| 34 | passou (API) | VEN-0004 → LOC-2866 `aguardando_retirada`, intenção de compra, Lucas, TBC-5H21 `reservado` "Reservado na LOC-2866", Bruna, sem contrato de compra e venda nem conta da entrada da venda. Passos da tela: D1 |
+| 35 | em parte | `LOC-16` 422 (antes de publicar), "já foi gerada" 409, `LOC-18` 409 |
+| 36 | em parte | lista "Aguardando retirada · LOC-2866"; editar 409 `VEN-29` com o texto certo. `AUT-19` não conferi |
+| 37 | passou | LOC-2867 cancelada → VEN-0005 `perdida` "Locação LOC-2867 cancelada antes da retirada"; veículo volta `disponivel` (D6) |
+| 38, 39 | não conferi | exigem a retirada (vistoria de saída) |
+| 40 | em parte | Nova locação sem o tipo "Com intenção de compra" (captura `qa-nova-locacao-*`); falta a recusa da API e o rascunho antigo |
+| 41 | passou (API) | chave desligada: modalidades `mostrar: false`; criar, enviar e gerar locação 409 `LOC-18`; venda existente muda para "Venda normal". Texto da confirmação: D2 |
+| 42, 43 | não conferi | exigem o plano Essencial (Pedalada) e o plano de compra antigo |
+| 44 | em parte | migrado: `movimentar` permitido; reservado para venda: recusado "O veículo está reservado na VEN-0006." Não movimentei de fato |
+
+## T-544 · resultado por critério
+
+| CA | Resultado | O que vi |
+| --- | --- | --- |
+| 01, 02 | passou | seção "Pagamento" com "À vista" e "Entrada + parcelas"; campos periodicidade, parcelas, entrada, juros, modo, parcela, sem adicional nem caução; adicional e caução mandados são ignorados |
+| 03 | em parte | juros em 0,00% (`parcelamento.juros_mes_pct`); não vi o campo vazio na tela nem a ausência nas configurações |
+| 04 | não conferi | |
+| 05 | passou | 12 × R$ 1.339,00; 52 × R$ 309,00; total R$ 21.068,00; juros R$ 0,00 |
+| 06 | passou | 365 diárias: R$ 44,02 e a última R$ 44,72 (soma R$ 16.068,00) |
+| 07 | passou | mensal 12 × 1.427,62 (total 22.131,44, juros 1.063,44); semanal 52 × 328,19 (22.065,88; 997,88); 12,68% ao ano |
+| 08 | passou | diárias 365 × 46,71, semanais 52 × 328,19, quinzenais 26 × 657,14, mensais 12 × 1.427,62 (tela e API) |
+| 09 | passou | 2 e 1000 aceitas; 1 e 1001: "Use de 2 a 1000 parcelas." |
+| 10 | passou | entrada 0 aceita; R$ 21.068,00: "A entrada tem que ser menor que o preço final." |
+| 11 | passou | R$ 400,00 recusado ("A parcela não cobre o preço final."); R$ 405,16 aceito; R$ 450,00: 1,76% ao mês, 23,29% ao ano, total R$ 23.400,00, juros R$ 2.332,00, aviso e texto da caixa certos |
+| 12 | em parte | 8% vai para a aprovação (VEN-0006); 5% com 3%: sem aprovação e com confirmação (simulação) |
+| 13 a 15 | não conferi | exigem Bruna (travada) |
+| 16 | passou (API) | TBC-5H21, R$ 1.000,00, 104 semanais, 1%: parcela R$ 161,24, total R$ 17.768,96, juros R$ 1.868,96, lucro R$ 3.968,96, margem "28.76" para Mariana e Rodrigo; Bruna sem as chaves. Tela: não conferi |
+| 17 | passou (API) | 14% de desconto: "Preço final abaixo do que foi pago: o lucro vem só dos juros."; só para quem vê o custo |
+| 18 a 20 | não conferi | exigem a venda concluída |
+| 21 | em parte | VEN-0006: conta da entrada de R$ 5.000,00 vence hoje; assinada (link público); falta pagar. O caixa do dia está fechado (ambiente) |
+| 22 | não conferi | régua e atraso |
+| 23 | passou (previsto) | comissão R$ 632,04 prevista e no resumo; vendida: não conferi |
+| 24 | passou | lista e resumo: "entrada + 52× semanais de R$ 328,19"; o cartão do resumo mostra Juros e Total a prazo certos (`T-544/qa-venda-entrada-parcelas-desktop.png`) |
+| 25 a 27 | não conferi | venda de antes, PDF e contrato |
+
+## 2ª rodada (depois que o limite de login passar)
+Bruna e Rodrigo: CA-543-05 (os 6 textos), 08, 16 (Rodrigo), 30, 35 (cadastro e cliente bloqueado); CA-544-13, 14, 15, 20, 24 (sem entrada). Pedidos ao Orquestrador: reabrir o caixa do dia ou andar o relógio para a entrada, rodar a rotina da FIPE e um veículo com foto.
