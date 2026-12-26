@@ -30,6 +30,7 @@ from comum import relogio as relogio_do_giro
 from .test_t015_locacoes import Cenario, _assinar, _vistoriar, cenario  # noqa: F401
 from .test_t016_vistorias import _completar
 from .test_t502_fluxo_de_venda import VENDAS, _api, _pedido
+from .test_t502b_assinatura_e_vendida import _assinar as _assinar_venda
 from .test_t502b_assinatura_e_vendida import _preparada, modelo_de_venda  # noqa: F401
 
 PRECO = 1248000
@@ -551,6 +552,26 @@ def test_aud_01_gerar_contrato_com_o_codigo_da_origem(cenario, modelo_de_venda):
     assert _resumo("contrato.gerar") == f"Gerou o contrato da {venda.codigo}"
     assert _resumo("veiculo.reservar_para_venda") == (
         f"Reservou o veículo {venda.veiculo.placa} para a {venda.codigo}"
+    )
+    # Rodada 2 da QA: o envio e a assinatura também saíam crus ("Contrato: enviado").
+    _assinar_venda(venda)
+    assert _resumo("contrato.enviado") == f"Contrato da {venda.codigo} enviado para assinatura"
+    assert _resumo("contrato.assinado") == f"O cliente assinou o contrato da {venda.codigo}"
+    assert _resumo("contratos.contrato_assinado").startswith(
+        f"Assinatura do contrato da {venda.codigo}: link "
+    )
+
+
+def test_aud_01_rotina_da_fipe_com_o_mes_e_as_placas():
+    """Rodada 2 da QA: "Veículo: referencia fipe rotina" saía cru."""
+    lote = EventoAuditoria(
+        acao="veiculo.referencia_fipe_rotina",
+        depois={"mes": "2026-10", "veiculos": [{"placa": "SAK-1D39"}, {"placa": "RTA-2C55"}]},
+    )
+    texto = textos.texto(lote, {})
+    assert (texto.resumo, texto.detalhe) == (
+        "Rotina da FIPE: referência de 10/2026 atualizada em 2 veículos",
+        "SAK-1D39, RTA-2C55",
     )
     antigo = EventoAuditoria(acao="contrato.gerar", depois={}, objeto_codigo="")
     assert textos.texto(antigo, {}).resumo == "Gerou o contrato"

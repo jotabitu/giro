@@ -8,7 +8,10 @@ class ContratosConfig(AppConfig):
     def ready(self) -> None:
         from comum import leituras
 
+        from . import textos
         from .models import Contrato
+
+        textos.registrar()  # AUD-01: os textos da auditoria dos contratos
 
         def historico_do_cliente(cliente_id: int) -> int:
             """CLI-13: contrato em qualquer estado, inclusive o cancelado."""

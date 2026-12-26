@@ -335,7 +335,19 @@ def _gerar_contrato(evento: EventoAuditoria, _: dict[str, Any]) -> Texto:
     return Texto(f"Gerou {contrato} da {origem}" if origem else f"Gerou {contrato}")
 
 
+def _rotina_fipe(evento: EventoAuditoria, _: dict[str, Any]) -> Texto:
+    """AUD-01 (T-543): o lote da rotina da FIPE (ADR 0038, item 6), com o mês e as placas."""
+    depois = evento.depois or {}
+    veiculos = [v for v in depois.get("veiculos") or [] if isinstance(v, dict)]
+    ano, _sep, mes = str(depois.get("mes") or "").partition("-")
+    quando = f" de {mes}/{ano}" if ano and mes else ""
+    quantos = f"{len(veiculos)} {'veículo' if len(veiculos) == 1 else 'veículos'}"
+    placas = ", ".join(str(v.get("placa", "")) for v in veiculos if v.get("placa"))
+    return Texto(f"Rotina da FIPE: referência{quando} atualizada em {quantos}", placas)
+
+
 DESTE_APP: dict[str, auditoria.Formatador] = {
+    "veiculo.referencia_fipe_rotina": _rotina_fipe,
     "veiculo.reservar_para_venda": _veiculo_da_venda(
         "Reservou o veículo {placa} para a {codigo}", "Reservou o veículo para uma venda"
     ),
