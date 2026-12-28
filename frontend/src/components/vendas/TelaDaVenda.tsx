@@ -12,7 +12,7 @@ import { ErroApi, vendas, veiculos, type FormaDaVenda, type PropostaDaVenda, typ
 import { CONDICOES_VAZIAS, PARCELAMENTO_VAZIO, comoCompra, compraSimulada, condicoesDaVenda, condicoesParaCorpo, parcelamentoConfirmado, parcelamentoDaVenda, parcelamentoParaCorpo, parcelamentoSimulado, precoDigitado, type CondicoesDigitadas, type ModalidadeDaVenda } from "@/lib/compra-da-venda";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
 import { celular, dinheiro, km, mascaraCelular, placa, soDigitos } from "@/lib/formatos";
-import { atualizarVendas, campoDoPct, comPorcento, dataDaProposta, FORMAS, linhasDoResumo, linhasDoResumoDaCompra, linkDoWhatsApp, pctDoCampo, pctTexto, tomDaVenda } from "@/lib/vendas";
+import { atualizarVendas, campoDoPct, comPorcento, dataDaProposta, FORMAS, linhasDoResumo, linhasDoResumoDaCompra, linkDoWhatsApp, pctComDuasCasas, pctDoCampo, pctTexto, tomDaVenda } from "@/lib/vendas";
 import { ApagarDadosDoInteressado, type AvisoDosDados } from "./ApagarDados";
 import { AssinaturaDaVenda, DocumentosDaVenda, Painel, TransferenciaDaVenda } from "./AssinaturaDaVenda";
 import { TrocarVendedor } from "./TrocarVendedor";
@@ -37,6 +37,9 @@ const AJUDA_DO_INTERESSADO = "O CPF é pedido para enviar a proposta, e o cadast
 type Formulario = {
   forma: FormaDaVenda | "";
   desconto: string;
+  /** VEN-02 (T-545): o preço final digitado e qual dos dois campos foi o último; só o último vai para a API, e o outro vem dela. */
+  precoFinal: string;
+  ultimo: "percentual" | "preco_final";
   /** VEN-04 (T-544): periodicidade, parcelas, entrada, juros e modo da entrada + parcelas da venda normal. */
   parcelamento: CondicoesDigitadas;
   /** VEN-29: a modalidade escolhida; na `locacao_compra`, as condições tomam o lugar do pagamento. */
@@ -67,6 +70,9 @@ export function formularioDaVenda(v?: VendaDetalhe): Formulario {
   return {
     forma,
     desconto: campoDoPct(c?.desconto_pct),
+    // VEN-02 (T-545): a venda gravada com o preço final digitado reabre com ele, exato.
+    precoFinal: c?.desconto_por === "preco_final" ? dinheiro(c.preco_final_centavos) : "",
+    ultimo: c?.desconto_por === "preco_final" ? "preco_final" : "percentual",
     // VEN-04 (T-544): a entrada + parcelas com as condições da VEN-30; a venda de antes volta mensal, em modo Calcular.
     parcelamento: forma === "entrada_parcelas" ? parcelamentoDaVenda(v) : PARCELAMENTO_VAZIO,
     modalidade: v?.modalidade === "locacao_compra" ? "locacao_compra" : "venda",
@@ -94,10 +100,16 @@ function Modalidade({ valor, aoMudar, desabilitado, existente }: { valor: Modali
   );
 }
 
+/** VEN-02 (T-545): só o último campo digitado vai, o percentual ou o preço final; a API devolve o outro. */
+export function descontoDoFormulario(f: Pick<Formulario, "desconto" | "precoFinal" | "ultimo">): { desconto_pct: string } | { preco_final_centavos: number | null } {
+  const preco = f.ultimo === "preco_final" ? precoDigitado(f.precoFinal) : null;
+  return preco != null ? { preco_final_centavos: preco } : { desconto_pct: pctDoCampo(f.desconto) };
+}
+
 /** O que se digitou, no formato da API. Nenhuma conta: entrada em centavos e desconto com 2 casas. */
 export function propostaDoFormulario(f: Formulario, gravada: ModalidadeDaVenda = "venda"): PropostaDaVenda {
-  if (f.modalidade === "locacao_compra") return { modalidade: "locacao_compra", desconto_pct: pctDoCampo(f.desconto), condicoes_compra: condicoesParaCorpo(f.compra) };
-  const p: PropostaDaVenda = { forma: f.forma, desconto_pct: pctDoCampo(f.desconto) };
+  if (f.modalidade === "locacao_compra") return { modalidade: "locacao_compra", ...descontoDoFormulario(f), condicoes_compra: condicoesParaCorpo(f.compra) };
+  const p: PropostaDaVenda = { forma: f.forma, ...descontoDoFormulario(f) };
   // Voltar da locação com compra para a venda normal: a API pede a modalidade explícita no PATCH.
   if (gravada !== "venda") p.modalidade = "venda";
   // VEN-04 (T-544): a entrada + parcelas vai em `parcelamento`; à vista não manda nada (a API limpa o que havia).
@@ -237,6 +249,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
   const confirma = form.confirmaJuros;
   // Os erros da simulação nas condições só aparecem depois de tocar no campo ou de tentar gravar/enviar.
   const [tentou, setTentou] = useState(false);
+  const [foco, setFoco] = useState<"desconto" | "preco" | null>(null);
   const executar = useMutation({
     mutationFn: async (acao: Acao): Promise<{ venda: VendaDetalhe; texto?: string | null }> => {
       setTentou(true);
@@ -248,9 +261,10 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
       const id = venda.id;
       if (acao === "pedir_aprovacao") {
         // O desconto acima do limite vai só pelo pedido; o resto da proposta grava antes.
-        const { desconto_pct, ...resto } = proposta;
+        const { desconto_pct, preco_final_centavos, ...resto } = proposta;
+        const desconto = preco_final_centavos != null ? { preco_final_centavos } : { desconto_pct: desconto_pct ?? "0" };
         await vendas.editar(id, { ...quem, ...resto });
-        return { venda: confirma ? await vendas.pedirAprovacao(id, desconto_pct ?? "0", undefined, true) : await vendas.pedirAprovacao(id, desconto_pct ?? "0") };
+        return { venda: confirma ? await vendas.pedirAprovacao(id, desconto, undefined, true) : await vendas.pedirAprovacao(id, desconto) };
       }
       const salva = await vendas.editar(id, { ...quem, ...proposta });
       if (acao === "enviar") return confirma ? await vendas.enviar(id, true) : await vendas.enviar(id);
@@ -269,7 +283,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
 
   const erroSim = (campo: string) => simulacao.data?.erros?.[campo]?.[0];
   const erro = (campo: string) => campoDoErro(executar.error, campo) ?? erroSim(campo);
-  const camposDaTela = ["cliente_id", "interessado", "desconto_pct", "forma", "veiculo_id", "preco_tabela_centavos", "modalidade", "parcelamento", "entrada_centavos", "num_parcelas"];
+  const camposDaTela = ["cliente_id", "interessado", "desconto_pct", "preco_final_centavos","forma", "veiculo_id", "preco_tabela_centavos", "modalidade", "parcelamento", "entrada_centavos", "num_parcelas"];
   const erroGeral = executar.isError && !camposDaTela.some((c) => campoDoErro(executar.error, c)) && !(executar.error instanceof ErroApi && Object.keys(executar.error.campos ?? {}).some((c) => c.startsWith("condicoes_compra") || c.startsWith("parcelamento"))) ? executar.error : null;
   const ocupado = executar.isPending;
   const definir = (parte: Partial<Formulario>) => {
@@ -308,6 +322,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
   const titulo = nova ? "Nova venda" : `${venda.codigo} · ${venda.comprador_nome}`;
 
   // VEN-01: o preço de tabela. Travado quando veio do veículo; aberto, com quem o digitou, quando a venda o digitou.
+  const textoDoPrecoDeTabela = venda?.preco_tabela_aumentado_texto ?? venda?.preco_tabela_digitado_texto ?? undefined;
   const campoPreco = digitavel ? (
     <CampoDeDinheiro
       prefixo
@@ -316,26 +331,57 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
       placeholder="R$ 0,00"
       value={form.precoTabela}
       onChange={(e) => definir({ precoTabela: e.target.value })}
-      dica={venda?.preco_tabela_digitado_texto ?? undefined}
+      dica={textoDoPrecoDeTabela}
       erro={erro("preco_tabela_centavos")}
     />
   ) : (
-    <TextField cheio rotulo="Preço de tabela" value={calculo?.preco_tabela_centavos != null ? dinheiro(calculo.preco_tabela_centavos) : ""} readOnly disabled dica={venda?.preco_tabela_digitado_texto ?? undefined} />
+    <TextField cheio rotulo="Preço de tabela" value={calculo?.preco_tabela_centavos != null ? dinheiro(calculo.preco_tabela_centavos) : ""} readOnly disabled dica={textoDoPrecoDeTabela} />
   );
+  // VEN-02 (T-545): "Desconto (%)" e "Preço final" são ligados. Vale o último digitado; o outro mostra o que a API devolveu
+  // (a tela não faz conta). Com o foco num campo, ele mostra o que se digita.
+  const doDesconto = foco === "desconto" || form.ultimo === "percentual";
+  const doPreco = foco === "preco" || form.ultimo === "preco_final";
+  const textoDoDesconto = doDesconto || !calculo ? form.desconto : pctComDuasCasas(calculo.desconto_pct);
+  const textoDoPreco = doPreco ? form.precoFinal : calculo ? dinheiro(calculo.preco_final_centavos) : "";
   const campoDesconto = (
-    <TextField
-      cheio
-      rotulo="Desconto"
-      inputMode="decimal"
-      value={form.desconto}
-      disabled={!editavel}
-      onChange={(e) => definir({ desconto: e.target.value })}
-      onFocus={() => definir({ desconto: form.desconto.replace("%", "") })}
-      onBlur={() => definir({ desconto: comPorcento(form.desconto) })}
-      dica={editavel ? dicaDoDesconto : undefined}
-      // Acima do limite (a API diz em `precisa_aprovacao`), a dica fica crítica, como na referência.
-      erro={erro("desconto_pct") ?? (editavel && precisaGerente ? dicaDoDesconto : undefined)}
-    />
+    <>
+      <TextField
+        cheio
+        rotulo="Desconto (%)"
+        inputMode="decimal"
+        value={textoDoDesconto}
+        disabled={!editavel}
+        onChange={(e) => definir({ desconto: e.target.value, ultimo: "percentual" })}
+        onFocus={() => {
+          setFoco("desconto");
+          if (!doDesconto || form.ultimo !== "percentual") definir({ desconto: textoDoDesconto.replace("%", "") });
+          else definir({ desconto: form.desconto.replace("%", "") });
+        }}
+        onBlur={() => {
+          setFoco(null);
+          if (form.ultimo === "percentual") definir({ desconto: comPorcento(form.desconto) });
+        }}
+        dica={editavel ? dicaDoDesconto : undefined}
+        // Acima do limite (a API diz em `precisa_aprovacao`), a dica fica crítica, como na referência.
+        erro={erro("desconto_pct") ?? (editavel && precisaGerente ? dicaDoDesconto : undefined)}
+      />
+      <CampoDeDinheiro
+        prefixo
+        cheio
+        rotulo="Preço final"
+        placeholder="R$ 0,00"
+        value={textoDoPreco}
+        disabled={!editavel}
+        onChange={(e) => definir(e.target.value.trim() === "" ? { precoFinal: "", desconto: "", ultimo: "percentual" } : { precoFinal: e.target.value, ultimo: "preco_final" })}
+        onFocus={() => {
+          setFoco("preco");
+          if (!doPreco || form.ultimo !== "preco_final") definir({ precoFinal: textoDoPreco });
+        }}
+        onBlur={() => setFoco(null)}
+        dica={editavel ? "Vale o último campo que você digitar" : undefined}
+        erro={erro("preco_final_centavos")}
+      />
+    </>
   );
 
   return (
@@ -478,7 +524,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
               {form.forma === "entrada_parcelas" ? (
                 <CondicoesDaCompra naVenda c={form.parcelamento} editavel={editavel} compra={compra} erro={erro} enviou={tentou} aoEditar={editarParcelamento}precoDeTabela={campoPreco} desconto={campoDesconto} />
               ) : (
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid gap-3 md:grid-cols-3">
                   {campoPreco}
                   {campoDesconto}
                 </div>
@@ -509,6 +555,7 @@ export function FormularioDaVenda({ venda, veiculoInicial, avisoDosDados, aoAvis
             )}
             {editavel && compra && <ConfirmarJuros compra={compra} marcado={form.confirmaJuros} aoMudar={(m) => definir({ confirmaJuros: m })} />}
             {editavel && precisaGerente && <Aviso tom="atencao">Desconto acima de {pctTexto(calculo?.limite_desconto_pct ?? "5")}. O gerente aprova pelo celular.</Aviso>}
+            {editavel && calculo?.aviso_preco_tabela && <Aviso tom="info">{calculo.aviso_preco_tabela}</Aviso>}
             {erroGeral && <Aviso tom="critico">{mensagemDoErro(erroGeral)}</Aviso>}
             {link.erro && <Aviso tom="critico">{link.erro}</Aviso>}
             {link.resultado && <LinkCopiado resultado={link.resultado} copiado={!link.falhouACopia} aviso="Mande o link só ao cliente." aoFechar={link.limpar} />}

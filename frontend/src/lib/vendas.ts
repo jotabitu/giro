@@ -78,10 +78,16 @@ export function comPorcento(t: string): string {
 /** "8.00" → "8%", "7.50" → "7,5%": o percentual que a API manda, sem arredondar. */
 export const pctTexto = (pct: string): string => `${Number(pct).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
+/** "8.30" → "8,30%": o percentual do preço final digitado vem com 2 casas sempre (VEN-02, T-545). */
+export const pctComDuasCasas = (pct: string): string => `${Number(pct).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+
+/** O rótulo do desconto no resumo: 2 casas quando o preço final foi o digitado, como a API manda. */
+const rotuloDoDesconto = (c: { desconto_pct: string; desconto_por?: string }): string => `Desconto ${c.desconto_por === "preco_final" ? pctComDuasCasas(c.desconto_pct) : pctTexto(c.desconto_pct)}`;
+
 /** O resumo da proposta, linha por linha, como a API calculou (VEN-02, VEN-04, FIN-09). */
-export function linhasDoResumo(c: { preco_tabela_centavos: number | null } & Pick<CalculoDaVenda, "desconto_pct" | "desconto_centavos" | "preco_final_centavos" | "forma" | "entrada_centavos" | "num_parcelas" | "parcela_centavos" | "ultima_parcela_centavos" | "comissao_centavos">, parcelamento?: ParcelamentoSimulado | null): { rotulo: string; valor: string }[] {
+export function linhasDoResumo(c: { preco_tabela_centavos: number | null } & { desconto_por?: string } & Pick<CalculoDaVenda, "desconto_pct" | "desconto_centavos" | "preco_final_centavos" | "forma" | "entrada_centavos" | "num_parcelas" | "parcela_centavos" | "ultima_parcela_centavos" | "comissao_centavos">, parcelamento?: ParcelamentoSimulado | null): { rotulo: string; valor: string }[] {
   const linhas = [{ rotulo: "Preço de tabela", valor: c.preco_tabela_centavos != null ? dinheiro(c.preco_tabela_centavos) : "" }];
-  if (c.desconto_centavos > 0) linhas.push({ rotulo: `Desconto ${pctTexto(c.desconto_pct)}`, valor: `− ${dinheiro(c.desconto_centavos)}` });
+  if (c.desconto_centavos > 0) linhas.push({ rotulo: rotuloDoDesconto(c), valor: `− ${dinheiro(c.desconto_centavos)}` });
   linhas.push({ rotulo: "Preço final", valor: dinheiro(c.preco_final_centavos) });
   if (c.forma === "entrada_parcelas" && parcelamento) {
     linhas.push(...linhasDoParcelamento(parcelamento));
@@ -118,9 +124,9 @@ export function linhasDoParcelamento(p: ParcelamentoSimulado): { rotulo: string;
 }
 
 /** O resumo da proposta da locação com compra (VEN-30): tudo como a API simulou; sem comissão de venda (VEN-29). Custo e lucro só vêm para quem os vê. */
-export function linhasDoResumoDaCompra(c: { preco_tabela_centavos: number | null; desconto_pct: string; desconto_centavos: number; preco_final_centavos: number }, compra: CompraSimulada | null, periodicidade: string): { rotulo: string; valor: string }[] {
+export function linhasDoResumoDaCompra(c: { preco_tabela_centavos: number | null; desconto_pct: string; desconto_por?: string; desconto_centavos: number; preco_final_centavos: number }, compra: CompraSimulada | null, periodicidade: string): { rotulo: string; valor: string }[] {
   const linhas = [{ rotulo: "Preço de tabela", valor: c.preco_tabela_centavos != null ? dinheiro(c.preco_tabela_centavos) : "" }];
-  if (c.desconto_centavos > 0) linhas.push({ rotulo: `Desconto ${pctTexto(c.desconto_pct)}`, valor: `− ${dinheiro(c.desconto_centavos)}` });
+  if (c.desconto_centavos > 0) linhas.push({ rotulo: rotuloDoDesconto(c), valor: `− ${dinheiro(c.desconto_centavos)}` });
   linhas.push({ rotulo: "Preço final", valor: dinheiro(c.preco_final_centavos) });
   if (!compra) return linhas;
   linhas.push({ rotulo: "Financiado (preço final − entrada)", valor: dinheiro(compra.financiado_centavos) });
