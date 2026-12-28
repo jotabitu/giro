@@ -7,7 +7,7 @@ import { Button, Panel, StatusBadge, TextField } from "@/design-system";
 import { locacoes, type LocacaoCompleta } from "@/lib/api";
 import { agoraDaTela } from "@/lib/ambiente";
 import { campoDoErro, mensagemDoErro } from "@/lib/erros";
-import { dataCompleta, dataCurta, diaDe, dinheiro } from "@/lib/formatos";
+import { dataCompleta, diaDe, dinheiro } from "@/lib/formatos";
 import { textoDaTransferencia } from "@/lib/locacao-compra";
 import { ROTULO_PERIODICIDADE } from "@/lib/clientes";
 
@@ -162,8 +162,10 @@ export function ResumoDaCompra({ l }: { l: LocacaoCompleta }) {
             {dinheiro(c.valor_parcela_centavos)} · {ROTULO_PERIODICIDADE[l.periodicidade].toLowerCase()}
           </Linha>
         )}
-        {c.ultima_parcela_centavos !== undefined && <Linha rotulo="Última parcela">{dinheiro(c.ultima_parcela_centavos)}</Linha>}
-        {quitada ? <Linha rotulo="Quitada em">{dataCompleta(quitada)}</Linha> : l.fim_previsto && <Linha rotulo="Fim previsto">{dataCurta(l.fim_previsto)}</Linha>}
+        {/* LOC-16 (T-543 · 16): a última de R$ 0,00 não aparece solta aqui; o aviso da seção Pagamentos explica. */}
+        {c.ultima_parcela_centavos !== undefined && c.ultima_parcela_centavos > 0 && <Linha rotulo="Última parcela">{dinheiro(c.ultima_parcela_centavos)}</Linha>}
+        {/* A compra dura anos: o fim previsto leva o ano ("24/12/2028"), como o "Quitada em". */}
+        {quitada ? <Linha rotulo="Quitada em">{dataCompleta(quitada)}</Linha> : l.fim_previsto && <Linha rotulo="Fim previsto">{dataCompleta(l.fim_previsto)}</Linha>}
         {l.precos && (
           <Linha rotulo="Caução">
             {dinheiro(l.precos.caucao_centavos)}

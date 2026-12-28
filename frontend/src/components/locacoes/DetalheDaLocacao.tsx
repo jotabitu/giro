@@ -10,7 +10,7 @@ import { ROTULO_PERIODICIDADE } from "@/lib/clientes";
 import { mensagemDoErro } from "@/lib/erros";
 import { useAgora } from "@/lib/ambiente";
 import { celular, dataCurta, dataHoraCurta, dinheiro, diaDe, horaCurta, km, placa } from "@/lib/formatos";
-import { chaveDaParcela, dataEHora, rotuloDaParcela, rotuloDaVistoriaDaTroca, seloDaParcela, textoDoPeriodo, textoFaltam } from "@/lib/locacoes";
+import { chaveDaParcela, dataEHora, rotuloDaParcela, rotuloDaVistoriaDaTroca, seloDaParcela, textoDoPeriodo, textoFaltam, vencimentoDaParcela } from "@/lib/locacoes";
 import { tomDoStatus } from "@/lib/tom";
 import { LinkCopiado, useCopiarLink } from "@/components/comum/LinkParaCopiar";
 import { AcoesDaLocacao } from "./AcoesDaLocacao";
@@ -107,7 +107,7 @@ function ContasNoCelular({ l, parcelas, aoConcluir }: { l: LocacaoCompleta; parc
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-caption text-ink-muted">
-                Vence {dataCurta(p.vencimento)} · {dinheiro(p.valor_centavos)}
+                Vence {vencimentoDaParcela(p)} · {dinheiro(p.valor_centavos)}
               </span>
               <RegistrarPagamento l={l} parcela={p} aoConcluir={aoConcluir} />
             </div>
@@ -123,11 +123,14 @@ function Pagamentos({ l, variante, aoConcluir }: { l: LocacaoCompleta; variante:
   // FIN-18: "Registrar pagamento" em cada conta só por `acoes.receber`; sem nenhuma, a coluna não aparece.
   const recebe = l.parcelas.some((p) => p.acoes.receber);
   const aberto = l.pagamento?.em_aberto_centavos ?? 0;
+  // LOC-16 (T-543 · 16): a última parcela de R$ 0,00 não gera cobrança; o aviso vem pronto da API.
+  const aviso = l.compra?.aviso_ultima_parcela;
   const panel = (conteudo: ReactNode) => (
     // O `id` é o destino do "Ver pagamentos" do passo do pagamento (LOC-17).
     <div id={idDosPagamentos(variante)} className="scroll-mt-4">
       <Panel titulo="Pagamentos" acao={<span className="text-caption text-ink-muted">{l.compra ? `${l.compra.parcelas_pagas} de ${l.compra.parcelas_total} parcelas pagas` : aberto > 0 ? l.pagamento?.rotulo : "tudo em dia"}</span>}>
         {conteudo}
+        {aviso && <p className="m-0 mt-3 text-caption text-ink-muted">{aviso}</p>}
       </Panel>
     </div>
   );
@@ -156,7 +159,7 @@ function Pagamentos({ l, variante, aoConcluir }: { l: LocacaoCompleta; variante:
               return (
                 <tr key={chaveDaParcela(p)}>
                   <td>{rotuloDaParcela(p)}</td>
-                  <td>{dataCurta(p.vencimento)}</td>
+                  <td>{vencimentoDaParcela(p)}</td>
                   <td>{dinheiro(p.valor_centavos)}</td>
                   <td>
                     <StatusBadge tom={selo.tom} compacto>

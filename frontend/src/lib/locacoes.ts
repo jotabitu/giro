@@ -1,7 +1,7 @@
 import type { CodigoAcaoLocacao, LocacaoResumo, ParcelaDaLocacao, Periodicidade, StatusParcela } from "@/lib/api";
 import type { TomStatus } from "@/design-system";
 import { agoraDaTela } from "@/lib/ambiente";
-import { dataCurta, diaDe, horaCurta } from "@/lib/formatos";
+import { dataCompleta, dataCurta, diaDe, horaCurta } from "@/lib/formatos";
 // T-524: as formas da baixa ("Cartão de débito"), as mesmas do Receber e do detalhe da conta.
 import { rotuloDaForma } from "@/lib/financeiro";
 
@@ -83,9 +83,18 @@ export function seloDaParcela(p: Pick<ParcelaDaLocacao, "tipo" | "status" | "for
 /** Chave da linha da ficha: a parcela paga com a caução não tem `id`. */
 export const chaveDaParcela = (p: Pick<ParcelaDaLocacao, "id" | "tipo" | "numero">): string => `${p.tipo}-${p.numero ?? ""}-${p.id ?? ""}`;
 
-/** "1", "2" na coluna Parcela; nos outros tipos, o `rotulo` da API ("Caução", "Entrada", "Multa", T-524). */
-export function rotuloDaParcela(p: Pick<ParcelaDaLocacao, "tipo" | "numero" | "rotulo">): string {
+/**
+ * "1", "2" na coluna Parcela; nos outros tipos, o `rotulo` da API ("Caução", "Entrada", "Multa", T-524).
+ * A última parcela de R$ 0,00 da compra leva o rótulo inteiro da API, "Parcela 104 de 104" (LOC-16, T-543 · 16).
+ */
+export function rotuloDaParcela(p: Pick<ParcelaDaLocacao, "tipo" | "numero" | "rotulo"> & { paga_com_caucao?: boolean }): string {
+  if (p.paga_com_caucao) return p.rotulo;
   return p.tipo === "parcela" ? String(p.numero ?? "") : p.rotulo;
+}
+
+/** Vencimento na seção Pagamentos: "06 out"; na parcela paga com a caução, que cai anos depois, com o ano: "27/09/2028" (LOC-16, CA-543-45). */
+export function vencimentoDaParcela(p: Pick<ParcelaDaLocacao, "vencimento"> & { paga_com_caucao?: boolean }): string {
+  return p.paga_com_caucao ? dataCompleta(p.vencimento) : dataCurta(p.vencimento);
 }
 
 /** O que a locação mostra sobre o cancelamento: a multa e o valor a devolver são sempre a estimativa para a data (T-116). */

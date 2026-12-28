@@ -828,19 +828,37 @@ def _ultima_da_compra(locacao: Locacao, conta: Any) -> bool:
     )
 
 
-def _linha_paga_com_caucao(locacao: Locacao, contas: list[Any]) -> dict[str, Any] | None:
-    """LOC-16 (CA-420-14, #575): a última parcela de R$ 0,00 não é conta a receber, mas a ficha
-    mostra a linha dela, para a lista bater com o plano: "paga com a caução" com a caução paga,
-    "será paga com a caução" antes, sem conta e sem botão. Não aparece no rascunho (sem
-    contas), na cancelada nem depois do encerramento antes do fim, em que a caução volta a ser
-    a da comum."""
+def _mostra_a_paga_com_caucao(locacao: Locacao, contas: list[Any]) -> bool:
+    """Se a ficha lista a última parcela de R$ 0,00 (e o aviso dela, T-543 · 16). Não no
+    rascunho (sem contas), na cancelada nem depois do encerramento antes do fim, em que a
+    caução volta a ser a da comum."""
     if not services.ultima_paga_com_caucao(locacao):
-        return None
+        return False
     if locacao.status == S.CANCELADA or (
         locacao.encerramento_antecipado_aprovado_em is not None or locacao.encerrada_por_atraso
     ):
+        return False
+    return any(c.tipo == "parcela" for c in contas)
+
+
+def aviso_da_paga_com_caucao(locacao: Locacao, contas: list[Any]) -> str | None:
+    """LOC-16 (T-543 · 16, opção A): o aviso no fim da seção Pagamentos quando a última parcela
+    é de R$ 0,00. A numeração, o contrato e a proposta seguem com todas as parcelas."""
+    if not _mostra_a_paga_com_caucao(locacao, contas):
         return None
-    if not any(c.tipo == "parcela" for c in contas):
+    total = locacao.compra_parcelas or 0
+    return (
+        f"A parcela {total} é de R$ 0,00 e não gera cobrança: a caução paga essa parcela, "
+        "e a sobra volta para o cliente na quitação."
+    )
+
+
+def _linha_paga_com_caucao(locacao: Locacao, contas: list[Any]) -> dict[str, Any] | None:
+    """LOC-16 (CA-420-14, #575): a última parcela de R$ 0,00 não é conta a receber, mas a ficha
+    mostra a linha dela, para a lista bater com o plano: "paga com a caução" com a caução paga,
+    "será paga com a caução" antes, sem conta e sem botão. O rótulo é "Parcela 104 de 104"
+    (T-543 · 16)."""
+    if not _mostra_a_paga_com_caucao(locacao, contas):
         return None
     total = locacao.compra_parcelas or 0
     paga = services.caucao_paga(locacao, contas)
@@ -858,7 +876,7 @@ def _linha_paga_com_caucao(locacao: Locacao, contas: list[Any]) -> dict[str, Any
         "observacao": PAGA_COM_A_CAUCAO if paga else SERA_PAGA_COM_A_CAUCAO,
         "paga_com_caucao": True,
         "conta_id": None,
-        "rotulo": f"Parcela {total}",
+        "rotulo": f"Parcela {total} de {total}",
         "valor_hoje_centavos": 0,
         "acoes": {"receber": False},
     }
@@ -1280,6 +1298,7 @@ def compra(locacao: Locacao, usuario: Any, contas: list[Any]) -> dict[str, Any] 
         "sobra_caucao_centavos": calculo.sobra_da_caucao(valor, caucao),
         "andamento": _andamento(locacao, pagas, total, venda),
         "falta_para_quitar": falta,
+        "aviso_ultima_parcela": aviso_da_paga_com_caucao(locacao, contas),
         "quitada_em": locacao.quitada_em,
         "venda": venda,
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chaveDaParcela, periodoDaLocacao, rotaDaAcaoLocacao, rotuloDaParcela, seloDaParcela, textoDoPagamento, textoDaEstimativa, textoDoPeriodo, textoFaltam } from "./locacoes";
+import { chaveDaParcela, periodoDaLocacao, rotaDaAcaoLocacao, rotuloDaParcela, seloDaParcela, textoDoPagamento, textoDaEstimativa, textoDoPeriodo, textoFaltam, vencimentoDaParcela } from "./locacoes";
 
 const sinais = { pagamento_atrasado: false, devolve_hoje: false, cancelamento_pendente: false };
 
@@ -39,6 +39,15 @@ describe("parcelas", () => {
     expect(seloDaParcela({ tipo: "parcela", status: "aberta", forma: null, observacao: "será paga com a caução", paga_com_caucao: true })).toEqual({ texto: "será paga com a caução", tom: "neutro" });
     expect(seloDaParcela({ tipo: "parcela", status: "aberta", forma: null, observacao: "caução abatida", paga_com_caucao: false })).toEqual({ texto: "Em aberto · caução abatida", tom: "neutro" });
     expect(seloDaParcela({ tipo: "parcela", status: "paga", forma: "pix", observacao: "caução abatida", paga_com_caucao: false })).toEqual({ texto: "Pago · Pix · caução abatida", tom: "sucesso" });
+  });
+  it("loc_16_t543_16_parcela_104_de_104_com_o_ano: a linha paga com a caução leva o rótulo da API e o vencimento com o ano", () => {
+    const zero = { tipo: "parcela" as const, numero: 104, rotulo: "Parcela 104 de 104", vencimento: "2028-09-27", paga_com_caucao: true };
+    expect(rotuloDaParcela(zero)).toBe("Parcela 104 de 104");
+    expect(vencimentoDaParcela(zero)).toBe("27/09/2028");
+    // As outras seguem como antes: o número e o dia curto.
+    const comConta = { tipo: "parcela" as const, numero: 103, rotulo: "Parcela 103", vencimento: "2028-09-20", paga_com_caucao: false };
+    expect(rotuloDaParcela(comConta)).toBe("103");
+    expect(vencimentoDaParcela(comConta)).toBe("20 set");
   });
   it("loc_16_chave_da_parcela_sem_id: a linha paga com a caução tem chave própria", () => {
     expect(chaveDaParcela({ id: null, tipo: "parcela", numero: 104 })).toBe("parcela-104-");

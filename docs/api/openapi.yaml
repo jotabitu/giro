@@ -13228,6 +13228,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/FaltaParaQuitar'
+        aviso_ultima_parcela:
+          type: string
+          nullable: true
+          description: 'LOC-16 (T-543 · 16): o aviso no fim da seção Pagamentos quando
+            a última parcela é de R$ 0,00, paga com a caução ("A parcela 104 é de
+            R$ 0,00 e não gera cobrança: ..."); null sem essa parcela'
         quitada_em:
           type: string
           format: date-time
@@ -13238,6 +13244,7 @@ components:
           nullable: true
       required:
       - andamento
+      - aviso_ultima_parcela
       - falta_para_quitar
       - parcelas_pagas
       - parcelas_total

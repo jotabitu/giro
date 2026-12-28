@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, replace() {} 
 // T-503: a lista de vendas lê a sessão (o botão Nova venda e a filial do subtítulo).
 vi.mock("@/lib/sessao", async (original) => ({ ...(await original<typeof import("@/lib/sessao")>()), useSessao: () => ({ eu: { filiais: [{ id: 1, nome: "Filial Centro" }], pode: { vendas_criar: true } }, sair: async () => {} }) }));
 
+import { ResumoDaCompra } from "./CompraDaLocacao";
 import { DetalheDaLocacao } from "./DetalheDaLocacao";
 import { NovaLocacao } from "./NovaLocacao";
 import { ListaDeVendas } from "../vendas/ListaDeVendas";
@@ -72,6 +73,31 @@ describe("T-420 ficha da locação com intenção de compra, gerente", () => {
     // Sem conta: o botão de pagamento só existe nas parcelas com conta.
     expect(texto(desktop)).not.toContain("Registrar pagamento: Parcela 5");
     expect(desktop).not.toContain('aria-label="Registrar pagamento: Parcela 5"');
+  });
+
+  it("test_loc_16_t543_16_parcela_de_zero_com_rotulo_ano_e_aviso", async () => {
+    const l = await locacoes.obter(2870);
+    const zero = l.parcelas?.find((p) => p.paga_com_caucao);
+    const aviso = l.compra?.aviso_ultima_parcela;
+    expect(zero?.rotulo).toMatch(/^Parcela (\d+) de \1$/);
+    expect(aviso).toContain(`A parcela ${zero?.numero} é de R$ 0,00 e não gera cobrança`);
+    const { desktop, celular } = await ficha(2870);
+    for (const t of [desktop, celular]) {
+      expect(t).toContain(zero!.rotulo);
+      expect(t).toContain(aviso!);
+      // O vencimento dela leva o ano; o fim previsto da compra também (CA-543-45).
+      expect(t).toContain("05/05/2028");
+    }
+    // Sem o "Última parcela R$ 0,00" solto: o Resumo só mostra a última quando ela tem valor.
+    expect(desktop).not.toMatch(/Última parcela\|R\$\s0,00/);
+    expect(desktop).toMatch(/Fim previsto\|05\/06\/2028/);
+  });
+
+  it("test_loc_16_t543_16_resumo_sem_a_ultima_de_zero", async () => {
+    const l = await locacoes.obter(2870);
+    const html = texto(renderToStaticMarkup(<ResumoDaCompra l={{ ...l, compra: { ...l.compra!, ultima_parcela_centavos: 0 } }} />));
+    expect(html).not.toContain("Última parcela");
+    expect(html).toMatch(/Fim previsto\|05\/06\/2028/);
   });
 
   it("test_loc_16_ficha_mostra_o_tipo_o_andamento_e_a_parcela_atrasada", async () => {

@@ -297,6 +297,7 @@ def test_loc_16_ca_420_01_confirmar_com_o_plano(compra: Cenario, plano: dict[str
         "sobra_caucao_centavos": 0,
         "andamento": None,
         "falta_para_quitar": [],
+        "aviso_ultima_parcela": None,
         "quitada_em": None,
         "venda": None,
     }
