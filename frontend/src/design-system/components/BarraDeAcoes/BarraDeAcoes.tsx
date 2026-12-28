@@ -41,13 +41,13 @@ export function BarraDeAcoes({ aEsquerda, cancelar, principal, blocos, className
       )}
     >
       {aEsquerda && <div className="min-w-0 basis-full text-caption text-ink-muted md:flex-1 md:basis-0">{aEsquerda}</div>}
-      <div className="ml-auto flex shrink-0 gap-2">
+      <div className="ml-auto flex gap-2 max-md:w-full max-md:flex-wrap md:shrink-0">
         {cancelar.href !== undefined ? (
-          <Link href={cancelar.href} className="wl-btn wl-btn--quiet">
+          <Link href={cancelar.href} className="wl-btn wl-btn--quiet max-md:flex-1 max-md:justify-center">
             {rotuloCancelar}
           </Link>
         ) : (
-          <button type="button" disabled={cancelar.disabled} className="wl-btn wl-btn--quiet" onClick={cancelar.aoClicar}>
+          <button type="button" disabled={cancelar.disabled} className="wl-btn wl-btn--quiet max-md:flex-1 max-md:justify-center" onClick={cancelar.aoClicar}>
             {rotuloCancelar}
           </button>
         )}
@@ -56,7 +56,7 @@ export function BarraDeAcoes({ aEsquerda, cancelar, principal, blocos, className
           form={principal.form}
           disabled={principal.ocupado || principal.disabled}
           onClick={principal.aoClicar}
-          className="wl-btn wl-btn--solid"
+          className="wl-btn wl-btn--solid max-md:flex-1 max-md:justify-center"
         >
           {principal.ocupado ? (principal.textoOcupado ?? "Salvando…") : principal.rotulo}
         </button>

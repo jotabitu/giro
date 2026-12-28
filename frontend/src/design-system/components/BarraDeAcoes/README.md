@@ -1,6 +1,6 @@
 # BarraDeAcoes
 
-Barra flutuante de ações no pé de toda tela de página inteira que cria ou edita: cartão `surface` com `shadow-pop`, fixo ao rolar, "Cancelar" quieto e o botão principal sólido à direita. No celular fica acima da barra de navegação de baixo (`bottom-[88px]`); no desktop, a 16px da borda. Fica no fim do conteúdo, então o fim da página nunca some atrás dela.
+Barra flutuante de ações no pé de toda tela de página inteira que cria ou edita: cartão `surface` com `shadow-pop`, fixo ao rolar, "Cancelar" quieto e o botão principal sólido à direita. No celular fica acima da barra de navegação de baixo (`bottom-[88px]`) e os botões dividem a largura; se o rótulo for longo e não couber lado a lado, o Cancelar vai para a linha de cima e o principal ocupa a de baixo, como no desenho de celular, e a página nunca rola para o lado. No desktop, a 16px da borda. Fica no fim do conteúdo, então o fim da página nunca some atrás dela.
 
 Na tela que tem o bloco fixo de botões, passe `blocos` (T-519): a barra só aparece quando o bloco sai da tela. Sem `blocos`, aparece sempre.
 

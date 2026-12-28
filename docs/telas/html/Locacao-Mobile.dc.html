@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- ajustada no repositório: 12/11/2026, T-420 -->
 <!-- ajustada no repositório: 17/12/2026, T-543: sem a escolha "Tipo de locação": a Nova locação é só a comum; a com intenção de compra nasce na venda [LOC-16, VEN-29] -->
+<!-- ajustada no repositório: 26/12/2026, T-544 (revisão): cartões de plano como a tela real: valor, como o cliente paga, caução e franquia do plano (LOC-01, LOC-04), em duas colunas no desktop e uma no celular -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -22,7 +23,7 @@ a{color:var(--ink)}a:hover{color:var(--ink-muted)}
 select.wl-input{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--ink-muted) 50%),linear-gradient(135deg,var(--ink-muted) 50%,transparent 50%);background-position:calc(100% - 22px) 21px,calc(100% - 16px) 21px;background-size:6px 6px;background-repeat:no-repeat;padding-right:40px}
 .pick{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;background:var(--surface-sunken)}
 .pick__icon{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:14px;background:var(--surface);color:var(--ink-muted)}
-.plan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.plan{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .plan button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border:1.5px solid var(--line);border-radius:18px;background:var(--surface);font:inherit;font-size:15px;color:var(--ink);text-align:left}
 .plan button small{font-size:13px;color:var(--ink-muted)}
 .plan button[aria-pressed="true"]{border-color:var(--solid);box-shadow:inset 0 0 0 1px var(--solid)}
@@ -57,10 +58,10 @@ select.wl-input{appearance:none;background-image:linear-gradient(45deg,transpare
 <section class="card">
 <h2 class="h2">Plano e período</h2>
 <div class="plan" role="group" aria-label="Modalidade">
-<button aria-pressed="false"><span style="font-weight: 500;">Diária</span><small>R$ 54,90 / dia</small></button>
-<button aria-pressed="true"><span style="font-weight: 500;">Semanal</span><small>R$ 329,00</small></button>
-<button aria-pressed="false"><span style="font-weight: 500;">Mensal</span><small>R$ 1.190 / mês</small></button>
-<button aria-pressed="false"><span style="font-weight: 500;">Entregador</span><small>R$ 279,00 / sem.</small></button>
+<button aria-pressed="false"><span style="font-weight: 500;">Diária</span><small>R$ 54,90 / dia</small><small>Tudo na retirada</small><small>Caução R$ 300,00 à vista</small><small>Km livre</small></button>
+<button aria-pressed="true"><span style="font-weight: 500;">Semanal</span><small>R$ 329,00 / semana</small><small>Toda semana, adiantado</small><small>Caução R$ 300,00 à vista</small><small>Km livre</small></button>
+<button aria-pressed="false"><span style="font-weight: 500;">Mensal</span><small>R$ 1.190,00 / mês</small><small>1 parcela no mês</small><small>Caução R$ 300,00 à vista</small><small>Km livre</small></button>
+<button aria-pressed="false"><span style="font-weight: 500;">Entregador</span><small>R$ 279,00 / semana</small><small>Toda semana, adiantado</small><small>Caução R$ 300,00 à vista</small><small>Km livre</small></button>
 </div>
 <div class="two">
 <label class="wl-field"><span class="wl-field__label">Retirada</span><input class="wl-input wl-mono" value="07/10 09:30" style="font-size: 14px;"></label>
