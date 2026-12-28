@@ -108,6 +108,8 @@ const VEN_0179: VendaDetalhe = {
   envio_texto: null,
   condicoes_texto: "entrada + 104× semanais de R$ 191,01",
   preco_tabela_digitado_texto: null,
+  preco_tabela_aumentado_por: null,
+  preco_tabela_aumentado_texto: null,
   calculo: {
     preco_tabela_centavos: 1590000,
     desconto_pct: "0.00",
@@ -126,6 +128,9 @@ const VEN_0179: VendaDetalhe = {
     comissao_pct: "3.00",
     precisa_aprovacao: false,
     limite_desconto_pct: "5.00",
+    desconto_por: "percentual",
+    preco_tabela_sobe: null,
+    aviso_preco_tabela: null,
   },
   aprovacao: null,
   contrato: null,

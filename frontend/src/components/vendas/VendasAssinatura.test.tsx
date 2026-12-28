@@ -81,8 +81,11 @@ const PROPOSTA: VendaDetalhe = {
     comissao_pct: "3.00",
     precisa_aprovacao: false,
     limite_desconto_pct: "5.00",
+    desconto_por: "percentual",
+    preco_tabela_sobe: null,
+    aviso_preco_tabela: null,
   },
-  aprovacao: { situacao: "aprovado", pedido_id: 41, desconto_pedido_pct: "8.00", desconto_aprovado_pct: "8.00", motivo_recusa: null, texto: null },
+  aprovacao: { situacao: "aprovado", pedido_id: 41, desconto_pedido_pct: "8.00", desconto_aprovado_pct: "8.00", desconto_aprovado_centavos: 183200, motivo_recusa: null, texto: null },
   contrato: null,
   conta_entrada: null,
   documentos: { pendencias: [], gravidade: null, texto: null, pode_preparar: true },
@@ -91,6 +94,8 @@ const PROPOSTA: VendaDetalhe = {
   envio_texto: null,
   condicoes_texto: null,
   preco_tabela_digitado_texto: null,
+  preco_tabela_aumentado_por: null,
+  preco_tabela_aumentado_texto: null,
 };
 
 const CONTRATO_ENVIADO = { id: 88, status: "enviado" as const, modelo: "Compra e venda", versao: 1, enviado_em: "2026-10-07T13:20:00Z", assinado_em: null, pdf_disponivel: true, situacao_texto: "Aguardando assinatura. O cliente assina pelo celular.", enviado_para: "diego.martins@exemplo.com.br", enviado_texto: "Contrato enviado · 07 out, 10:20 · diego.martins@exemplo.com.br" };
