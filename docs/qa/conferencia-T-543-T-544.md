@@ -158,7 +158,7 @@ Com o PVE-1A07 já com a referência da rotina, a API manda `rotulo: "Referênci
 | 544-24 | passou | "52× semanais de R$ 450,00" (sem entrada) e "entrada + 52× semanais de R$ 328,19" na lista, no detalhe e no resumo |
 
 ## Ainda não conferi
-- **CA-544-21 e 22:** o caixa do dia está `fechado_sem_conferencia` para 07 out. O relógio local fica em 07 out (a API responde `X-Giro-Data-Simulada: 2026-10-07`), então "abrir o caixa de hoje" responde 409. Sem baixa em dinheiro, não conclui a venda com entrada (VEN-0006 está com o contrato assinado e a entrada aberta), e a régua e o atraso exigem andar o relógio.
+- **CA-544-21 e 22:** estavam bloqueados pelo relógio simulado em 07 out (caixa `fechado_sem_conferencia`, 409 ao abrir). Com a stack na data real, o 21 passou e o 22 passou em parte; ver "Rodada na data real (27 dez 2026)" no fim.
 - **CA-544-25 a 27:** PDF, e-mail e texto do contrato, e a venda de antes (o seed não tem a VEN-0177).
 - **CA-543-02** (troca de veículo `LOC-09`), **04** (sair da Nova locação), **22, 23, 25, 27, 31, 33, 36** (`AUT-19`), **37 pela tela, 41 pela tela, 42** (plano Essencial: preciso do código de 2 etapas do administrador da Pedalada), **43**, e o detalhe de **D5**.
 
@@ -184,3 +184,26 @@ Gerei eventos novos (VEN-0015: preparar assinatura, copiar link, reenviar, assin
 - **Corrigidos:** "Reservou o veículo GGK7E40 para a VEN-0015", "Gerou o contrato da VEN-0015", "Contrato da VEN-0015 enviado para assinatura", "Reenviou o contrato", "Copiou o link para assinar o contrato", "O cliente assinou o contrato da VEN-0015", "Assinatura do contrato da VEN-0015: link entregue por cópia", "Venda VEN-0015 concluída", "Vendeu o veículo GGK-7E40", "Marcou como perdida a venda VEN-0016".
 - **Ainda crus** (mesmo tipo, de outras ações do mesmo fluxo): "Veículo: disponivel" (ao cancelar a LOC-2870; também "Veículo: alugado" e "Veículo: reservado" nas retiradas e reservas de locação), "Vistoria: iniciar saida", "Vistoria: concluir saida", "Locação LOC-xxxx: vistoria saida", "Venda VEN-xxxx: gerar locacao" e "Venda VEN-xxxx: concluir da locacao" (estes três vistos antes do reinício; não regerei).
 - **Rotina da FIPE:** "Veículo: referencia fipe rotina" não foi reconferido; o evento só nasce quando a rotina roda de novo.
+
+## Rodada na data real (27 dez 2026)
+
+A pedido do dono, a stack saiu da data simulada (07 out) e a API responde no dia real. Abri o caixa de hoje com Rodrigo (troco R$ 100,00, `FIN-07`) e refiz o que estava travado.
+
+| CA | Resultado | O que vi |
+| --- | --- | --- |
+| 544-21 | passou | **Assinatura antes da entrada (VEN-0006, 52 semanais, entrada R$ 5.000,00):** com o contrato assinado e a entrada aberta, a venda ficou em `proposta`; paga a entrada em dinheiro (`conta_entrada` "Paga em 27 dez, 21:14 · Dinheiro"), virou `vendida` em 27 dez, comissão R$ 632,04, texto "Venda concluída. As 52 parcelas estão em Contas a receber, a comissão de R$ 632,04 foi lançada e o veículo saiu da frota de locação.". **Entrada antes da assinatura (VEN-0018, 12 mensais, entrada R$ 2.000,00):** a conta da entrada nasce ao preparar a assinatura e vence no dia ("Aguardando pagamento · vence hoje"); paga, a venda segue "Aguardando assinatura"; depois do aceite, `vendida` e comissão R$ 387,00 (3% de R$ 12.900,00). As duas ordens funcionam. |
+| 544-22 | passou em parte | **Parcelas da VEN-0006:** 52 contas, "Parcela 1 de 52" a "Parcela 52 de 52", todas de R$ 328,19, vencimentos de 7 em 7 dias, a 1ª em 03 jan 2027 (7 dias depois da conclusão, como a 14 out depois de 07 out), a última em 26 dez 2027; soma R$ 17.065,88 (com a entrada, R$ 22.065,88 = R$ 21.068,00 + juros R$ 997,88). **Não conferi:** o lembrete na véspera, a cobrança no dia, D+3, D+7, o bloqueio do cliente em D+15 e a multa e os juros no valor do dia. As rotinas das 09:00 não deixaram evento hoje na auditoria, e as parcelas da VEN-0006 só vencem em 2027 (a lista de Contas a receber só mostra o mês). Sobra o atraso das parcelas antigas (ver "o que mudou por causa da data"). |
+
+**O que mudou por causa da data (não é defeito):**
+- As contas que criei com a data simulada em 07 out (LOC-2866/2869, VEN-0008 a VEN-0015) hoje estão `atrasada` há 80 dias ou mais (`dias_atraso` 79 a 81). Em `valor_hoje` o atraso vem 1, com multa de 2% e juros de R$ 0,02 numa parcela de R$ 62,73, porque a `FIN-03` conta a partir do dia seguinte ao dia em que a conta **nasceu**, e o carimbo de nascimento é do dia real (26/27 dez), não de 07 out. Nas contas do seed, de verdade antigas (LOC-2790, LOC-2841), `valor_hoje.dias_atraso` bate com `dias_atraso` (106 e 88). Caução e entrada da locação antes da retirada não cobram juros (`cobra_juros: false`), como manda a `FIN-03`.
+- A lista de Contas a receber passou a mostrar 243 de 258 atrasadas, e a rotina avisa "6 parcelas atrasadas hoje" (`AUT-21`, acima de 5 vira um aviso só). Parcela vencida há mais de 7 dias não gera aviso, como a regra diz.
+- Diego Martins (cliente da maior parte das vendas de teste) aparece `ativo` com a situação "Parcela atrasada". O bloqueio em D+15 (`CLI-05`) sai na rotina das 09:00, que ainda não rodou desde a mudança da data; não confirmo nem descarto até ela rodar.
+- Os números de 07 out (caixa, gaveta R$ 281,00) não se aplicam mais à tela de hoje; o caixa de 07 out segue fechado sem conferência (aviso "Confira o caixa de 07/10").
+
+**Reconferência do D4 na data real (#949 na stack).** Gerei os fluxos de novo (VEN-0017: locação com compra, gerar locação, vistoria de saída, pagamentos, retirada; VEN-0006: concluir pela entrada). Textos da auditoria:
+- **Bons:** "Abriu o caixa com troco de R$ 100,00", "Registrou entrada de R$ 5.000,00 no caixa" (detalhe "Diego Martins · VEN-0006 · entrada"), "Entrada da VEN-0006 paga", "Venda VEN-0006 concluída" (detalhe "Contrato assinado e entrada paga"), "Vendeu o veículo AXG-6M53", "Criou a venda VEN-0017", "Criou a locação LOC-2871" (detalhe "Gerada pela VEN-0017"), "Confirmou a locação LOC-2871", "Lançou a comissão", "Confirmou a comissão".
+- **Ainda crus (código do evento no lugar do texto):** "Veículo: reservado" e "Veículo: alugado" (detalhes "Reserva da LOC-2871", "Retirada da LOC-2871"), "Vistoria: iniciar saida", "Vistoria: concluir saida", "Locação LOC-2871: vistoria saida", "Locação LOC-2871: primeiro pagamento", "Locação LOC-2871: retirada", "Venda VEN-0017: gerar locacao" e "Venda VEN-0017: concluir da locacao". Os detalhes dos dois últimos e o da retirada ("Retirada registrada à mão. Motivo: ... Faltava: assinatura do contrato") estão certos; o defeito é o resumo.
+- **Detalhe menor:** "Registrou o pagamento da conta a receber" e "Criou a conta a receber" não dizem qual conta (sem detalhe nem código), e "Registrou o pagamento" vem sempre logo depois de "Registrou entrada de R$ X no caixa", que diz.
+- **Rotina da FIPE:** sem evento hoje; a rotina não rodou desde a mudança da data.
+
+**Outro detalhe visto na vistoria de saída da LOC-2871:** o painel lateral mostra "Período 27 dez a 24 dez · semanal" (104 semanais, 24 dez de 2028): sem o ano, o fim parece anterior ao começo.

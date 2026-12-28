@@ -23,7 +23,7 @@ test("vistoria de saída", async ({ browser }, info) => {
   for (const n of ITENS) await page.getByRole("checkbox", { name: n }).click();
   const km = page.getByLabel("Quilometragem na saída");
   
-  await km.fill("6500");
+  await km.fill(process.env.QA_KM ?? "6500");
   await km.blur();
   const concluir = page.getByRole("button", { name: "Continuar para assinatura" });
   await expect(concluir).toBeEnabled();
