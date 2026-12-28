@@ -221,3 +221,25 @@ Veículo 83 (PVE-1A07, única referência da FIPE no seed local), como Mariana, 
 - **Tela de preços, desktop e celular: continua o D7.** "Referência FIPE: R$ 15.330,00", sem "· outubro de 2026".
 - **Ficha, celular: sem referência da FIPE** (nem a faixa Compra, Referência e Valor de venda). Já era assim na 1ª rodada, então não é regressão; é uma diferença entre desktop e celular, a confirmar com o Design System se a faixa devia existir no celular.
 - O veículo 83 agora está `vendido` (VEN-0018, teste da entrada antes da assinatura), e o 84 e os demais não têm referência (a rodada da FIPE trouxe 0 pedidos); a conferência foi feita só no 83.
+
+## Reconferência do resto do D4 (#949 atualizado, 27 dez 2026)
+Fluxos novos: VEN-0021 (LOC-2872: gerar locação, vistoria de saída, pagamento das 3 contas, retirada com motivo) e VEN-0022 (LOC-2873: gerar locação e cancelar antes da retirada). Lidos em `GET /api/auditoria/eventos/`.
+
+| Antes | Agora |
+| --- | --- |
+| "Veículo: reservado" | "Veículo PVF-2B18 reservado para a LOC-2873" |
+| "Veículo: alugado" | "Veículo PVG-3C29 alugado na LOC-2872" |
+| "Veículo: disponivel" | "Veículo PVF-2B18 disponível" (detalhe "Cancelamento da LOC-2873") |
+| "Vistoria: iniciar saida" / "concluir saida" | "Iniciou a vistoria de saída da LOC-2872" / "Concluiu a vistoria de saída da LOC-2872" |
+| "Locação LOC-xxxx: vistoria saida" | "Vistoria de saída da LOC-2872 registrada" |
+| "Locação LOC-xxxx: primeiro pagamento" | "1º pagamento da LOC-2872 recebido" |
+| "Locação LOC-xxxx: retirada" | "Retirada da LOC-2872 registrada" (detalhe com o motivo e "Faltava: assinatura do contrato") |
+| "Venda VEN-xxxx: gerar locacao" | "Gerou a locação LOC-2873 da VEN-0022" |
+| "Venda VEN-xxxx: concluir da locacao" | "Venda VEN-0021 concluída na retirada" (detalhe "Locação com intenção de compra") |
+| "Registrou o pagamento da conta a receber" | "Registrou o pagamento da parcela 1 de 104 da LOC-2872", "...da caução da LOC-2872", "...da entrada da LOC-2872", cada um com "R$ valor · Dinheiro" |
+
+**Resultado:** todos os rótulos do D4 que apareciam crus saem em português, com o código da venda, da locação ou da placa. O D4 está corrigido, menos o rótulo da rotina da FIPE ("Veículo: referencia fipe rotina"), que não dá para conferir porque a rodada trouxe 0 pedidos.
+
+**Detalhe novo:** ao cancelar a LOC-2873, a auditoria ganhou 105 linhas idênticas "Cancelou a conta a receber" (detalhe "Cliente desistiu antes da retirada"), uma por parcela, sem dizer qual conta (as 104 parcelas e a caução ou entrada). Enche a lista e não ajuda a achar nada; um evento só ("Cancelou as 105 contas da LOC-2873") ou o rótulo da conta em cada linha resolveria.
+
+**Clientes bloqueados nos testes:** Diego Martins e Lucas Ferreira, bloqueados pela régua em D+15, receberam 409 `CLI-05` "O cliente está bloqueado e não pode comprar." ao gerar a locação (confirma o bloqueio, `CLI-05`). Usei Vanessa Leitão e Tales Gondim nas vendas novas. Sobraram as propostas VEN-0019 (aberta, Lucas, veículo 85 livre depois de eu ter criado a VEN-0021 no 85, que seguiu) e VEN-0020 (perdida).
