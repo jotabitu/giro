@@ -9,7 +9,14 @@ from rest_framework import serializers
 from apps.contratos.api.serializers import ContratoResumoSerializer
 from apps.financeiro.models import StatusConta
 
-from ..models import FormaVenda, OrigemVenda, SituacaoAprovacao, StatusVenda, TipoContrato
+from ..models import (
+    DescontoPor,
+    FormaVenda,
+    OrigemVenda,
+    SituacaoAprovacao,
+    StatusVenda,
+    TipoContrato,
+)
 from ..services import Acao
 
 PCT = {"max_digits": 5, "decimal_places": 2, "min_value": Decimal("0")}
@@ -195,6 +202,16 @@ class VendaSerializer(serializers.Serializer[Any]):
     acoes = AcoesDaVendaSerializer()
 
 
+class PrecoTabelaSobeSerializer(serializers.Serializer[Any]):
+    """VEN-02 (T-545, ponto 4B): o preço de tabela que o preço final digitado sobe."""
+
+    de_centavos = serializers.IntegerField(allow_null=True, help_text="Nulo sem preço de tabela.")
+    para_centavos = serializers.IntegerField()
+    veiculo_sobe = serializers.BooleanField(
+        help_text="O veículo não tem valor de venda, ou tem um menor que o novo."
+    )
+
+
 class CalculoDaVendaSerializer(serializers.Serializer[Any]):
     """O que a API calcula (ADR 0042, item 4); a tela só mostra."""
 
@@ -227,6 +244,21 @@ class CalculoDaVendaSerializer(serializers.Serializer[Any]):
     )
     precisa_aprovacao = serializers.BooleanField()
     limite_desconto_pct = serializers.DecimalField(max_digits=5, decimal_places=2)
+    # VEN-02 (T-545): qual dos dois foi digitado e, ao vivo, o preço de tabela que sobe (4B).
+    desconto_por = serializers.ChoiceField(
+        choices=DescontoPor.choices,
+        help_text="VEN-02 (T-545): `preco_final` quando o preço final foi o digitado; o"
+        " `desconto_pct` é então só exibição, com 2 casas para cima.",
+    )
+    preco_tabela_sobe = PrecoTabelaSobeSerializer(
+        allow_null=True,
+        help_text="VEN-02 (T-545, ponto 4B): o preço final acima da tabela, ao vivo no `simular`;"
+        " nulo fora disso e no detalhe.",
+    )
+    aviso_preco_tabela = serializers.CharField(
+        allow_null=True,
+        help_text='"O preço de tabela passa a R$ 23.000,00, e o valor de venda do veículo também."',
+    )
 
 
 class AprovacaoDaVendaSerializer(serializers.Serializer[Any]):
@@ -235,6 +267,9 @@ class AprovacaoDaVendaSerializer(serializers.Serializer[Any]):
     desconto_pedido_pct = serializers.DecimalField(max_digits=5, decimal_places=2, allow_null=True)
     desconto_aprovado_pct = serializers.DecimalField(
         max_digits=5, decimal_places=2, allow_null=True
+    )
+    desconto_aprovado_centavos = serializers.IntegerField(
+        allow_null=True, help_text="APR-01 (T-545): o desconto aprovado em reais."
     )
     motivo_recusa = serializers.CharField(allow_null=True)
     texto = serializers.CharField(allow_null=True)
@@ -297,6 +332,12 @@ class VendaDetalheSerializer(VendaSerializer):
     )
     preco_tabela_digitado_texto = serializers.CharField(
         allow_null=True, help_text='VEN-01: "Preço de tabela digitado por Bruna Alves".'
+    )
+    # VEN-02 (T-545, ponto 4B): quem subiu o preço de tabela pelo preço final acima dele.
+    preco_tabela_aumentado_por = RefDaVendaSerializer(allow_null=True)
+    preco_tabela_aumentado_texto = serializers.CharField(
+        allow_null=True,
+        help_text='VEN-02 (T-545): "Preço de tabela aumentado por Bruna Alves na VEN-0177".',
     )
     aprovacao = AprovacaoDaVendaSerializer(allow_null=True)
     # Fase 1b (VEN-15, VEN-19): assinatura e entrada, com os textos prontos.
@@ -380,6 +421,12 @@ class PropostaSerializer(serializers.Serializer[Any]):
 
     forma = serializers.ChoiceField(choices=FormaVenda.choices, required=False, allow_blank=True)
     desconto_pct = serializers.DecimalField(required=False, **PCT)  # type: ignore[arg-type]
+    # VEN-02 (T-545, ponto 3A): o preço final digitado, no lugar do desconto; um ou outro.
+    preco_final_centavos = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        help_text="VEN-02 (T-545): o preço final digitado, no lugar do `desconto_pct`.",
+    )
     # VEN-04 (T-544): a entrada e as parcelas vêm no `parcelamento`; soltos, 400.
     entrada_centavos = serializers.IntegerField(
         required=False, allow_null=True, help_text='Saiu na T-544: 400 "Use o parcelamento."'
@@ -395,6 +442,28 @@ class PropostaSerializer(serializers.Serializer[Any]):
     condicoes_compra = CondicoesCompraSerializer(required=False, allow_null=True)
     confirmar_juros = serializers.BooleanField(required=False)
 
+    def validate_preco_final_centavos(self, valor: int | None) -> int | None:
+        return validar_preco_final(valor)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        return um_ou_outro(attrs)
+
+
+def validar_preco_final(valor: int | None) -> int | None:
+    """VEN-02 (T-545, CA-545-08): o preço final digitado é maior que zero."""
+    if valor is not None and valor <= 0:
+        raise serializers.ValidationError("Informe o preço final.")
+    return valor
+
+
+def um_ou_outro(attrs: dict[str, Any]) -> dict[str, Any]:
+    """VEN-02 (T-545, ponto 3A): a tela manda só o último digitado."""
+    if attrs.get("preco_final_centavos") is not None and attrs.get("desconto_pct") is not None:
+        raise serializers.ValidationError(
+            {"preco_final_centavos": ["Mande o desconto ou o preço final, não os dois."]}
+        )
+    return attrs
+
 
 class SimularVendaSerializer(PropostaSerializer):
     """`venda_id` (a venda que se edita) ou `veiculo_id` (a Nova venda)."""
@@ -405,7 +474,7 @@ class SimularVendaSerializer(PropostaSerializer):
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if not attrs.get("venda_id") and not attrs.get("veiculo_id"):
             raise serializers.ValidationError({"veiculo_id": ["Escolha um veículo à venda."]})
-        return attrs
+        return super().validate(attrs)
 
 
 class SimulacaoSerializer(CalculoDaVendaSerializer):
@@ -436,9 +505,21 @@ class RespostaSerializer(serializers.Serializer[Any]):
 
 
 class PedirAprovacaoSerializer(serializers.Serializer[Any]):
-    desconto_pct = serializers.DecimalField(**PCT)  # type: ignore[arg-type]
+    """O desconto em percentual ou o preço final digitado (T-545); sem nenhum dos dois, vale o
+    gravado na venda."""
+
+    desconto_pct = serializers.DecimalField(required=False, **PCT)  # type: ignore[arg-type]
+    preco_final_centavos = serializers.IntegerField(
+        required=False, allow_null=True, help_text="VEN-02 (T-545): o preço final digitado."
+    )
     motivo = serializers.CharField(max_length=300, required=False, allow_blank=True)
     confirmar_juros = serializers.BooleanField(required=False)  # VEN-30 (T-543)
+
+    def validate_preco_final_centavos(self, valor: int | None) -> int | None:
+        return validar_preco_final(valor)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        return um_ou_outro(attrs)
 
 
 class ConfirmarJurosSerializer(serializers.Serializer[Any]):

@@ -277,3 +277,7 @@ Favicon: o ícone do Giro aparece em todas as abas do navegador, inclusive no si
 ### [2026-12-08] Meu perfil: troca de e-mail e de autenticador (T-538, `docs/api/perfil.md`)
 - O pedido de troca de e-mail morre com a reação da vítima: troca ou redefinição de senha, desativação, 2 etapas desligadas ou trocadas e qualquer revogação da sessão do pedido o cancelam; a confirmação dá 410 sem a sessão do pedido ativa (A-2 da Segurança, #859). E-mail é único por schema, não global.
 - Trocar o aparelho das 2 etapas só com access de 2 etapas recentes, nunca com `token_pre_2fa` (que sai só com a senha); o antigo vale até o novo ser confirmado. A frase curta da atividade é lista fechada, sem cair no `resumo` (que traz R$). Cidade das sessões por base local de IP (ADR 0048).
+
+### [2026-12-28] Preço final digitado na venda (T-545, `docs/api/vendas.md`, "Preço final digitado")
+- `Venda.desconto_por` (`percentual` | `preco_final`): no `preco_final`, o preço gravado é a fonte e o `desconto_pct` é só exibição (2 casas, `ROUND_UP`); a alçada é `desconto × 100 > tabela × 5`, em inteiros. O aprovado se compara em reais (`desconto_aprovado_centavos`), nunca pelo percentual. Os textos do pedido e da recusa leem `desconto_pedido_por`, porque a recusa volta a venda a `percentual`.
+- O preço de tabela travado (vindo do veículo) fica o da venda nas edições; antes, cada edição recopiava o valor de venda do veículo, contra a `VEN-01`. Só `subir_valor_venda_pela_venda` sobe o veículo pela venda, e nunca desce.

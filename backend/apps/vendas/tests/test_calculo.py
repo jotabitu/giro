@@ -233,3 +233,66 @@ def test_ven_04_vencimentos_em_cada_periodicidade():
     assert calculo.vencimentos(dia, 2, "semanal") == [date(2026, 10, 14), date(2026, 10, 21)]
     assert calculo.vencimentos(dia, 2, "quinzenal") == [date(2026, 10, 21), date(2026, 11, 4)]
     assert calculo.vencimentos(dia, 2, "mensal") == [date(2026, 11, 7), date(2026, 12, 7)]
+
+
+# --- Preço final digitado (VEN-02, T-545, pontos 1A, 2A e 4B) ---
+
+A_VISTA_0177 = calculo.Entrada(preco_tabela_centavos=2290000, forma="a_vista")
+
+
+def _pelo_preco(preco: int, **kwargs) -> calculo.Calculo:
+    return calculo.calcular(
+        replace(
+            A_VISTA_0177,
+            desconto_por=calculo.PRECO_FINAL,
+            preco_final_digitado_centavos=preco,
+            **kwargs,
+        )
+    )
+
+
+def test_ven_02_pct_para_cima_com_2_casas():
+    assert calculo.pct_para_cima(190000, 2290000) == Decimal("8.30")  # 8,2969%
+    assert calculo.pct_para_cima(110000, 2290000) == Decimal("4.81")  # 4,8035%
+    assert calculo.pct_para_cima(114500, 2290000) == Decimal("5.00")
+    assert calculo.pct_para_cima(114501, 2290000) == Decimal("5.01")  # 5,00004%
+    assert calculo.pct_para_cima(40000, 1590000) == Decimal("2.52")  # 2,5157%
+
+
+def test_ven_02_alcada_pela_conta_exata():
+    assert not calculo.acima_do_limite(114500, 2290000)
+    assert calculo.acima_do_limite(114501, 2290000)
+
+
+def test_ven_02_preco_final_digitado_e_a_fonte():
+    conta = _pelo_preco(2100000)
+    assert (conta.preco_final_centavos, conta.desconto_centavos) == (2100000, 190000)
+    assert (conta.desconto_pct, conta.desconto_por) == (Decimal("8.30"), "preco_final")
+    assert conta.precisa_aprovacao and conta.comissao_centavos == 63000
+    # APR-01: o aprovado em reais; R$ 1,00 a mais de desconto pede de novo.
+    assert not _pelo_preco(2100000, desconto_aprovado_centavos=190000).precisa_aprovacao
+    assert _pelo_preco(2099900, desconto_aprovado_centavos=190000).precisa_aprovacao
+
+
+def test_ven_02_preco_final_acima_da_tabela_sobe_a_tabela():
+    conta = _pelo_preco(2300000)
+    assert conta.preco_tabela_sobe and conta.preco_tabela_antes_centavos == 2290000
+    assert (conta.preco_tabela_centavos, conta.desconto_centavos) == (2300000, 0)
+    assert conta.desconto_pct == Decimal("0.00") and not conta.precisa_aprovacao
+    assert conta.comissao_centavos == 69000
+    sem_tabela = calculo.calcular(
+        calculo.Entrada(
+            preco_tabela_centavos=0,
+            forma="a_vista",
+            desconto_por=calculo.PRECO_FINAL,
+            preco_final_digitado_centavos=1248000,
+        )
+    )
+    assert sem_tabela.preco_tabela_sobe and sem_tabela.preco_tabela_antes_centavos is None
+    assert sem_tabela.preco_tabela_centavos == 1248000
+
+
+def test_ven_02_preco_final_zero_e_troca_maior():
+    assert _pelo_preco(0).erros == {"preco_final_centavos": ["Informe o preço final."]}
+    troca = _pelo_preco(500000, troca_centavos=600000)
+    assert troca.erros["preco_final_centavos"] == ["A troca não pode passar do preço da venda."]

@@ -74,6 +74,8 @@ const VEN_0177: VendaDetalhe = {
   envio_texto: null,
   condicoes_texto: null,
   preco_tabela_digitado_texto: null,
+  preco_tabela_aumentado_por: null,
+  preco_tabela_aumentado_texto: null,
   parcelamento: { periodicidade: "mensal", parcelas: 12, entrada_centavos: 500000, modo: "calcular", juros_mes_pct: "0.00", parcela_centavos: 133900, juros_confirmados: null },
   calculo: {
     preco_tabela_centavos: 2290000,
@@ -92,8 +94,11 @@ const VEN_0177: VendaDetalhe = {
     comissao_pct: "3.00",
     precisa_aprovacao: true,
     limite_desconto_pct: "5.00",
+    desconto_por: "percentual",
+    preco_tabela_sobe: null,
+    aviso_preco_tabela: null,
   },
-  aprovacao: { situacao: "pendente", pedido_id: 41, desconto_pedido_pct: "8.00", desconto_aprovado_pct: null, motivo_recusa: null, texto: "Pedido de 8% enviado para Rodrigo Pinheiro. Você não edita a proposta até ele decidir." },
+  aprovacao: { situacao: "pendente", pedido_id: 41, desconto_pedido_pct: "8.00", desconto_aprovado_pct: null, desconto_aprovado_centavos: null, motivo_recusa: null, texto: "Pedido de 8% enviado para Rodrigo Pinheiro. Você não edita a proposta até ele decidir." },
   contrato: null,
   conta_entrada: null,
 };
@@ -145,7 +150,7 @@ describe("Venda: recusada, enviada e perdida", () => {
       situacao_texto: "Proposta enviada",
       acoes: { ...NENHUMA, editar: true, enviar: true, pedir_aprovacao: true, registrar_resposta: true, perder: true },
       calculo: { ...VEN_0177.calculo!, desconto_pct: "0.00", desconto_centavos: 0, preco_final_centavos: 2290000, precisa_aprovacao: false },
-      aprovacao: { situacao: "recusado", pedido_id: 41, desconto_pedido_pct: "8.00", desconto_aprovado_pct: null, motivo_recusa: "margem baixa neste mês", texto: "Desconto de 8% recusado por Rodrigo Pinheiro: margem baixa neste mês. Dê até 5% ou peça uma nova aprovação." },
+      aprovacao: { situacao: "recusado", pedido_id: 41, desconto_pedido_pct: "8.00", desconto_aprovado_pct: null, desconto_aprovado_centavos: null, motivo_recusa: "margem baixa neste mês", texto: "Desconto de 8% recusado por Rodrigo Pinheiro: margem baixa neste mês. Dê até 5% ou peça uma nova aprovação." },
     };
     const h = html(<FormularioDaVenda venda={recusada} />);
     expect(texto(h)).toContain("Desconto de 8% recusado por Rodrigo Pinheiro: margem baixa neste mês. Dê até 5% ou peça uma nova aprovação.");

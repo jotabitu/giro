@@ -50,6 +50,7 @@ RELACIONADOS = (
     "cliente",
     "veiculo",
     "preco_tabela_digitado_por",
+    "preco_tabela_aumentado_por",
     "vendedor",
     "locacao",
     "transferencia_registrada_por",
@@ -251,6 +252,10 @@ def _calculo(venda: Venda, usuario: Any = None) -> dict[str, Any] | None:
         "comissao_pct": conta.comissao_pct,
         "precisa_aprovacao": conta.precisa_aprovacao,
         "limite_desconto_pct": calculo.limite_efetivo(venda.desconto_aprovado_pct),
+        # VEN-02 (T-545): o preço de tabela que sobe é só ao vivo, no `simular`.
+        "desconto_por": conta.desconto_por,
+        "preco_tabela_sobe": None,
+        "aviso_preco_tabela": None,
     }
 
 
@@ -263,6 +268,7 @@ def _aprovacao(venda: Venda) -> dict[str, Any] | None:
         "pedido_id": venda.pedido_aprovacao_id,
         "desconto_pedido_pct": venda.desconto_pedido_pct,
         "desconto_aprovado_pct": venda.desconto_aprovado_pct,
+        "desconto_aprovado_centavos": venda.desconto_aprovado_centavos,
         "motivo_recusa": venda.motivo_recusa or None,
         "texto": services.textos_da_aprovacao(venda, gerentes),
     }
@@ -645,6 +651,13 @@ def detalhe(venda: Venda, usuario: Any) -> dict[str, Any]:
         "calculo": _calculo(venda, usuario),
         "condicoes_texto": compra.texto_das_condicoes(venda, com_valor=True),
         "preco_tabela_digitado_texto": services.preco_digitado_texto(venda),
+        # VEN-02 (T-545, ponto 4B): quem subiu o preço de tabela pelo preço final.
+        "preco_tabela_aumentado_por": (
+            {"id": por.pk, "nome": por.nome}
+            if (por := venda.preco_tabela_aumentado_por) is not None
+            else None
+        ),
+        "preco_tabela_aumentado_texto": services.preco_aumentado_texto(venda),
         "aprovacao": _aprovacao(venda),
         "contrato": _contrato(venda, usuario),
         "conta_entrada": _conta_entrada(venda),

@@ -51,6 +51,13 @@ class SituacaoAprovacao(models.TextChoices):
     CANCELADO = "cancelado", "Cancelado"
 
 
+class DescontoPor(models.TextChoices):
+    """`VEN-02` (T-545, ponto 1A): qual dos dois a pessoa digitou por último."""
+
+    PERCENTUAL = "percentual", "Percentual"
+    PRECO_FINAL = "preco_final", "Preço final"
+
+
 class Modalidade(models.TextChoices):
     """VEN-29 (T-543): a seção "Modalidade" gravada na venda. A `locacao_compra` leva as condições
     da VEN-30 no lugar do pagamento e gera a locação; sem comissão de venda (FIN-09)."""
@@ -102,6 +109,11 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
     desconto_pct = PercentualField(default=Decimal("0"))
     desconto_centavos = CentavosField(default=0)  # VEN-02
     preco_final_centavos = CentavosField(default=0)
+    # VEN-02 (T-545, ponto 1A): no `preco_final`, o preço final é o digitado, exato, e a fonte; o
+    # desconto em reais é a diferença e o percentual, só exibição (2 casas, para cima).
+    desconto_por = models.CharField(
+        max_length=12, choices=DescontoPor.choices, default=DescontoPor.PERCENTUAL
+    )
     # Vazio na venda da quitação, que não tem forma (VEN-11).
     forma = models.CharField(max_length=20, choices=FormaVenda.choices, blank=True, default="")
     entrada_centavos = CentavosField(null=True, blank=True)
@@ -138,9 +150,17 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
     )
     pedido_aprovacao_id = models.BigIntegerField(null=True, blank=True)  # origem genérica, sem FK
     desconto_aprovado_pct = PercentualField(null=True, blank=True)
+    # APR-01 (T-545): o aprovado em reais; o pedido seguinte se compara com ele, não com o
+    # percentual (o do preço final é arredondado para cima).
+    desconto_aprovado_centavos = CentavosField(null=True, blank=True)
     # Guardados na venda para o texto do VEN-19 sem ler `aprovacoes` (ADR 0019): o desconto do
     # último pedido e quem o decidiu (vem no evento `aprovacoes.pedido_decidido`).
     desconto_pedido_pct = PercentualField(null=True, blank=True)
+    # VEN-02 (T-545): o pedido veio do preço final digitado; os textos do pedido e da recusa
+    # trazem o percentual com 2 casas ("8,30%"), e o do pendente, o preço final.
+    desconto_pedido_por = models.CharField(
+        max_length=12, choices=DescontoPor.choices, blank=True, default=""
+    )
     aprovacao_decidida_por = models.ForeignKey(
         "contas.Usuario", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
@@ -194,6 +214,10 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
     juros_confirmados_em = models.DateTimeField(null=True, blank=True)
     # VEN-01 (T-543): quem digitou o preço de tabela; nulo quando ele veio do veículo.
     preco_tabela_digitado_por = models.ForeignKey(
+        "contas.Usuario", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    # VEN-02 (T-545, ponto 4B): quem subiu o preço de tabela pelo preço final acima dele.
+    preco_tabela_aumentado_por = models.ForeignKey(
         "contas.Usuario", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
     vendida_em = models.DateTimeField(null=True, blank=True)
@@ -342,6 +366,12 @@ class Venda(ModeloComCodigo, MaquinaDeEstados, ModeloBase):
             models.CheckConstraint(
                 condition=models.Q(desconto_pct__gte=0, desconto_pct__lte=100),
                 name="venda_desconto_0_a_100",
+            ),
+            # VEN-02 (T-545): o preço final digitado é maior que zero.
+            models.CheckConstraint(
+                condition=~models.Q(desconto_por="preco_final")
+                | models.Q(preco_final_centavos__gt=0),
+                name="venda_preco_final_digitado_positivo",
             ),
             models.CheckConstraint(
                 condition=~models.Q(forma="entrada_parcelas")

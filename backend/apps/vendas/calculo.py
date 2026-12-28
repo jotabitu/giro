@@ -14,7 +14,7 @@ sem caução: a conta é `veiculos.precos.simular_compra`, com a exceção da `V
 import calendar
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal, localcontext
+from decimal import ROUND_HALF_UP, ROUND_UP, Decimal, localcontext
 from typing import Any
 
 from apps.veiculos import precos
@@ -24,6 +24,10 @@ LIMITE_DESCONTO_PCT = Decimal("5.00")
 PARCELAS_MIN, PARCELAS_MAX = 2, 1000  # VEN-04 (T-544, ponto 1B)
 CEM = Decimal(100)
 UM = Decimal(1)
+
+PERCENTUAL, PRECO_FINAL = "percentual", "preco_final"  # VEN-02 (T-545): `desconto_por`
+INFORME_O_PRECO_FINAL = "Informe o preço final."
+TROCA_MAIOR = "A troca não pode passar do preço da venda."  # VEN-05
 
 A_VISTA = "a_vista"
 ENTRADA_PARCELAS = "entrada_parcelas"
@@ -86,12 +90,51 @@ def texto_de_confirmar(juros: Decimal) -> str:
 
 
 def limite_efetivo(desconto_aprovado_pct: Decimal | None) -> Decimal:
-    """Até o maior desconto já aprovado não se pede de novo (ADR 0042, item 3)."""
+    """Até o maior desconto já aprovado não se pede de novo (ADR 0042, item 3). Desde a T-545,
+    só para o texto: a decisão compara o desconto em reais com o aprovado."""
     return max(LIMITE_DESCONTO_PCT, desconto_aprovado_pct or Decimal(0))
 
 
-def precisa_aprovacao(desconto_pct: Decimal, desconto_aprovado_pct: Decimal | None) -> bool:
-    return desconto_pct > limite_efetivo(desconto_aprovado_pct)
+def pct_para_cima(desconto_centavos: int, tabela_centavos: int) -> Decimal:
+    """`VEN-02` (T-545, ponto 2A): o percentual do preço final digitado, com 2 casas para cima,
+    para a tela nunca mostrar 5,00% num desconto que pede o gerente (R$ 1.145,01 sobre
+    R$ 22.900,00 = 5,00004% → 5,01%)."""
+    if tabela_centavos <= 0:
+        return Decimal("0.00")
+    valor = Decimal(desconto_centavos) * CEM / Decimal(tabela_centavos)
+    return valor.quantize(Decimal("0.01"), rounding=ROUND_UP)
+
+
+def acima_do_limite(desconto_centavos: int, tabela_centavos: int) -> bool:
+    """`VEN-02` (T-545, ponto 2A): a alçada pela conta exata, em inteiros: o desconto em reais
+    acima de 5% do preço de tabela pede o gerente."""
+    return desconto_centavos * 100 > tabela_centavos * int(LIMITE_DESCONTO_PCT)
+
+
+def precisa_aprovacao(
+    desconto_pct: Decimal,
+    desconto_aprovado_pct: Decimal | None,
+    *,
+    desconto_centavos: int | None = None,
+    tabela_centavos: int | None = None,
+    desconto_aprovado_centavos: int | None = None,
+    por_preco_final: bool = False,
+) -> bool:
+    """`VEN-02`, `APR-01`. No percentual, acima de 5%; no preço final, pela conta exata. O que já
+    foi aprovado (em reais, T-545) não se pede de novo."""
+    if desconto_centavos is None or tabela_centavos is None:
+        return desconto_pct > limite_efetivo(desconto_aprovado_pct)
+    acima = (
+        acima_do_limite(desconto_centavos, tabela_centavos)
+        if por_preco_final
+        else desconto_pct > LIMITE_DESCONTO_PCT
+    )
+    if not acima:
+        return False
+    aprovado = desconto_aprovado_centavos
+    if aprovado is None and desconto_aprovado_pct is not None:
+        aprovado = arredondar(Decimal(tabela_centavos) * Decimal(desconto_aprovado_pct) / CEM)
+    return desconto_centavos > (aprovado or 0)
 
 
 @dataclass(frozen=True)
@@ -109,6 +152,10 @@ class Entrada:
     modo: str | None = None
     parcela_digitada_centavos: int | None = None
     pago_na_moto_centavos: int | None = None  # VEI-13: o custo (USR-09)
+    # VEN-02 (T-545): no `preco_final`, o preço digitado é a fonte, e o `desconto_pct`, ignorado.
+    desconto_por: str = PERCENTUAL
+    preco_final_digitado_centavos: int | None = None
+    desconto_aprovado_centavos: int | None = None  # APR-01 (T-545): o aprovado em reais
 
 
 @dataclass(frozen=True)
@@ -164,6 +211,11 @@ class Calculo:
     modo: str | None = None
     parcelamento: Parcelamento | None = None
     parcela_digitada_centavos: int | None = None
+    # VEN-02 (T-545): qual dos dois foi digitado e, no ponto 4B, a tabela que sobe (o preço final
+    # acima dela, ou a venda sem preço de tabela) e a de antes (nula sem preço).
+    desconto_por: str = PERCENTUAL
+    preco_tabela_sobe: bool = False
+    preco_tabela_antes_centavos: int | None = None
 
     @property
     def completo(self) -> bool:
@@ -271,13 +323,29 @@ def calcular(entrada: Entrada) -> Calculo:
     erros: dict[str, list[str]] = {}
     faltam: dict[str, list[str]] = {}
     tabela = entrada.preco_tabela_centavos
-    pct = Decimal(entrada.desconto_pct)
-    if pct < 0 or pct > CEM:
-        erros["desconto_pct"] = ["O desconto vai de 0% a 100%."]
-        pct = min(max(pct, Decimal(0)), CEM)
-    desconto = arredondar(Decimal(tabela) * pct / CEM)
-    final = tabela - desconto
+    por_preco_final = entrada.desconto_por == PRECO_FINAL
+    sobe = False
+    tabela_antes: int | None = None
     troca = entrada.troca_centavos
+    if por_preco_final:
+        # VEN-02 (T-545, pontos 1A, 2A e 4B): o preço digitado é o gravado, exato.
+        final = int(entrada.preco_final_digitado_centavos or 0)
+        if final <= 0:
+            erros["preco_final_centavos"] = [INFORME_O_PRECO_FINAL]
+            final = max(tabela, 0)
+        elif troca and final < troca:
+            erros["preco_final_centavos"] = [TROCA_MAIOR]
+        if final > 0 and (final > tabela or tabela <= 0):
+            sobe, tabela_antes, tabela = True, (tabela if tabela > 0 else None), final
+        desconto = tabela - final
+        pct = pct_para_cima(desconto, tabela)
+    else:
+        pct = Decimal(entrada.desconto_pct)
+        if pct < 0 or pct > CEM:
+            erros["desconto_pct"] = ["O desconto vai de 0% a 100%."]
+            pct = min(max(pct, Decimal(0)), CEM)
+        desconto = arredondar(Decimal(tabela) * pct / CEM)
+        final = tabela - desconto
     forma = entrada.forma
     valor_entrada: int | None = entrada.entrada_centavos
     saldo = 0
@@ -332,7 +400,14 @@ def calcular(entrada: Entrada) -> Calculo:
         ultima_parcela_centavos=ultima,
         total_parcelas_centavos=total,
         comissao_centavos=arredondar(Decimal(final) * Decimal(entrada.comissao_pct) / CEM),
-        precisa_aprovacao=precisa_aprovacao(pct, entrada.desconto_aprovado_pct),
+        precisa_aprovacao=precisa_aprovacao(
+            pct,
+            entrada.desconto_aprovado_pct,
+            desconto_centavos=desconto,
+            tabela_centavos=tabela,
+            desconto_aprovado_centavos=entrada.desconto_aprovado_centavos,
+            por_preco_final=por_preco_final,
+        ),
         comissao_pct=Decimal(entrada.comissao_pct),
         erros=erros,
         faltam=faltam,
@@ -342,6 +417,9 @@ def calcular(entrada: Entrada) -> Calculo:
         parcela_digitada_centavos=(
             entrada.parcela_digitada_centavos if forma == ENTRADA_PARCELAS else None
         ),
+        desconto_por=PRECO_FINAL if por_preco_final else PERCENTUAL,
+        preco_tabela_sobe=sobe,
+        preco_tabela_antes_centavos=tabela_antes,
     )
 
 

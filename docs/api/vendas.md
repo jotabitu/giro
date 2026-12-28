@@ -804,6 +804,7 @@ As mesmas regras, o mesmo 409 `VEN-30` e o mesmo evento `venda.confirmar_juros` 
 | `desconto_pct` | no `preco_final`, só exibição: `desconto ÷ tabela × 100` com 2 casas **para cima** (`ROUND_UP`) | ponto 2A |
 | `desconto_aprovado_centavos` | novo, centavos, nulo: o desconto em reais aprovado pelo gerente, ao lado do `desconto_aprovado_pct` | `APR-01` |
 | `preco_tabela_aumentado_por` | novo, FK usuário, nulo: quem subiu o preço de tabela pelo preço final acima dele | `VEN-02` (ponto 4B), `VEN-01` |
+| `desconto_pedido_por` | novo (backend, na implementação): `percentual` \| `preco_final` \| vazio, o `desconto_por` do último pedido, ao lado do `desconto_pedido_pct`. Os textos do pedido e da recusa saem dele ("8,30%" com 2 casas no `preco_final`), porque a recusa volta a venda a `percentual` e o texto não leria mais `aprovacoes` (ADR 0019) | `APR-01`, `VEN-19` |
 
 - Restrição: `desconto_por <> 'preco_final' OR preco_final_centavos > 0`.
 - Migração de dados (idempotente, sem evento): `desconto_aprovado_centavos = arredondar(preco_tabela × desconto_aprovado_pct ÷ 100)` nas vendas com `desconto_aprovado_pct`. As outras ficam `percentual`, sem mudar nada.
@@ -883,7 +884,7 @@ Vale para a vendedora, sem acesso a Planos e preços: a permissão é a de edita
 - PDF e e-mail da proposta (`VEN-15`): a linha do desconto com 2 casas e o valor, "Desconto de 8,30% (R$ 1.900,00)" (CA-545-17), nos dois modos ("Desconto de 8,00% (R$ 1.832,00)"). O preço de tabela é o da venda.
 - Contrato: os marcadores não mudam (`venda.preco_final` é o gravado).
 - `venda.editar` grava `desconto_por` no antes e depois. Nenhum evento novo em `vendas`.
-- Permissões: as de editar a venda (`VEN-13`): outro vendedor recebe 403, `aguardando_aprovacao` recebe 409 `APR-01` (CA-545-19).
+- Permissões: as de editar a venda (`VEN-13`): outro vendedor recebe a mesma recusa do desconto, que é 404 (a venda de outro vendedor nem aparece para ele, `USR-08`, como em todas as rotas da venda); `aguardando_aprovacao` recebe 409 `APR-01` (CA-545-19).
 
 ### Interface interna
 
@@ -1117,6 +1118,7 @@ Testes: `tests/aceitacao/test_t502_fluxo_de_venda.py`, `tests/aceitacao/test_t50
 | `locacoes.services.criar_locacao_da_venda(...)` | T-543: chamado por `vendas.services.gerar_locacao` (`vendas` já depende de `locacoes`; `locacoes` não importa `vendas`). Ver `locacoes.md`. |
 | `veiculos.precos.simular_compra(...)` | T-543: a conta da `VEN-30`, com `valor_venda` = o preço final; `vendas` troca os textos. |
 | `veiculos.services.gravar_valor_venda_pela_venda(veiculo, valor_centavos, usuario, venda_codigo)` | T-543 (`VEN-01`): o primeiro preço digitado grava o valor de venda do veículo; não faz nada se ele já tem. |
+| `veiculos.services.subir_valor_venda_pela_venda(veiculo, valor_centavos, usuario, venda_codigo) -> bool` | T-545 (`VEN-02`, ponto 4B): o preço final acima da tabela grava o valor de venda do veículo se ele está vazio ou é menor; nunca desce. |
 | `vendas.eventos.locacao_quitada` | assinante de `locacoes.locacao_quitada`: `registrar_quitacao_da_locacao` (`VEN-29`). |
 | `vendas.eventos.compra_encerrada_antes_do_fim` | assinante de `locacoes.compra_encerrada_antes_do_fim`: `cancelar_venda_da_locacao` (`VEN-29`). |
 | `vendas.eventos.decisao_do_pedido` | assinante de `aprovacoes.pedido_decidido` (`APR-01`, origem `venda`): `aplicar_decisao_desconto`. |
