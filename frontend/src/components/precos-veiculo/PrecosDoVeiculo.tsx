@@ -77,6 +77,9 @@ export function textosDoAluguel(tipo: TipoVeiculo) {
 function Tela({ id, dados }: { id: number; dados: Precos }) {
   const cliente = useQueryClient();
   const blocos = useBlocoVisivel();
+  // VEN-01 (T-543): o rótulo da referência FIPE, com o mês, vem pronto no `referencia_fipe` da ficha; a tela não monta a data.
+  const ficha = useQuery({ queryKey: ["veiculo", id], queryFn: () => veiculos.obter(id) });
+  const rotuloFipe = ficha.data?.referencia_fipe?.rotulo ?? "Referência FIPE";
   const hoje = useAmbiente()?.hoje ?? new Date().toISOString().slice(0, 10);
   const base = useMemo(() => rascunhoDoDocumento(dados), [dados]);
   const [rascunho, setRascunho] = useState<Rascunho>(base);
@@ -384,7 +387,7 @@ function Tela({ id, dados }: { id: number; dados: Precos }) {
             />
             <span className={`text-[13px] ${venda ? "text-critical-ink" : "text-ink-muted"}`}>{venda ?? "Opcional. É o preço de tabela da venda."}</span>
             {/* VEN-01 (T-543): a referência FIPE vem da rotina da API; aqui só se lê, nunca se digita. */}
-            {exibido.fipe_centavos != null && <span className="text-[13px] text-ink-muted">Referência FIPE: {dinheiro(exibido.fipe_centavos)}</span>}
+            {exibido.fipe_centavos != null && <span className="text-[13px] text-ink-muted">{rotuloFipe}: {dinheiro(exibido.fipe_centavos)}</span>}
           </label>
           {exibido.custos && (
             <label className={`flex min-w-0 flex-col gap-[2px] rounded-md bg-surface-sunken px-4 py-[14px] ${erros["custos.revenda_estimada_centavos"] ? "wl-field--error" : ""}`}>

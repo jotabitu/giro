@@ -15,6 +15,7 @@ const texto = (h: string) => h.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
 function pagina(d: Precos): string {
   const cache = new QueryClient();
   cache.setQueryData(["veiculo-precos", 900], d);
+  cache.setQueryData(["veiculo", 900], { referencia_fipe: { rotulo: "Referência FIPE · outubro de 2026" } });
   return renderToStaticMarkup(
     <QueryClientProvider client={cache}>
       <PrecosDoVeiculo id={900} />
@@ -63,7 +64,7 @@ describe("tela de preços do veículo", () => {
     expect(t).toContain("compra R$ 13.490,00 + despesas R$ 310,00");
     // T-543 (VEN-01): o valor de venda é opcional e a referência FIPE só se lê.
     expect(t).toContain("Opcional. É o preço de tabela da venda.");
-    expect(t).toContain("Referência FIPE: R$ 13.900,00");
+    expect(t).toContain("Referência FIPE · outubro de 2026: R$ 13.900,00");
     expect(t).toContain("R$ 530,00");
     expect(t).toContain("Revenda estimada em 24 meses");
     expect(h).toContain('value="R$ 9.000,00"');

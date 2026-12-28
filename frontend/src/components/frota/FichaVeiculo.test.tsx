@@ -86,6 +86,11 @@ describe("ficha do veículo, gerente", () => {
     expect(texto(desktop)).not.toMatch(/Colocar à venda|Voltar para a frota|Dar baixa/);
   });
 
+  it("celular: o card Valores traz Compra, a referência FIPE com o mês da API e o valor de venda (VEN-01)", () => {
+    const m = celular.slice(celular.indexOf("Valores"));
+    ordem(texto(m), ["Valores", "Compra", "mar 2023 · R$ 13.900", "Referência FIPE · outubro de 2026", "R$ 12.400"]);
+  });
+
   it("celular: cabeçalho, KPIs, Agora, Documentos, Manutenções e botões, nessa ordem", () => {
     ordem(celular, ['aria-label="Voltar"', "Honda CG 160 Fan", "QXA-4B21 · 2023 · alugado", 'aria-label="Mais ações"', "Rendeu no ano", "Ocupação", "90 dias", "Agora", "Próxima manutenção", "Documentos", "Manutenções", "Oficina"]);
     expect(texto(celular)).not.toContain("Colocar à venda");

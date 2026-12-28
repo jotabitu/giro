@@ -455,6 +455,23 @@ function FichaCelular({ v, docs, manutencoes, abrir }: { v: VeiculoDetalhe; abri
         </CartaoDoCelular>
       )}
 
+      {/* VEN-01 (T-543): o mesmo bloco de valores do desktop; o rótulo da FIPE e o aviso vêm prontos da API. As chaves vêm ausentes para o vistoriador (USR-09). */}
+      {(v.valor_compra_centavos != null || v.referencia_fipe_centavos != null || v.valor_venda_centavos != null) && (
+        <CartaoDoCelular titulo="Valores">
+          <dl>
+            {v.valor_compra_centavos != null && (
+              <Linha rotulo="Compra">
+                {v.data_compra ? `${mesAno(v.data_compra)} · ` : ""}
+                {dinheiroSemZeros(v.valor_compra_centavos)}
+              </Linha>
+            )}
+            {v.referencia_fipe_centavos != null && <Linha rotulo={v.referencia_fipe?.rotulo ?? "Referência FIPE"}>{dinheiroSemZeros(v.referencia_fipe_centavos)}</Linha>}
+            {v.valor_venda_centavos != null && <Linha rotulo="Valor de venda">{dinheiroSemZeros(v.valor_venda_centavos)}</Linha>}
+          </dl>
+          {v.referencia_fipe?.aviso && <p className="mt-2 text-caption text-ink-muted">{v.referencia_fipe.aviso}</p>}
+        </CartaoDoCelular>
+      )}
+
       <CartaoDoCelular titulo="Dados do documento">
         <LinhasDoDocumento v={v} />
       </CartaoDoCelular>
