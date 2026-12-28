@@ -110,6 +110,8 @@ export type Veiculo = {
   /** Estes quatro campos vêm ausentes para o vistoriador (D-25, USR-09): a tela esconde o que não vier. */
   valor_venda_centavos?: number | null;
   referencia_fipe_centavos?: number | null;
+  /** VEN-01 (T-543): o bloco da referência FIPE; `rotulo` vem pronto ("Referência FIPE · outubro de 2026"). */
+  referencia_fipe?: { rotulo: string | null; aviso?: string | null } | null;
   valor_compra_centavos?: number | null;
   data_compra?: string | null;
   entrou_na_frota_em: string;

@@ -116,7 +116,9 @@ describe("Nova locação: tipos da API (LOC-18)", () => {
     const t = texto(
       html(<NovaLocacao />, (c) => c.setQueryData(["locacao-tipos"], { compra_ligada: false, tipos: [{ valor: "comum", rotulo: "Comum" }] })),
     );
-    expect(t).toContain("Comum");
+    // T-543 (CA-543-40): a Nova locação não tem escolha de tipo; só a comum.
+    expect(t).toContain("Nova locação");
+    expect(t).not.toContain("Tipo de locação");
     expect(t).not.toContain("Com intenção de compra");
   });
 });
@@ -133,30 +135,26 @@ describe("Nova locação: rascunho com compra de antes da chave desligada (LOC-1
   const TRAVADO = 'disabled=""';
   const botao = (h: string, nome: string) => h.match(new RegExp(`<button[^>]*>(?:(?!</button>).)*${nome}`))?.[0] ?? "";
 
-  it("test_loc_18_rascunho_abre_com_o_tipo_travado_e_o_aviso_da_api", () => {
+  it("test_loc_18_rascunho_abre_com_o_aviso_da_api_e_so_o_mudar_para_comum", () => {
     const h = tela({ aviso: AVISO, mudar_para: { valor: "comum", rotulo: "Comum" } });
     expect(texto(h)).toContain(AVISO);
-    const compra = botao(h, "Com intenção de compra");
-    expect(compra).toContain('aria-pressed="true"');
-    expect(compra).toContain(TRAVADO);
-    const comum = botao(h, "Comum");
-    expect(comum).toContain('aria-pressed="false"');
-    expect(comum).not.toContain(TRAVADO);
+    expect(texto(h)).toContain("Rascunho com intenção de compra");
+    expect(texto(h)).not.toContain("Tipo de locação");
+    expect(botao(h, "Mudar para Comum")).not.toContain(TRAVADO);
     expect(botao(h, "Continuar para vistoria")).toContain(TRAVADO);
     expect(botao(h, "Salvar como reserva")).toContain(TRAVADO);
   });
 
-  it("test_loc_18_rascunho_sem_mudar_para_so_o_tipo_travado", () => {
+  it("test_loc_18_rascunho_sem_mudar_para_so_o_aviso", () => {
     const h = tela({ aviso: AVISO, mudar_para: null });
     expect(texto(h)).toContain(AVISO);
-    expect(botao(h, "Comum")).toBe("");
+    expect(botao(h, "Mudar para")).toBe("");
   });
 
   it("test_loc_18_ligada_de_novo_o_rascunho_volta_como_estava", () => {
     const h = tela(null, true);
     expect(texto(h)).not.toContain(AVISO);
-    expect(botao(h, "Com intenção de compra")).not.toContain(TRAVADO);
-    expect(botao(h, "Comum")).not.toContain(TRAVADO);
+    expect(texto(h)).not.toContain("Rascunho com intenção de compra");
   });
 });
 

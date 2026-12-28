@@ -75,7 +75,7 @@ describe("ficha do veículo, gerente", () => {
     expect(t).toContain("próxima: troca de óleo aos 19.900 km");
     ordem(t, ["Contrato", "Cliente", "Período", "Situação", "LOC-2841", "Carlos Menezes", "23 set → 28 out", "Em andamento", "LOC-2702", "LOC-2640"]);
     ordem(t, ["Serviço", "Data", "Km", "Custo", "Troca de óleo", "12 set", "18.900 km", "R$ 48,00", "Pastilha de freio", "R$ 95,00", "Revisão 15 mil", "R$ 210,00"]);
-    ordem(t, ["Chassi", "9C2KC2210PR004401", "Renavam", "01289934410", "Compra", "mar 2023 · R$ 13.900", "Valor de venda (FIPE)", "R$ 12.400", "Veículo", "Moto"]);
+    ordem(t, ["Chassi", "9C2KC2210PR004401", "Renavam", "01289934410", "Compra", "mar 2023 · R$ 13.900", "Referência FIPE · outubro de 2026", "R$ 12.400", "Veículo", "Moto"]);
     ordem(t, ["CRLV 2026", "Em dia", "IPVA 2026", "Pago", "Seguro", "Vence em 18 dias", "Rastreador", "Online"]);
   });
 
@@ -84,6 +84,11 @@ describe("ficha do veículo, gerente", () => {
     for (const nome of ["Movimentar", "Mandar para oficina"]) expect(desktop).toMatch(new RegExp(`<button[^>]*class="wl-acao"[^>]*disabled=""[^>]*>(?:(?!</button>).)*?class="wl-acao__nome">${nome}</span>`));
     // A API não libera colocar à venda, voltar para a frota nem baixa no alugado: a tela não mostra nada desativado no lugar.
     expect(texto(desktop)).not.toMatch(/Colocar à venda|Voltar para a frota|Dar baixa/);
+  });
+
+  it("celular: o card Valores traz Compra, a referência FIPE com o mês da API e o valor de venda (VEN-01)", () => {
+    const m = celular.slice(celular.indexOf("Valores"));
+    ordem(texto(m), ["Valores", "Compra", "mar 2023 · R$ 13.900", "Referência FIPE · outubro de 2026", "R$ 12.400"]);
   });
 
   it("celular: cabeçalho, KPIs, Agora, Documentos, Manutenções e botões, nessa ordem", () => {

@@ -7,7 +7,7 @@ const arquivo = (caminho: string): string => readFileSync(new URL(caminho, impor
 /** Módulo → telas com campo de dinheiro e quantos campos de dinheiro cada uma tem. */
 const TELAS: Record<string, Record<string, number>> = {
   extras: { "extras/DialogoDoExtra.tsx": 1 },
-  "precos do veiculo": { "precos-veiculo/PrecosDoVeiculo.tsx": 2, "precos-veiculo/PlanosDeAluguel.tsx": 3, "precos-veiculo/LocacaoComCompra.tsx": 4, "precos-veiculo/CustosMensais.tsx": 1 },
+  "precos do veiculo": { "precos-veiculo/PrecosDoVeiculo.tsx": 2, "precos-veiculo/PlanosDeAluguel.tsx": 3, "precos-veiculo/CustosMensais.tsx": 1 },
   financeiro: { "financeiro/CaixaDoDia.tsx": 3, "financeiro/NovaDespesa.tsx": 1, "financeiro/NovoLancamento.tsx": 1, "financeiro/DialogoRenegociarConta.tsx": 1 },
   movimentacoes: { "movimentacoes/NovaMovimentacao.tsx": 1, "movimentacoes/ParadaDaMovimentacao.tsx": 1 },
   vistorias: { "vistorias/AcertoDaDevolucao.tsx": 2 },

@@ -4,10 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { Aviso, Button, Dialogo, LigaDesliga, Panel, StatusBadge } from "@/design-system";
-import { ErroApi, veiculos, type PlanoCompraEntrada, type PlanoDoVeiculo, type PrecosDoVeiculo, type TipoVeiculo } from "@/lib/api";
+import { ErroApi, veiculos, type PlanoDoVeiculo, type PrecosDoVeiculo, type TipoVeiculo } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
 import { dinheiro, placa } from "@/lib/formatos";
-import { useCompraDesligada } from "@/lib/tipos-de-locacao";
 import {
   MARCA_SEM_CUSTO_COMPRA,
   dicaSemCustoCompra,
@@ -17,7 +16,6 @@ import {
   chaveDoPlano,
   ehOUltimoLigado,
   porPeriodo,
-  porPeriodoDaCompra,
   textoDaFranquia,
   textoDaMargem,
   textoDaOcupacao,
@@ -108,92 +106,12 @@ function CartaoDoPlano({ p, desabilitado, aoLigar, erro, tipo }: { p: PlanoDoVei
   );
 }
 
-function CartaoDaCompra({ d, desabilitado, aoLigar, erro, tipo }: { d: PrecosDoVeiculo; desabilitado: boolean; aoLigar: (l: boolean) => void; erro?: string; tipo: TipoVeiculo }) {
-  const c = d.plano_compra;
-  const w = palavrasDoTipo(tipo);
-  // LOC-18: desligada, o "Recebe pela moto" não aparece.
-  const compraDesligada = useCompraDesligada();
-  if (!c) return null;
-  const r = c.resultado;
-  return (
-    <div className={`${LIGADO} md:col-span-full`} style={{ gridColumn: "1 / -1" }}>
-      <div className="flex items-center justify-between font-semibold">
-        <span>
-          Locação com compra{" "}
-          <span className="ml-[6px]">
-            <StatusBadge compacto>{w.a} vira do cliente</StatusBadge>
-          </span>
-        </span>
-        <LigaDesliga ligado={c.ligado} rotulo="Oferecer locação com compra" desabilitado={desabilitado} aoMudar={aoLigar} />
-      </div>
-      {c.ligado && r ? (
-        <>
-          <div className="mb-1 text-[28px] font-semibold leading-[34px] tracking-[-0.02em]">
-            {dinheiro(r.parcela_cliente_centavos)}{" "}
-            <small className="text-[14px] font-normal tracking-normal text-ink-muted">
-              {porPeriodoDaCompra(c.periodicidade)} · {c.parcelas}× · juros {r.juros_mes_pct.replace(".", ",")}% ao mês
-            </small>
-          </div>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
-            {d.valor_venda_centavos != null && (
-              <div className="flex flex-col gap-[2px] border-b border-line py-[7px] text-[14px]">
-                <span className="text-ink-muted">Valor de venda</span>
-                <span className="font-medium">{dinheiro(d.valor_venda_centavos)}</span>
-              </div>
-            )}
-            {d.pago_na_moto?.total_centavos != null && (
-              <div className="flex flex-col gap-[2px] border-b border-line py-[7px] text-[14px]">
-                <span className="text-ink-muted">{w.pagoNo}</span>
-                <span className="font-medium">{dinheiro(d.pago_na_moto.total_centavos)}</span>
-              </div>
-            )}
-            {!compraDesligada && (
-              <div className="flex flex-col gap-[2px] border-b border-line py-[7px] text-[14px]">
-                <span className="text-ink-muted">{w.recebePelo}</span>
-                <span className="font-medium">{dinheiro(r.recebe_pela_moto_centavos)}</span>
-              </div>
-            )}
-            {r.lucro_centavos != null && (
-              <div className="flex flex-col gap-[2px] border-b border-line py-[7px] text-[14px]">
-                <span className="text-ink-muted">Lucro</span>
-                <span className="font-medium">{dinheiro(r.lucro_centavos)}</span>
-              </div>
-            )}
-          </div>
-          {(d.alertas.length > 0 || r.margem_sobre_pago_pct != null) && (
-            <div className="mt-[6px] flex items-center justify-between gap-2 rounded-md bg-surface px-3 py-2 text-[13px]">
-              <span className="text-ink-muted">{d.alertas.find((a) => a.codigo === "venda_abaixo_do_pago")?.mensagem ?? ""}</span>
-              {r.margem_sobre_pago_pct != null && (
-                <StatusBadge tom={tomDaMargem(r.venda_abaixo_do_pago)} compacto>
-                  margem {textoDaMargem(r.margem_sobre_pago_pct)}
-                </StatusBadge>
-              )}
-            </div>
-          )}
-          <div className="mt-2 flex gap-4 text-[14px]">
-            <Link href={`/veiculos/${d.veiculo.id}/precos`} className="text-ink-muted">
-              Ajustar venda, parcelas e juros
-            </Link>
-          </div>
-        </>
-      ) : (
-        <p className="text-[14px] leading-5 text-ink-muted">Desligada. Não aparece na nova locação.</p>
-      )}
-      {erro && (
-        <p role="alert" className="mt-1 text-[13px] text-critical-ink">
-          {erro}
-        </p>
-      )}
-    </div>
-  );
-}
-
-type Confirmar = { quem: "compra" | PlanoDoVeiculo; ligar: boolean; ultimo: boolean };
+type Confirmar = { quem: PlanoDoVeiculo; ligar: boolean; ultimo: boolean };
 
 /** VEI-21: o texto da ficha com o aluguel desligado (produto, T-507). */
 export const AVISO_ALUGUEL_NA_FICHA = "Aluguel desativado. Os planos ficam guardados em Planos e preços.";
 
-/** Painel "Preços desta moto" ou "Preços deste carro" da ficha (VEI-11): os planos como cartões, as regras e a locação com compra. Só o administrador liga e desliga. */
+/** Painel "Preços desta moto" ou "Preços deste carro" da ficha (VEI-11): os planos como cartões e as regras. Só o administrador liga e desliga. */
 export function PrecosNaFicha({ id, tipo }: { id: number; tipo: TipoVeiculo }) {
   const cliente = useQueryClient();
   const consulta = useQuery({ queryKey: ["veiculo-precos", id], queryFn: () => veiculos.precos(id), retry: false });
@@ -201,22 +119,7 @@ export function PrecosNaFicha({ id, tipo }: { id: number; tipo: TipoVeiculo }) {
   const [erros, setErros] = useState<Record<string, string>>({});
 
   const gravar = useMutation({
-    mutationFn: async ({ quem, ligar, d }: { quem: "compra" | PlanoDoVeiculo; ligar: boolean; d: PrecosDoVeiculo }) => {
-      if (quem === "compra") {
-        const c = d.plano_compra as NonNullable<PrecosDoVeiculo["plano_compra"]>;
-        const corpo: PlanoCompraEntrada = {
-          ligado: ligar,
-          periodicidade: c.periodicidade,
-          parcelas: c.parcelas,
-          entrada_centavos: c.entrada_centavos,
-          juros_mes_pct: c.juros_mes_pct,
-          modo: c.modo,
-          parcela_moto_centavos: c.parcela_moto_centavos,
-          adicional_centavos: c.adicional_centavos,
-          caucao_centavos: c.caucao_centavos,
-        };
-        return veiculos.salvarPrecos(id, { plano_compra: corpo, confirmar_juros: false });
-      }
+    mutationFn: async ({ quem, ligar }: { quem: PlanoDoVeiculo; ligar: boolean }) => {
       if (quem.id == null) throw new Error("Plano sem cadastro.");
       return veiculos.ligarPlano(id, quem.id, ligar);
     },
@@ -243,13 +146,13 @@ export function PrecosNaFicha({ id, tipo }: { id: number; tipo: TipoVeiculo }) {
     );
 
   const somenteLeitura = !d.pode_editar;
-  const chaveDe = (quem: "compra" | PlanoDoVeiculo) => (quem === "compra" ? "compra" : chaveDoPlano(quem));
+  const chaveDe = (quem: PlanoDoVeiculo) => chaveDoPlano(quem);
 
   async function executar(c: Confirmar) {
     const chave = chaveDe(c.quem);
     setErros((e) => ({ ...e, [chave]: "" }));
     try {
-      const resposta = await gravar.mutateAsync({ quem: c.quem, ligar: c.ligar, d: d as PrecosDoVeiculo });
+      const resposta = await gravar.mutateAsync({ quem: c.quem, ligar: c.ligar });
       cliente.setQueryData(["veiculo-precos", id], resposta);
       void cliente.invalidateQueries({ queryKey: ["veiculo", id] });
       void cliente.invalidateQueries({ queryKey: ["veiculos"] });
@@ -260,13 +163,13 @@ export function PrecosNaFicha({ id, tipo }: { id: number; tipo: TipoVeiculo }) {
     }
   }
 
-  function pedir(quem: "compra" | PlanoDoVeiculo, ligar: boolean) {
+  function pedir(quem: PlanoDoVeiculo, ligar: boolean) {
     setConfirmar({ quem, ligar, ultimo: !ligar && ehOUltimoLigado(d as PrecosDoVeiculo, chaveDe(quem)) });
   }
 
   const ligados = d.planos.filter((p) => p.ligado);
   const desligados = d.planos.filter((p) => !p.ligado);
-  const textos = (c: Confirmar) => textosDaConfirmacao({ alvo: c.quem === "compra" ? "compra" : "plano", nome: c.quem === "compra" ? "" : c.quem.rotulo, ligar: c.ligar, ultimo: c.ultimo, tipo });
+  const textos = (c: Confirmar) => textosDaConfirmacao({ alvo: "plano", nome: c.quem.rotulo, ligar: c.ligar, ultimo: c.ultimo, tipo });
   const custoMes = d.custos?.custo_mes_centavos;
 
   return (
@@ -291,7 +194,13 @@ export function PrecosNaFicha({ id, tipo }: { id: number; tipo: TipoVeiculo }) {
           <Aviso>{d.aviso_preco}</Aviso>
         </div>
       )}
-      {/* VEI-21: com o aluguel desligado, a ficha não mostra os planos de aluguel; a locação com compra fica. */}
+      {/* VEN-01 (T-543): vender não pede valor de venda; sem ele, o preço de tabela se digita na proposta. */}
+      {d.valor_venda_centavos == null && !["vendido", "baixado", "alugado", "reservado"].includes(d.veiculo.status) && (
+        <div className="mb-3 mt-3">
+          <Aviso tom="atencao">Este veículo não tem valor de venda. Informe o preço de tabela na proposta.</Aviso>
+        </div>
+      )}
+      {/* VEI-21: com o aluguel desligado, a ficha não mostra os planos de aluguel. */}
       {!d.aluguel_ligado && (
         <div className="mb-3 mt-3">
           <Aviso tom="info">{AVISO_ALUGUEL_NA_FICHA}</Aviso>
@@ -302,7 +211,6 @@ export function PrecosNaFicha({ id, tipo }: { id: number; tipo: TipoVeiculo }) {
           ligados.map((p) => (
             <CartaoDoPlano key={chaveDoPlano(p)} p={p} tipo={tipo} desabilitado={somenteLeitura || gravar.isPending} aoLigar={(l) => pedir(p, l)} erro={erros[chaveDoPlano(p)]} />
           ))}
-        <CartaoDaCompra d={d} tipo={tipo} desabilitado={somenteLeitura || gravar.isPending} aoLigar={(l) => pedir("compra", l)} erro={erros["compra"]} />
         {d.aluguel_ligado &&
           desligados.map((p) => (
             <Desligado key={chaveDoPlano(p)} nome={p.rotulo} tipo={tipo} ligado={false} desabilitado={somenteLeitura || gravar.isPending || p.id == null} aoLigar={(l) => pedir(p, l)} erro={erros[chaveDoPlano(p)]} />

@@ -8,7 +8,7 @@ import { Button, Icone, Panel, StatusBadge } from "@/design-system";
 import { TelaDeErro } from "@/components/locacoes/Comuns";
 import { vistorias, type Vistoria } from "@/lib/api";
 import { mensagemDoErro } from "@/lib/erros";
-import { celular, dataCurta, dinheiro, placa } from "@/lib/formatos";
+import { celular, dinheiro, periodoCurto, placa } from "@/lib/formatos";
 import { ROTULO_PERIODICIDADE } from "@/lib/clientes";
 import { linkDaPendencia, pendenciasDoErro, textoDaPendencia } from "@/lib/vistorias";
 import { PainelDeFotos, PainelDeItens, PainelDeKmECombustivel } from "./PartesDaVistoria";
@@ -75,7 +75,7 @@ function ResumoDaLocacao({ v }: { v: Vistoria }) {
           </Linha>
         )}
         <Linha rotulo="Período">
-          {dataCurta(r.inicio)} a {dataCurta(r.fim_previsto)} · {ROTULO_PERIODICIDADE[r.periodicidade as keyof typeof ROTULO_PERIODICIDADE]?.toLowerCase() ?? r.periodicidade}
+          {periodoCurto(r.inicio, r.fim_previsto)} · {ROTULO_PERIODICIDADE[r.periodicidade as keyof typeof ROTULO_PERIODICIDADE]?.toLowerCase() ?? r.periodicidade}
         </Linha>
         {r.diaria_centavos !== undefined && <Linha rotulo="Diária">{dinheiro(r.diaria_centavos)}</Linha>}
         <Linha rotulo="Franquia">{r.km_livre ? "Km livre" : "Km limitado"}</Linha>

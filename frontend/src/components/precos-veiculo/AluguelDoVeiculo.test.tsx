@@ -81,12 +81,12 @@ describe("Planos e preços (T-507)", () => {
 });
 
 describe("ficha e Frota com o aluguel desligado (VEI-21)", () => {
-  it("vei_21_ficha_sem_os_planos_de_aluguel_com_a_compra", () => {
+  it("vei_21_ficha_sem_os_planos_de_aluguel", () => {
     const t = texto(render(desligado, <PrecosNaFicha id={900} tipo="moto" />));
     expect(t).toContain(AVISO_ALUGUEL_NA_FICHA);
     expect(AVISO_ALUGUEL_NA_FICHA).toBe("Aluguel desativado. Os planos ficam guardados em Planos e preços.");
     for (const plano of ["Diária", "Semanal", "Mensal", "Entregador"]) expect(t).not.toContain(`|${plano}|`);
-    expect(t).toContain("Locação com compra");
+    expect(t).not.toContain("Locação com compra");
     const ligado = texto(render(PRECOS_POP, <PrecosNaFicha id={900} tipo="moto" />));
     expect(ligado).not.toContain(AVISO_ALUGUEL_NA_FICHA);
     expect(ligado).toContain("Semanal");

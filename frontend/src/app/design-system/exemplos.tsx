@@ -255,7 +255,7 @@ function ExemploLigaDesliga() {
 function ExemploAviso() {
   return (
     <div className="flex max-w-xl flex-col gap-3">
-      <Aviso>A tabela de preços desta moto não está preenchida. Preencha para alugar ou colocar à venda.</Aviso>
+      <Aviso>A tabela de preços desta moto não está preenchida. Preencha para alugar.</Aviso>
       <Aviso tom="info">Mudar um preço vale para as próximas locações.</Aviso>
       <Aviso tom="critico">A parcela não cobre o valor de venda.</Aviso>
     </div>

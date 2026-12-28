@@ -210,7 +210,7 @@ describe("T-420 nova locação com intenção de compra", () => {
         </QueryClientProvider>,
       ),
     );
-    for (const trecho of ["Tipo de locação", "Comum", "Com intenção de compra", "Plano de compra", "Locação com compra", "R$ 191,01", "104 parcelas", "Fim previsto", "o veículo passa ao cliente na última parcela", "Abatida da última parcela", "24 parcelas mensais × R$ 1.190,00", "Última parcela", "R$ 890,00", "R$ 1.490,00", "Ao quitar a última parcela, o veículo passa ao cliente sem valor extra."]) {
+    for (const trecho of ["Plano de compra", "Locação com compra", "R$ 191,01", "104 parcelas", "Fim previsto", "o veículo passa ao cliente na última parcela", "Abatida da última parcela", "24 parcelas mensais × R$ 1.190,00", "Última parcela", "R$ 890,00", "R$ 1.490,00", "Ao quitar a última parcela, o veículo passa ao cliente sem valor extra."]) {
       expect(t, trecho).toContain(trecho);
     }
     for (const fora of ["Desconto (%)", "Adicionais", "Plano e período", "Parcelamento"]) expect(t, fora).not.toContain(fora);
@@ -228,7 +228,8 @@ describe("T-420 nova locação com intenção de compra", () => {
         </QueryClientProvider>,
       ),
     );
-    expect(t).toContain("Tipo de locação");
+    // T-543 (CA-543-40): sem escolha de tipo; a Nova locação é só a comum.
+    expect(t).not.toContain("Tipo de locação");
     expect(t).toContain("Plano e período");
     expect(t).toContain("Adicionais");
     expect(t).not.toContain("Plano de compra");
