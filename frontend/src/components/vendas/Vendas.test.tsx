@@ -228,6 +228,19 @@ describe("Nova venda", () => {
       expect(t).toContain(esperado);
   });
 
+  it("test_ven_02_preco_final_digitado_reabre_exato_e_mostra_o_percentual_da_api", () => {
+    const venda = { ...VEN_0177, calculo: { ...VEN_0177.calculo!, forma: "a_vista", desconto_por: "preco_final" as const, desconto_pct: "8.30", desconto_centavos: 190000, preco_final_centavos: 2100000, entrada_centavos: null } };
+    expect(formularioDaVenda(venda)).toMatchObject({ ultimo: "preco_final", precoFinal: "R$ 21.000,00" });
+    const t = texto(html(<FormularioDaVenda venda={{ ...venda, acoes: { ...venda.acoes, editar: true } }} />));
+    for (const esperado of ["Desconto (%)", "Preço final", "Vale o último campo que você digitar", "Desconto 8,30%"]) expect(t).toContain(esperado);
+    expect(html(<FormularioDaVenda venda={{ ...venda, acoes: { ...venda.acoes, editar: true } }} />)).toContain('value="8,30%"');
+  });
+
+  it("test_ven_02_aviso_do_preco_de_tabela_vem_da_api", () => {
+    const venda = { ...VEN_0177, calculo: { ...VEN_0177.calculo!, aviso_preco_tabela: "O preço de tabela passa a R$ 23.000,00, e o valor de venda do veículo também." }, acoes: { ...VEN_0177.acoes, editar: true } };
+    expect(texto(html(<FormularioDaVenda venda={venda} />))).toContain("O preço de tabela passa a R$ 23.000,00, e o valor de venda do veículo também.");
+  });
+
   it("test_ven_02_formulario_manda_o_que_se_digitou_sem_conta", () => {
     const base = formularioDaVenda();
     const parcelas = { ...base.parcelamento, parcelas: "12", entrada: "R$ 5.000,00" };
@@ -238,6 +251,10 @@ describe("Nova venda", () => {
       parcelamento: { periodicidade: "mensal", modo: "calcular", parcelas: 12, entrada_centavos: 500000, juros_mes_pct: "0.00" },
     });
     expect(propostaDoFormulario({ ...base, forma: "a_vista", desconto: "", parcelamento: parcelas })).toEqual({ forma: "a_vista", desconto_pct: "0" });
+    // VEN-02 (T-545, CA-545-01): só o último campo digitado vai; o preço final em centavos, sem conta.
+    expect(propostaDoFormulario({ ...base, forma: "a_vista", desconto: "8%", precoFinal: "R$ 21.000,00", ultimo: "preco_final" })).toEqual({ forma: "a_vista", preco_final_centavos: 2100000 });
+    expect(propostaDoFormulario({ ...base, forma: "a_vista", desconto: "5%", precoFinal: "R$ 21.000,00", ultimo: "percentual" })).toEqual({ forma: "a_vista", desconto_pct: "5.00" });
+    expect(propostaDoFormulario({ ...base, modalidade: "locacao_compra", precoFinal: "R$ 15.500,00", ultimo: "preco_final" })).toMatchObject({ modalidade: "locacao_compra", preco_final_centavos: 1550000 });
     // A venda de antes continua mensal, em modo Calcular, com o que gravou (CA-544-25).
     expect(formularioDaVenda(VEN_0177)).toMatchObject({ forma: "entrada_parcelas", desconto: "8%", modalidade: "venda", precoTabela: "", parcelamento: { periodicidade: "mensal", parcelas: "12", entrada: "R$ 5.000,00", modo: "calcular" } });
   });
@@ -290,7 +307,7 @@ describe("Vendas (lista)", () => {
 describe("T-509 · entrada com a máscara ao digitar", () => {
   it("test_ven_03_entrada_e_o_campo_de_dinheiro_com_r$_e_a_entrada_da_api_no_valor", () => {
     const h = html(<FormularioDaVenda venda={VEN_0177} />);
-    const entrada = /<input[^>]*placeholder="R\$ 0,00"[^>]*>/.exec(h)?.[0] ?? "";
+    const entrada = [...h.matchAll(/<input[^>]*placeholder="R\$ 0,00"[^>]*>/g)].map((m) => m[0]).find((i) => i.includes("R$ 5.000,00")) ?? "";
     expect(entrada).toContain('inputMode="numeric"');
     expect(entrada).toContain('value="R$ 5.000,00"');
   });

@@ -77,8 +77,9 @@ export const vendasApi = {
     return http.post(`/api/vendas/${id}/resposta/`, nota ? { nota } : {});
   },
 
-  pedirAprovacao(id: number, desconto_pct: string, motivo?: string, confirmarJuros = false): Promise<VendaDetalhe> {
-    return http.post(`/api/vendas/${id}/pedir-aprovacao/`, { desconto_pct, ...(motivo ? { motivo } : {}), ...(confirmarJuros ? { confirmar_juros: true } : {}) });
+  /** `desconto` é o último campo digitado: o percentual ou o preço final (VEN-02, T-545). */
+  pedirAprovacao(id: number, desconto: { desconto_pct: string } | { preco_final_centavos: number | null }, motivo?: string, confirmarJuros = false): Promise<VendaDetalhe> {
+    return http.post(`/api/vendas/${id}/pedir-aprovacao/`, { ...desconto, ...(motivo ? { motivo } : {}), ...(confirmarJuros ? { confirmar_juros: true } : {}) });
   },
 
   /** O motivo é obrigatório (VEN-13). */

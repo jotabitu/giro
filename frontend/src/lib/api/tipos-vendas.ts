@@ -51,6 +51,8 @@ export type FiltroDeVendas = {
 export type PropostaDaVenda = {
   forma?: FormaDaVenda | "";
   desconto_pct?: string;
+  /** VEN-02 (T-545): o preço final digitado, no lugar do `desconto_pct`; a tela manda só o último campo digitado. */
+  preco_final_centavos?: number | null;
   /** VEN-04 (T-544): a entrada e as parcelas vêm aqui, com as chaves de `condicoes_compra`. */
   parcelamento?: ParcelamentoDaVenda | null;
   /** VEN-01 (T-543): só quando o veículo não tem valor de venda; com ele, a API recusa um valor diferente. */

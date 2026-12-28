@@ -85,7 +85,7 @@ export function CondicoesDaCompra({
   const campos = (
     <>
       {naVenda && (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-3">
           {precoDeTabela}
           {desconto}
         </div>
