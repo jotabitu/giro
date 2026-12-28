@@ -9,6 +9,8 @@ o Lucas Ferreira, digita R$ 12.480,00 e dá 8% de desconto (critérios CA-543-07
 from typing import Any
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.auditoria import textos
 from apps.auditoria.models import EventoAuditoria
@@ -595,6 +597,34 @@ def test_aud_01_locacao_gerada_da_venda_ate_a_retirada(cenario, pop, proposta_da
     assert _resumo("locacao.retirada") == f"Retirada da {loc} registrada"
     assert _resumo("veiculo.alugado") == f"Veículo {placa} alugado na {loc}"
     assert _resumo("venda.concluir_da_locacao") == f"Venda {ven} concluída na retirada"
+
+
+def test_aud_01_cancelar_locacao_diz_qual_conta(cenario, pop, proposta_da_pop):  # noqa: F811
+    """Rodada da QA (#947): a locação cancelada dava 105 linhas iguais "Cancelou a conta a
+    receber"; agora cada linha diz a conta, e a página inteira lê as contas numa consulta."""
+    locacao = _gerada(cenario, proposta_da_pop)
+    locacoes_services.cancelar(locacao, cenario.pessoas["Rodrigo"], motivo="Desistiu")
+    eventos = list(EventoAuditoria.objects.filter(acao="conta_receber.cancelar").order_by("id"))
+    contas = ContaReceber.objects.filter(origem_tipo="locacao", origem_id=locacao.pk)
+    assert len(eventos) == contas.count() > 2
+    apoio: dict[str, Any] = {}
+    resumos = {textos.texto(e, apoio).resumo for e in eventos}
+    total = contas.filter(tipo="parcela").first().total_parcelas  # type: ignore[union-attr]
+    loc = locacao.codigo
+    assert f"Cancelou a parcela 1 de {total} da {loc}" in resumos
+    # LOC-16: a caução maior que a parcela leva a última (R$ 0,00), que não nasce.
+    ultima = max(contas.filter(tipo="parcela").values_list("numero_parcela", flat=True))
+    assert f"Cancelou a parcela {ultima} de {total} da {loc}" in resumos
+    assert f"Cancelou a caução da {loc}" in resumos
+    assert f"Cancelou a entrada da {loc}" in resumos
+    assert len(resumos) == len(eventos)  # nenhuma linha igual à outra
+    # A página toda pede as contas uma vez (a 1ª conta traz as da mesma origem).
+    pagina: dict[str, Any] = {}
+    with CaptureQueriesContext(connection) as consultas:
+        for evento in eventos:
+            textos.texto(evento, pagina)
+    das_contas = [q for q in consultas.captured_queries if "financeiro_contareceber" in q["sql"]]
+    assert len(das_contas) == 2  # não uma por linha (o SET search_path da empresa não conta)
 
 
 def test_aud_01_rotina_da_fipe_com_o_mes_e_as_placas():

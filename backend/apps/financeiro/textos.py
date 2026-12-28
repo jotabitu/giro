@@ -20,7 +20,16 @@ def _conta(evento: Any, apoio: dict[str, Any]) -> dict[str, Any]:
     if evento.objeto_id not in contas:
         from .models import ContaReceber
 
-        for conta in ContaReceber.objects.filter(pk=evento.objeto_id).values(
+        # A locação cancelada cancela as 105 contas de uma vez: a primeira traz as da origem.
+        origem = (
+            ContaReceber.objects.filter(pk=evento.objeto_id)
+            .values_list("origem_tipo", "origem_id")
+            .first()
+        )
+        if origem is None:
+            contas[evento.objeto_id] = {}
+            return {}
+        for conta in ContaReceber.objects.filter(origem_tipo=origem[0], origem_id=origem[1]).values(
             "pk", "tipo", "numero_parcela", "total_parcelas", "origem_codigo", "valor_centavos"
         ):
             contas[conta["pk"]] = conta
@@ -55,7 +64,13 @@ def pagar(evento: Any, apoio: dict[str, Any]) -> Texto:
     return Texto(f"Registrou o pagamento d{_qual(conta)}", " · ".join(p for p in partes if p))
 
 
+def cancelar(evento: Any, apoio: dict[str, Any]) -> Texto:
+    """ "Cancelou a parcela 1 de 104 da LOC-2872", com o motivo ("Locação cancelada")."""
+    return Texto(f"Cancelou {_qual(_conta(evento, apoio))}", evento.motivo or "")
+
+
 def registrar() -> None:
     from comum.auditoria import registrar_formatador
 
     registrar_formatador("conta_receber.pagar", pagar)
+    registrar_formatador("conta_receber.cancelar", cancelar)
