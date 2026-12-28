@@ -9,7 +9,7 @@ import { ErroApi, locacoes, type HistoricoDaLocacao, type LocacaoCompleta } from
 import { ROTULO_PERIODICIDADE } from "@/lib/clientes";
 import { mensagemDoErro } from "@/lib/erros";
 import { useAgora } from "@/lib/ambiente";
-import { celular, dataCurta, dataHoraCurta, dinheiro, diaDe, horaCurta, km, placa } from "@/lib/formatos";
+import { celular, dataCurta, dataHoraCurta, dinheiro, diaDe, extremosCurtos, horaCurta, km, placa } from "@/lib/formatos";
 import { chaveDaParcela, dataEHora, rotuloDaParcela, rotuloDaVistoriaDaTroca, seloDaParcela, textoDoPeriodo, textoFaltam, vencimentoDaParcela } from "@/lib/locacoes";
 import { tomDoStatus } from "@/lib/tom";
 import { LinkCopiado, useCopiarLink } from "@/components/comum/LinkParaCopiar";
@@ -54,8 +54,10 @@ function contatoDoCliente(c: LocacaoCompleta["cliente"]): string | null {
 
 function textoDoPeriodoEmDatas(l: LocacaoCompleta): string {
   if (!l.inicio) return "";
-  const fim = l.fim_previsto ? ` → ${dataCurta(l.fim_previsto)} ${horaCurta(l.fim_previsto)}` : "";
-  return `${dataCurta(l.inicio)}${fim}`;
+  if (!l.fim_previsto) return dataCurta(l.inicio);
+  // Datas que cruzam o ano levam o ano nos dois extremos, como no periodoCurto (T-546): "05 jun 2026 → 05 jun 2028 09:00".
+  const [de, ate] = extremosCurtos(l.inicio, l.fim_previsto);
+  return `${de} → ${ate} ${horaCurta(l.fim_previsto)}`;
 }
 
 function Prazo({ l, sobreSolido }: { l: LocacaoCompleta; sobreSolido?: boolean }) {
@@ -63,9 +65,11 @@ function Prazo({ l, sobreSolido }: { l: LocacaoCompleta; sobreSolido?: boolean }
   const d = l.devolucao;
   if (!d.prevista_para) return null;
   const atrasada = l.status === "devolucao_atrasada";
+  // Com a retirada num ano e a devolução no outro, a data leva o ano, como no cabeçalho (T-546).
+  const quando = l.inicio ? `${extremosCurtos(l.inicio, d.prevista_para)[1]} às ${horaCurta(d.prevista_para)}` : dataEHora(d.prevista_para);
   return (
     <>
-      <div className="text-title font-semibold">{atrasada ? `Devolução era para ${dataEHora(d.prevista_para)}` : `Devolução em ${dataEHora(d.prevista_para)}`}</div>
+      <div className="text-title font-semibold">{atrasada ? `Devolução era para ${quando}` : `Devolução em ${quando}`}</div>
       {atrasada ? <div className={`text-body ${mudo}`}>{l.situacao.rotulo}</div> : d.faltam_minutos !== null && <div className={`text-body ${mudo}`}>{textoFaltam(d.faltam_minutos)}</div>}
       {d.aviso_atraso && <div className={`mt-3 text-caption ${mudo}`}>{d.aviso_atraso}</div>}
     </>

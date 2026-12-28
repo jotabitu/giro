@@ -29,9 +29,15 @@ export function dataCurta(iso: string): string {
 
 /** "07 out a 14 out"; com os dois extremos em anos diferentes, o ano aparece em cada um: "27 dez 2026 a 24 dez 2028". */
 export function periodoCurto(inicio: string, fim: string): string {
+  const [de, ate] = extremosCurtos(inicio, fim);
+  return `${de} a ${ate}`;
+}
+
+/** Os dois extremos de um período no padrão do `periodoCurto`: ["07 out", "14 out"], ou com o ano quando cruzam o ano: ["27 dez 2026", "24 dez 2028"]. */
+export function extremosCurtos(inicio: string, fim: string): [string, string] {
   const ano = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(paraData(iso));
-  if (ano(inicio) === ano(fim)) return `${dataCurta(inicio)} a ${dataCurta(fim)}`;
-  return `${dataCurta(inicio)} ${ano(inicio)} a ${dataCurta(fim)} ${ano(fim)}`;
+  if (ano(inicio) === ano(fim)) return [dataCurta(inicio), dataCurta(fim)];
+  return [`${dataCurta(inicio)} ${ano(inicio)}`, `${dataCurta(fim)} ${ano(fim)}`];
 }
 
 /** "06/10/2026" para formulários. */

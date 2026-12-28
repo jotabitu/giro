@@ -91,6 +91,9 @@ describe("T-420 ficha da locação com intenção de compra, gerente", () => {
     // Sem o "Última parcela R$ 0,00" solto: o Resumo só mostra a última quando ela tem valor.
     expect(desktop).not.toMatch(/Última parcela\|R\$\s0,00/);
     expect(desktop).toMatch(/Fim previsto\|05\/06\/2028/);
+    // O cabeçalho cruza o ano: o ano nos dois extremos, como no periodoCurto.
+    expect(desktop).toMatch(/05 jun 2026 → 05 jun 2028 \d{2}:\d{2}/);
+    expect(celular).toMatch(/Devolução em 05 jun 2028 às \d{2}:\d{2}/);
   });
 
   it("test_loc_16_t543_16_resumo_sem_a_ultima_de_zero", async () => {
