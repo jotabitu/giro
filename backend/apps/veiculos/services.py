@@ -202,12 +202,16 @@ def transicionar(
                 return veiculo
             novo_status, motivo, acao = S.INDISPONIVEL, MOTIVO_SEM_PRECO, "sem_preco"
         travado.motivo_status = (motivo or "")[:200]
+        # AUD-01 (T-543): o texto do evento diz a origem ("Veículo RTA-2C55 reservado para a
+        # VEN-0177", "alugado na LOC-2871"); a placa o texto lê do veículo.
+        da_origem = {"origem_codigo": origem.codigo}
         estados.transicionar(
             travado,
             novo_status,
             motivo=motivo or "",
             acao=f"veiculo.{acao or novo_status}",
             regra="VEI-07" if de == S.VENDIDO else "",
+            extras=(lambda: da_origem) if origem.codigo else None,
         )
         travado.save(update_fields=["motivo_status", "atualizado_em"])
         HistoricoStatusVeiculo.objects.create(

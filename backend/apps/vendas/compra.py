@@ -164,6 +164,11 @@ def bloco(
         ),
         aviso_juros=AVISO_JUROS if resultado.pede_confirmacao_juros else None,
     )
+    # Percentuais e prazo em texto com 2 casas ("1.00", "24.00"), como no contrato: o `asdict`
+    # deixa o Decimal, que o JSON da resposta manda como número (achado da QA na T-543).
+    for campo, valor in dados.items():
+        if isinstance(valor, Decimal):
+            dados[campo] = f"{valor:.2f}"
     if perfil not in VEEM_CUSTO:
         for campo in CAMPOS_DE_CUSTO:
             dados.pop(campo, None)

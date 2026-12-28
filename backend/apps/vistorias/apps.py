@@ -9,6 +9,8 @@ class VistoriasConfig(AppConfig):
         from . import (
             eventos,  # noqa: F401 - registra os assinantes
             leituras,
+            textos,
         )
 
         leituras.registrar()
+        textos.registrar()  # AUD-01: os textos da auditoria das vistorias

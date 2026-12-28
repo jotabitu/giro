@@ -313,7 +313,31 @@ def _editar_filial(evento: EventoAuditoria, apoio: dict[str, Any]) -> Texto | No
     return Texto("Mudou o preço do litro", _juntar(str(nome), valores))
 
 
+def _do_evento(evento: EventoAuditoria, campo: str) -> str:
+    return str((evento.depois or {}).get(campo) or "").strip()
+
+
+def _gerar_contrato(evento: EventoAuditoria, _: dict[str, Any]) -> Texto:
+    """AUD-01 (T-543): "Gerou o contrato da VEN-0177", com o código do contrato quando houver."""
+    origem = _do_evento(evento, "origem_codigo")
+    contrato = f"o contrato {evento.objeto_codigo}" if evento.objeto_codigo else "o contrato"
+    return Texto(f"Gerou {contrato} da {origem}" if origem else f"Gerou {contrato}")
+
+
+def _rotina_fipe(evento: EventoAuditoria, _: dict[str, Any]) -> Texto:
+    """AUD-01 (T-543): o lote da rotina da FIPE (ADR 0038, item 6), com o mês e as placas."""
+    depois = evento.depois or {}
+    veiculos = [v for v in depois.get("veiculos") or [] if isinstance(v, dict)]
+    ano, _sep, mes = str(depois.get("mes") or "").partition("-")
+    quando = f" de {mes}/{ano}" if ano and mes else ""
+    quantos = f"{len(veiculos)} {'veículo' if len(veiculos) == 1 else 'veículos'}"
+    placas = ", ".join(str(v.get("placa", "")) for v in veiculos if v.get("placa"))
+    return Texto(f"Rotina da FIPE: referência{quando} atualizada em {quantos}", placas)
+
+
 DESTE_APP: dict[str, auditoria.Formatador] = {
+    "veiculo.referencia_fipe_rotina": _rotina_fipe,
+    "contrato.gerar": _gerar_contrato,
     "filial.editar": _editar_filial,
     "movimento_caixa.sangria": _sangria,
     "movimento_caixa.entrada": _movimento,

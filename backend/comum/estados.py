@@ -1,5 +1,6 @@
 """Máquina de estados: a única forma de mudar `status` (ADR 0009)."""
 
+from collections.abc import Callable
 from functools import cache
 from typing import Any, ClassVar, TypeVar
 
@@ -99,11 +100,13 @@ def transicionar(
     acao: str | None = None,
     regra: str = "",
     mais_campos: tuple[str, ...] = (),
+    extras: Callable[[], dict[str, Any]] | None = None,
 ) -> None:
     """Valida contra `TRANSICOES`, grava e audita. Fora da tabela: `TransicaoInvalida` (409).
 
     `mais_campos`: campos já mudados no objeto que entram no mesmo `save` e na mesma auditoria
-    (ex.: quem decidiu e quando)."""
+    (ex.: quem decidiu e quando). `extras`: o que o texto do evento precisa e não está no retrato
+    (os `extras` de `auditar`; ex.: a placa e a venda da reserva, AUD-01)."""
     modelo = type(objeto)
     with transaction.atomic():
         atual = (
@@ -127,6 +130,7 @@ def transicionar(
             modelo.CATEGORIA_AUDITORIA,
             motivo=motivo,
             regra=regra,
+            extras=extras,
         ):
             objeto.status = novo_status  # type: ignore[attr-defined]
             campos = ["status", *mais_campos]

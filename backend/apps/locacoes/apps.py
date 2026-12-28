@@ -53,3 +53,4 @@ class LocacoesConfig(AppConfig):
         registrar_formatador("locacao.quitar", textos.quitar)
         registrar_formatador("locacao.encerrar_por_atraso", textos.encerrar_por_atraso)
         registrar_formatador(tuple(textos.RESUMOS_DO_PLANO), textos.plano_de_compra)
+        registrar_formatador(tuple(textos.RESUMOS_DA_RETIRADA), textos.passo_da_retirada)  # AUD-01

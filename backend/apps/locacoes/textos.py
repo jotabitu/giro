@@ -51,3 +51,20 @@ def plano_de_compra(evento: Any, apoio: dict[str, Any]) -> Texto:
     nome = _nome_do_plano(evento, apoio)
     resumo = RESUMOS_DO_PLANO[evento.acao]
     return Texto(f"{resumo} {nome}" if nome else resumo, evento.motivo or "")
+
+
+# --- Passos da retirada (LOC-17; AUD-01, D4 da QA na T-543) ---
+
+RESUMOS_DA_RETIRADA = {
+    "locacao.vistoria_saida": ("Vistoria de saída", "registrada"),
+    "locacao.contrato_assinado": ("Contrato", "assinado"),
+    "locacao.primeiro_pagamento": ("1º pagamento", "recebido"),
+    "locacao.retirada": ("Retirada", "registrada"),
+}
+
+
+def passo_da_retirada(evento: Any, _: dict[str, Any]) -> Texto:
+    """ "Vistoria de saída da LOC-2871 registrada", "1º pagamento da LOC-2871 recebido"."""
+    nome, fim = RESUMOS_DA_RETIRADA[evento.acao]
+    codigo = f" da {evento.objeto_codigo}" if evento.objeto_codigo else ""
+    return Texto(f"{nome}{codigo} {fim}", evento.motivo or "")

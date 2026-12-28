@@ -9,7 +9,10 @@ o Lucas Ferreira, digita R$ 12.480,00 e dá 8% de desconto (critérios CA-543-07
 from typing import Any
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
+from apps.auditoria import textos
 from apps.auditoria.models import EventoAuditoria
 from apps.clientes import services as clientes_services
 from apps.clientes.models import Cliente
@@ -22,13 +25,17 @@ from apps.locacoes import services as locacoes_services
 from apps.locacoes.models import Locacao
 from apps.veiculos import services as veiculos_services
 from apps.veiculos.models import HistoricoPrecoVeiculo, PlanoCompraVeiculo, Veiculo
-from apps.vendas import envio, services
+from apps.vendas import envio, mostruario, services
 from apps.vendas.models import Venda
 from comum import relogio as relogio_do_giro
+from comum.auditoria import Texto
+from comum.documentos import placa_com_hifen
 
 from .test_t015_locacoes import Cenario, _assinar, _vistoriar, cenario  # noqa: F401
-from .test_t016_vistorias import _completar
+from .test_t016_vistorias import _completar, _concluir, _preencher, _saida
 from .test_t502_fluxo_de_venda import VENDAS, _api, _pedido
+from .test_t502b_assinatura_e_vendida import _assinar as _assinar_venda
+from .test_t502b_assinatura_e_vendida import _preparada, modelo_de_venda  # noqa: F401
 
 PRECO = 1248000
 
@@ -175,6 +182,43 @@ def test_ven_30_simulacao_da_pop_com_as_4_periodicidades(cenario, pop):  # noqa:
     assert "lucro_centavos" in bloco  # o gerente vê o custo (USR-09)
     vendedora = _api(cenario).post(f"{VENDAS}simular/", corpo, format="json").json()["compra"]
     assert "lucro_centavos" not in vendedora and "pago_na_moto_centavos" not in vendedora
+
+
+PERCENTUAIS_DA_COMPRA = (
+    "meses_do_prazo",
+    "taxa_periodo_pct",
+    "juros_mes_pct",
+    "margem_sobre_pago_pct",
+    "pago_sobre_recebe_pct",
+    "lucro_sobre_recebe_pct",
+)
+
+
+def test_ven_30_percentuais_da_compra_em_texto(cenario, pop, proposta_da_pop):  # noqa: F811
+    """Achado da QA na T-543: `calculo.compra` mandava os percentuais e o prazo como número
+    (1, 24, 0.23, 28.76) e a tela quebrava; o contrato é texto com 2 casas ("1.00"). Com o
+    pago na moto do exemplo do contrato (R$ 13.800,00), a margem é "28.76"."""
+    pop.valor_compra_centavos = 1380000
+    pop.save(update_fields=["valor_compra_centavos"])
+    corpo = {
+        "veiculo_id": pop.pk,
+        "modalidade": "locacao_compra",
+        "condicoes_compra": CONDICOES_POP,
+    }
+    simulada = _api(cenario, "Rodrigo").post(f"{VENDAS}simular/", corpo, format="json").json()
+    detalhe = _api(cenario, "Rodrigo").get(f"{VENDAS}{proposta_da_pop.pk}/").json()
+    for bloco in (simulada["compra"], detalhe["calculo"]["compra"]):
+        assert {campo: bloco[campo] for campo in PERCENTUAIS_DA_COMPRA} == {
+            "meses_do_prazo": "24.00",
+            "taxa_periodo_pct": "0.23",
+            "juros_mes_pct": "1.00",
+            "margem_sobre_pago_pct": "28.76",
+            "pago_sobre_recebe_pct": "77.66",
+            "lucro_sobre_recebe_pct": "22.34",
+        }
+    assert detalhe["condicoes_compra"]["juros_mes_pct"] == "1.00"
+    vendedora = _api(cenario).post(f"{VENDAS}simular/", corpo, format="json").json()["compra"]
+    assert (vendedora["juros_mes_pct"], vendedora["meses_do_prazo"]) == ("1.00", "24.00")
 
 
 def test_ven_30_juros_acima_de_1_pedem_confirmacao(cenario, pop):  # noqa: F811
@@ -467,3 +511,132 @@ def test_loc_18_chave_desligada_volta_para_a_venda_normal(cenario, pop):  # noqa
     )
     assert volta.status_code == 200, volta.json()
     assert (volta.json()["modalidade"], volta.json()["condicoes_compra"]) == ("venda", None)
+
+
+def test_loc_18_texto_de_desligar_a_chave(cenario):  # noqa: F811
+    """CA-543-41 (D2 da QA, confirmado pelo Produto no #947): a chave é da Nova venda."""
+    tela = _api(cenario, "Mariana").get("/api/regras-de-negocio/").json()
+    (chave,) = tela["regras"]
+    assert chave["desligar"]["texto"] == (
+        "A Nova venda deixa de oferecer a locação com intenção de compra. As locações desse "
+        "tipo já confirmadas continuam até o fim, com as parcelas, a quitação e a venda."
+    )
+
+
+def test_ven_21_faixa_do_mostruario():
+    """CA-543-24 (D3 da QA): "do mostruário", não "à venda" (o estado que acabou)."""
+    assert mostruario.texto_da_faixa(2, 12, 0) == (
+        "2 de 12 veículos do mostruário aparecem no site · 0 contatos nos últimos 7 dias"
+    )
+    assert mostruario.texto_da_faixa(1, 1, 1).startswith(
+        "1 de 1 veículo do mostruário aparece no site"
+    )
+
+
+def _resumo(acao: str) -> str:
+    evento = EventoAuditoria.objects.filter(acao=acao).latest("id")
+    return textos.texto(evento, {}).resumo
+
+
+def test_aud_01_reserva_e_volta_da_venda_com_placa_e_codigo(cenario, pop):  # noqa: F811
+    """D4 da QA: "Veículo: reservar para venda" saía cru; agora com a placa e a venda."""
+    origem = veiculos_services.OrigemDaMudanca("venda", 177, "VEN-0177")
+    antes = veiculos_services.reservar_para_venda(pop, origem)
+    placa = placa_com_hifen(pop.placa)
+    assert _resumo("veiculo.reservar_para_venda") == f"Reservou o veículo {placa} para a VEN-0177"
+    veiculos_services.soltar_da_venda(pop, antes, origem)
+    assert _resumo("veiculo.soltar_da_venda") == f"Liberou o veículo {placa} da VEN-0177"
+
+
+def test_aud_01_gerar_contrato_com_o_codigo_da_origem(cenario, modelo_de_venda):  # noqa: F811
+    """D4 da QA: "Contrato: gerar" saía cru; agora "Gerou o contrato da VEN-NNNN". A assinatura
+    preparada gera o contrato e reserva o veículo, com a placa e a venda no texto."""
+    venda = _preparada(cenario)
+    assert _resumo("contrato.gerar") == f"Gerou o contrato da {venda.codigo}"
+    assert _resumo("veiculo.reservar_para_venda") == (
+        f"Reservou o veículo {placa_com_hifen(venda.veiculo.placa)} para a {venda.codigo}"
+    )
+    # Rodada 2 da QA: o envio e a assinatura também saíam crus ("Contrato: enviado").
+    _assinar_venda(venda)
+    assert _resumo("contrato.enviado") == f"Contrato da {venda.codigo} enviado para assinatura"
+    assert _resumo("contrato.assinado") == f"O cliente assinou o contrato da {venda.codigo}"
+    assert _resumo("contratos.contrato_assinado").startswith(
+        f"Assinatura do contrato da {venda.codigo}: link "
+    )
+
+
+def test_aud_01_locacao_gerada_da_venda_ate_a_retirada(cenario, pop, proposta_da_pop):  # noqa: F811
+    """Rodada da QA na data real (#947): na locação gerada da venda, os eventos do veículo, da
+    vistoria, da locação, da venda e do pagamento saíam crus ou sem dizer qual conta."""
+    venda = proposta_da_pop
+    locacao = _gerada(cenario, venda)
+    loc, ven, placa = locacao.codigo, venda.codigo, placa_com_hifen(pop.placa)
+    assert _resumo("venda.gerar_locacao") == f"Gerou a locação {loc} da {ven}"
+    assert _resumo("veiculo.reservado") == f"Veículo {placa} reservado para a {loc}"
+    vistoria = _saida(cenario, locacao.pk)
+    assert _resumo("vistoria.iniciar_saida") == f"Iniciou a vistoria de saída da {loc}"
+    _preencher(cenario, vistoria, (pop.km_atual or 0) + 5)
+    concluida = _concluir(cenario, vistoria["id"])
+    assert concluida.status_code == 200, concluida.json()
+    evento = EventoAuditoria.objects.filter(acao="vistoria.concluir_saida").latest("id")
+    assert textos.texto(evento, {}) == Texto(f"Concluiu a vistoria de saída da {loc}", placa)
+    assert _resumo("locacao.vistoria_saida") == f"Vistoria de saída da {loc} registrada"
+    _assinar(locacao.pk)
+    parcela = None
+    for conta in ContaReceber.objects.filter(origem_tipo="locacao", origem_id=locacao.pk):
+        if conta.tipo in ("entrada", "caucao") or conta.numero_parcela == 1:
+            financeiro.marcar_paga(conta, forma="pix")
+            parcela = conta if conta.numero_parcela == 1 else parcela
+    assert parcela is not None
+    pagamento = EventoAuditoria.objects.get(acao="conta_receber.pagar", objeto_id=parcela.pk)
+    assert textos.texto(pagamento, {}).resumo == (
+        f"Registrou o pagamento da parcela 1 de {parcela.total_parcelas} da {loc}"
+    )
+    assert textos.texto(pagamento, {}).detalhe.endswith("· Pix")
+    assert _resumo("locacao.primeiro_pagamento") == f"1º pagamento da {loc} recebido"
+    assert _resumo("locacao.retirada") == f"Retirada da {loc} registrada"
+    assert _resumo("veiculo.alugado") == f"Veículo {placa} alugado na {loc}"
+    assert _resumo("venda.concluir_da_locacao") == f"Venda {ven} concluída na retirada"
+
+
+def test_aud_01_cancelar_locacao_diz_qual_conta(cenario, pop, proposta_da_pop):  # noqa: F811
+    """Rodada da QA (#947): a locação cancelada dava 105 linhas iguais "Cancelou a conta a
+    receber"; agora cada linha diz a conta, e a página inteira lê as contas numa consulta."""
+    locacao = _gerada(cenario, proposta_da_pop)
+    locacoes_services.cancelar(locacao, cenario.pessoas["Rodrigo"], motivo="Desistiu")
+    eventos = list(EventoAuditoria.objects.filter(acao="conta_receber.cancelar").order_by("id"))
+    contas = ContaReceber.objects.filter(origem_tipo="locacao", origem_id=locacao.pk)
+    assert len(eventos) == contas.count() > 2
+    apoio: dict[str, Any] = {}
+    resumos = {textos.texto(e, apoio).resumo for e in eventos}
+    total = contas.filter(tipo="parcela").first().total_parcelas  # type: ignore[union-attr]
+    loc = locacao.codigo
+    assert f"Cancelou a parcela 1 de {total} da {loc}" in resumos
+    # LOC-16: a caução maior que a parcela leva a última (R$ 0,00), que não nasce.
+    ultima = max(contas.filter(tipo="parcela").values_list("numero_parcela", flat=True))
+    assert f"Cancelou a parcela {ultima} de {total} da {loc}" in resumos
+    assert f"Cancelou a caução da {loc}" in resumos
+    assert f"Cancelou a entrada da {loc}" in resumos
+    assert len(resumos) == len(eventos)  # nenhuma linha igual à outra
+    # A página toda pede as contas uma vez (a 1ª conta traz as da mesma origem).
+    pagina: dict[str, Any] = {}
+    with CaptureQueriesContext(connection) as consultas:
+        for evento in eventos:
+            textos.texto(evento, pagina)
+    das_contas = [q for q in consultas.captured_queries if "financeiro_contareceber" in q["sql"]]
+    assert len(das_contas) == 2  # não uma por linha (o SET search_path da empresa não conta)
+
+
+def test_aud_01_rotina_da_fipe_com_o_mes_e_as_placas():
+    """Rodada 2 da QA: "Veículo: referencia fipe rotina" saía cru."""
+    lote = EventoAuditoria(
+        acao="veiculo.referencia_fipe_rotina",
+        depois={"mes": "2026-10", "veiculos": [{"placa": "SAK-1D39"}, {"placa": "RTA-2C55"}]},
+    )
+    texto = textos.texto(lote, {})
+    assert (texto.resumo, texto.detalhe) == (
+        "Rotina da FIPE: referência de 10/2026 atualizada em 2 veículos",
+        "SAK-1D39, RTA-2C55",
+    )
+    antigo = EventoAuditoria(acao="contrato.gerar", depois={}, objeto_codigo="")
+    assert textos.texto(antigo, {}).resumo == "Gerou o contrato"

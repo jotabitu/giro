@@ -458,7 +458,7 @@ def test_ven_22_faixa_e_controles_do_gerente(completo):
         "aparecem": 2,
         "total": 12,
         "contatos_7_dias": 0,
-        "texto": "2 de 12 veículos à venda aparecem no site · 0 contatos nos últimos 7 dias",
+        "texto": "2 de 12 veículos do mostruário aparecem no site · 0 contatos nos últimos 7 dias",
         "acoes": {"publicar": True, "configurar": True},
     }
     cartoes = _cartoes(dados)

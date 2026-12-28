@@ -19,6 +19,7 @@ class VeiculosConfig(AppConfig):
         registrar_formatador(tuple(textos.RESUMOS_DO_CADASTRO), textos.cadastro_do_veiculo)  # T-464
         registrar_formatador("veiculo.vendido", textos.vendido)  # T-420
         registrar_formatador(tuple(textos.RESUMOS_DOS_PRECOS), textos.precos_do_veiculo)  # VEI-17
+        registrar_formatador(tuple(textos.RESUMOS_DO_STATUS), textos.status_do_veiculo)  # AUD-01
 
         registrar_contador("veiculos", selectors.contar_veiculos_do_plano)  # PLT-03
         exclusao.registrar()  # VEI-22: a transferência conta como histórico
