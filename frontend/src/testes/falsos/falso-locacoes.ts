@@ -356,7 +356,7 @@ function parcelas(s: Semente, perfil: Perfil | null): ParcelaDaLocacao[] {
     id: null,
     conta_id: null,
     paga_com_caucao: true,
-    rotulo: `Parcela ${total + 1}`,
+    rotulo: `Parcela ${total + 1} de ${total + 1}`,
     numero: total + 1,
     total_parcelas: total + 1,
     valor_centavos: 0,
@@ -368,6 +368,12 @@ function parcelas(s: Semente, perfil: Perfil | null): ParcelaDaLocacao[] {
     observacao: caucaoPaga ? "paga com a caução" : "será paga com a caução",
   };
   return [...linhas.slice(0, ultima + 1), zero, ...linhas.slice(ultima + 1)];
+}
+
+/** LOC-16 (T-543 · 16): o aviso da última parcela de R$ 0,00, com o número da API; sem essa linha, `null`. */
+function avisoDaUltima(ps: ParcelaDaLocacao[]): string | null {
+  const zero = ps.find((p) => p.paga_com_caucao);
+  return zero ? `A parcela ${zero.numero} é de R$ 0,00 e não gera cobrança: a caução paga essa parcela, e a sobra volta para o cliente na quitação.` : null;
 }
 
 /** O bloco `compra` do detalhe (LOC-16): os textos de `andamento` são os da API (docs/api/locacoes.md); o vistoriador não recebe valores. */
@@ -391,6 +397,7 @@ function compraDe(s: Semente, ps: ParcelaDaLocacao[], vistoriador: boolean): Com
     ...(vistoriador ? {} : { valor_parcela_centavos: c.valorCentavos, ultima_parcela_centavos: c.ultimaCentavos, sobra_caucao_centavos: 0 }),
     andamento,
     falta_para_quitar: c.faltaParaQuitar ?? [],
+    aviso_ultima_parcela: avisoDaUltima(ps),
     quitada_em: c.quitadaEm ?? null,
     venda: c.vendaId
       ? { id: c.vendaId, codigo: "VEN-0178", transferencia: { feita_em: c.transferenciaEm ?? null, registrada_por: c.transferenciaEm ? { id: 2, nome: "Rodrigo Pinheiro" } : null, pendente: !c.transferenciaEm }, acoes: { registrar_transferencia: pode && !c.transferenciaEm } }

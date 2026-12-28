@@ -65,7 +65,7 @@ def test_loc_16_ca_420_14_parcela_de_zero_na_ficha_antes_da_caucao(compra: Cenar
     assert linha["id"] is None and linha["conta_id"] is None
     assert (linha["valor_centavos"], linha["valor_hoje_centavos"]) == (0, 0)
     assert linha["total_parcelas"] == 104
-    assert linha["rotulo"] == "Parcela 104"
+    assert linha["rotulo"] == "Parcela 104 de 104"
     assert linha["status"] == "aberta"
     assert linha["observacao"] == "será paga com a caução"
     assert linha["paga_com_caucao"] is True
@@ -75,8 +75,35 @@ def test_loc_16_ca_420_14_parcela_de_zero_na_ficha_antes_da_caucao(compra: Cenar
     assert linha["vencimento"] == "2028-10-31"
     # A ordem: as parcelas pelo número, a 104ª depois da 103ª, e a caução no fim.
     linhas = _linhas(compra, locacao)
-    assert [p["rotulo"] for p in linhas[-3:]] == ["Parcela 103", "Parcela 104", "Caução"]
+    assert [p["rotulo"] for p in linhas[-3:]] == ["Parcela 103", "Parcela 104 de 104", "Caução"]
     assert _compra(compra, locacao)["parcelas_pagas"] == 0
+
+
+AVISO_DA_104 = (
+    "A parcela 104 é de R$ 0,00 e não gera cobrança: a caução paga essa parcela, e a sobra "
+    "volta para o cliente na quitação."
+)
+
+
+def test_loc_16_t543_16_aviso_da_ultima_parcela_de_zero(compra: Cenario) -> None:  # noqa: F811
+    """T-543 · 16, opção A (CA-543-45): com a 104ª de R$ 0,00, o bloco `compra` traz o aviso do
+    fim da seção Pagamentos, antes e depois da retirada; a numeração segue em 104."""
+    locacao = _confirmada(compra, _semanal(compra)["id"])
+    bloco = _compra(compra, locacao)
+    assert bloco["aviso_ultima_parcela"] == AVISO_DA_104
+    assert (bloco["parcelas_total"], bloco["ultima_parcela_centavos"]) == (104, 0)
+    _retirada(locacao)
+    assert _compra(compra, locacao)["aviso_ultima_parcela"] == AVISO_DA_104
+    assert _ultima(compra, locacao)["rotulo"] == "Parcela 104 de 104"
+
+
+def test_loc_16_t543_16_sem_aviso_quando_a_ultima_tem_valor(
+    compra: Cenario,  # noqa: F811
+    ativa: Locacao,  # noqa: F811
+) -> None:
+    """Plano de 24 × R$ 1.190,00: a 24ª tem valor (R$ 890,00), não há linha de R$ 0,00 nem
+    aviso."""
+    assert _compra(compra, ativa)["aviso_ultima_parcela"] is None
 
 
 def test_loc_16_ca_420_14_parcela_de_zero_paga_com_a_caucao(compra: Cenario) -> None:  # noqa: F811

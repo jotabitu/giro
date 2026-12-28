@@ -591,6 +591,12 @@ class CompraLocacaoSerializer(serializers.Serializer[Any]):
         allow_null=True, help_text='"Parcela 1 de 24 · faltam 23 para a transferência"'
     )
     falta_para_quitar = FaltaParaQuitarSerializer(many=True)
+    aviso_ultima_parcela = serializers.CharField(
+        allow_null=True,
+        help_text="LOC-16 (T-543 · 16): o aviso no fim da seção Pagamentos quando a última "
+        'parcela é de R$ 0,00, paga com a caução ("A parcela 104 é de R$ 0,00 e não gera '
+        'cobrança: ..."); null sem essa parcela',
+    )
     quitada_em = _momento()
     venda = VendaDaCompraSerializer(allow_null=True)
 

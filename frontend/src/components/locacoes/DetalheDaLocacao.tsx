@@ -9,8 +9,8 @@ import { ErroApi, locacoes, type HistoricoDaLocacao, type LocacaoCompleta } from
 import { ROTULO_PERIODICIDADE } from "@/lib/clientes";
 import { mensagemDoErro } from "@/lib/erros";
 import { useAgora } from "@/lib/ambiente";
-import { celular, dataCurta, dataHoraCurta, dinheiro, diaDe, horaCurta, km, placa } from "@/lib/formatos";
-import { chaveDaParcela, dataEHora, rotuloDaParcela, rotuloDaVistoriaDaTroca, seloDaParcela, textoDoPeriodo, textoFaltam } from "@/lib/locacoes";
+import { celular, dataCurta, dataHoraCurta, dinheiro, diaDe, extremosCurtos, horaCurta, km, placa } from "@/lib/formatos";
+import { chaveDaParcela, dataEHora, rotuloDaParcela, rotuloDaVistoriaDaTroca, seloDaParcela, textoDoPeriodo, textoFaltam, vencimentoDaParcela } from "@/lib/locacoes";
 import { tomDoStatus } from "@/lib/tom";
 import { LinkCopiado, useCopiarLink } from "@/components/comum/LinkParaCopiar";
 import { AcoesDaLocacao } from "./AcoesDaLocacao";
@@ -54,8 +54,10 @@ function contatoDoCliente(c: LocacaoCompleta["cliente"]): string | null {
 
 function textoDoPeriodoEmDatas(l: LocacaoCompleta): string {
   if (!l.inicio) return "";
-  const fim = l.fim_previsto ? ` → ${dataCurta(l.fim_previsto)} ${horaCurta(l.fim_previsto)}` : "";
-  return `${dataCurta(l.inicio)}${fim}`;
+  if (!l.fim_previsto) return dataCurta(l.inicio);
+  // Datas que cruzam o ano levam o ano nos dois extremos, como no periodoCurto (T-546): "05 jun 2026 → 05 jun 2028 09:00".
+  const [de, ate] = extremosCurtos(l.inicio, l.fim_previsto);
+  return `${de} → ${ate} ${horaCurta(l.fim_previsto)}`;
 }
 
 function Prazo({ l, sobreSolido }: { l: LocacaoCompleta; sobreSolido?: boolean }) {
@@ -63,9 +65,11 @@ function Prazo({ l, sobreSolido }: { l: LocacaoCompleta; sobreSolido?: boolean }
   const d = l.devolucao;
   if (!d.prevista_para) return null;
   const atrasada = l.status === "devolucao_atrasada";
+  // Com a retirada num ano e a devolução no outro, a data leva o ano, como no cabeçalho (T-546).
+  const quando = l.inicio ? `${extremosCurtos(l.inicio, d.prevista_para)[1]} às ${horaCurta(d.prevista_para)}` : dataEHora(d.prevista_para);
   return (
     <>
-      <div className="text-title font-semibold">{atrasada ? `Devolução era para ${dataEHora(d.prevista_para)}` : `Devolução em ${dataEHora(d.prevista_para)}`}</div>
+      <div className="text-title font-semibold">{atrasada ? `Devolução era para ${quando}` : `Devolução em ${quando}`}</div>
       {atrasada ? <div className={`text-body ${mudo}`}>{l.situacao.rotulo}</div> : d.faltam_minutos !== null && <div className={`text-body ${mudo}`}>{textoFaltam(d.faltam_minutos)}</div>}
       {d.aviso_atraso && <div className={`mt-3 text-caption ${mudo}`}>{d.aviso_atraso}</div>}
     </>
@@ -107,7 +111,7 @@ function ContasNoCelular({ l, parcelas, aoConcluir }: { l: LocacaoCompleta; parc
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-caption text-ink-muted">
-                Vence {dataCurta(p.vencimento)} · {dinheiro(p.valor_centavos)}
+                Vence {vencimentoDaParcela(p)} · {dinheiro(p.valor_centavos)}
               </span>
               <RegistrarPagamento l={l} parcela={p} aoConcluir={aoConcluir} />
             </div>
@@ -123,11 +127,14 @@ function Pagamentos({ l, variante, aoConcluir }: { l: LocacaoCompleta; variante:
   // FIN-18: "Registrar pagamento" em cada conta só por `acoes.receber`; sem nenhuma, a coluna não aparece.
   const recebe = l.parcelas.some((p) => p.acoes.receber);
   const aberto = l.pagamento?.em_aberto_centavos ?? 0;
+  // LOC-16 (T-543 · 16): a última parcela de R$ 0,00 não gera cobrança; o aviso vem pronto da API.
+  const aviso = l.compra?.aviso_ultima_parcela;
   const panel = (conteudo: ReactNode) => (
     // O `id` é o destino do "Ver pagamentos" do passo do pagamento (LOC-17).
     <div id={idDosPagamentos(variante)} className="scroll-mt-4">
       <Panel titulo="Pagamentos" acao={<span className="text-caption text-ink-muted">{l.compra ? `${l.compra.parcelas_pagas} de ${l.compra.parcelas_total} parcelas pagas` : aberto > 0 ? l.pagamento?.rotulo : "tudo em dia"}</span>}>
         {conteudo}
+        {aviso && <p className="m-0 mt-3 text-caption text-ink-muted">{aviso}</p>}
       </Panel>
     </div>
   );
@@ -156,7 +163,7 @@ function Pagamentos({ l, variante, aoConcluir }: { l: LocacaoCompleta; variante:
               return (
                 <tr key={chaveDaParcela(p)}>
                   <td>{rotuloDaParcela(p)}</td>
-                  <td>{dataCurta(p.vencimento)}</td>
+                  <td>{vencimentoDaParcela(p)}</td>
                   <td>{dinheiro(p.valor_centavos)}</td>
                   <td>
                     <StatusBadge tom={selo.tom} compacto>
