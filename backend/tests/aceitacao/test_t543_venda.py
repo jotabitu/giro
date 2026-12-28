@@ -26,9 +26,11 @@ from apps.veiculos.models import HistoricoPrecoVeiculo, PlanoCompraVeiculo, Veic
 from apps.vendas import envio, mostruario, services
 from apps.vendas.models import Venda
 from comum import relogio as relogio_do_giro
+from comum.auditoria import Texto
+from comum.documentos import placa_com_hifen
 
 from .test_t015_locacoes import Cenario, _assinar, _vistoriar, cenario  # noqa: F401
-from .test_t016_vistorias import _completar
+from .test_t016_vistorias import _completar, _concluir, _preencher, _saida
 from .test_t502_fluxo_de_venda import VENDAS, _api, _pedido
 from .test_t502b_assinatura_e_vendida import _assinar as _assinar_venda
 from .test_t502b_assinatura_e_vendida import _preparada, modelo_de_venda  # noqa: F401
@@ -538,11 +540,10 @@ def test_aud_01_reserva_e_volta_da_venda_com_placa_e_codigo(cenario, pop):  # no
     """D4 da QA: "Veículo: reservar para venda" saía cru; agora com a placa e a venda."""
     origem = veiculos_services.OrigemDaMudanca("venda", 177, "VEN-0177")
     antes = veiculos_services.reservar_para_venda(pop, origem)
-    assert _resumo("veiculo.reservar_para_venda") == (
-        f"Reservou o veículo {pop.placa} para a VEN-0177"
-    )
+    placa = placa_com_hifen(pop.placa)
+    assert _resumo("veiculo.reservar_para_venda") == f"Reservou o veículo {placa} para a VEN-0177"
     veiculos_services.soltar_da_venda(pop, antes, origem)
-    assert _resumo("veiculo.soltar_da_venda") == f"Liberou o veículo {pop.placa} da VEN-0177"
+    assert _resumo("veiculo.soltar_da_venda") == f"Liberou o veículo {placa} da VEN-0177"
 
 
 def test_aud_01_gerar_contrato_com_o_codigo_da_origem(cenario, modelo_de_venda):  # noqa: F811
@@ -551,7 +552,7 @@ def test_aud_01_gerar_contrato_com_o_codigo_da_origem(cenario, modelo_de_venda):
     venda = _preparada(cenario)
     assert _resumo("contrato.gerar") == f"Gerou o contrato da {venda.codigo}"
     assert _resumo("veiculo.reservar_para_venda") == (
-        f"Reservou o veículo {venda.veiculo.placa} para a {venda.codigo}"
+        f"Reservou o veículo {placa_com_hifen(venda.veiculo.placa)} para a {venda.codigo}"
     )
     # Rodada 2 da QA: o envio e a assinatura também saíam crus ("Contrato: enviado").
     _assinar_venda(venda)
@@ -560,6 +561,40 @@ def test_aud_01_gerar_contrato_com_o_codigo_da_origem(cenario, modelo_de_venda):
     assert _resumo("contratos.contrato_assinado").startswith(
         f"Assinatura do contrato da {venda.codigo}: link "
     )
+
+
+def test_aud_01_locacao_gerada_da_venda_ate_a_retirada(cenario, pop, proposta_da_pop):  # noqa: F811
+    """Rodada da QA na data real (#947): na locação gerada da venda, os eventos do veículo, da
+    vistoria, da locação, da venda e do pagamento saíam crus ou sem dizer qual conta."""
+    venda = proposta_da_pop
+    locacao = _gerada(cenario, venda)
+    loc, ven, placa = locacao.codigo, venda.codigo, placa_com_hifen(pop.placa)
+    assert _resumo("venda.gerar_locacao") == f"Gerou a locação {loc} da {ven}"
+    assert _resumo("veiculo.reservado") == f"Veículo {placa} reservado para a {loc}"
+    vistoria = _saida(cenario, locacao.pk)
+    assert _resumo("vistoria.iniciar_saida") == f"Iniciou a vistoria de saída da {loc}"
+    _preencher(cenario, vistoria, (pop.km_atual or 0) + 5)
+    concluida = _concluir(cenario, vistoria["id"])
+    assert concluida.status_code == 200, concluida.json()
+    evento = EventoAuditoria.objects.filter(acao="vistoria.concluir_saida").latest("id")
+    assert textos.texto(evento, {}) == Texto(f"Concluiu a vistoria de saída da {loc}", placa)
+    assert _resumo("locacao.vistoria_saida") == f"Vistoria de saída da {loc} registrada"
+    _assinar(locacao.pk)
+    parcela = None
+    for conta in ContaReceber.objects.filter(origem_tipo="locacao", origem_id=locacao.pk):
+        if conta.tipo in ("entrada", "caucao") or conta.numero_parcela == 1:
+            financeiro.marcar_paga(conta, forma="pix")
+            parcela = conta if conta.numero_parcela == 1 else parcela
+    assert parcela is not None
+    pagamento = EventoAuditoria.objects.get(acao="conta_receber.pagar", objeto_id=parcela.pk)
+    assert textos.texto(pagamento, {}).resumo == (
+        f"Registrou o pagamento da parcela 1 de {parcela.total_parcelas} da {loc}"
+    )
+    assert textos.texto(pagamento, {}).detalhe.endswith("· Pix")
+    assert _resumo("locacao.primeiro_pagamento") == f"1º pagamento da {loc} recebido"
+    assert _resumo("locacao.retirada") == f"Retirada da {loc} registrada"
+    assert _resumo("veiculo.alugado") == f"Veículo {placa} alugado na {loc}"
+    assert _resumo("venda.concluir_da_locacao") == f"Venda {ven} concluída na retirada"
 
 
 def test_aud_01_rotina_da_fipe_com_o_mes_e_as_placas():

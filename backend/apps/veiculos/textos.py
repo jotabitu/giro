@@ -190,3 +190,49 @@ def precos_do_veiculo(evento: Any, apoio: dict[str, Any]) -> Texto:
     if len(mudancas) > 3:
         trechos.append(f"e mais {len(mudancas) - 3}")
     return Texto(f"{resumo} {placa}" if placa else resumo, "; ".join(trechos))
+
+
+# --- Status do veículo (AUD-01; D4 da QA na T-543) ---
+
+# A ação do status (`veiculo.<status>` e as da venda) → (texto, ligação com a origem). Sem a
+# origem no evento (os de antes da T-543), só o texto: "Veículo SAK-1D39 reservado".
+RESUMOS_DO_STATUS = {
+    "veiculo.reservado": ("reservado", "para a"),
+    "veiculo.alugado": ("alugado", "na"),
+    "veiculo.disponivel": ("disponível", ""),
+    "veiculo.em_manutencao": ("em manutenção", ""),
+    "veiculo.indisponivel": ("indisponível", ""),
+    "veiculo.sem_preco": ("indisponível sem preço", ""),
+    "veiculo.baixado": ("baixado", ""),
+    "veiculo.em_movimentacao": ("em movimentação", ""),
+    "veiculo.reservar_para_venda": ("reservado", "para a"),
+    "veiculo.soltar_da_venda": ("liberado", "da"),
+}
+# A reserva e a volta da venda, com as frases do D4 (#947): "Reservou o veículo RTA-2C55 para a
+# VEN-0177", "Liberou o veículo RTA-2C55 da VEN-0177".
+VERBOS_DA_VENDA = {
+    "veiculo.reservar_para_venda": ("Reservou", "para uma venda"),
+    "veiculo.soltar_da_venda": ("Liberou", "da venda"),
+}
+
+
+def status_do_veiculo(evento: Any, apoio: dict[str, Any]) -> Texto:
+    """ "Veículo RTA-2C55 reservado para a VEN-0177", "Veículo SAK-1D39 alugado na LOC-2871";
+    o motivo no detalhe ("Manutenção preventiva")."""
+    texto, ligacao = RESUMOS_DO_STATUS[evento.acao]
+    placa = _placa(evento, apoio)
+    origem = str((evento.depois or {}).get("origem_codigo") or "")
+    if evento.acao in VERBOS_DA_VENDA:
+        verbo, sem_origem = VERBOS_DA_VENDA[evento.acao]
+        veiculo = f"o veículo {placa}" if placa else "o veículo"
+        fim = f"{ligacao} {origem}" if origem else sem_origem
+        return Texto(f"{verbo} {veiculo} {fim}")
+    resumo = f"Veículo {placa} {texto}" if placa else f"Veículo {texto}"
+    if origem and ligacao:
+        resumo += f" {ligacao} {origem}"
+    detalhe = evento.motivo or ""
+    if origem and ligacao and origem in detalhe:  # "Reservado na VEN-0177": já está no resumo
+        detalhe = ""
+    elif origem and not ligacao and origem not in detalhe:
+        detalhe = " · ".join(p for p in (detalhe, origem) if p)
+    return Texto(resumo, detalhe)

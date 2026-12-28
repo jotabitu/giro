@@ -30,9 +30,10 @@ class FinanceiroConfig(AppConfig):
     label = "financeiro"
 
     def ready(self) -> None:
-        from . import eventos, exportacao, leituras  # noqa: F401 - registra os assinantes
+        from . import eventos, exportacao, leituras, textos  # noqa: F401 - registra os assinantes
 
         leituras.registrar()
+        textos.registrar()  # AUD-01: o pagamento diz qual conta
         from comum.leituras import registrar_uso_da_filial
 
         from .models import Caixa, ContaReceber, Despesa, Reembolso

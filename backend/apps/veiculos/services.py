@@ -166,9 +166,6 @@ def transicao_invalida(de: str, para: str) -> TransicaoInvalida:
     )
 
 
-ACOES_DA_VENDA = frozenset({"reservar_para_venda", "soltar_da_venda"})
-
-
 def transicionar(
     veiculo: Veiculo,
     novo_status: str,
@@ -205,16 +202,16 @@ def transicionar(
                 return veiculo
             novo_status, motivo, acao = S.INDISPONIVEL, MOTIVO_SEM_PRECO, "sem_preco"
         travado.motivo_status = (motivo or "")[:200]
-        # AUD-01 (T-543): a reserva e a volta da venda dizem a placa e a venda no texto do evento
-        # ("Reservou o veículo RTA-2C55 para a VEN-0177").
-        da_venda = {"placa": travado.placa, "origem_codigo": origem.codigo}
+        # AUD-01 (T-543): o texto do evento diz a origem ("Veículo RTA-2C55 reservado para a
+        # VEN-0177", "alugado na LOC-2871"); a placa o texto lê do veículo.
+        da_origem = {"origem_codigo": origem.codigo}
         estados.transicionar(
             travado,
             novo_status,
             motivo=motivo or "",
             acao=f"veiculo.{acao or novo_status}",
             regra="VEI-07" if de == S.VENDIDO else "",
-            extras=(lambda: da_venda) if acao in ACOES_DA_VENDA else None,
+            extras=(lambda: da_origem) if origem.codigo else None,
         )
         travado.save(update_fields=["motivo_status", "atualizado_em"])
         HistoricoStatusVeiculo.objects.create(

@@ -200,7 +200,21 @@ def anonimizar_interessado(evento: Any, _: dict[str, Any]) -> Texto:
     return Texto(f"Apagou os dados do interessado {_da(evento)}", evento.motivo or "")
 
 
+def gerar_locacao(evento: Any, _: dict[str, Any]) -> Texto:
+    """ "Gerou a locação LOC-2871 da VEN-0017" (o motivo gravado, VEN-29, T-543)."""
+    motivo = evento.motivo or ""
+    return Texto(motivo if motivo.startswith("Gerou") else f"Gerou a locação {_da(evento)}")
+
+
+def concluir_da_locacao(evento: Any, _: dict[str, Any]) -> Texto:
+    """ "Venda VEN-0017 concluída na retirada" (VEN-29: sem contrato de compra e venda)."""
+    return Texto(f"Venda{_codigo(evento)} concluída na retirada", "Locação com intenção de compra")
+
+
 DO_FLUXO: dict[str, Callable[[Any, dict[str, Any]], Texto]] = {
+    # VEN-29 (T-543; AUD-01, D4 da QA)
+    "venda.gerar_locacao": gerar_locacao,
+    "venda.concluir_da_locacao": concluir_da_locacao,
     "venda.criar": criar,
     "venda.editar": editar,
     "venda.enviar_proposta": enviar_proposta,
