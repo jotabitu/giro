@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataCompleta, dataCurta, dinheiro, dinheiroSemZeros, dinheiroSemZerosOuTraco, saudacao } from "./formatos";
+import { dataCompleta, dataCurta, dinheiro, dinheiroSemZeros, dinheiroSemZerosOuTraco, periodoCurto, saudacao } from "./formatos";
 
 describe("formatos", () => {
   it("dinheiro em centavos", () => {
@@ -15,6 +15,11 @@ describe("formatos", () => {
   it("data curta de lista e completa de formulário", () => {
     expect(dataCurta("2026-10-06")).toBe("06 out");
     expect(dataCompleta("2026-10-06")).toBe("06/10/2026");
+  });
+
+  it("período curto: o ano só aparece quando os extremos são de anos diferentes", () => {
+    expect(periodoCurto("2026-10-07", "2026-10-14")).toBe("07 out a 14 out");
+    expect(periodoCurto("2026-12-27", "2028-12-24")).toBe("27 dez 2026 a 24 dez 2028");
   });
 
   it("saudação pela hora de Brasília", () => {
