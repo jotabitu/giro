@@ -209,8 +209,8 @@ A pedido do dono, a stack saiu da data simulada (07 out) e a API responde no dia
 **Outro detalhe visto na vistoria de saída da LOC-2871:** o painel lateral mostra "Período 27 dez a 24 dez · semanal" (104 semanais, 24 dez de 2028): sem o ano, o fim parece anterior ao começo.
 
 **Depois de o Orquestrador rodar AUT-03, AUT-21 e a rodada da FIPE (27 dez):**
-- **CA-544-22, bloqueio em D+15 (`CLI-05`, `AUT-03`): passou.** Diego Martins passou de `ativo` para `bloqueado`: motivo "atraso", "Conta com 80 dias de atraso desde 08/10/2026", `desbloqueia_sozinho: true`. A auditoria tem 53 eventos do sistema, entre eles 40 "Bloqueou o cliente" com o texto "Conta com N dias de atraso desde dd/mm/aaaa" (N de 63 a 88), um por cliente com conta atrasada há mais de 15 dias. O texto está em português e com a data.
+- **CA-544-22, bloqueio em D+15 (`CLI-05`, `AUT-03`): passou.** Diego Martins passou de `ativo` para `bloqueado`: motivo "atraso", "Conta com 80 dias de atraso desde 08/10/2026", `desbloqueia_sozinho: true`. A auditoria tem 53 eventos do sistema, entre eles 33 "Bloqueou o cliente" com o texto "Conta com N dias de atraso desde dd/mm/aaaa" (N de 63 a 88), de contas atrasadas há mais de 15 dias. O texto está em português e com a data.
 - **CA-544-22, aviso de parcela atrasada (`AUT-21`): passou em parte.** O sino do Rodrigo ganhou "11 parcelas atrasadas hoje" (acima de 5 vira um aviso só, como na regra). Não conferi quais parcelas entraram nas 11, nem a regra "vencida há mais de 7 dias não avisa", porque não vejo a lista que a rotina usou.
 - **Ainda sem conferir:** lembrete na véspera, cobrança no dia e a multa e os juros no valor do dia sobre parcelas de venda concluída na data real (as da VEN-0006 só vencem em 03 jan 2027). Os e-mails da régua não passam pela API que eu uso.
 - **FIPE:** a rodada terminou com 0 pedidos (o provedor falso não tem o que buscar), então não nasce o evento "Veículo: referencia fipe rotina"; o rótulo dele não dá para conferir aqui.
-- Efeito da data: os 40 bloqueios são o seed e as contas de teste de 07 out, não defeito.
+- Efeito da data: os 33 bloqueios são o seed e as contas de teste de 07 out, não defeito.
