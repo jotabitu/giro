@@ -214,3 +214,10 @@ A pedido do dono, a stack saiu da data simulada (07 out) e a API responde no dia
 - **Ainda sem conferir:** lembrete na véspera, cobrança no dia e a multa e os juros no valor do dia sobre parcelas de venda concluída na data real (as da VEN-0006 só vencem em 03 jan 2027). Os e-mails da régua não passam pela API que eu uso.
 - **FIPE:** a rodada terminou com 0 pedidos (o provedor falso não tem o que buscar), então não nasce o evento "Veículo: referencia fipe rotina"; o rótulo dele não dá para conferir aqui.
 - Efeito da data: os 33 bloqueios são o seed e as contas de teste de 07 out, não defeito.
+
+## Reconferência do D7 (#942 atualizado, 27 dez 2026)
+Veículo 83 (PVE-1A07, única referência da FIPE no seed local), como Mariana, 1440 e 390 px; capturas `T-543/qa-fipe-ficha-*` e `qa-fipe-precos-*`.
+- **Ficha, desktop: corrigido.** "Referência FIPE · outubro de 2026 R$ 15.330" (na faixa com "Compra ago 2026" e "Valor de venda R$ 12.900").
+- **Tela de preços, desktop e celular: continua o D7.** "Referência FIPE: R$ 15.330,00", sem "· outubro de 2026".
+- **Ficha, celular: sem referência da FIPE** (nem a faixa Compra, Referência e Valor de venda). Já era assim na 1ª rodada, então não é regressão; é uma diferença entre desktop e celular, a confirmar com o Design System se a faixa devia existir no celular.
+- O veículo 83 agora está `vendido` (VEN-0018, teste da entrada antes da assinatura), e o 84 e os demais não têm referência (a rodada da FIPE trouxe 0 pedidos); a conferência foi feita só no 83.
