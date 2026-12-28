@@ -79,13 +79,15 @@ def corpo(venda: Venda) -> str:
     entrada e parcelas. A troca entra na fase 2. Tudo do cadastro passa por `html.escape`."""
     conta = services.calculo_da_venda(venda)
     cliente = venda.cliente
+    desconto = formatar_reais(conta.desconto_centavos)
     linhas = [
         ("Preço de tabela", formatar_reais(conta.preco_tabela_centavos)),
+        # VEN-15 (T-545, tela Proposta-Documento): "Desconto de 8,30% (R$ 1.900,00)", com 2
+        # casas nos dois modos.
         (
-            "Desconto",
-            f"{_pct(conta.desconto_pct)} · {formatar_reais(conta.desconto_centavos)}"
+            (f"Desconto de {_pct(conta.desconto_pct)} ({desconto})", f"− {desconto}")
             if conta.desconto_centavos
-            else "Sem desconto",
+            else ("Desconto", "Sem desconto")
         ),
         ("Preço final", formatar_reais(conta.preco_final_centavos)),
     ]

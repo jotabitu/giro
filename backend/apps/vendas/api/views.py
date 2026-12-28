@@ -276,10 +276,11 @@ class PedirAprovacaoView(ViewDeAcao):
         entrada.is_valid(raise_exception=True)
         venda = services.pedir_desconto(
             _venda(request, pk),
-            entrada.validated_data["desconto_pct"],
+            entrada.validated_data.get("desconto_pct"),
             entrada.validated_data.get("motivo", ""),
             request.user,
             confirmar_juros=bool(entrada.validated_data.get("confirmar_juros")),
+            preco_final_centavos=entrada.validated_data.get("preco_final_centavos"),
         )
         return Response(_detalhe(venda, request))
 

@@ -1862,11 +1862,26 @@ def gravar_valor_venda_pela_venda(
     do veículo, na transação de quem chama e com o veículo travado: o histórico de preços
     (origem `venda`, VEI-17) e o evento de edição do veículo, com quem digitou e a venda. Se o
     veículo já tem valor de venda (outra venda gravou antes), nada muda. Devolve se gravou."""
+    if _travar(veiculo).valor_venda_centavos:
+        return False
+    return subir_valor_venda_pela_venda(veiculo, valor_centavos, usuario, venda_codigo)
+
+
+def subir_valor_venda_pela_venda(
+    veiculo: Veiculo, valor_centavos: int, usuario: Any, venda_codigo: str
+) -> bool:
+    """VEN-02, VEI-13 (T-545, ponto 4B): o preço final digitado na venda acima do preço de tabela
+    grava o valor de venda do veículo, se ele está vazio ou é menor, na transação de quem chama
+    e com o veículo travado, com o histórico (origem `venda`, VEI-17) e o evento de edição, com
+    quem e a venda (AUD-01). Igual ou maior, nada muda: só o administrador o desce, em Planos e
+    preços (VEI-12). Vale para quem edita a venda, sem acesso a Planos e preços. Devolve se
+    gravou."""
     travado = _travar(veiculo)
-    if travado.valor_venda_centavos:
+    antes = travado.valor_venda_centavos
+    if antes and antes >= valor_centavos:
         return False
     lote = _novo_lote(travado, OrigemPreco.VENDA, getattr(usuario, "pk", None))
-    lote.mudou(AlvoPreco.VALOR_VENDA, "valor_venda_centavos", None, valor_centavos)
+    lote.mudou(AlvoPreco.VALOR_VENDA, "valor_venda_centavos", antes or None, valor_centavos)
     travado.valor_venda_centavos = valor_centavos
     travado.save(update_fields=["valor_venda_centavos", "atualizado_em"])
     lote.gravar("veiculo.precos_salvar", {"venda": venda_codigo})

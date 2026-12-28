@@ -9125,7 +9125,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PedirAprovacao'
-        required: true
       security:
       - jwtAuth: []
       responses:
@@ -11046,6 +11045,10 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
           nullable: true
+        desconto_aprovado_centavos:
+          type: integer
+          nullable: true
+          description: 'APR-01 (T-545): o desconto aprovado em reais.'
         motivo_recusa:
           type: string
           nullable: true
@@ -11053,6 +11056,7 @@ components:
           type: string
           nullable: true
       required:
+      - desconto_aprovado_centavos
       - desconto_aprovado_pct
       - desconto_pedido_pct
       - motivo_recusa
@@ -11743,11 +11747,32 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        desconto_por:
+          allOf:
+          - $ref: '#/components/schemas/DescontoPorEnum'
+          description: |-
+            VEN-02 (T-545): `preco_final` quando o preço final foi o digitado; o `desconto_pct` é então só exibição, com 2 casas para cima.
+
+            * `percentual` - Percentual
+            * `preco_final` - Preço final
+        preco_tabela_sobe:
+          allOf:
+          - $ref: '#/components/schemas/PrecoTabelaSobe'
+          nullable: true
+          description: 'VEN-02 (T-545, ponto 4B): o preço final acima da tabela, ao
+            vivo no `simular`; nulo fora disso e no detalhe.'
+        aviso_preco_tabela:
+          type: string
+          nullable: true
+          description: '"O preço de tabela passa a R$ 23.000,00, e o valor de venda
+            do veículo também."'
       required:
+      - aviso_preco_tabela
       - comissao_centavos
       - comissao_pct
       - desconto_centavos
       - desconto_pct
+      - desconto_por
       - entrada_centavos
       - forma
       - juros_pct
@@ -11757,6 +11782,7 @@ components:
       - precisa_aprovacao
       - preco_final_centavos
       - preco_tabela_centavos
+      - preco_tabela_sobe
       - saldo_centavos
       - total_parcelas_centavos
       - ultima_parcela_centavos
@@ -14707,6 +14733,10 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        preco_final_centavos:
+          type: integer
+          nullable: true
+          description: 'VEN-02 (T-545): o preço final digitado, no lugar do `desconto_pct`.'
         entrada_centavos:
           type: integer
           nullable: true
@@ -14933,6 +14963,14 @@ components:
       - pct
       - pedido_aprovacao_id
       - status
+    DescontoPorEnum:
+      enum:
+      - percentual
+      - preco_final
+      type: string
+      description: |-
+        * `percentual` - Percentual
+        * `preco_final` - Preço final
     Descontos:
       type: object
       properties:
@@ -23218,6 +23256,10 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        preco_final_centavos:
+          type: integer
+          nullable: true
+          description: 'VEN-02 (T-545): o preço final digitado, no lugar do `desconto_pct`.'
         entrada_centavos:
           type: integer
           nullable: true
@@ -23857,18 +23899,23 @@ components:
         * `APR-06` - Correção de km para baixo
     PedirAprovacao:
       type: object
+      description: |-
+        O desconto em percentual ou o preço final digitado (T-545); sem nenhum dos dois, vale o
+        gravado na venda.
       properties:
         desconto_pct:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        preco_final_centavos:
+          type: integer
+          nullable: true
+          description: 'VEN-02 (T-545): o preço final digitado.'
         motivo:
           type: string
           maxLength: 300
         confirmar_juros:
           type: boolean
-      required:
-      - desconto_pct
     PedirTrocaEmail:
       type: object
       properties:
@@ -25087,6 +25134,24 @@ components:
       required:
       - anual
       - mensal
+    PrecoTabelaSobe:
+      type: object
+      description: 'VEN-02 (T-545, ponto 4B): o preço de tabela que o preço final
+        digitado sobe.'
+      properties:
+        de_centavos:
+          type: integer
+          nullable: true
+          description: Nulo sem preço de tabela.
+        para_centavos:
+          type: integer
+        veiculo_sobe:
+          type: boolean
+          description: O veículo não tem valor de venda, ou tem um menor que o novo.
+      required:
+      - de_centavos
+      - para_centavos
+      - veiculo_sobe
     PrecosDoVeiculo:
       type: object
       properties:
@@ -26858,6 +26923,25 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        desconto_por:
+          allOf:
+          - $ref: '#/components/schemas/DescontoPorEnum'
+          description: |-
+            VEN-02 (T-545): `preco_final` quando o preço final foi o digitado; o `desconto_pct` é então só exibição, com 2 casas para cima.
+
+            * `percentual` - Percentual
+            * `preco_final` - Preço final
+        preco_tabela_sobe:
+          allOf:
+          - $ref: '#/components/schemas/PrecoTabelaSobe'
+          nullable: true
+          description: 'VEN-02 (T-545, ponto 4B): o preço final acima da tabela, ao
+            vivo no `simular`; nulo fora disso e no detalhe.'
+        aviso_preco_tabela:
+          type: string
+          nullable: true
+          description: '"O preço de tabela passa a R$ 23.000,00, e o valor de venda
+            do veículo também."'
         preco_tabela_travado:
           type: boolean
         aviso_preco:
@@ -26871,10 +26955,12 @@ components:
               type: string
       required:
       - aviso_preco
+      - aviso_preco_tabela
       - comissao_centavos
       - comissao_pct
       - desconto_centavos
       - desconto_pct
+      - desconto_por
       - entrada_centavos
       - erros
       - forma
@@ -26885,6 +26971,7 @@ components:
       - precisa_aprovacao
       - preco_final_centavos
       - preco_tabela_centavos
+      - preco_tabela_sobe
       - preco_tabela_travado
       - saldo_centavos
       - total_parcelas_centavos
@@ -27028,6 +27115,10 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        preco_final_centavos:
+          type: integer
+          nullable: true
+          description: 'VEN-02 (T-545): o preço final digitado, no lugar do `desconto_pct`.'
         entrada_centavos:
           type: integer
           nullable: true
@@ -29804,6 +29895,15 @@ components:
           type: string
           nullable: true
           description: 'VEN-01: "Preço de tabela digitado por Bruna Alves".'
+        preco_tabela_aumentado_por:
+          allOf:
+          - $ref: '#/components/schemas/RefDaVenda'
+          nullable: true
+        preco_tabela_aumentado_texto:
+          type: string
+          nullable: true
+          description: 'VEN-02 (T-545): "Preço de tabela aumentado por Bruna Alves
+            na VEN-0177".'
         aprovacao:
           allOf:
           - $ref: '#/components/schemas/AprovacaoDaVenda'
@@ -29875,6 +29975,8 @@ components:
       - perder_texto
       - perdida_em
       - preco_final_centavos
+      - preco_tabela_aumentado_por
+      - preco_tabela_aumentado_texto
       - preco_tabela_digitado_por
       - preco_tabela_digitado_texto
       - preco_tabela_travado
@@ -30046,6 +30148,15 @@ components:
           type: string
           nullable: true
           description: 'VEN-01: "Preço de tabela digitado por Bruna Alves".'
+        preco_tabela_aumentado_por:
+          allOf:
+          - $ref: '#/components/schemas/RefDaVenda'
+          nullable: true
+        preco_tabela_aumentado_texto:
+          type: string
+          nullable: true
+          description: 'VEN-02 (T-545): "Preço de tabela aumentado por Bruna Alves
+            na VEN-0177".'
         aprovacao:
           allOf:
           - $ref: '#/components/schemas/AprovacaoDaVenda'
@@ -30110,6 +30221,8 @@ components:
       - perder_texto
       - perdida_em
       - preco_final_centavos
+      - preco_tabela_aumentado_por
+      - preco_tabela_aumentado_texto
       - preco_tabela_digitado_por
       - preco_tabela_digitado_texto
       - preco_tabela_travado

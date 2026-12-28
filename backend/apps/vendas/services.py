@@ -63,6 +63,7 @@ from .models import (
     ABERTAS,
     EM_ANDAMENTO,
     AntesDaAprovacao,
+    DescontoPor,
     FormaVenda,
     Modalidade,
     OrigemVenda,
@@ -411,6 +412,8 @@ class Acao:
 
 # Os campos que o cálculo grava (VEN-02, VEN-04).
 CAMPOS_DO_CALCULO = (
+    "desconto_por",  # VEN-02 (T-545)
+    "preco_tabela_centavos",  # VEN-02 (T-545, ponto 4B): o preço final acima dele o sobe
     "desconto_pct",
     "desconto_centavos",
     "preco_final_centavos",
@@ -423,7 +426,7 @@ CAMPOS_DO_CALCULO = (
     "parcela_modo",
     *compra.CAMPOS_DA_CONFIRMACAO,  # a edição que muda os juros limpa a confirmação
 )
-EDITAVEIS = ("forma", "desconto_pct", "parcelamento")
+EDITAVEIS = ("forma", "desconto_pct", "preco_final_centavos", "parcelamento")
 CAMPOS_DO_PARCELAMENTO = (
     "periodicidade",
     "parcelas",
@@ -536,14 +539,35 @@ def _pago_na_moto(venda: Venda) -> int | None:
     return compra.precos_pago(venda.veiculo) if venda.veiculo_id is not None else None
 
 
+def _desconto(venda: Venda, dados: dict[str, Any]) -> tuple[str, Decimal, int | None]:
+    """`VEN-02` (T-545, ponto 3A): o último digitado. Com `preco_final_centavos`, o preço; com
+    `desconto_pct`, o percentual; sem nenhum dos dois, o que está gravado."""
+    if dados.get("preco_final_centavos") is not None:
+        return calculo.PRECO_FINAL, Decimal(0), int(dados["preco_final_centavos"])
+    if "desconto_pct" in dados:
+        return calculo.PERCENTUAL, Decimal(dados["desconto_pct"] or 0), None
+    if venda.desconto_por == DescontoPor.PRECO_FINAL:
+        return calculo.PRECO_FINAL, Decimal(0), venda.preco_final_centavos
+    return calculo.PERCENTUAL, Decimal(venda.desconto_pct or 0), None
+
+
+def campo_do_desconto(conta: calculo.Calculo) -> str:
+    """O campo das recusas do desconto acima do limite: o que foi digitado (`vendas.md`, T-545)."""
+    return "preco_final_centavos" if conta.desconto_por == calculo.PRECO_FINAL else "desconto_pct"
+
+
 def _entrada(venda: Venda, dados: dict[str, Any]) -> calculo.Entrada:
     """A proposta da venda com as mudanças de `dados` por cima (para simular e editar)."""
     configuracao = empresas_selectors.configuracao()
     parcelamento = _parcelamento(venda, dados)
     juros = parcelamento.get("juros_mes_pct")
+    desconto_por, pct, preco_final = _desconto(venda, dados)
     return calculo.Entrada(
         preco_tabela_centavos=venda.preco_tabela_centavos or 0,
-        desconto_pct=Decimal(_valor(dados, "desconto_pct", venda.desconto_pct) or 0),
+        desconto_pct=pct,
+        desconto_por=desconto_por,
+        preco_final_digitado_centavos=preco_final,
+        desconto_aprovado_centavos=venda.desconto_aprovado_centavos,
         forma=_valor(dados, "forma", venda.forma) or "",
         entrada_centavos=parcelamento.get("entrada_centavos"),
         num_parcelas=parcelamento.get("parcelas"),
@@ -569,6 +593,8 @@ def _aplicar(venda: Venda, conta: calculo.Calculo) -> None:
     parcelada = conta.forma == calculo.ENTRADA_PARCELAS
     if conta.forma != venda.forma or Decimal(conta.juros_pct) != Decimal(venda.juros_pct or 0):
         compra.limpar_confirmacao(venda)
+    venda.desconto_por = conta.desconto_por
+    venda.preco_tabela_centavos = conta.preco_tabela_centavos or venda.preco_tabela_centavos
     venda.desconto_pct = conta.desconto_pct
     venda.desconto_centavos = conta.desconto_centavos
     venda.preco_final_centavos = conta.preco_final_centavos
@@ -619,8 +645,14 @@ def _preco_de_tabela(veiculo: Veiculo, dados: dict[str, Any], venda: Venda | Non
     """VEN-01 (T-543): o valor de venda do veículo, travado; sem ele, o digitado na venda. O
     mandado igual ao do veículo é ignorado, e diferente recebe 400 no campo."""
     mandado = dados.get("preco_tabela_centavos")
-    if venda is not None and not preco_travado(venda) and venda.preco_tabela_centavos is not None:
-        return int(mandado) if mandado is not None else venda.preco_tabela_centavos
+    if venda is not None and venda.preco_tabela_centavos is not None:
+        if not preco_travado(venda):
+            return int(mandado) if mandado is not None else venda.preco_tabela_centavos
+        # VEN-01: o preço de tabela de cada venda fica gravado nela; o valor de venda do veículo
+        # mudado depois (por Planos e preços ou por outra venda, T-545 · 4B) não a muda.
+        if mandado is not None and int(mandado) != venda.preco_tabela_centavos:
+            raise ErroDeValidacao({"preco_tabela_centavos": [PRECO_TRAVADO]})
+        return int(venda.preco_tabela_centavos)
     if veiculo.valor_venda_centavos:
         if mandado is not None and int(mandado) != veiculo.valor_venda_centavos:
             raise ErroDeValidacao({"preco_tabela_centavos": [PRECO_TRAVADO]})
@@ -635,13 +667,68 @@ def _exigir_preco(preco: int | None) -> None:
         raise ErroDeValidacao({"preco_tabela_centavos": [INFORME_O_PRECO]})
 
 
-def _gravar_preco_no_veiculo(venda: Venda, por: Any) -> None:
+def preco_aumentado_texto(venda: Venda) -> str | None:
+    """VEN-02 (T-545, ponto 4B): "Preço de tabela aumentado por Bruna Alves na VEN-0177"."""
+    por = venda.preco_tabela_aumentado_por
+    if por is None:
+        return None
+    return f"Preço de tabela aumentado por {por.nome} na {venda.codigo}"
+
+
+def _marcar_subida(venda: Venda, conta: calculo.Calculo, por: Any) -> bool:
+    """VEN-02 (T-545, ponto 4B): o preço final acima do preço de tabela vira o preço de tabela.
+    Sem preço antes, é o preço digitado da T-543 (`preco_tabela_digitado_por`); com preço, quem o
+    aumentou. Devolve se subiu (o veículo sobe junto, ao gravar)."""
+    if not conta.preco_tabela_sobe:
+        return False
+    venda.preco_tabela_centavos = conta.preco_tabela_centavos
+    quem = por if getattr(por, "pk", None) else None
+    if conta.preco_tabela_antes_centavos is None:
+        if venda.preco_tabela_digitado_por_id is None:
+            venda.preco_tabela_digitado_por = quem
+    else:
+        venda.preco_tabela_aumentado_por = quem
+    return True
+
+
+def _gravar_preco_no_veiculo(venda: Venda, por: Any, subiu: bool = False) -> None:
     """VEN-01, VEI-13: o primeiro preço digitado grava o valor de venda do veículo (nada muda
-    se ele já tem)."""
-    if venda.preco_tabela_digitado_por_id is not None and venda.preco_tabela_centavos:
+    se ele já tem). VEN-02 (T-545, ponto 4B): o preço final acima da tabela sobe o valor de
+    venda do veículo, se ele está vazio ou é menor; ele nunca desce por aqui."""
+    if not venda.preco_tabela_centavos:
+        return
+    if subiu:
+        veiculos_services.subir_valor_venda_pela_venda(
+            venda.veiculo, venda.preco_tabela_centavos, por, venda.codigo
+        )
+    elif venda.preco_tabela_digitado_por_id is not None:
         veiculos_services.gravar_valor_venda_pela_venda(
             venda.veiculo, venda.preco_tabela_centavos, por, venda.codigo
         )
+
+
+AVISO_TABELA_SOBE = "O preço de tabela passa a {valor}, e o valor de venda do veículo também."
+AVISO_SO_A_TABELA_SOBE = "O preço de tabela passa a {valor}."
+
+
+def tabela_sobe(conta: calculo.Calculo, veiculo: Veiculo | None) -> dict[str, Any] | None:
+    """VEN-02 (T-545, ponto 4B), ao vivo: `preco_tabela_sobe` do `simular`. `veiculo_sobe`: o
+    veículo não tem valor de venda, ou tem um menor que o novo."""
+    if not conta.preco_tabela_sobe:
+        return None
+    atual = getattr(veiculo, "valor_venda_centavos", None)
+    return {
+        "de_centavos": conta.preco_tabela_antes_centavos,
+        "para_centavos": conta.preco_tabela_centavos,
+        "veiculo_sobe": not atual or atual < conta.preco_tabela_centavos,
+    }
+
+
+def aviso_tabela_sobe(sobe: dict[str, Any] | None) -> str | None:
+    if sobe is None:
+        return None
+    modelo = AVISO_TABELA_SOBE if sobe["veiculo_sobe"] else AVISO_SO_A_TABELA_SOBE
+    return modelo.format(valor=formatar_reais(sobe["para_centavos"]))
 
 
 NAO_PODE_MAIS = "Este veículo não pode mais ser vendido."
@@ -868,6 +955,8 @@ def simular(dados: dict[str, Any], usuario: Any) -> tuple[calculo.Calculo, Decim
         )
         if resultado is not None:
             bloco = compra.bloco(resultado, condicoes, getattr(usuario, "perfil", ""))
+    # VEN-02 (T-545, ponto 4B): o preço final acima da tabela, só a conta e o aviso.
+    sobe = tabela_sobe(conta, getattr(venda, "veiculo", None))
     # VEN-01 (T-543): a tela sabe se o campo abre; sem preço, `null` e o aviso.
     extras = {
         "compra": bloco,
@@ -876,7 +965,11 @@ def simular(dados: dict[str, Any], usuario: Any) -> tuple[calculo.Calculo, Decim
         "parcelamento": calculo.parcelamento(conta, _perfil(usuario) in compra.VEEM_CUSTO),
         "preco_tabela_travado": travado,
         "aviso_preco": None if travado else SEM_VALOR_DE_VENDA,
-        "preco_tabela_centavos": venda.preco_tabela_centavos,
+        "preco_tabela_centavos": (
+            conta.preco_tabela_centavos if sobe is not None else venda.preco_tabela_centavos
+        ),
+        "preco_tabela_sobe": sobe,
+        "aviso_preco_tabela": aviso_tabela_sobe(sobe),
     }
     return conta, calculo.limite_efetivo(venda.desconto_aprovado_pct), extras
 
@@ -885,8 +978,9 @@ def _nota_do_pedido(venda: Venda) -> str:
     """O limite e, com o preço digitado (VEN-01, T-543), quem o digitou: o gerente vê que ele não
     veio de Planos e preços."""
     limite = f"O limite da venda é {_pct_texto(LIMITE_DESCONTO_PCT)}."
-    digitado = preco_digitado_texto(venda)
-    return f"{digitado}. {limite}" if digitado else limite
+    # VEN-02 (T-545, ponto 4B): e quem subiu o preço de tabela pelo preço final.
+    quem = [t for t in (preco_digitado_texto(venda), preco_aumentado_texto(venda)) if t]
+    return " ".join([*(f"{t}." for t in quem), limite])
 
 
 def _resumo_do_pedido(venda: Venda) -> aprovacoes.Resumo:
@@ -910,7 +1004,19 @@ def _resumo_do_pedido(venda: Venda) -> aprovacoes.Resumo:
 def _abrir_pedido(venda: Venda, por: Any, motivo: str) -> None:
     """`APR-01` pela porta de `comum.aprovacoes` (ADR 0019). O `valor_centavos` é o desconto em
     reais (tabela − com desconto), que os "Descontos aprovados" da `APR-12` somam, como na
-    locação; o preço final pedido vai no `resumo`."""
+    locação; o preço final pedido vai no `resumo`. Com o preço final digitado (`VEN-02`, T-545),
+    o `detalhe` e os `dados` levam o preço."""
+    por_preco = venda.desconto_por == DescontoPor.PRECO_FINAL
+    detalhe = (
+        f"{venda.codigo} · {nome_do_comprador(venda)} · "
+        f"desconto de {_pct_texto(venda.desconto_pct)}"
+    )
+    dados: dict[str, Any] = {"desconto_pct": str(venda.desconto_pct)}
+    if por_preco:
+        detalhe += f" · preço final {formatar_reais(venda.preco_final_centavos)}"
+        dados.update(
+            desconto_por=venda.desconto_por, preco_final_centavos=venda.preco_final_centavos
+        )
     ref = aprovacoes.pedir(
         tipo="APR-01",
         origem_tipo=ORIGEM,
@@ -919,25 +1025,24 @@ def _abrir_pedido(venda: Venda, por: Any, motivo: str) -> None:
         filial_id=venda.filial_id,
         solicitante=por,
         titulo="Desconto acima do limite",
-        detalhe=(
-            f"{venda.codigo} · {nome_do_comprador(venda)} · "
-            f"desconto de {_pct_texto(venda.desconto_pct)}"
-        ),
+        detalhe=detalhe,
         motivo=motivo or None,
         valor_centavos=venda.desconto_centavos,
         pct=venda.desconto_pct,
-        dados={"desconto_pct": str(venda.desconto_pct)},
+        dados=dados,
         resumo=_resumo_do_pedido(venda),
     )
     venda.pedido_aprovacao_id = ref.id
     venda.aprovacao = SituacaoAprovacao.PENDENTE
     venda.desconto_pedido_pct = venda.desconto_pct
+    venda.desconto_pedido_por = venda.desconto_por
     venda.aprovacao_decidida_por = None
     venda.save(
         update_fields=[
             "pedido_aprovacao_id",
             "aprovacao",
             "desconto_pedido_pct",
+            "desconto_pedido_por",
             "aprovacao_decidida_por",
             "atualizado_em",
         ]
@@ -1014,12 +1119,12 @@ def criar(dados: dict[str, Any], por: Any, acao: str) -> Venda:
         conta = calculo.calcular(_entrada(venda, dados))
         if conta.erros:
             raise ErroDeValidacao(conta.erros)
+        campo = campo_do_desconto(conta)
         if acao != Acao.PEDIR_APROVACAO and conta.precisa_aprovacao:
-            raise ErroDeValidacao({"desconto_pct": [ACIMA_DO_LIMITE]})
+            raise ErroDeValidacao({campo: [ACIMA_DO_LIMITE]})
         if acao == Acao.PEDIR_APROVACAO and not conta.precisa_aprovacao:
-            raise ErroDeValidacao(
-                {"desconto_pct": ["Até 5% você dá sem o gerente. Use Salvar proposta."]}
-            )
+            raise ErroDeValidacao({campo: ["Até 5% você dá sem o gerente. Use Salvar proposta."]})
+        subiu = _marcar_subida(venda, conta, por)
         condicoes, resultado, compra_erros = _condicoes_da_compra(
             venda, dados, conta.preco_final_centavos
         )
@@ -1047,7 +1152,7 @@ def criar(dados: dict[str, Any], por: Any, acao: str) -> Venda:
                 venda.save()
 
         _salvar_abrindo(_gravar, veiculo.pk, None)
-        _gravar_preco_no_veiculo(venda, por)
+        _gravar_preco_no_veiculo(venda, por, subiu)
         if acao != Acao.INTERESSADO:
             compra.exigir_juros_confirmados(venda, bool(dados.get("confirmar_juros")), por)
         if acao == Acao.ENVIAR:
@@ -1106,7 +1211,8 @@ def editar(venda: Venda, dados: dict[str, Any], por: Any) -> Venda:
         if conta.erros:
             raise ErroDeValidacao(conta.erros)
         if conta.precisa_aprovacao:
-            raise ErroDeValidacao({"desconto_pct": [ACIMA_DO_LIMITE]})
+            raise ErroDeValidacao({campo_do_desconto(conta): [ACIMA_DO_LIMITE]})
+        subiu = _marcar_subida(venda, conta, por)
         condicoes, resultado, compra_erros = _condicoes_da_compra(
             venda, dados, conta.preco_final_centavos
         )
@@ -1132,6 +1238,7 @@ def editar(venda: Venda, dados: dict[str, Any], por: Any) -> Venda:
                     "interessado_celular",
                     "preco_tabela_centavos",
                     "preco_tabela_digitado_por",
+                    "preco_tabela_aumentado_por",
                     "modalidade",
                     *compra.CAMPOS_GRAVADOS,
                     *CAMPOS_DO_CALCULO,
@@ -1148,7 +1255,7 @@ def editar(venda: Venda, dados: dict[str, Any], por: Any) -> Venda:
             # anonimização dele procura pelas vendas em que ele está. Saem do armazenamento
             # depois do commit, com as versões antigas (a pasta da venda só guarda a proposta).
             _apagar_pdfs_de_antes(venda.pk)
-        _gravar_preco_no_veiculo(venda, por)
+        _gravar_preco_no_veiculo(venda, por, subiu)
         if compra.e_compra(venda):
             if mudou_modalidade:  # VEN-29, FIN-09: a pendente sai
                 financeiro.estornar_comissao(_origem(venda), motivo="Locação com compra")
@@ -1249,7 +1356,7 @@ def enviar_proposta(venda: Venda, por: Any, confirmar_juros: bool = False) -> tu
             _exigir_preco(venda.preco_tabela_centavos)
             _exigir_proposta_completa(venda.cliente, conta, _compra_erros(venda, conta))
             if conta.precisa_aprovacao:
-                raise ErroDeValidacao({"desconto_pct": [ACIMA_DO_LIMITE]})
+                raise ErroDeValidacao({campo_do_desconto(conta): [ACIMA_DO_LIMITE]})
             _conferir_ven_10(venda.veiculo_id, venda.pk)
             compra.exigir_juros_confirmados(venda, confirmar_juros, por)
         campos = _marcar_envio(venda)
@@ -1291,12 +1398,19 @@ def registrar_resposta(venda: Venda, por: Any, nota: str = "") -> Venda:
 
 
 def pedir_desconto(
-    venda: Venda, pct: Decimal, motivo: str, por: Any, confirmar_juros: bool = False
+    venda: Venda,
+    pct: Decimal | None,
+    motivo: str,
+    por: Any,
+    confirmar_juros: bool = False,
+    preco_final_centavos: int | None = None,
 ) -> Venda:
     """ "Pedir aprovação do gerente" (`VEN-02`, `VEN-13`, `APR-01`): de `interessado`,
     `proposta` ou `negociacao` para `aguardando_aprovacao`, guardando o estado de antes. Abre o
     pedido e lança a comissão `pendente` sobre o preço final pedido (`FIN-09`); na locação com
-    compra, sem comissão de venda e com a confirmação dos juros acima de 1% (`VEN-29`, `VEN-30`)."""
+    compra, sem comissão de venda e com a confirmação dos juros acima de 1% (`VEN-29`, `VEN-30`).
+    O desconto vem em percentual ou pelo preço final digitado (T-545); sem nenhum dos dois, o
+    gravado."""
     _exigir_mexer(venda, por)
     with transaction.atomic():
         venda = _travar(venda)
@@ -1309,13 +1423,22 @@ def pedir_desconto(
             raise Conflito("VEN-06", COM_ASSINATURA)
         if compra.e_compra(venda):
             _exigir_compra_ligada()  # LOC-18
-        conta = calculo.calcular(_entrada(venda, {"desconto_pct": pct}))
+        pedido: dict[str, Any] = {}
+        if preco_final_centavos is not None:
+            pedido["preco_final_centavos"] = preco_final_centavos
+        elif pct is not None:
+            pedido["desconto_pct"] = pct
+        conta = calculo.calcular(_entrada(venda, pedido))
         if conta.erros:
             raise ErroDeValidacao(conta.erros)
         if not conta.precisa_aprovacao:
             limite = _pct_texto(calculo.limite_efetivo(venda.desconto_aprovado_pct))
             raise ErroDeValidacao(
-                {"desconto_pct": [f"Até {limite} você dá sem o gerente. Use Salvar proposta."]}
+                {
+                    campo_do_desconto(conta): [
+                        f"Até {limite} você dá sem o gerente. Use Salvar proposta."
+                    ]
+                }
             )
         _exigir_preco(venda.preco_tabela_centavos)
         condicoes, resultado, compra_erros = _condicoes_da_compra(
@@ -1396,7 +1519,8 @@ def aplicar_decisao_desconto(
         if status == "aprovado":
             venda.aprovacao = SituacaoAprovacao.APROVADO
             venda.desconto_aprovado_pct = venda.desconto_pct
-            campos.append("desconto_aprovado_pct")
+            venda.desconto_aprovado_centavos = venda.desconto_centavos  # APR-01 (T-545)
+            campos += ["desconto_aprovado_pct", "desconto_aprovado_centavos"]
             destino = antes
             acao = "venda.aprovar_desconto"
             if antes == StatusVenda.INTERESSADO:
@@ -2010,10 +2134,16 @@ def textos_da_aprovacao(venda: Venda, gerentes: list[str]) -> str | None:
     neste mês. Dê até 5% ou peça uma nova aprovação." Lê só o que a venda guarda (ADR 0019)."""
     if venda.desconto_pedido_pct is None:
         return None
-    pct = f"{Decimal(venda.desconto_pedido_pct).normalize():f}".replace(".", ",") + "%"
+    por_preco = venda.desconto_pedido_por == DescontoPor.PRECO_FINAL
+    if por_preco:  # VEN-02 (T-545): "8,30%", sempre com 2 casas
+        pct = _pct_texto(Decimal(venda.desconto_pedido_pct))
+    else:
+        pct = f"{Decimal(venda.desconto_pedido_pct).normalize():f}".replace(".", ",") + "%"
     limite = f"{LIMITE_DESCONTO_PCT.normalize():f}%"
     if venda.aprovacao == SituacaoAprovacao.PENDENTE:
         para = gerentes[0] if len(gerentes) == 1 else "o gerente"
+        if por_preco:
+            pct += f" (preço final de {formatar_reais(venda.preco_final_centavos)})"
         return f"Pedido de {pct} enviado para {para}. Você não edita a proposta até ele decidir."
     if venda.aprovacao == SituacaoAprovacao.RECUSADO:
         decisor = venda.aprovacao_decidida_por
